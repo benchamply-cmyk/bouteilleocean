@@ -94,6 +94,10 @@ textarea { resize: vertical; display: block; } input[type=radio], input[type=che
 .jeu { margin: 1.5rem 0; padding: 1rem 0; border-block: 1px solid var(--trait); } .indices { padding-left: 1.3rem; font-family: var(--serif); font-size: 1.1rem; } .indices:empty { display: none; }
 @media (max-width: 560px) { .ligne { grid-template-columns: 1fr auto; } .ligne input { grid-column: 1 / -1; grid-row: 2; } }
 
+.fichiers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 1rem; margin: 1rem 0; align-items: start; } .fichiers:empty { display: none; }
+.fichiers img, .fichiers video, .souvenir { display: block; width: 100%; max-height: 420px; object-fit: contain; border-radius: 6px; background: rgb(0 0 0 / .05); } .fichiers audio { width: 100%; } .fichiers figure { margin: 0; } .souvenir { max-width: 260px; margin: .5rem 0; }
+.enregistre { border-color: var(--rouge); color: var(--rouge); font-variant-numeric: tabular-nums; }
+
 /* Page de présentation */
 .vitrine { background: #fff; }
 .une { position: relative; padding-bottom: 130px; display: grid; grid-template-columns: 1.1fr 1fr; align-items: center; min-height: min(620px, 82dvh); background: #DCE9EA; overflow: hidden; }

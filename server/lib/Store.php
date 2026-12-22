@@ -53,6 +53,7 @@ final class Store
             once INT NOT NULL,
             hints TEXT NOT NULL,
             after_id VARCHAR(64) NULL,
+            contents VARCHAR(80) NOT NULL,
             visibility VARCHAR(10) NOT NULL,
             place VARCHAR(10) NOT NULL,
             found INT NOT NULL,
@@ -70,6 +71,19 @@ final class Store
             lat DOUBLE PRECISION NOT NULL,
             lon DOUBLE PRECISION NOT NULL,
             found_at VARCHAR(20) NOT NULL
+        )');
+        // Photo, voix ou vidéo : dans la bouteille, ou jointe à un mot du carnet (find_id). Lisible une fois reçue en entier et contrôlée.
+        $this->db->exec('CREATE TABLE IF NOT EXISTS media (
+            id VARCHAR(64) PRIMARY KEY,
+            bottle_id VARCHAR(64) NOT NULL,
+            find_id VARCHAR(32) NULL,
+            user_id VARCHAR(32) NOT NULL,
+            kind VARCHAR(5) NOT NULL,
+            mime VARCHAR(20) NOT NULL,
+            size INT NOT NULL,
+            received INT NOT NULL,
+            ready INT NOT NULL,
+            rank_no INT NOT NULL
         )');
         $this->db->exec('CREATE TABLE IF NOT EXISTS reports (
             id VARCHAR(32) PRIMARY KEY,

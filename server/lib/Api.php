@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/Store.php';
+require_once __DIR__ . '/Media.php';
 
 final class ApiError extends RuntimeException
 {
@@ -42,6 +43,7 @@ final class Api
         private string $key,
         private Closure $mail,
         private Closure $clock,
+        private Media $media,
         private array $betaEmails = [],
         private string $contact = '',
         private string $site = 'https://bouteilleocean.com',
@@ -64,6 +66,8 @@ final class Api
         if ($method === 'GET' && $path === '/health') return ['ok' => true, 'service' => 'bouteille-ocean'];
         // La clé Google Maps est publique par nature : elle est limitée au domaine dans la console Google.
         if ($method === 'GET' && $path === '/config') return ['contact' => $this->contact, 'google_maps_key' => $this->googleMapsKey, 'beta' => $this->betaEmails !== []];
+        if ($method === 'PUT' && preg_match('#^/media/([A-Za-z0-9-]{8,64})/([a-f0-9]{32})/(\d{1,9})$#', $path, $m)) return $this->receive($m[1], $m[2], (int)$m[3], $body);
+        if ($method === 'GET' && preg_match('#^/media/([A-Za-z0-9-]{8,64})/(\d{10})-([a-f0-9]{32})$#', $path, $m)) return $this->serve($m[1], (int)$m[2], $m[3], (string)($headers['range'] ?? ''));
         $in = [];
         if ($body !== '') {
             if (strlen($body) > 100_000) throw new ApiError(413, 'trop_gros', 'Message trop long.');
@@ -71,11 +75,12 @@ final class Api
             if (!is_array($in)) throw new ApiError(400, 'illisible', 'Requête illisible.');
         }
         if ($method === 'GET' && $path === '/carte') return ['bottles' => $this->publicBottles()];
-        if (preg_match('#^/carte/([A-Za-z0-9-]{8,64})/(open|hints|note|report)$#', $path, $m) && $method === 'POST') {
+        if (preg_match('#^/carte/([A-Za-z0-9-]{8,64})/(open|hints|note|media|report)$#', $path, $m) && $method === 'POST') {
             return match ($m[2]) {
                 'open' => $this->openOnSite($m[1], $in, $ip, $this->userOrNull($headers)),
                 'hints' => $this->hintsNear($m[1], $in, $ip, $this->userOrNull($headers)),
                 'note' => $this->signLog($m[1], $in),
+                'media' => $this->announceForLog($m[1], $in),
                 'report' => $this->reportPublic($m[1], $in, $ip),
             };
         }
@@ -100,9 +105,14 @@ final class Api
         }
         if (preg_match('#^/bottles/([A-Za-z0-9-]{8,64})/log(?:/([a-f0-9]{32}))?$#', $path, $m)) {
             $b = $this->own($user, $m[1]);
-            if ($method === 'GET' && !isset($m[2])) return ['log' => $this->store->all('SELECT id, name, note, found_at FROM finds WHERE bottle_id = ? ORDER BY found_at DESC, id LIMIT 500', [$b['id']])];
+            if ($method === 'GET' && !isset($m[2])) {
+                $photos = array_column($this->store->all('SELECT id, find_id FROM media WHERE bottle_id = ? AND find_id IS NOT NULL AND ready = 1', [$b['id']]), 'id', 'find_id');
+                $rows = $this->store->all('SELECT id, name, note, found_at FROM finds WHERE bottle_id = ? ORDER BY found_at DESC, id LIMIT 500', [$b['id']]);
+                return ['log' => array_map(fn(array $r): array => $r + ['photo' => isset($photos[$r['id']]) ? $this->url($photos[$r['id']]) : null], $rows)];
+            }
             // L'auteur retire un mot de son carnet ; la découverte, elle, reste comptée.
             if ($method === 'DELETE' && isset($m[2])) {
+                $this->dropMedia('find_id = ? AND bottle_id = ?', [$m[2], $b['id']]);
                 $this->store->run("UPDATE finds SET name = '', note = '' WHERE id = ? AND bottle_id = ?", [$m[2], $b['id']]);
                 return ['ok' => true];
             }
@@ -113,7 +123,18 @@ final class Api
         }
         if ($method === 'GET' && $path === '/bottles') {
             $rows = $this->store->all('SELECT * FROM bottles WHERE user_id = ? ORDER BY created_at DESC, id', [$user['id']]);
-            return ['bottles' => array_map($this->mine(...), $rows)];
+            $files = [];
+            foreach ($this->store->all('SELECT id, bottle_id, kind, mime FROM media WHERE user_id = ? AND find_id IS NULL AND ready = 1 ORDER BY rank_no, id', [$user['id']]) as $f) $files[$f['bottle_id']][] = $this->file($f);
+            return ['bottles' => array_map(fn(array $b): array => $this->mine($b) + ['files' => $files[$b['id']] ?? []], $rows)];
+        }
+        if (preg_match('#^/bottles/([A-Za-z0-9-]{8,64})/media(?:/([A-Za-z0-9-]{8,64}))?$#', $path, $m)) {
+            $b = $this->own($user, $m[1]);
+            if ($b['thrown_at'] !== null) throw new ApiError(409, 'jetee', 'Cette bouteille est à la mer : son contenu ne change plus.');
+            if ($method === 'POST' && !isset($m[2])) return $this->announce($b, $user['id'], $in, null, 5);
+            if ($method === 'DELETE' && isset($m[2])) {
+                $this->dropMedia('id = ? AND bottle_id = ? AND find_id IS NULL', [$m[2], $b['id']]);
+                return ['ok' => true];
+            }
         }
         if (preg_match('#^/bottles/([A-Za-z0-9-]{8,64})(/throw)?$#', $path, $m)) {
             if ($method === 'PUT' && !isset($m[2])) return $this->saveDraft($user, $m[1], $in);
@@ -123,6 +144,7 @@ final class Api
                 // Dans un parcours, l'étape suivante prend la place de celle qui disparaît : elle ne devient jamais introuvable.
                 $gone = $this->store->one('SELECT after_id FROM bottles WHERE id = ? AND user_id = ? AND suspended = 0', [$m[1], $user['id']]);
                 if ($gone !== null) {
+                    $this->dropMedia('bottle_id = ?', [$m[1]]);
                     $this->store->run('UPDATE bottles SET after_id = ? WHERE after_id = ?', [$gone['after_id'], $m[1]]);
                     // Son carnet part avec elle ; les passeports gardent seulement le lieu et la date.
                     $this->store->run('DELETE FROM finds WHERE bottle_id = ? AND user_id IS NULL', [$m[1]]);
@@ -202,6 +224,7 @@ final class Api
     /** Supprime le compte et toutes ses bouteilles : les liens déjà partagés cessent de fonctionner. */
     private function deleteAccount(array $user): array
     {
+        $this->dropMedia('user_id = ? OR bottle_id IN (SELECT id FROM bottles WHERE user_id = ?) OR find_id IN (SELECT id FROM finds WHERE user_id = ?)', [$user['id'], $user['id'], $user['id']]);
         $this->store->transaction(function () use ($user) {
             $this->store->run('DELETE FROM reports WHERE bottle_id IN (SELECT id FROM bottles WHERE user_id = ?)', [$user['id']]);
             $this->store->run('DELETE FROM finds WHERE user_id = ? OR (user_id IS NULL AND bottle_id IN (SELECT id FROM bottles WHERE user_id = ?))', [$user['id'], $user['id']]);
@@ -240,7 +263,7 @@ final class Api
         $cur = $this->store->one('SELECT user_id, thrown_at FROM bottles WHERE id = ?', [$id]);
         if ($cur !== null && $cur['user_id'] !== $user['id']) throw new ApiError(404, 'introuvable', 'Bouteille introuvable.');
         if ($cur === null) {
-            $this->store->run('INSERT INTO bottles (title, body, preview, shown, recipient, lat, lon, visibility, place, once, hints, after_id, id, user_id, created_at, updated_at, found, suspended) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0)', [...$v, $id, $user['id'], $now, $now]);
+            $this->store->run('INSERT INTO bottles (title, body, preview, shown, recipient, lat, lon, visibility, place, once, hints, after_id, id, user_id, created_at, updated_at, contents, found, suspended) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0)', [...$v, $id, $user['id'], $now, $now, '{}']);
         } else {
             if ($cur['thrown_at'] !== null) throw new ApiError(409, 'jetee', 'Cette bouteille est à la mer : son message ne change plus.');
             $this->store->run('UPDATE bottles SET title = ?, body = ?, preview = ?, shown = ?, recipient = ?, lat = ?, lon = ?, visibility = ?, place = ?, once = ?, hints = ?, after_id = ?, updated_at = ? WHERE id = ? AND thrown_at IS NULL', [...$v, $now, $id]);
@@ -265,11 +288,13 @@ final class Api
                 $this->store->run('UPDATE users SET next_num = next_num - 1 WHERE id = ?', [$user['id']]);
                 return;
             }
-            if (trim($b['body']) === '') throw new ApiError(422, 'vide', 'Écris un message avant de la jeter.');
+            $parts = $this->store->all('SELECT kind, ready FROM media WHERE bottle_id = ? AND find_id IS NULL', [$id]);
+            if (in_array(0, array_map('intval', array_column($parts, 'ready')), true)) throw new ApiError(409, 'envoi', "Un fichier n'est pas encore arrivé en entier. Réessaie.");
+            if (trim($b['body']) === '' && !$parts) throw new ApiError(422, 'vide', 'Écris un message avant de la jeter.');
             if ($b['lat'] === null) throw new ApiError(422, 'position', 'Choisis un point de départ.');
             $num = (int)$this->store->one('SELECT next_num FROM users WHERE id = ?', [$user['id']])['next_num'] - 1;
-            $this->store->run('UPDATE bottles SET num = ?, secret = ?, thrown_at = ?, arrives_at = ?, expires_at = ?, updated_at = ? WHERE id = ?',
-                [$num, self::secret(), self::iso($dropped), self::iso($opens), $expires === null ? null : self::iso($expires), self::iso($now), $id]);
+            $this->store->run('UPDATE bottles SET contents = ?, num = ?, secret = ?, thrown_at = ?, arrives_at = ?, expires_at = ?, updated_at = ? WHERE id = ?',
+                [json_encode((object)array_count_values(array_column($parts, 'kind'))), $num, self::secret(), self::iso($dropped), self::iso($opens), $expires === null ? null : self::iso($expires), self::iso($now), $id]);
         });
         return $this->mine($this->own($user, $id));
     }
@@ -323,7 +348,7 @@ final class Api
         $now = self::iso(($this->clock)());
         if ($b['arrives_at'] > $now) return $out;
         $this->store->run('UPDATE bottles SET opened_at = ? WHERE id = ? AND opened_at IS NULL', [$now, $b['id']]);
-        return ['status' => 'ouverte', 'title' => $b['title'], 'body' => $b['body']] + $out;
+        return ['status' => 'ouverte', 'title' => $b['title'], 'body' => $b['body'], 'files' => $this->files($b['id'])] + $out;
     }
 
     // ---------- Carte publique : site, Google Earth et Google Maps ----------
@@ -424,7 +449,7 @@ final class Api
     private function opened(array $b, string $receipt, ?array $find = null): array
     {
         return ['id' => $b['id'], 'num' => (int)$b['num'], 'title' => $b['title'], 'body' => $b['body'], 'from' => $b['name'], 'thrown_at' => $b['thrown_at'],
-            'lat' => (float)$b['lat'], 'lon' => (float)$b['lon'], 'receipt' => $receipt,
+            'lat' => (float)$b['lat'], 'lon' => (float)$b['lon'], 'receipt' => $receipt, 'files' => $this->files($b['id']),
             'next' => array_map($this->card(...), $this->store->all(self::ON_MAP . ' AND b.after_id = ? ORDER BY b.thrown_at, b.id LIMIT 10', [self::iso(($this->clock)()), $b['id']])),
             'signed' => $find !== null && $find['note'] . $find['name'] !== ''];
     }
@@ -495,7 +520,7 @@ final class Api
             return ['id' => $b['id'], 'num' => (int)$b['num'], 'title' => $see('title', $b['title']), 'from' => $see('from', $b['name']),
                 'preview' => $b['preview'], 'body' => $see('body', $b['body']), 'found' => (int)$b['found'],
                 'thrown_at' => $b['thrown_at'], 'arrives_at' => $b['arrives_at'], 'expires_at' => $b['expires_at'], 'once' => (bool)$b['once'],
-                'google_maps' => sprintf('https://www.google.com/maps/search/?api=1&query=%.4F,%.4F', $p['lat'], $p['lon']), 'hints' => count(json_decode($b['hints'], true))] + $p;
+                'google_maps' => sprintf('https://www.google.com/maps/search/?api=1&query=%.4F,%.4F', $p['lat'], $p['lon']), 'hints' => count(json_decode($b['hints'], true)), 'contents' => (object)json_decode($b['contents'], true)] + $p;
     }
 
     private function placemarks(): string
@@ -553,6 +578,99 @@ final class Api
     {
         return $this->store->one('SELECT b.*, u.name FROM bottles b JOIN users u ON u.id = b.user_id WHERE b.secret = ? AND b.suspended = 0 AND u.blocked = 0 AND (b.expires_at IS NULL OR b.expires_at > ?)', [$secret, self::iso(($this->clock)())])
             ?? throw new ApiError(404, 'introuvable', "Cette bouteille n'existe pas ou n'est plus disponible.");
+    }
+
+    // ---------- Photos, voix et vidéos ----------
+
+    /** Annonce un fichier avant son envoi. Refaire la demande indique où reprendre un envoi interrompu. */
+    private function announce(array $b, string $owner, array $in, ?string $find, int $max): array
+    {
+        $id = self::text($in, 'id', 64);
+        $kind = self::text($in, 'kind', 5);
+        $size = $in['size'] ?? 0;
+        if (!preg_match('/^[A-Za-z0-9-]{8,64}$/', $id) || !isset(Media::MAX[$kind]) || !is_int($size) || $size < 12) throw new ApiError(422, 'fichier', 'Fichier illisible.');
+        if ($size > Media::MAX[$kind]) throw new ApiError(413, 'trop_gros', 'Fichier trop gros : ' . intdiv(Media::MAX[$kind], 1_000_000) . ' Mo au plus.');
+        $cur = $this->store->one('SELECT * FROM media WHERE id = ?', [$id]);
+        if ($cur !== null && ($cur['bottle_id'] !== $b['id'] || $cur['find_id'] !== $find)) throw new ApiError(409, 'fichier', 'Fichier déjà utilisé.');
+        if ($cur === null) {
+            $n = (int)$this->store->one('SELECT COUNT(*) AS n FROM media WHERE bottle_id = ? AND ' . ($find === null ? 'find_id IS NULL' : 'find_id = ?'), $find === null ? [$b['id']] : [$b['id'], $find])['n'];
+            if ($n >= $max) throw new ApiError(422, 'fichier', $max === 1 ? 'Une seule photo par mot.' : "$max fichiers au plus par bouteille.");
+            $used = (int)$this->store->one('SELECT COALESCE(SUM(size), 0) AS n FROM media WHERE user_id = ?', [$b['user_id']])['n'];
+            if ($used + $size > 1_000_000_000) throw new ApiError(413, 'place', 'Plus de place : 1 Go par compte. Supprime d\'anciennes bouteilles.');
+            $this->store->run('INSERT INTO media (id, bottle_id, find_id, user_id, kind, mime, size, received, ready, rank_no) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, ?)', [$id, $b['id'], $find, $owner, $kind, '', $size, $n]);
+        }
+        return ['key' => substr($this->hash('envoi', $id), 0, 32), 'received' => (int)($cur['received'] ?? 0), 'ready' => (bool)($cur['ready'] ?? 0), 'chunk' => Media::CHUNK];
+    }
+
+    private function announceForLog(string $id, array $in): array
+    {
+        $b = $this->onMap($id);
+        $f = $this->findOf($id, self::text($in, 'receipt', 64)) ?? throw new ApiError(403, 'pas_trouvee', "Ouvre d'abord la bouteille.");
+        if (($in['kind'] ?? '') !== 'photo') throw new ApiError(422, 'fichier', 'Le carnet accepte seulement une photo.');
+        // Le fichier compte dans la place de l'auteur de la bouteille, qui peut l'effacer.
+        return $this->announce($b, $b['user_id'], $in, $f['id'], 1);
+    }
+
+    private function receive(string $id, string $key, int $offset, string $bytes): array
+    {
+        if (!hash_equals(substr($this->hash('envoi', $id), 0, 32), $key)) throw new ApiError(403, 'fichier', 'Envoi refusé.');
+        $m = $this->store->one('SELECT * FROM media WHERE id = ?', [$id]) ?? throw new ApiError(404, 'fichier', 'Fichier inconnu.');
+        $size = (int)$m['size'];
+        if ($m['ready']) return ['received' => $size, 'ready' => true];
+        if ($offset !== (int)$m['received']) return ['received' => (int)$m['received'], 'ready' => false];
+        if ($bytes === '' || strlen($bytes) > Media::CHUNK || $offset + strlen($bytes) > $size) throw new ApiError(422, 'fichier', 'Morceau de fichier invalide.');
+        $this->media->write($id, $offset, $bytes);
+        $end = $offset + strlen($bytes);
+        // Si deux envois du même morceau se croisent, un seul fait avancer le fichier.
+        if ($this->store->run('UPDATE media SET received = ? WHERE id = ? AND received = ?', [$end, $id, $offset]) !== 1 || $end < $size) return ['received' => $end, 'ready' => false];
+        $mime = $this->media->accept($id, $m['kind']);
+        if ($mime === null) {
+            $this->dropMedia('id = ?', [$id]);
+            throw new ApiError(422, 'fichier', $m['kind'] === 'video' ? 'Vidéo refusée : format inconnu, ou trace GPS impossible à retirer. Utilise une vidéo MP4 ou MOV de téléphone.' : 'Format de fichier refusé.');
+        }
+        $this->store->run('UPDATE media SET mime = ?, ready = 1 WHERE id = ?', [$mime, $id]);
+        return ['received' => $size, 'ready' => true];
+    }
+
+    /** Adresse signée valable de 6 à 12 heures, donnée seulement avec le contenu ouvert. Elle change peu, ce qui laisse le navigateur garder le fichier. */
+    private function url(string $id): string
+    {
+        $exp = (intdiv(($this->clock)(), 21600) + 2) * 21600;
+        return "/api/media/$id/$exp-" . substr($this->hash('fichier', "$id:$exp"), 0, 32);
+    }
+
+    private function file(array $m): array { return ['id' => $m['id'], 'kind' => $m['kind'], 'mime' => $m['mime'], 'url' => $this->url($m['id'])]; }
+
+    private function files(string $bottleId): array
+    {
+        return array_map($this->file(...), $this->store->all('SELECT id, kind, mime FROM media WHERE bottle_id = ? AND find_id IS NULL AND ready = 1 ORDER BY rank_no, id', [$bottleId]));
+    }
+
+    private function serve(string $id, int $exp, string $sig, string $range): array
+    {
+        $m = hash_equals(substr($this->hash('fichier', "$id:$exp"), 0, 32), $sig) && $exp > ($this->clock)() ? $this->store->one('SELECT mime FROM media WHERE id = ? AND ready = 1', [$id]) : null;
+        $path = $this->media->path($id);
+        if ($m === null || !is_file($path)) throw new ApiError(404, 'introuvable', "Ce fichier n'est plus disponible.");
+        $size = (int)filesize($path);
+        $from = 0; $to = $size - 1; $partial = false;
+        // Lecture par morceaux de 2 Mo : le relais coupe les réponses trop longues, et l'iPhone lit les vidéos ainsi.
+        if (preg_match('/^bytes=(\d+)-(\d*)$/', $range, $r)) {
+            $from = (int)$r[1];
+            if ($from >= $size) throw new ApiError(416, 'plage', 'Plage invalide.');
+            $to = min($r[2] === '' ? $size - 1 : (int)$r[2], $size - 1, $from + 2_000_000 - 1);
+            if ($to < $from) throw new ApiError(416, 'plage', 'Plage invalide.');
+            $partial = true;
+        }
+        return ['__file' => $path, '__type' => $m['mime'], 'from' => $from, 'to' => $to, 'size' => $size, 'partial' => $partial];
+    }
+
+    /** Efface des fichiers et leurs fiches. $where vient du code, jamais d'une demande. */
+    private function dropMedia(string $where, array $args): void
+    {
+        foreach ($this->store->all("SELECT id FROM media WHERE $where", $args) as $m) {
+            $this->media->delete($m['id']);
+            $this->store->run('DELETE FROM media WHERE id = ?', [$m['id']]);
+        }
     }
 
     // ---------- Outils ----------

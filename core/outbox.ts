@@ -17,9 +17,12 @@ export function enqueue(s: Store, w: Waiting): void { write(s, [...readOutbox(s)
 export function dequeue(s: Store, id: string): void { write(s, readOutbox(s).filter((q) => q.draft.id !== id)); }
 
 /** Envoie une bouteille. Si une réponse s'est perdue la fois d'avant, elle est déjà jetée (409) et le second appel la retrouve. */
-export async function publish(send: Send, w: Waiting): Promise<unknown> {
+export async function publish(send: Send, w: Waiting, files: (w: Waiting) => Promise<void> = async () => {}): Promise<unknown> {
   if (w.name.trim()) await send('PATCH', '/me', { name: w.name });
-  try { await send('PUT', `/bottles/${w.draft.id}`, w.draft); } catch (e) { if ((e as { status?: number }).status !== 409) throw e; }
+  try {
+    await send('PUT', `/bottles/${w.draft.id}`, w.draft);
+    await files(w);
+  } catch (e) { if ((e as { status?: number }).status !== 409) throw e; }
   return send('POST', `/bottles/${w.draft.id}/throw`, { opens_at: w.opens_at, expires_at: w.expires_at, dropped_at: w.dropped_at });
 }
 
@@ -27,12 +30,12 @@ export async function publish(send: Send, w: Waiting): Promise<unknown> {
 const refused = (status?: number) => status !== undefined && [400, 404, 409, 413, 422].includes(status);
 
 /** Tente d'envoyer tout ce qui attend. S'arrête au premier problème de réseau, de connexion ou de serveur. */
-export async function flush(s: Store, send: Send): Promise<number> {
+export async function flush(s: Store, send: Send, files?: (w: Waiting) => Promise<void>): Promise<number> {
   let sent = 0;
   for (const w of readOutbox(s)) {
     if (w.error) continue;
     try {
-      await publish(send, w);
+      await publish(send, w, files);
       dequeue(s, w.draft.id);
       sent++;
     } catch (e) {

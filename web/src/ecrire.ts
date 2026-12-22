@@ -4,12 +4,13 @@ import { metres, RADIUS } from './chasse.ts';
 import { bottleArt, day, fill, h } from './dom.ts';
 import { chooseMap } from './fond.ts';
 import { enqueue, publish, type Waiting } from '../../core/outbox.ts';
-import { sendWaiting, waiting } from './horsligne.ts';
+import { contents, filesView, picker } from './fichiers.ts';
+import { sendFiles, sendWaiting, waiting } from './horsligne.ts';
 import { go } from './nav.ts';
 import { locate } from './position.ts';
 
 const LOCAL = 'brouillon';
-const blank = (): Draft => ({ id: crypto.randomUUID(), title: '', body: '', preview: '', shown: ['title', 'from'], recipient: '', lat: null, lon: null, visibility: null, place: 'exacte', once: false, hints: [], after_id: '' });
+const blank = (): Draft => ({ id: crypto.randomUUID(), title: '', body: '', preview: '', shown: ['title', 'from'], recipient: '', lat: null, lon: null, visibility: null, place: 'exacte', once: false, hints: [], after_id: '', media: [] });
 const local = (): Draft | null => { try { return JSON.parse(localStorage.getItem(LOCAL) ?? 'null'); } catch { return null; } };
 
 /** Bouteilles publiques de l'auteur, gardées pour composer un parcours même sans réseau. */
@@ -75,6 +76,9 @@ function editor(page: HTMLElement, start: Draft) {
     drawHints(); keep();
   } }, d.hints.length ? 'Ajouter un indice' : 'Ajouter un indice qui se dévoile en approchant') : null);
   d.hints = d.hints.map((x) => ({ ...x }));
+  d.media = [...d.media];
+  const sent = [...((start as Partial<MyBottle>).files ?? [])];
+  const files = picker(d.id, d.media, sent, () => keep());
   drawHints();
   const after = h('select', { onchange: () => { d.after_id = after.value; keep(); } });
   const drawTrail = () => {
@@ -120,7 +124,8 @@ function editor(page: HTMLElement, start: Draft) {
   // ---------- 4. Jeter ----------
   const save = async () => {
     if (myName.trim() && session.get()) await api('PATCH', '/me', { name: myName });
-    return api<MyBottle>('PUT', `/bottles/${d.id}`, { ...d, visibility: d.visibility ?? 'privee' });
+    await api('PUT', `/bottles/${d.id}`, { ...d, visibility: d.visibility ?? 'privee' });
+    await sendFiles(d, say);
   };
   const run = async (b: HTMLButtonElement, what: () => Promise<void>) => {
     b.disabled = true; say('');
@@ -134,7 +139,7 @@ function editor(page: HTMLElement, start: Draft) {
     return true;
   };
   const cast = h('button.bouton.grand', { type: 'button', onclick: () => run(cast, async () => {
-    const missing = !d.body.trim() ? 'Écris un message avant de la jeter.' : !d.visibility ? 'Choisis pour qui est cette bouteille.' : d.lat === null ? 'Choisis un endroit sur la carte.'
+    const missing = !d.body.trim() && !d.media.length && !sent.length ? 'Mets un message ou un fichier dans ta bouteille.' : !d.visibility ? 'Choisis pour qui est cette bouteille.' : d.lat === null ? 'Choisis un endroit sur la carte.'
       : ends.value && Date.parse(ends.value) <= Math.max(Date.now(), Date.parse(opens.value) || 0) ? 'La date de fin doit suivre la date d\'ouverture.' : '';
     if (missing) return say(missing, true);
     // Le lieu et l'heure sont ceux du dépôt, même si l'envoi attend le réseau.
@@ -143,7 +148,7 @@ function editor(page: HTMLElement, start: Draft) {
     let b: MyBottle;
     try {
       if (!navigator.onLine) throw new ApiError(0, '');
-      b = await publish(api, w) as MyBottle;
+      b = await publish(api, w, () => sendFiles(d, say)) as MyBottle;
     } catch (e) {
       if (!(e instanceof ApiError) || e.status !== 0) throw e;
       enqueue(localStorage, w);
@@ -154,7 +159,7 @@ function editor(page: HTMLElement, start: Draft) {
     }
     localStorage.removeItem(LOCAL);
     history.replaceState(null, '', `/ecrire/${b.id}`);
-    thrown(page, b, true);
+    thrown(page, { ...b, media: d.media }, true);
   }) }, 'Jeter la bouteille');
   const later = h('button.contour', { type: 'button', onclick: () => run(later, async () => {
     if (needsLogin()) return;
@@ -180,6 +185,7 @@ function editor(page: HTMLElement, start: Draft) {
 
   fill(page, h('div.accroche', {}, bottleArt(), h('div', {}, h('h1', {}, 'Écris ta bouteille'), h('p.doux', {}, 'Une fois jetée, son message ne change plus.'))),
     h('section', {}, h('div.papier.feuille', {}, title, body, signature)),
+    files,
     h('section', {}, h('h2', {}, 'Pour qui ?'), who, toBox, seen),
     h('section', {}, h('h2', {}, 'À quel endroit ?'), h('div.carte-choix', {}, map.el), where,
       h('div.actions', {}, here), h('div.reglages', {}, h('label.champ', {}, 'Coordonnées', coords), h('label.champ', {}, 'Position montrée', precision)), placeNote),
@@ -208,12 +214,14 @@ function thrown(page: HTMLElement, b: MyBottle, justNow = false) {
     try { await navigator.clipboard.writeText(url); copy.textContent = 'Lien copié'; } catch { link.focus(); }
   } }, 'Copier le lien');
   const share = 'share' in navigator ? h('button.contour', { type: 'button', onclick: () => navigator.share({ title: 'Une bouteille à la mer', url }).catch(() => {}) }, 'Partager') : null;
+  const count = Object.fromEntries((['photo', 'voix', 'video'] as const).map((k) => [k, (b.media ?? []).filter((m) => m.kind === k).length]).filter(([, n]) => n));
   const open = Date.parse(b.arrives_at!) <= Date.now();
   fill(page, bottleArt(), h('h1', {}, justNow ? 'Elle est partie.' : `Bouteille n° ${b.num}`),
     b.suspended ? h('p.erreur', {}, 'Cette bouteille a été signalée. Elle est retirée en attendant une vérification.') : null,
     h('p.grand-texte', {}, `${pub ? 'Elle est sur la carte' : `Envoie ce lien ${b.recipient ? `à ${b.recipient}` : 'à la personne de ton choix'}`}. ${open ? 'Elle peut déjà être ouverte.' : `Elle s'ouvrira le ${day(b.arrives_at!)}.`}`),
     h('div.partage', {}, link, copy, share),
     h('div.papier', {}, b.title ? h('h2', {}, b.title) : null, h('p.texte', {}, b.body)),
+    filesView(b.files) ?? (Object.keys(count).length ? h('p', {}, `Avec ${contents(count)}.`) : null),
     b.expires_at ? h('p', {}, `${b.status === 'finie' ? 'Elle a disparu' : 'Elle disparaît'} le ${day(b.expires_at)}.`) : null,
     h('p.doux', {}, `${formatPos({ lat: b.lat!, lon: b.lon! })}. ${pub ? (b.found ? `Trouvée ${b.found} fois.` : 'Pas encore trouvée.') : b.status === 'ouverte' ? 'Déjà lue.' : 'Pas encore lue.'}`),
     pub && b.found ? logBook(b) : null,
@@ -221,14 +229,14 @@ function thrown(page: HTMLElement, b: MyBottle, justNow = false) {
   scrollTo(0, 0);
 }
 
-type Entry = { id: string; name: string; note: string; found_at: string };
+type Entry = { id: string; name: string; note: string; photo: string | null; found_at: string };
 
 /** Carnet de découvertes, lu par l'auteur seulement. */
 function logBook(b: MyBottle): HTMLElement {
   const list = h('ul.miennes', {}, h('li', {}, 'Chargement…'));
   const load = () => api<{ log: Entry[] }>('GET', `/bottles/${b.id}/log`).then(({ log }) => fill(list, ...log.map((e) => h('li', {},
-    h('div', {}, h('strong', {}, e.name || 'Quelqu\'un'), e.note ? h('p.mot', {}, e.note) : null, h('span', {}, `Le ${day(e.found_at)}`)),
-    e.name || e.note ? h('button.lien', { type: 'button', onclick: () => api('DELETE', `/bottles/${b.id}/log/${e.id}`).then(load) }, 'Retirer ce mot') : null)))).catch((e: Error) => fill(list, h('li.erreur', {}, e.message)));
+    h('div', {}, h('strong', {}, e.name || 'Quelqu\'un'), e.note ? h('p.mot', {}, e.note) : null, e.photo ? h('img.souvenir', { src: e.photo, alt: 'Photo laissée dans le carnet', loading: 'lazy' }) : null, h('span', {}, `Le ${day(e.found_at)}`)),
+    e.name || e.note || e.photo ? h('button.lien', { type: 'button', onclick: () => api('DELETE', `/bottles/${b.id}/log/${e.id}`).then(load) }, 'Retirer ce mot') : null)))).catch((e: Error) => fill(list, h('li.erreur', {}, e.message)));
   void load();
   return h('section', {}, h('h2', {}, 'Carnet de découvertes'), list);
 }

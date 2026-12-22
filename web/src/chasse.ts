@@ -1,5 +1,6 @@
 import { distanceKm, googleMapsUrl } from '../../core/geo.ts';
-import { api, type Hint, type Opened, type Place, type PublicBottle } from './api.ts';
+import { api, type Attached, type FileView, type Hint, type Opened, type Place, type PublicBottle } from './api.ts';
+import { contents, filesView, keepFile, shrinkPhoto, upload } from './fichiers.ts';
 import { day, fill, h } from './dom.ts';
 import { chooseMap } from './fond.ts';
 import { findOf, markSigned, proof, receiptFor, remember, steps } from './trouvailles.ts';
@@ -14,7 +15,7 @@ const teaser = (b: PublicBottle) => b.body || b.preview || (b.hints ? `${b.hints
 const name = (b: PublicBottle) => b.title || `Bouteille n° ${b.num}`;
 
 /** Lettre dépliée, avec le signalement : commune à la chasse et au lien privé. */
-export function letter(o: { title?: string; body?: string; from: string; num: number; thrown_at: string }, report: (reason: string) => Promise<unknown>): HTMLElement {
+export function letter(o: { title?: string; body?: string; from: string; num: number; thrown_at: string; files?: FileView[] }, report: (reason: string) => Promise<unknown>): HTMLElement {
   const zone = h('div.signaler');
   const ask = h('button.lien', { type: 'button', onclick: () => {
     const why = h('textarea', { maxLength: 500, rows: 2, 'aria-label': 'Raison du signalement', placeholder: 'Qu\'est-ce qui ne va pas ?' });
@@ -27,7 +28,7 @@ export function letter(o: { title?: string; body?: string; from: string; num: nu
     why.focus();
   } }, 'Signaler ce message');
   zone.append(ask);
-  return h('div', {}, h('article.papier.deplie', { tabIndex: -1 }, o.title ? h('h2', {}, o.title) : null, h('p.texte', {}, o.body ?? ''),
+  return h('div', {}, h('article.papier.deplie', { tabIndex: -1 }, o.title ? h('h2', {}, o.title) : null, o.body ? h('p.texte', {}, o.body) : null, filesView(o.files),
     h('p.signature', {}, o.from || 'Sans signature'), h('p.cachet', {}, `Bouteille n° ${o.num}, jetée le ${day(o.thrown_at)}`)), zone);
 }
 
@@ -37,16 +38,21 @@ function logForm(o: Opened): HTMLElement {
   if (o.signed) return h('p.doux', {}, 'Tu as laissé un mot dans son carnet.');
   const note = h('textarea', { maxLength: 280, rows: 3 }), who = h('input', { maxLength: 60, autocomplete: 'given-name' });
   const error = h('p.erreur', { role: 'alert' });
+  let photo: Attached | null = null;
+  const pick = h('input', { type: 'file', accept: 'image/*', onchange: () => { photo = null; } });
   const send = h('button.bouton', { type: 'button', onclick: async () => {
     send.disabled = true; error.textContent = '';
     try {
+      if (!note.value.trim() && !who.value.trim()) throw new Error('Écris un mot ou ton prénom.');
+      const f = pick.files?.[0];
+      if (f) await upload(`/carte/${o.id}/media`, (photo ??= await keepFile('photo', await shrinkPhoto(f))), { receipt: o.receipt });
       await api('POST', `/carte/${o.id}/note`, { receipt: o.receipt, note: note.value, name: who.value });
       markSigned(o.id);
       box.replaceChildren(h('p', { role: 'status' }, 'Ton mot est dans son carnet.'));
     } catch (e) { send.disabled = false; error.textContent = (e as Error).message; }
   } }, 'Laisser ce mot');
   box.append(h('h2', {}, 'Laisse un mot dans son carnet'), h('p.doux', {}, 'Seule la personne qui a écrit la bouteille le lira.'),
-    h('label.champ', {}, 'Ton mot', note), h('label.champ', {}, 'Ton prénom', who), error, send);
+    h('label.champ', {}, 'Ton mot', note), h('label.champ', {}, 'Ton prénom', who), h('label.champ', {}, 'Une photo (facultatif)', pick), error, send);
   return box;
 }
 
@@ -153,6 +159,7 @@ export function mapPage(wanted?: string): HTMLElement {
       h('h1', { tabIndex: -1 }, name(b)),
       h('p.doux', {}, [b.from && `Par ${b.from}`, `jetée le ${day(b.thrown_at)}`, b.found ? `trouvée ${b.found} fois` : 'jamais trouvée'].filter(Boolean).join(', ')),
       b.body ? h('div.papier', {}, h('p.texte', {}, b.body)) : h('div.papier.ferme', {}, h('p.texte', {}, teaser(b)), h('p.suite', {}, 'La suite se lit sur place.')),
+      Object.keys(b.contents).length ? h('p', {}, `Dedans : ${contents(b.contents)}.`) : null,
       b.once ? h('p', {}, gone ? 'Bouteille unique : une personne l\'a déjà ouverte.' : 'Bouteille unique : seule la première personne sur place pourra l\'ouvrir.') : null,
       b.expires_at ? h('p', {}, `Elle disparaît le ${day(b.expires_at)}.`) : null,
       b.place === 'exacte' ? null : h('p.doux', {}, 'Le point est approximatif. La bouteille est quelque part dans la zone rouge.'),

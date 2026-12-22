@@ -12,10 +12,12 @@ $store->migrate();
 $store->migrate();
 $now = 1_800_000_000;
 $mails = [];
-$make = function (array $beta = []) use ($store, &$mails, &$now): Api {
+$dir = sys_get_temp_dir() . '/bo-essais-' . bin2hex(random_bytes(4));
+$media = new Media($dir);
+$make = function (array $beta = []) use ($store, $media, &$mails, &$now): Api {
     return new Api($store, str_repeat('k', 32),
         function (string $to, string $s, string $b) use (&$mails): bool { $mails[] = [$to, $s, $b]; return true; },
-        function () use (&$now): int { return $now; }, $beta, 'contact@exemple.fr');
+        function () use (&$now): int { return $now; }, $media, $beta, 'contact@exemple.fr');
 };
 $api = $make();
 $call = function (string $m, string $p, ?string $token = null, ?array $in = null, string $ip = '1.1.1.1') use (&$api): array {
@@ -222,6 +224,63 @@ $call('DELETE', '/bottles/etape-deux', $auteur);
 check($call('POST', '/carte/etape-un/open', null, ['receipt' => $e1['receipt']])[1]['next'][0]['id'] === 'etape-trois', 'parcours : une étape supprimée est remplacée par la suivante');
 $call('DELETE', '/bottles/etape-un', $auteur); $call('DELETE', '/bottles/etape-trois', $auteur); $call('DELETE', '/bottles/chasse-indices', $auteur);
 
+// ---------- Photos, voix et vidéos ----------
+$send = function (string $path, string $kind, string $bytes, array $more = [], ?string $t = null) use ($call, &$api): array {
+    $id = 'fichier-' . bin2hex(random_bytes(8));
+    [$c, $a] = $call('POST', $path, $t, ['id' => $id, 'kind' => $kind, 'size' => strlen($bytes)] + $more);
+    if ($c !== 200) return [$c, $a, $id];
+    $key = $a['key'];
+    foreach (str_split($bytes, 1000) as $i => $part) [$c, $a] = $api->handle('PUT', "/media/$id/$key/" . $i * 1000, [], $part);
+    return [$c, $a, $id];
+};
+$img = imagecreatetruecolor(300, 200); imagefilledrectangle($img, 0, 0, 150, 200, (int)imagecolorallocate($img, 200, 30, 30));
+ob_start(); imagejpeg($img); $jpeg = (string)ob_get_clean();
+$exif = "Exif\0\0LIEU-SECRET-48.38456";
+$jpeg = "\xFF\xD8\xFF\xE1" . pack('n', strlen($exif) + 2) . $exif . substr($jpeg, 2);
+$box = fn(string $type, string $body): string => pack('N', strlen($body) + 8) . $type . $body;
+$track = fn(string $handler, string $more = ''): string => $box('trak', $box('mdia', $box('hdlr', str_repeat("\0", 8) . $handler . str_repeat("\0", 13))) . $more);
+$mp4 = fn(string $extra): string => $box('ftyp', 'isom0000') . $box('moov', $track('vide') . $extra) . $box('mdat', 'images');
+
+$put('avec-fichiers', ['visibility' => 'publique', 'body' => '']);
+check($call('POST', '/bottles/avec-fichiers/throw', $auteur, [])[0] === 422, 'ni texte ni fichier : refusée');
+[$c, $a, $photo] = $send('/bottles/avec-fichiers/media', 'photo', $jpeg, [], $auteur);
+check($c === 200 && $a['ready'] && !str_contains((string)file_get_contents("$dir/$photo"), 'LIEU-SECRET') && getimagesize("$dir/$photo")[0] === 300, 'photo : reçue en morceaux, métadonnées effacées');
+[$c, , $film] = $send('/bottles/avec-fichiers/media', 'video', $mp4($box('udta', '+48.38-004.49/') . $box('meta', 'LIEU') . $track('meta', 'visages')), [], $auteur);
+$raw = (string)file_get_contents("$dir/$film");
+check($c === 200 && !str_contains($raw, '+48.38') && !str_contains($raw, 'LIEU') && !str_contains($raw, 'visages') && str_ends_with($raw, 'images'), 'vidéo : lieu effacé, images intactes');
+check($send('/bottles/avec-fichiers/media', 'video', $mp4($track('meta', 'gpmd')), [], $auteur)[0] === 422, 'vidéo avec trace GPS de caméra : refusée');
+check($send('/bottles/avec-fichiers/media', 'photo', str_repeat('<?php ', 50), [], $auteur)[0] === 422 && $send('/bottles/avec-fichiers/media', 'video', str_repeat('x', 500), [], $auteur)[0] === 422, 'faux fichiers refusés');
+[$c, , $voix] = $send('/bottles/avec-fichiers/media', 'voix', "\x1A\x45\xDF\xA3" . str_repeat('s', 3000), [], $auteur);
+check($c === 200 && count(glob("$dir/*")) === 3, 'voix reçue, fichiers refusés effacés du disque');
+check($call('POST', '/bottles/avec-fichiers/media', $lea, ['id' => 'fichier-lea-1', 'kind' => 'photo', 'size' => 100])[0] === 404, 'un autre compte n\'ajoute rien');
+check($call('POST', '/bottles/avec-fichiers/media', $auteur, ['id' => 'fichier-geant', 'kind' => 'photo', 'size' => 99_000_000])[0] === 413, 'taille limitée');
+$a = $call('POST', '/bottles/avec-fichiers/media', $auteur, ['id' => 'fichier-coupe', 'kind' => 'photo', 'size' => strlen($jpeg)])[1];
+$api->handle('PUT', "/media/fichier-coupe/{$a['key']}/0", [], substr($jpeg, 0, 1000));
+check($call('POST', '/bottles/avec-fichiers/throw', $auteur, [])[0] === 409, 'fichier incomplet : la bouteille attend');
+check($call('POST', '/bottles/avec-fichiers/media', $auteur, ['id' => 'fichier-coupe', 'kind' => 'photo', 'size' => strlen($jpeg)])[1]['received'] === 1000, 'envoi coupé : reprise au bon endroit');
+check($api->handle('PUT', '/media/fichier-coupe/' . str_repeat('0', 32) . '/1000', [], 'x')[0] === 403, 'envoi sans clé refusé');
+$call('DELETE', '/bottles/avec-fichiers/media/fichier-coupe', $auteur);
+check($call('POST', '/bottles/avec-fichiers/throw', $auteur, [])[0] === 200, 'sans texte mais avec fichiers : jetée');
+$x = $card('avec-fichiers');
+check((array)$x['contents'] === ['photo' => 1, 'video' => 1, 'voix' => 1] && !str_contains(json_encode($x), $photo), 'la carte dit ce qu\'elle contient, sans adresse de fichier');
+[$c, $o] = $call('POST', '/carte/avec-fichiers/open', null, $at);
+check(array_column($o['files'], 'kind') === ['photo', 'video', 'voix'], 'sur place : fichiers donnés, dans l\'ordre');
+$url = substr($o['files'][1]['url'], 4);
+[$c, $f] = $api->handle('GET', $url, ['range' => 'bytes=4-7'], '');
+check($c === 200 && $f['partial'] && $f['from'] === 4 && $f['to'] === 7 && $f['__type'] === 'video/mp4', 'lecture par morceaux');
+check($api->handle('GET', substr($url, 0, -4) . '0000', [], '')[0] === 404, 'adresse de fichier non signée refusée');
+$now += 13 * 3600;
+check($api->handle('GET', $url, [], '')[0] === 404, 'adresse de fichier périmée après quelques heures');
+check($call('POST', '/bottles/avec-fichiers/media', $auteur, ['id' => 'fichier-tard', 'kind' => 'photo', 'size' => 100])[0] === 409, 'après le jet, rien ne s\'ajoute');
+check($call('POST', '/carte/avec-fichiers/media', null, ['id' => 'fichier-inconnu', 'kind' => 'photo', 'size' => 100])[0] === 403, 'carnet : photo réservée à qui a trouvé');
+check($send('/carte/avec-fichiers/media', 'photo', $jpeg, ['receipt' => $o['receipt']])[0] === 200 && $send('/carte/avec-fichiers/media', 'photo', $jpeg, ['receipt' => $o['receipt']])[0] === 422, 'carnet : une photo par découverte');
+$log = $call('GET', '/bottles/avec-fichiers/log', $auteur)[1]['log'][0];
+check($log['photo'] !== null && count($call('POST', '/carte/avec-fichiers/open', null, ['receipt' => $o['receipt']])[1]['files']) === 3, 'photo du carnet vue par l\'auteur seulement');
+$call('DELETE', "/bottles/avec-fichiers/log/{$log['id']}", $auteur);
+check(count(glob("$dir/*")) === 3, 'carnet : photo retirée du disque');
+$call('DELETE', '/bottles/avec-fichiers', $auteur);
+check(glob("$dir/*") === [] && $store->all('SELECT * FROM media') === [], 'bouteille supprimée : fichiers effacés');
+
 // ---------- Bouteille jetée hors ligne ----------
 $put('hors-ligne'); $drop = gmdate('Y-m-d\TH:i:s\Z', $now - 5 * 86400);
 $h = $call('POST', '/bottles/hors-ligne/throw', $auteur, ['opens_at' => $in(-2), 'dropped_at' => gmdate('Y-m-d\TH:i:s', $now - 5 * 86400) . '.123Z'])[1];
@@ -260,5 +319,6 @@ check($via($sign('phrase', $ok)) === '10.0.0.1', 'relais signé sans adresse : c
 check($via($sign('autre', $ok)) === null && $via($sign('phrase', ['exp' => $now - 1] + $ok)) === null && $via($sign('phrase', ['iss' => 'x'] + $ok)) === null && $via($sign('phrase', $ok, 'none')) === null && $via('') === null, 'signature fausse, expirée ou absente : refusé');
 check(Relay::clientIp('', ['x-nf-client-connection-ip' => '5.5.5.5'], '10.0.0.1', $now) === '10.0.0.1', 'sans relais configuré : adresse annoncée ignorée');
 
+@rmdir($dir);
 echo "\n$n tests, $fails échec(s)\n";
 exit($fails ? 1 : 0);

@@ -34,7 +34,7 @@ try {
     $from = $config['mail_from'];
     $mail = $config['mail'] ?? static fn(string $to, string $subject, string $body): bool => mail($to, mb_encode_mimeheader($subject, 'UTF-8'), $body,
         "From: Bouteille Ocean <$from>\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: 8bit", "-f$from");
-    $api = new Api($store, $config['key'] ?? server_key($priv . '/cle'), $mail, time(...), $config['beta_emails'] ?? [], $config['contact'] ?? '', $config['site'] ?? 'https://bouteilleocean.com', $config['google_maps_key'] ?? '');
+    $api = new Api($store, $config['key'] ?? server_key($priv . '/cle'), $mail, time(...), new Media($config['media'] ?? $priv . '/fichiers'), $config['beta_emails'] ?? [], $config['contact'] ?? '', $config['site'] ?? 'https://bouteilleocean.com', $config['google_maps_key'] ?? '');
     $headers = array_change_key_case(getallheaders(), CASE_LOWER);
     $uri = (string)preg_replace('#^/api(?=/|$)#', '', $_SERVER['REQUEST_URI'] ?? '/');
     $ip = Relay::clientIp($config['proxy_key'] ?? '', $headers, $_SERVER['REMOTE_ADDR'] ?? '', time());
@@ -47,6 +47,22 @@ try {
     [$code, $out] = [500, ['error' => 'serveur', 'message' => 'Le serveur a un problème. Réessaie plus tard.']];
 }
 http_response_code($code);
+if (isset($out['__file'])) {
+    if ($out['partial']) {
+        http_response_code(206);
+        header("Content-Range: bytes {$out['from']}-{$out['to']}/{$out['size']}");
+    }
+    header('Accept-Ranges: bytes');
+    header('Content-Type: ' . $out['__type']);
+    header('Content-Length: ' . ($out['to'] - $out['from'] + 1));
+    // Gardé par le navigateur de la personne, jamais par le relais.
+    header('Cache-Control: private, max-age=3600');
+    header('Netlify-CDN-Cache-Control: no-store');
+    $f = fopen($out['__file'], 'rb');
+    fseek($f, $out['from']);
+    for ($left = $out['to'] - $out['from'] + 1; $left > 0 && !feof($f) && !connection_aborted(); $left -= 262144) echo fread($f, min($left, 262144));
+    exit;
+}
 if (isset($out['__raw'])) {
     header('Content-Type: ' . $out['__type']);
     header('Cache-Control: public, max-age=300');

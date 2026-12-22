@@ -9,6 +9,7 @@ Application indépendante, prévue pour [bouteilleocean.com](https://bouteilleoc
 - **Chercher** : une carte de toutes les bouteilles publiques, aussi disponible pour Google Earth.
 - **Ouvrir** : le serveur ne donne la partie cachée qu'à moins de 50 m du vrai point (jusqu'à 50 m de plus si le GPS est imprécis).
 - **Bouteille unique** : seule la première personne sur place l'ouvre.
+- **Photo, voix, vidéo** : cinq fichiers au plus par bouteille. Le lieu de prise de vue est effacé par le serveur.
 - **Indices** : jusqu'à cinq, dévoilés à mesure qu'on approche.
 - **Parcours** : une étape n'apparaît qu'après avoir ouvert la précédente.
 - **Dates** : une bouteille peut s'ouvrir plus tard, et disparaître à une date choisie.
