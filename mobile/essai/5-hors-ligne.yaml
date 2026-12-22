@@ -9,7 +9,13 @@ appId: com.bouteilleocean.app
 - scrollUntilVisible: { element: "Ici, où je suis", centerElement: true }
 - tapOn: "Ici, où je suis"
 - extendedWaitUntil: { visible: 'Position trouvée.*', timeout: 60000 }
-- scrollUntilVisible: { element: 'Jeter la bouteille', timeout: 60000 }
+# Le doigt passe à gauche de la carte, qui garde sinon le geste pour elle.
+- repeat:
+    times: 14
+    while: { notVisible: 'Jeter la bouteille' }
+    commands:
+      - swipe: { start: '3%,75%', end: '3%,30%' }
+- swipe: { start: '3%,75%', end: '3%,30%' }
 - tapOn: 'Jeter la bouteille'
 - extendedWaitUntil: { visible: 'Elle attend le réseau', timeout: 60000 }
 - takeScreenshot: vues/10-attente

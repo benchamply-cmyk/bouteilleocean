@@ -15,7 +15,7 @@ appId: com.bouteilleocean.app
 - tapOn: 'Choisir dans mes photos'
 - waitForAnimationToEnd
 - takeScreenshot: vues/7-photos
-- tapOn: { point: '16%,45%' }
+- tapOn: { text: 'Photo, [^,]+, \d{4}, [^,]+', index: 0 }
 - extendedWaitUntil: { visible: 'Retirer', timeout: 30000 }
 - scrollUntilVisible: { element: 'À trouver sur la carte.*', centerElement: true }
 - tapOn: 'À trouver sur la carte.*'
@@ -23,7 +23,13 @@ appId: com.bouteilleocean.app
 - tapOn: "Ici, où je suis"
 - extendedWaitUntil: { visible: 'Position trouvée.*', timeout: 60000 }
 - takeScreenshot: vues/8-lieu
-- scrollUntilVisible: { element: 'Jeter la bouteille', timeout: 60000 }
+# Le doigt passe à gauche de la carte, qui garde sinon le geste pour elle.
+- repeat:
+    times: 14
+    while: { notVisible: 'Jeter la bouteille' }
+    commands:
+      - swipe: { start: '3%,75%', end: '3%,30%' }
+- swipe: { start: '3%,75%', end: '3%,30%' }
 - tapOn: 'Jeter la bouteille'
 - extendedWaitUntil: { visible: 'Elle est partie.', timeout: 60000 }
 - takeScreenshot: vues/9-partie

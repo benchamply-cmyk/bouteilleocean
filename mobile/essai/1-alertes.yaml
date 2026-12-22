@@ -2,11 +2,12 @@ appId: com.bouteilleocean.app
 ---
 - launchApp:
     clearState: true
-    permissions: { location: always, notifications: allow }
-- extendedWaitUntil: { visible: 'Le phare.*', timeout: 60000 }
+    permissions: { location: always, notifications: unset }
+- extendedWaitUntil: { visible: '.*Le phare.*', timeout: 60000 }
 - takeScreenshot: vues/1-carte
 - tapOn: "Me prévenir quand je passe près d'une bouteille"
 - tapOn: { id: 'alertes' }
-- tapOn: { text: 'Allow|Autoriser', optional: true }
+- extendedWaitUntil: { visible: 'Allow|Autoriser', timeout: 60000 }
+- tapOn: 'Allow|Autoriser'
 - waitForAnimationToEnd
 - takeScreenshot: vues/2-alertes
