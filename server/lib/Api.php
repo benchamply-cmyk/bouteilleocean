@@ -1,0 +1,453 @@
+<?php
+declare(strict_types=1);
+
+require_once __DIR__ . '/Store.php';
+
+final class ApiError extends RuntimeException
+{
+    public function __construct(public int $status, public string $error, string $message)
+    {
+        parent::__construct($message);
+    }
+}
+
+/**
+ * Routeur minimal, sans framework. handle() renvoie [code HTTP, corps JSON].
+ * Une bouteille est un brouillon modifiable, puis elle est jetée : son texte est alors définitif.
+ * Privée, elle se lit avec un lien secret. Publique, elle est sur la carte avec l'aperçu choisi par l'auteur,
+ * et le reste ne quitte le serveur que pour une personne qui se trouve sur place.
+ */
+final class Api
+{
+    private const CODE_TTL = 600;
+    private const CODE_TRIES = 5;
+    private const SESSION_TTL = 90 * 86400;
+    private const MAX_DAYS = 365;
+    private const VISIBILITY = ['privee', 'publique'];
+    /** Précision publiée, choisie par l'auteur : nombre de décimales (4 = le point exact, 2 = environ 1 km, 1 = environ 11 km). */
+    private const SHOWN = ['title', 'from', 'body'];
+    /** Distance d'ouverture en mètres, et part de l'imprécision du GPS acceptée en plus. */
+    private const RADIUS = 50;
+    private const MAX_ACCURACY = 50;
+    private const PLACE = ['exacte' => 4, 'quartier' => 2, 'region' => 1];
+
+    /**
+     * @param Closure(string $to, string $subject, string $body): bool $mail
+     * @param Closure(): int $clock heure Unix (remplacée dans les tests)
+     * @param string[] $betaEmails adresses admises pendant la bêta ; liste vide = inscription ouverte
+     */
+    public function __construct(
+        private Store $store,
+        private string $key,
+        private Closure $mail,
+        private Closure $clock,
+        private array $betaEmails = [],
+        private string $contact = '',
+        private string $site = 'https://bouteilleocean.com',
+        private string $googleMapsKey = '',
+    ) {
+        if (strlen($key) < 32) throw new InvalidArgumentException('Clé du serveur trop courte');
+    }
+
+    public function handle(string $method, string $path, array $headers, string $body, string $ip = ''): array
+    {
+        try {
+            return [200, $this->route($method, '/' . trim((string)parse_url($path, PHP_URL_PATH), '/'), $headers, $body, $ip)];
+        } catch (ApiError $e) {
+            return [$e->status, ['error' => $e->error, 'message' => $e->getMessage()]];
+        }
+    }
+
+    private function route(string $method, string $path, array $headers, string $body, string $ip): array
+    {
+        if ($method === 'GET' && $path === '/health') return ['ok' => true, 'service' => 'bouteille-ocean'];
+        // La clé Google Maps est publique par nature : elle est limitée au domaine dans la console Google.
+        if ($method === 'GET' && $path === '/config') return ['contact' => $this->contact, 'google_maps_key' => $this->googleMapsKey, 'beta' => $this->betaEmails !== []];
+        $in = [];
+        if ($body !== '') {
+            if (strlen($body) > 100_000) throw new ApiError(413, 'trop_gros', 'Message trop long.');
+            $in = json_decode($body, true);
+            if (!is_array($in)) throw new ApiError(400, 'illisible', 'Requête illisible.');
+        }
+        if ($method === 'GET' && $path === '/carte') return ['bottles' => $this->publicBottles()];
+        if (preg_match('#^/carte/([A-Za-z0-9-]{8,64})/(open|report)$#', $path, $m) && $method === 'POST') {
+            return $m[2] === 'open' ? $this->openOnSite($m[1], $in, $ip) : $this->reportPublic($m[1], $in, $ip);
+        }
+        if ($method === 'GET' && $path === '/carte.kml') return self::kml($this->placemarks());
+        if ($method === 'GET' && $path === '/google-earth.kml') return self::kml($this->networkLink());
+        if ($method === 'POST' && $path === '/auth/code') return $this->sendCode($in, $ip);
+        if ($method === 'POST' && $path === '/auth/verify') return $this->verifyCode($in, $ip);
+        if (preg_match('#^/b/([A-Za-z0-9_-]{20,64})(/report)?$#', $path, $m)) {
+            if ($method === 'GET' && !isset($m[2])) return $this->read($m[1]);
+            if ($method === 'POST' && isset($m[2])) return $this->report($m[1], $in, $ip);
+        }
+
+        $user = $this->user($headers);
+        if ($path === '/me') {
+            if ($method === 'GET') return ['email' => $user['email'], 'name' => $user['name']];
+            if ($method === 'PATCH') return $this->rename($user, $in);
+            if ($method === 'DELETE') return $this->deleteAccount($user);
+        }
+        if ($method === 'POST' && $path === '/logout') {
+            $this->store->run('DELETE FROM sessions WHERE token_hash = ?', [$this->hash('session', $this->bearer($headers))]);
+            return ['ok' => true];
+        }
+        if ($method === 'GET' && $path === '/bottles') {
+            $rows = $this->store->all('SELECT * FROM bottles WHERE user_id = ? ORDER BY created_at DESC, id', [$user['id']]);
+            return ['bottles' => array_map($this->mine(...), $rows)];
+        }
+        if (preg_match('#^/bottles/([A-Za-z0-9-]{8,64})(/throw)?$#', $path, $m)) {
+            if ($method === 'PUT' && !isset($m[2])) return $this->saveDraft($user, $m[1], $in);
+            if ($method === 'POST' && isset($m[2])) return $this->throwBottle($user, $m[1], $in);
+            if ($method === 'DELETE' && !isset($m[2])) {
+                $this->store->run('DELETE FROM reports WHERE bottle_id IN (SELECT id FROM bottles WHERE id = ? AND user_id = ? AND suspended = 0)', [$m[1], $user['id']]);
+                $this->store->run('DELETE FROM bottles WHERE id = ? AND user_id = ? AND suspended = 0', [$m[1], $user['id']]);
+                return ['ok' => true];
+            }
+        }
+        throw new ApiError(404, 'introuvable', 'Adresse inconnue.');
+    }
+
+    // ---------- Compte : code à 6 chiffres reçu par e-mail ----------
+
+    private function sendCode(array $in, string $ip): array
+    {
+        $email = $this->email($in);
+        $now = ($this->clock)();
+        if (!$this->store->allow('code-ip:' . $this->hash('ip', $ip), 20, 3600, $now) || !$this->store->allow('code:' . $this->hash('email', $email), 4, 900, $now)) {
+            throw new ApiError(429, 'trop_de_demandes', 'Trop de demandes. Réessaie dans quelques minutes.');
+        }
+        // Même réponse pour une adresse non admise : on ne révèle pas qui participe à la bêta.
+        if ($this->betaEmails && !in_array($email, $this->betaEmails, true)) return ['ok' => true];
+        $code = str_pad((string)random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+        $this->store->run('DELETE FROM login_codes WHERE email = ?', [$email]);
+        $this->store->run('INSERT INTO login_codes (email, code_hash, expires_at, attempts) VALUES (?, ?, ?, 0)',
+            [$email, $this->hash('code', $email . $code), self::iso($now + self::CODE_TTL)]);
+        $sent = ($this->mail)($email, 'Ton code Bouteille Ocean', "Ton code de connexion : $code\n\nIl est valable 10 minutes. Si tu n'as rien demandé, ignore ce message.\n");
+        if (!$sent) throw new ApiError(502, 'mail', "L'e-mail n'est pas parti. Réessaie.");
+        return ['ok' => true];
+    }
+
+    private function verifyCode(array $in, string $ip): array
+    {
+        $email = $this->email($in);
+        $now = ($this->clock)();
+        $bad = new ApiError(401, 'code', 'Code faux ou expiré.');
+        if (!$this->store->allow('verif-ip:' . $this->hash('ip', $ip), 60, 3600, $now)) throw new ApiError(429, 'trop_de_demandes', 'Trop de demandes. Réessaie plus tard.');
+        // L'essai est compté avant la comparaison : deux requêtes simultanées ne dépassent pas la limite.
+        $n = $this->store->run('UPDATE login_codes SET attempts = attempts + 1 WHERE email = ? AND attempts < ? AND expires_at > ?', [$email, self::CODE_TRIES, self::iso($now)]);
+        if ($n !== 1) throw $bad;
+        $row = $this->store->one('SELECT code_hash FROM login_codes WHERE email = ?', [$email]);
+        $code = preg_replace('/\D/', '', self::text($in, 'code', 20));
+        if ($row === null || !hash_equals($row['code_hash'], $this->hash('code', $email . $code))) throw $bad;
+        // Un code ne sert qu'une fois.
+        if ($this->store->run('DELETE FROM login_codes WHERE email = ? AND code_hash = ?', [$email, $row['code_hash']]) !== 1) throw $bad;
+        $user = $this->store->one('SELECT * FROM users WHERE email = ?', [$email]);
+        if ($user === null) {
+            $user = ['id' => bin2hex(random_bytes(16)), 'email' => $email, 'name' => '', 'blocked' => 0];
+            $this->store->run('INSERT INTO users (id, email, name, next_num, blocked, created_at) VALUES (?, ?, ?, 1, 0, ?)', [$user['id'], $email, '', self::iso($now)]);
+        }
+        if ($user['blocked']) throw new ApiError(403, 'bloque', 'Ce compte est bloqué.');
+        $this->store->run('DELETE FROM sessions WHERE expires_at < ?', [self::iso($now)]);
+        $token = self::secret();
+        $this->store->run('INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)', [$this->hash('session', $token), $user['id'], self::iso($now + self::SESSION_TTL)]);
+        return ['token' => $token, 'email' => $email, 'name' => $user['name']];
+    }
+
+    private function user(array $headers): array
+    {
+        $u = $this->store->one('SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ? AND u.blocked = 0',
+            [$this->hash('session', $this->bearer($headers)), self::iso(($this->clock)())]);
+        return $u ?? throw new ApiError(401, 'connexion', 'Connecte-toi.');
+    }
+
+    private function rename(array $user, array $in): array
+    {
+        $name = self::text($in, 'name', 60);
+        $this->store->run('UPDATE users SET name = ? WHERE id = ?', [$name, $user['id']]);
+        return ['email' => $user['email'], 'name' => $name];
+    }
+
+    /** Supprime le compte et toutes ses bouteilles : les liens déjà partagés cessent de fonctionner. */
+    private function deleteAccount(array $user): array
+    {
+        $this->store->transaction(function () use ($user) {
+            $this->store->run('DELETE FROM reports WHERE bottle_id IN (SELECT id FROM bottles WHERE user_id = ?)', [$user['id']]);
+            foreach (['bottles', 'sessions'] as $t) $this->store->run("DELETE FROM $t WHERE user_id = ?", [$user['id']]);
+            $this->store->run('DELETE FROM login_codes WHERE email = ?', [$user['email']]);
+            $this->store->run('DELETE FROM users WHERE id = ?', [$user['id']]);
+        });
+        return ['ok' => true];
+    }
+
+    // ---------- Bouteilles de l'auteur ----------
+
+    /** Crée ou met à jour un brouillon. L'identifiant vient de l'appareil : renvoyer la même demande est sans effet. */
+    private function saveDraft(array $user, string $id, array $in): array
+    {
+        $now = self::iso(($this->clock)());
+        $lat = self::coord($in, 'lat', 90);
+        $lon = self::coord($in, 'lon', 180);
+        if (($lat === null) !== ($lon === null)) throw new ApiError(422, 'position', 'Position incomplète.');
+        $visibility = $in['visibility'] ?? 'privee';
+        $place = $in['place'] ?? 'exacte';
+        if (!in_array($visibility, self::VISIBILITY, true)) throw new ApiError(422, 'visibilite', 'Visibilité inconnue.');
+        if (!is_string($place) || !isset(self::PLACE[$place])) throw new ApiError(422, 'precision', 'Précision inconnue.');
+        $shown = $in['shown'] ?? ['title', 'from'];
+        if (!is_array($shown) || array_diff($shown, self::SHOWN)) throw new ApiError(422, 'apercu', 'Aperçu inconnu.');
+        $shown = implode(',', array_values(array_intersect(self::SHOWN, $shown)));
+        $v = [self::text($in, 'title', 120), self::text($in, 'body', 5000), self::text($in, 'preview', 280), $shown, self::text($in, 'recipient', 60), $lat, $lon, $visibility, $place];
+        $cur = $this->store->one('SELECT user_id, thrown_at FROM bottles WHERE id = ?', [$id]);
+        if ($cur !== null && $cur['user_id'] !== $user['id']) throw new ApiError(404, 'introuvable', 'Bouteille introuvable.');
+        if ($cur === null) {
+            $this->store->run('INSERT INTO bottles (title, body, preview, shown, recipient, lat, lon, visibility, place, id, user_id, created_at, updated_at, found, suspended) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0)', [...$v, $id, $user['id'], $now, $now]);
+        } else {
+            if ($cur['thrown_at'] !== null) throw new ApiError(409, 'jetee', 'Cette bouteille est à la mer : son message ne change plus.');
+            $this->store->run('UPDATE bottles SET title = ?, body = ?, preview = ?, shown = ?, recipient = ?, lat = ?, lon = ?, visibility = ?, place = ?, updated_at = ? WHERE id = ? AND thrown_at IS NULL', [...$v, $now, $id]);
+        }
+        return $this->mine($this->own($user, $id));
+    }
+
+    /** Jette la bouteille : numéro définitif, lien secret et date d'arrivée. Refaire la demande ne la rejette pas. */
+    private function throwBottle(array $user, string $id, array $in): array
+    {
+        $days = $in['days'] ?? null;
+        if (!is_int($days) || $days < 0 || $days > self::MAX_DAYS) throw new ApiError(422, 'duree', 'Durée entre 0 et 365 jours.');
+        $now = ($this->clock)();
+        $dropped = $this->droppedAt($in, $now);
+        $this->store->transaction(function () use ($user, $id, $days, $now, $dropped) {
+            // Verrouille le compteur de l'auteur avant de relire la bouteille : deux jets simultanés se suivent.
+            $this->store->run('UPDATE users SET next_num = next_num + 1 WHERE id = ?', [$user['id']]);
+            $b = $this->own($user, $id);
+            if ($b['thrown_at'] !== null) {
+                $this->store->run('UPDATE users SET next_num = next_num - 1 WHERE id = ?', [$user['id']]);
+                return;
+            }
+            if (trim($b['body']) === '') throw new ApiError(422, 'vide', 'Écris un message avant de la jeter.');
+            if ($b['lat'] === null) throw new ApiError(422, 'position', 'Choisis un point de départ.');
+            $num = (int)$this->store->one('SELECT next_num FROM users WHERE id = ?', [$user['id']])['next_num'] - 1;
+            $this->store->run('UPDATE bottles SET num = ?, secret = ?, thrown_at = ?, arrives_at = ?, updated_at = ? WHERE id = ?',
+                [$num, self::secret(), self::iso($dropped), self::iso($dropped + $days * 86400), self::iso($now), $id]);
+        });
+        return $this->mine($this->own($user, $id));
+    }
+
+    /** Heure réelle du dépôt quand la bouteille a été jetée sans réseau. Une date future ou trop ancienne est ramenée à maintenant. */
+    private function droppedAt(array $in, int $now): int
+    {
+        $t = is_string($in['dropped_at'] ?? null) ? strtotime($in['dropped_at']) : false;
+        return $t !== false && $t <= $now && $t > $now - 180 * 86400 ? $t : $now;
+    }
+
+    private function own(array $user, string $id): array
+    {
+        return $this->store->one('SELECT * FROM bottles WHERE id = ? AND user_id = ?', [$id, $user['id']])
+            ?? throw new ApiError(404, 'introuvable', 'Bouteille introuvable.');
+    }
+
+    private function mine(array $b): array
+    {
+        return [
+            'id' => $b['id'], 'num' => $b['num'] === null ? null : (int)$b['num'],
+            'title' => $b['title'], 'body' => $b['body'], 'recipient' => $b['recipient'],
+            'lat' => $b['lat'] === null ? null : (float)$b['lat'], 'lon' => $b['lon'] === null ? null : (float)$b['lon'],
+            'preview' => $b['preview'], 'shown' => self::shown($b), 'found' => (int)$b['found'],
+            'visibility' => $b['visibility'], 'place' => $b['place'],
+            'secret' => $b['secret'], 'status' => $this->status($b), 'suspended' => (bool)$b['suspended'],
+            'created_at' => $b['created_at'], 'thrown_at' => $b['thrown_at'], 'arrives_at' => $b['arrives_at'], 'opened_at' => $b['opened_at'],
+        ];
+    }
+
+    private function status(array $b): string
+    {
+        if ($b['thrown_at'] === null) return 'brouillon';
+        if ($b['arrives_at'] > self::iso(($this->clock)())) return 'en_mer';
+        return $b['opened_at'] === null ? 'arrivee' : 'ouverte';
+    }
+
+    // ---------- Destinataire : lien secret, sans compte ----------
+
+    private function read(string $secret): array
+    {
+        $b = $this->bySecret($secret);
+        $out = [
+            'status' => 'en_mer', 'num' => (int)$b['num'], 'from' => $b['name'], 'to' => $b['recipient'],
+            ...self::shownPosition($b),
+            'thrown_at' => $b['thrown_at'], 'arrives_at' => $b['arrives_at'], 'contact' => $this->contact,
+        ];
+        $now = self::iso(($this->clock)());
+        if ($b['arrives_at'] > $now) return $out;
+        $this->store->run('UPDATE bottles SET opened_at = ? WHERE id = ? AND opened_at IS NULL', [$now, $b['id']]);
+        return ['status' => 'ouverte', 'title' => $b['title'], 'body' => $b['body']] + $out;
+    }
+
+    // ---------- Carte publique : site, Google Earth et Google Maps ----------
+
+    /** Position telle que l'auteur a choisi de la montrer. */
+    private static function shownPosition(array $b): array
+    {
+        $d = self::PLACE[$b['place']];
+        return ['lat' => round((float)$b['lat'], $d), 'lon' => round((float)$b['lon'], $d), 'place' => $b['place']];
+    }
+
+    /** @return string[] éléments que l'auteur laisse visibles sur la carte */
+    private static function shown(array $b): array { return $b['shown'] === '' ? [] : explode(',', $b['shown']); }
+
+    private const ON_MAP = "SELECT b.*, u.name FROM bottles b JOIN users u ON u.id = b.user_id
+        WHERE b.visibility = 'publique' AND b.thrown_at IS NOT NULL AND b.suspended = 0 AND u.blocked = 0";
+
+    private function onMap(string $id): array
+    {
+        return $this->store->one(self::ON_MAP . ' AND b.id = ?', [$id]) ?? throw new ApiError(404, 'introuvable', "Cette bouteille n'est plus sur la carte.");
+    }
+
+    /**
+     * Ouvre une bouteille publique pour une personne qui se trouve sur place. La position reçue n'est pas conservée.
+     * La distance n'est annoncée que si le point publié est exact : sinon, trois essais suffiraient à le calculer.
+     */
+    private function openOnSite(string $id, array $in, string $ip): array
+    {
+        $now = ($this->clock)();
+        $lat = self::coord($in, 'lat', 90);
+        $lon = self::coord($in, 'lon', 180);
+        $acc = $in['accuracy'] ?? 0;
+        if ($lat === null || $lon === null || (!is_int($acc) && !is_float($acc)) || $acc < 0) throw new ApiError(422, 'position', 'Position illisible.');
+        if (!$this->store->allow('open:' . $this->hash('ip', $ip), 40, 3600, $now)) throw new ApiError(429, 'trop_de_demandes', 'Trop d\'essais. Réessaie dans une heure.');
+        $b = $this->onMap($id);
+        if ($b['arrives_at'] > self::iso($now)) throw new ApiError(409, 'pas_encore', "Cette bouteille n'est pas encore ouvrable.");
+        $d = self::distance($lat, $lon, (float)$b['lat'], (float)$b['lon']);
+        if ($d > self::RADIUS + min((float)$acc, self::MAX_ACCURACY)) {
+            throw new ApiError(403, 'trop_loin', $b['place'] === 'exacte'
+                ? 'Tu es encore à ' . ($d < 1000 ? round($d) . ' m' : number_format($d / 1000, 1, ',', ' ') . ' km') . ' de la bouteille.'
+                : "La bouteille n'est pas à cet endroit. Cherche encore dans la zone.");
+        }
+        // Une même personne qui rouvre la bouteille dans la journée ne compte qu'une fois.
+        if ($this->store->allow('found:' . substr($this->hash('found', "$id:$ip"), 0, 48), 1, 86400, $now)) {
+            $this->store->run('UPDATE bottles SET found = found + 1, opened_at = COALESCE(opened_at, ?) WHERE id = ?', [self::iso($now), $id]);
+        }
+        return ['num' => (int)$b['num'], 'title' => $b['title'], 'body' => $b['body'], 'from' => $b['name'], 'thrown_at' => $b['thrown_at'], 'receipt' => $this->receipt($id)];
+    }
+
+    /** Preuve remise à qui a ouvert la bouteille : seul son signalement la retire aussitôt, sinon n'importe qui viderait la carte. */
+    private function receipt(string $id): string { return $this->hash('receipt', $id); }
+
+    private function reportPublic(string $id, array $in, string $ip): array
+    {
+        $b = $this->onMap($id);
+        return $this->saveReport($b, $in, $ip, hash_equals($this->receipt($id), self::text($in, 'receipt', 64)));
+    }
+
+    private static function distance(float $lat1, float $lon1, float $lat2, float $lon2): float
+    {
+        $a = sin(deg2rad($lat2 - $lat1) / 2) ** 2 + cos(deg2rad($lat1)) * cos(deg2rad($lat2)) * sin(deg2rad($lon2 - $lon1) / 2) ** 2;
+        return 2 * 6371000 * asin(min(1, sqrt($a)));
+    }
+
+    /** Bouteilles publiques, avec seulement ce que l'auteur laisse voir. */
+    private function publicBottles(): array
+    {
+        $rows = $this->store->all(self::ON_MAP . ' ORDER BY b.thrown_at DESC, b.id LIMIT 2000');
+        return array_map(function (array $b): array {
+            $p = self::shownPosition($b);
+            $see = fn(string $k, string $v): string => in_array($k, self::shown($b), true) ? $v : '';
+            return ['id' => $b['id'], 'num' => (int)$b['num'], 'title' => $see('title', $b['title']), 'from' => $see('from', $b['name']),
+                'preview' => $b['preview'], 'body' => $see('body', $b['body']), 'found' => (int)$b['found'],
+                'thrown_at' => $b['thrown_at'], 'arrives_at' => $b['arrives_at'],
+                'google_maps' => sprintf('https://www.google.com/maps/search/?api=1&query=%.4F,%.4F', $p['lat'], $p['lon'])] + $p;
+        }, $rows);
+    }
+
+    private function placemarks(): string
+    {
+        $out = '<Document><name>Bouteille Ocean</name><open>1</open>';
+        foreach ($this->publicBottles() as $b) {
+            $name = 'Bouteille n°' . $b['num'] . ($b['title'] !== '' ? ' · ' . $b['title'] : '');
+            $about = ($b['body'] !== '' ? $b['body'] : $b['preview']);
+            $about .= ($about === '' ? '' : "\n\n") . ($b['from'] !== '' ? "Jetée par {$b['from']}" : 'Jetée') . ' le ' . gmdate('d/m/Y', (int)strtotime($b['thrown_at']))
+                . ($b['place'] === 'exacte' ? '' : '. Position approximative') . ".\nPour l'ouvrir : {$this->site}/carte/{$b['id']}";
+            $out .= '<Placemark><name>' . self::xml($name) . '</name><description>' . self::xml($about) . '</description>'
+                . "<TimeStamp><when>{$b['thrown_at']}</when></TimeStamp>" . sprintf('<Point><coordinates>%.4F,%.4F,0</coordinates></Point></Placemark>', $b['lon'], $b['lat']);
+        }
+        return $out . '</Document>';
+    }
+
+    /** Fichier à ouvrir une seule fois dans Google Earth pour ordinateur, qui relit ensuite la carte toutes les 10 minutes. */
+    private function networkLink(): string
+    {
+        return '<NetworkLink><name>Bouteille Ocean</name><open>1</open><Link><href>' . self::xml($this->site . '/api/carte.kml')
+            . '</href><refreshMode>onInterval</refreshMode><refreshInterval>600</refreshInterval></Link></NetworkLink>';
+    }
+
+    private static function kml(string $inner): array
+    {
+        return ['__type' => 'application/vnd.google-earth.kml+xml', '__raw' => '<?xml version="1.0" encoding="UTF-8"?>' . "\n<kml xmlns=\"http://www.opengis.net/kml/2.2\">$inner</kml>\n"];
+    }
+
+    /** Échappe le texte et retire les caractères de contrôle, interdits en XML. */
+    private static function xml(string $t): string
+    {
+        return htmlspecialchars((string)preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F]/u', '', $t), ENT_XML1 | ENT_QUOTES, 'UTF-8');
+    }
+
+    /** Le destinataire signale : la bouteille est suspendue tout de suite, en attente d'une décision. */
+    private function report(string $secret, array $in, string $ip): array
+    {
+        return $this->saveReport($this->bySecret($secret), $in, $ip, true);
+    }
+
+    private function saveReport(array $b, array $in, string $ip, bool $suspend): array
+    {
+        $now = ($this->clock)();
+        if (!$this->store->allow('report:' . $this->hash('ip', $ip), 10, 3600, $now)) throw new ApiError(429, 'trop_de_demandes', 'Trop de demandes. Réessaie plus tard.');
+        $reason = self::text($in, 'reason', 500);
+        $this->store->transaction(function () use ($b, $reason, $now, $suspend) {
+            $this->store->run('INSERT INTO reports (id, bottle_id, reason, created_at) VALUES (?, ?, ?, ?)', [bin2hex(random_bytes(16)), $b['id'], $reason, self::iso($now)]);
+            if ($suspend) $this->store->run('UPDATE bottles SET suspended = 1 WHERE id = ?', [$b['id']]);
+        });
+        if ($this->contact !== '') ($this->mail)($this->contact, 'Bouteille signalée', "Bouteille {$b['id']} signalée" . ($suspend ? ' et suspendue' : ', toujours visible') . ".\n\nMotif : $reason\n");
+        return ['ok' => true];
+    }
+
+    private function bySecret(string $secret): array
+    {
+        return $this->store->one('SELECT b.*, u.name FROM bottles b JOIN users u ON u.id = b.user_id WHERE b.secret = ? AND b.suspended = 0 AND u.blocked = 0', [$secret])
+            ?? throw new ApiError(404, 'introuvable', "Cette bouteille n'existe pas ou n'est plus disponible.");
+    }
+
+    // ---------- Outils ----------
+
+    private function hash(string $use, string $value): string { return hash_hmac('sha256', "$use:$value", $this->key); }
+
+    private function bearer(array $headers): string
+    {
+        return preg_match('/^Bearer ([A-Za-z0-9_-]{20,64})$/', (string)($headers['authorization'] ?? ''), $m) ? $m[1] : '';
+    }
+
+    private static function secret(): string { return rtrim(strtr(base64_encode(random_bytes(24)), '+/', '-_'), '='); }
+
+    private static function iso(int $ts): string { return gmdate('Y-m-d\TH:i:s\Z', $ts); }
+
+    private function email(array $in): string
+    {
+        $e = strtolower(self::text($in, 'email', 190));
+        if (!filter_var($e, FILTER_VALIDATE_EMAIL)) throw new ApiError(422, 'email', 'Adresse e-mail invalide.');
+        return $e;
+    }
+
+    private static function text(array $in, string $k, int $max): string
+    {
+        $v = $in[$k] ?? '';
+        if (!is_string($v) || !mb_check_encoding($v, 'UTF-8')) throw new ApiError(422, $k, "Champ illisible : $k.");
+        $v = trim($v);
+        if (mb_strlen($v) > $max) throw new ApiError(422, $k, "Texte trop long : $max caractères au plus.");
+        return $v;
+    }
+
+    private static function coord(array $in, string $k, int $max): ?float
+    {
+        $v = $in[$k] ?? null;
+        if ($v === null) return null;
+        if ((!is_int($v) && !is_float($v)) || abs($v) > $max) throw new ApiError(422, 'position', 'Position invalide.');
+        return (float)$v;
+    }
+}

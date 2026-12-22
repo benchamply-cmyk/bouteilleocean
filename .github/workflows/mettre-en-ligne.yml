@@ -1,0 +1,56 @@
+name: Mettre en ligne
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: { group: mise-en-ligne, cancel-in-progress: false }
+jobs:
+  verifier:
+    uses: ./.github/workflows/verifier.yml
+  envoyer:
+    needs: verifier
+    runs-on: ubuntu-latest
+    env:
+      SFTP_USER: ${{ secrets.BO_SFTP_USER }}
+      SFTP_PASSWORD: ${{ secrets.BO_SFTP_PASSWORD }}
+      SFTP_HOST: ${{ vars.BO_SFTP_HOST || 'ftp.cluster130.hosting.ovh.net' }}
+    steps:
+      - id: acces
+        run: |
+          if [ -n "$SFTP_USER" ] && [ -n "$SFTP_PASSWORD" ]; then echo "pret=oui" >> "$GITHUB_OUTPUT"
+          else echo "::notice::Accès OVH absents des secrets du dépôt : rien n'est mis en ligne."; fi
+      - uses: actions/checkout@v4
+        if: steps.acces.outputs.pret
+      - uses: actions/setup-node@v4
+        if: steps.acces.outputs.pret
+        with: { node-version: 22, cache: npm }
+      - name: Préparer les fichiers
+        if: steps.acces.outputs.pret
+        env:
+          BO_DB_HOST: ${{ secrets.BO_DB_HOST }}
+          BO_DB_NAME: ${{ secrets.BO_DB_NAME }}
+          BO_DB_USER: ${{ secrets.BO_DB_USER }}
+          BO_DB_PASSWORD: ${{ secrets.BO_DB_PASSWORD }}
+          BO_BETA_EMAILS: ${{ secrets.BO_BETA_EMAILS }}
+          BO_GOOGLE_MAPS_KEY: ${{ secrets.BO_GOOGLE_MAPS_KEY }}
+        run: |
+          npm ci && npm run build
+          mkdir -p envoi/bouteille-private envoi/www/api
+          cp -r server/lib envoi/bouteille-private/
+          php deploy/make-config.php > envoi/bouteille-private/config.php
+          cp -r dist/. envoi/www/
+          cp server/public/index.php envoi/www/api/
+          cp deploy/ovhconfig envoi/.ovhconfig
+      - name: Envoyer par SFTP
+        if: steps.acces.outputs.pret
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq lftp
+          export LFTP_PASSWORD="$SFTP_PASSWORD"
+          lftp --env-password -u "$SFTP_USER" "sftp://$SFTP_HOST" -e "set cmd:fail-exit yes; set sftp:auto-confirm yes; set net:max-retries 3; mirror -R --no-perms envoi/bouteille-private bouteille-private; chmod 600 bouteille-private/config.php; mirror -R --no-perms envoi/www www; put envoi/.ovhconfig; bye"
+      - name: Vérifier le site en ligne
+        if: steps.acces.outputs.pret
+        run: |
+          curl -fsS --retry 6 --retry-delay 10 --retry-all-errors https://bouteilleocean.com/api/carte | head -c 200
+          curl -fsS https://bouteilleocean.com/ | grep -q 'Bouteille Ocean'

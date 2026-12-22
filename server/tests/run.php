@@ -1,0 +1,175 @@
+<?php
+declare(strict_types=1);
+require_once __DIR__ . '/../lib/Api.php';
+
+$fails = 0; $n = 0;
+function check(bool $ok, string $label): void { global $fails, $n; $n++; if (!$ok) $fails++; echo ($ok ? 'ok : ' : 'ÉCHEC : ') . $label . "\n"; }
+
+// SQLite par défaut ; BO_TEST_DSN permet de rejouer les mêmes tests sur une base MySQL vide.
+$dsn = getenv('BO_TEST_DSN') ?: 'sqlite::memory:';
+$store = new Store(new PDO($dsn, getenv('BO_TEST_USER') ?: null, getenv('BO_TEST_PASSWORD') ?: null));
+$store->migrate();
+$store->migrate();
+$now = 1_800_000_000;
+$mails = [];
+$make = function (array $beta = []) use ($store, &$mails, &$now): Api {
+    return new Api($store, str_repeat('k', 32),
+        function (string $to, string $s, string $b) use (&$mails): bool { $mails[] = [$to, $s, $b]; return true; },
+        function () use (&$now): int { return $now; }, $beta, 'contact@exemple.fr');
+};
+$api = $make();
+$call = function (string $m, string $p, ?string $token = null, ?array $in = null, string $ip = '1.1.1.1') use (&$api): array {
+    return $api->handle($m, $p, $token ? ['authorization' => "Bearer $token"] : [], $in === null ? '' : json_encode($in), $ip);
+};
+$code = function () use (&$mails): string { preg_match('/\d{6}/', end($mails)[2], $m); return $m[0]; };
+$login = function (string $email) use ($call, $code): string {
+    $call('POST', '/auth/code', null, ['email' => $email]);
+    return $call('POST', '/auth/verify', null, ['email' => $email, 'code' => $code()])[1]['token'];
+};
+
+// ---------- Compte ----------
+check($call('GET', '/health')[0] === 200, 'santé publique');
+check($call('GET', '/bottles')[0] === 401, 'bouteilles refusées sans connexion');
+check($call('POST', '/auth/code', null, ['email' => 'pas une adresse'])[0] === 422, 'adresse invalide refusée');
+$auteur = $login('Auteur@Exemple.fr');
+check($call('GET', '/me', $auteur)[1]['email'] === 'auteur@exemple.fr', 'connexion par code, adresse normalisée');
+check($call('POST', '/auth/verify', null, ['email' => 'auteur@exemple.fr', 'code' => $code()])[0] === 401, 'un code ne sert qu\'une fois');
+$call('PATCH', '/me', $auteur, ['name' => 'Camille']);
+
+$call('POST', '/auth/code', null, ['email' => 'essais@exemple.fr']);
+$good = $code();
+for ($i = 0; $i < 5; $i++) $call('POST', '/auth/verify', null, ['email' => 'essais@exemple.fr', 'code' => $good === '000000' ? '111111' : '000000']);
+check($call('POST', '/auth/verify', null, ['email' => 'essais@exemple.fr', 'code' => $good])[0] === 401, 'après 5 essais, même le bon code est refusé');
+$call('POST', '/auth/code', null, ['email' => 'tard@exemple.fr']);
+$now += 601;
+check($call('POST', '/auth/verify', null, ['email' => 'tard@exemple.fr', 'code' => $code()])[0] === 401, 'code expiré après 10 minutes');
+for ($i = 0; $i < 4; $i++) $call('POST', '/auth/code', null, ['email' => 'spam@exemple.fr'], '2.2.2.2');
+check($call('POST', '/auth/code', null, ['email' => 'spam@exemple.fr'], '3.3.3.3')[0] === 429, 'envois limités par adresse');
+
+$api = $make(['proche@exemple.fr']);
+$before = count($mails);
+check($call('POST', '/auth/code', null, ['email' => 'inconnu@exemple.fr'])[0] === 200 && count($mails) === $before, 'bêta : adresse non admise, aucun e-mail et aucune indication');
+$call('POST', '/auth/code', null, ['email' => 'proche@exemple.fr']);
+check(count($mails) === $before + 1, 'bêta : adresse admise');
+$api = $make();
+$lea = $login('proche@exemple.fr');
+
+// ---------- Brouillon et jet ----------
+$draft = ['title' => 'Terre <en vue>', 'body' => 'Bonjour', 'recipient' => 'Alex', 'lat' => 48.38456, 'lon' => -4.49521];
+$put = fn(string $id, array $x = []) => $call('PUT', "/bottles/$id", $auteur, $x + $draft);
+[$c, $b] = $put('bouteille-1');
+check($c === 200 && $b['status'] === 'brouillon' && $b['num'] === null && $b['visibility'] === 'privee', 'brouillon créé, privé par défaut');
+$put('bouteille-1', ['body' => 'Bonjour la mer']);
+check(count($call('GET', '/bottles', $auteur)[1]['bottles']) === 1, 'renvoyer le même brouillon ne le double pas');
+check($put('bouteille-x', ['lat' => 91])[0] === 422 && $put('bouteille-x', ['lon' => null])[0] === 422, 'position invalide ou incomplète refusée');
+check($put('bouteille-x', ['visibility' => 'autre'])[0] === 422 && $put('bouteille-x', ['place' => 'autre'])[0] === 422, 'visibilité et précision contrôlées');
+check($call('PUT', '/bottles/bouteille-1', $lea, $draft)[0] === 404, 'un autre compte ne modifie pas ma bouteille');
+check($call('POST', '/bottles/bouteille-1/throw', $lea, ['days' => 1])[0] === 404, 'un autre compte ne jette pas ma bouteille');
+$put('bouteille-vide', ['body' => '  ']);
+check($call('POST', '/bottles/bouteille-vide/throw', $auteur, ['days' => 1])[0] === 422, 'une bouteille vide ne se jette pas');
+check($call('POST', '/bottles/bouteille-1/throw', $auteur, ['days' => 400])[0] === 422, 'durée limitée');
+[$c, $b] = $call('POST', '/bottles/bouteille-1/throw', $auteur, ['days' => 3]);
+check($c === 200 && $b['num'] === 1 && $b['status'] === 'en_mer' && strlen($b['secret']) === 32, 'jetée : numéro 1 malgré l\'échec précédent, lien secret');
+$again = $call('POST', '/bottles/bouteille-1/throw', $auteur, ['days' => 0])[1];
+check($again['secret'] === $b['secret'] && $again['arrives_at'] === $b['arrives_at'], 'jeter deux fois ne change rien');
+check($put('bouteille-1', ['body' => 'autre'])[0] === 409, 'message définitif après le jet');
+
+// ---------- Destinataire ----------
+$url = '/b/' . $b['secret'];
+[$c, $r] = $call('GET', $url);
+check($c === 200 && $r['status'] === 'en_mer' && !isset($r['body']) && !isset($r['title']), 'avant l\'arrivée : ni titre ni message');
+check(!str_contains(json_encode($r), 'exemple.fr"') || $r['contact'] === 'contact@exemple.fr' && !str_contains(json_encode($r), 'auteur@'), 'l\'adresse de l\'auteur n\'est jamais donnée');
+check($r['from'] === 'Camille' && $r['lat'] === 48.3846, 'position exacte par défaut');
+$now += 3 * 86400;
+[, $r] = $call('GET', $url);
+check($r['status'] === 'ouverte' && $r['body'] === 'Bonjour la mer', 'après l\'arrivée : message lisible');
+check($call('GET', '/bottles', $auteur)[1]['bottles'][1]['status'] === 'ouverte' || $call('GET', '/bottles', $auteur)[1]['bottles'][0]['status'] === 'ouverte', 'l\'auteur voit que la bouteille est ouverte');
+check($call('GET', '/b/' . str_repeat('x', 32))[0] === 404, 'lien inconnu');
+
+// ---------- Numéros stables ----------
+$put('bouteille-2'); $call('POST', '/bottles/bouteille-2/throw', $auteur, ['days' => 0]);
+$call('DELETE', '/bottles/bouteille-1', $auteur);
+check($call('GET', $url)[0] === 404, 'bouteille supprimée : lien coupé');
+$put('bouteille-3'); $b3 = $call('POST', '/bottles/bouteille-3/throw', $auteur, ['days' => 0])[1];
+check($b3['num'] === 3, 'supprimer la n°1 ne renumérote rien');
+
+// ---------- Carte publique ----------
+check($call('GET', '/carte')[1]['bottles'] === [], 'les bouteilles privées sont absentes de la carte');
+foreach (['exacte' => [48.3846, -4.4952], 'quartier' => [48.38, -4.5], 'region' => [48.4, -4.5]] as $place => $pos) {
+    $put("publique-$place", ['visibility' => 'publique', 'place' => $place, 'title' => "Trésor & $place"]);
+    if ($place === 'exacte') check($call('GET', '/carte')[1]['bottles'] === [], 'un brouillon public n\'est pas encore sur la carte');
+    $sec = $call('POST', "/bottles/publique-$place/throw", $auteur, ['days' => 2])[1]['secret'];
+    $x = array_values(array_filter($call('GET', '/carte')[1]['bottles'], fn($q) => $q['place'] === $place))[0];
+    check([$x['lat'], $x['lon']] === $pos, "précision « $place » respectée sur la carte");
+    check([$call('GET', "/b/$sec")[1]['lat'], $call('GET', "/b/$sec")[1]['lon']] === $pos, "précision « $place » respectée par le lien");
+}
+$put('chasse-cachee', ['visibility' => 'publique', 'place' => 'quartier', 'shown' => [], 'title' => 'Titre caché', 'preview' => 'Sous le <phare>', 'body' => 'Le secret']);
+$call('POST', '/bottles/chasse-cachee/throw', $auteur, ['days' => 1]);
+$put('chasse-ouverte', ['visibility' => 'publique', 'shown' => ['body', 'title'], 'body' => 'Tout est lisible']);
+$call('POST', '/bottles/chasse-ouverte/throw', $auteur, ['days' => 0]);
+$card = fn(string $id): array => array_values(array_filter($call('GET', '/carte')[1]['bottles'], fn($q) => $q['id'] === $id))[0];
+$x = $card('chasse-cachee');
+check($x['preview'] === 'Sous le <phare>' && $x['title'] === '' && $x['from'] === '' && $x['body'] === '', 'seul l\'aperçu choisi est public');
+$x = $card('chasse-ouverte');
+check($x['body'] === 'Tout est lisible' && $x['title'] !== '' && $x['from'] === '', 'l\'auteur peut tout montrer et cacher son nom');
+check($put('bouteille-x', ['shown' => ['autre']])[0] === 422, 'élément d\'aperçu inconnu refusé');
+$json = json_encode($call('GET', '/carte')[1]) . $call('GET', '/carte.kml')[1]['__raw'];
+check(!str_contains($json, 'Bonjour') && !str_contains($json, 'secret') && !str_contains($json, 'caché') && !str_contains($json, $sec) && !str_contains($json, '@'), 'carte et KML : ni partie cachée, ni lien secret, ni adresse');
+$raw = $call('GET', '/carte.kml')[1]['__raw'];
+$doc = simplexml_load_string($raw);
+check($doc !== false && count($doc->Document->Placemark) === 5, 'KML valide, 5 repères');
+check(str_contains($raw, 'Trésor &amp; exacte') && str_contains($raw, '-4.4952,48.3846,0'), 'KML : texte échappé, longitude avant latitude');
+$link = simplexml_load_string($call('GET', '/google-earth.kml')[1]['__raw']);
+check((string)$link->NetworkLink->Link->href === 'https://bouteilleocean.com/api/carte.kml', 'Google Earth : lien vers la carte, relu tout seul');
+
+// ---------- Ouverture sur place ----------
+$open = fn(string $id, float $lat, float $lon, float $acc = 5, string $ip = '9.9.9.9') => $call('POST', "/carte/$id/open", null, ['lat' => $lat, 'lon' => $lon, 'accuracy' => $acc], $ip);
+check($open('chasse-cachee', 48.38456, -4.49521)[0] === 409, 'pas avant la date d\'ouverture');
+$now += 86400;
+[$c, $o] = $open('chasse-cachee', 48.3866, -4.49521);
+check($c === 403 && !preg_match('/\d/', $o['message']) && !str_contains(json_encode($o), 'secret'), 'zone approximative : hors du rayon, ni contenu ni distance');
+check($open('chasse-cachee', 48.38, -4.5)[0] === 403, 'le point publié approximatif n\'ouvre pas : il faut le vrai lieu');
+[$c, $o] = $open('chasse-ouverte', 48.3866, -4.49521);
+check($c === 403 && str_contains($o['message'], '227 m'), 'point exact : distance annoncée');
+check($open('chasse-cachee', 48.38536, -4.49521, 5)[0] === 403 && $open('chasse-cachee', 48.38536, -4.49521, 50000)[0] === 200, 'à 90 m : refusé avec un bon GPS, imprécision comptée jusqu\'à 50 m');
+check($open('chasse-cachee', 48.38586, -4.49521, 50000)[0] === 403, 'une imprécision énorme n\'ouvre pas de loin');
+[$c, $o] = $open('chasse-cachee', 48.38480, -4.49521);
+check($c === 200 && $o['body'] === 'Le secret' && $o['title'] === 'Titre caché', 'sur place : tout se révèle');
+check($card('chasse-cachee')['found'] === 1, 'ouverte plusieurs fois par la même personne : comptée une fois');
+$open('chasse-cachee', 48.38456, -4.49521, 5, '9.9.9.8');
+check($card('chasse-cachee')['found'] === 2, 'une autre personne compte');
+check($call('POST', '/carte/chasse-cachee/open', null, ['lat' => 48.3])[0] === 422, 'position incomplète refusée');
+check($open('bouteille-3', 48.38456, -4.49521)[0] === 404, 'une bouteille privée ne s\'ouvre pas sur place');
+for ($i = 0; $i < 40; $i++) $open('chasse-cachee', 0, 0, 5, '7.7.7.7');
+check($open('chasse-cachee', 48.38456, -4.49521, 5, '7.7.7.7')[0] === 429, 'essais de position limités');
+check($store->one("SELECT COUNT(*) AS n FROM hits WHERE k LIKE '%7.7.7.7%'")['n'] == 0, 'aucune adresse IP en clair dans la base');
+$call('POST', '/carte/chasse-ouverte/report', null, ['reason' => 'pour voir'], '8.8.8.8');
+check(count(array_filter($call('GET', '/carte')[1]['bottles'], fn($q) => $q['id'] === 'chasse-ouverte')) === 1, 'signalée depuis la carte : le contact est prévenu, la bouteille reste');
+$call('POST', '/carte/chasse-cachee/report', null, ['receipt' => $o['receipt']], '8.8.8.8');
+check(count(array_filter($call('GET', '/carte')[1]['bottles'], fn($q) => $q['id'] === 'chasse-cachee')) === 0, 'signalée par qui l\'a ouverte : retirée aussitôt');
+
+// ---------- Bouteille jetée hors ligne ----------
+$put('hors-ligne'); $drop = gmdate('Y-m-d\TH:i:s\Z', $now - 5 * 86400);
+$h = $call('POST', '/bottles/hors-ligne/throw', $auteur, ['days' => 3, 'dropped_at' => gmdate('Y-m-d\TH:i:s', $now - 5 * 86400) . '.123Z'])[1];
+check($h['thrown_at'] === $drop && $h['status'] === 'arrivee', 'envoi tardif : date du dépôt conservée');
+check($call('POST', '/bottles/hors-ligne/throw', $auteur, ['days' => 3])[1]['num'] === $h['num'], 'renvoi : pas de doublon');
+$put('hors-futur');
+check($call('POST', '/bottles/hors-futur/throw', $auteur, ['days' => 0, 'dropped_at' => '2099-01-01T00:00:00Z'])[1]['thrown_at'] === gmdate('Y-m-d\TH:i:s\Z', $now), 'date de dépôt future ignorée');
+
+// ---------- Signalement ----------
+check($call('POST', "/b/$sec/report", null, ['reason' => 'Contenu choquant'])[0] === 200, 'signalement sans compte');
+check($call('GET', "/b/$sec")[0] === 404 && count($call('GET', '/carte')[1]['bottles']) === 3, 'signalée : retirée du lien et de la carte');
+check(end($mails)[0] === 'contact@exemple.fr', 'le contact est prévenu');
+$call('DELETE', '/bottles/publique-region', $auteur);
+check(count(array_filter($call('GET', '/bottles', $auteur)[1]['bottles'], fn($q) => $q['suspended'])) === 2, 'une bouteille signalée ne peut pas être effacée par son auteur');
+
+// ---------- Fin de compte ----------
+$tmp = $login('proche@exemple.fr');
+$call('POST', '/logout', $tmp);
+check($call('GET', '/me', $tmp)[0] === 401 && $call('GET', '/me', $lea)[0] === 200, 'déconnexion d\'un seul appareil');
+$call('DELETE', '/me', $auteur);
+check($call('GET', '/me', $auteur)[0] === 401 && $call('GET', '/carte')[1]['bottles'] === [], 'compte supprimé : session et bouteilles effacées');
+check($store->all('SELECT * FROM reports') === [], 'compte supprimé : signalements effacés');
+
+echo "\n$n tests, $fails échec(s)\n";
+exit($fails ? 1 : 0);

@@ -1,0 +1,29 @@
+import { getConfig } from './api.ts';
+import { h } from './dom.ts';
+
+export function privacyPage(): HTMLElement {
+  const contact = h('p', {}, 'Contact : adresse indisponible pour le moment.');
+  getConfig().then((c) => c.contact && contact.replaceChildren('Contact : ', h('a', { href: `mailto:${c.contact}` }, c.contact))).catch(() => {});
+  const part = (title: string, ...items: string[]) => h('section', {}, h('h2', {}, title), h('ul', {}, ...items.map((t) => h('li', {}, t))));
+  return h('main.page.prose', {}, h('h1', {}, 'Confidentialité'),
+    part('Ce que le site garde',
+      'Ton adresse e-mail, pour te connecter, et ta signature.',
+      'Tes bouteilles : texte, aperçu, position, dates, et nombre de personnes qui les ont trouvées.',
+      'Une empreinte de ton adresse IP pendant 24 heures environ, pour limiter les abus.',
+      'L\'hébergeur, OVH, tient aussi ses propres journaux techniques.'),
+    part('Ce que les autres voient',
+      'Une bouteille publique montre à tous l\'aperçu et les éléments que tu as choisis, sa position avec la précision choisie, et sa date.',
+      'Sa partie cachée est donnée aux personnes dont l\'appareil indique qu\'elles sont sur place. Un appareil peut mentir sur sa position : n\'y mets rien de confidentiel.',
+      'La carte publique peut être téléchargée. Une copie déjà téléchargée ne disparaît pas quand tu supprimes ta bouteille.',
+      'Une bouteille privée se lit avec son lien. Toute personne qui a ce lien peut la lire.',
+      'Ton adresse e-mail n\'est jamais montrée.'),
+    part('Ta position',
+      'Ton appareil la demande seulement quand tu touches un bouton qui en a besoin.',
+      'Pour ouvrir une bouteille, elle est envoyée au site, comparée, puis oubliée.'),
+    part('Google',
+      'La vue Google Maps ne se charge que si tu la choisis. Google reçoit alors ton adresse IP et ce que tu regardes sur la carte.'),
+    part('Tes droits',
+      'Tu peux supprimer une bouteille ou tout ton compte dans « Mes bouteilles ». L\'effacement est immédiat.',
+      'Une bouteille signalée est retirée, puis vérifiée. Elle disparaît aussi si tu supprimes ton compte.'),
+    contact);
+}

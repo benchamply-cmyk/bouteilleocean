@@ -1,2 +1,48 @@
-# bouteilleocean
-La bouteille que tu jettes a l'ocean
+# Bouteille Ocean
+
+Cache un message quelque part dans le monde. Son aperçu est sur la carte, le reste se lit seulement sur place.
+Application indépendante, prévue pour [bouteilleocean.com](https://bouteilleocean.com). Une app mobile utilisera la même API.
+
+## Fonctionnement
+
+- **Écrire** : un message, un endroit, et ce que les autres verront avant de l'ouvrir.
+- **Chercher** : une carte de toutes les bouteilles publiques, aussi disponible pour Google Earth.
+- **Ouvrir** : le serveur ne donne la partie cachée qu'à moins de 50 m du vrai point (jusqu'à 50 m de plus si le GPS est imprécis).
+- **Bouteille privée** : absente de la carte, elle se lit avec un lien secret.
+- **Sans réseau** : la bouteille est gardée sur l'appareil avec le lieu et l'heure du dépôt, puis publiée au retour du réseau, quand le site est ouvert.
+
+La position vient de l'appareil : une personne décidée peut la falsifier. Ne rien cacher de confidentiel.
+
+## Organisation
+
+| Dossier | Contenu |
+|---|---|
+| `core/` | Calculs et file d'attente hors ligne, en TypeScript sans dépendance |
+| `web/` | Site statique |
+| `server/` | API en PHP 8.4, base MySQL (SQLite dans les tests) |
+| `deploy/`, `.github/` | Vérifications et mise en ligne chez OVH |
+
+## Développer
+
+```sh
+npm ci
+npm run check
+npm run build && PHP_CLI_SERVER_WORKERS=4 php -S localhost:8080 scripts/serveur.php
+```
+
+Les codes de connexion s'affichent dans la console. `BO_LOCAL_GOOGLE=<clé>` active la vue Google Maps.
+
+## Mettre en ligne
+
+Chaque arrivée sur `main` est vérifiée, puis envoyée chez OVH si les secrets existent. Sans eux, rien n'est envoyé.
+
+| Secret GitHub | Valeur |
+|---|---|
+| `BO_SFTP_USER`, `BO_SFTP_PASSWORD` | accès SFTP |
+| `BO_DB_HOST`, `BO_DB_NAME`, `BO_DB_PASSWORD` | base MySQL (`BO_DB_USER` seulement si l'utilisateur ne porte pas le nom de la base) |
+| `BO_BETA_EMAILS` | adresses admises pendant la bêta |
+| `BO_GOOGLE_MAPS_KEY` | facultatif, clé limitée au domaine |
+
+Ce dépôt est public : aucun secret, aucune adresse personnelle et aucune vraie bouteille n'y entrent.
+
+Côtes : Natural Earth, domaine public.

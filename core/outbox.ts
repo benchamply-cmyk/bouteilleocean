@@ -1,0 +1,44 @@
+/**
+ * Bouteilles jetées sans réseau. Elles sont gardées sur l'appareil avec l'endroit et l'heure du dépôt,
+ * puis envoyées au retour du réseau. L'identifiant vient de l'appareil : un renvoi ne crée jamais de doublon.
+ */
+export type Waiting<D extends { id: string } = { id: string }> = { draft: D; days: number; name: string; dropped_at: string; error?: string };
+export type Store = { getItem(k: string): string | null; setItem(k: string, v: string): void };
+export type Send = (method: string, path: string, body: unknown) => Promise<unknown>;
+
+const KEY = 'en-attente';
+
+export function readOutbox<D extends { id: string }>(s: Store): Waiting<D>[] {
+  try { const v = JSON.parse(s.getItem(KEY) ?? '[]'); return Array.isArray(v) ? v : []; } catch { return []; }
+}
+const write = (s: Store, list: Waiting[]) => s.setItem(KEY, JSON.stringify(list));
+
+export function enqueue(s: Store, w: Waiting): void { write(s, [...readOutbox(s).filter((q) => q.draft.id !== w.draft.id), w]); }
+export function dequeue(s: Store, id: string): void { write(s, readOutbox(s).filter((q) => q.draft.id !== id)); }
+
+/** Envoie une bouteille. Si une réponse s'est perdue la fois d'avant, elle est déjà jetée (409) et le second appel la retrouve. */
+export async function publish(send: Send, w: Waiting): Promise<unknown> {
+  if (w.name.trim()) await send('PATCH', '/me', { name: w.name });
+  try { await send('PUT', `/bottles/${w.draft.id}`, w.draft); } catch (e) { if ((e as { status?: number }).status !== 409) throw e; }
+  return send('POST', `/bottles/${w.draft.id}/throw`, { days: w.days, dropped_at: w.dropped_at });
+}
+
+/** Le serveur a refusé la bouteille elle-même : la renvoyer telle quelle ne servirait à rien. */
+const refused = (status?: number) => status !== undefined && [400, 404, 409, 413, 422].includes(status);
+
+/** Tente d'envoyer tout ce qui attend. S'arrête au premier problème de réseau, de connexion ou de serveur. */
+export async function flush(s: Store, send: Send): Promise<number> {
+  let sent = 0;
+  for (const w of readOutbox(s)) {
+    if (w.error) continue;
+    try {
+      await publish(send, w);
+      dequeue(s, w.draft.id);
+      sent++;
+    } catch (e) {
+      if (!refused((e as { status?: number }).status)) break;
+      if (readOutbox(s).some((q) => q.draft.id === w.draft.id)) enqueue(s, { ...w, error: (e as Error).message });
+    }
+  }
+  return sent;
+}

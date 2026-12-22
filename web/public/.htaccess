@@ -1,0 +1,26 @@
+Options -Indexes
+RewriteEngine On
+
+RewriteCond %{HTTPS} !=on
+RewriteCond %{HTTP:X-Forwarded-Proto} !=https
+RewriteRule ^ https://bouteilleocean.com%{REQUEST_URI} [R=301,L]
+RewriteCond %{HTTP_HOST} ^www\. [NC]
+RewriteRule ^ https://bouteilleocean.com%{REQUEST_URI} [R=301,L]
+
+# L'en-tête de connexion n'arrive pas toujours jusqu'à PHP sans cette ligne.
+SetEnvIf Authorization "(.+)" HTTP_AUTHORIZATION=$1
+
+RewriteRule ^api(/|$) api/index.php [L]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^ index.html [L]
+
+AddType application/manifest+json .webmanifest
+<IfModule mod_headers.c>
+  Header set Content-Security-Policy "default-src 'self'; script-src 'self' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://*.googleapis.com https://*.gstatic.com https://*.google.com https://*.googleusercontent.com; connect-src 'self' data: blob: https://*.googleapis.com https://*.gstatic.com https://*.google.com; frame-src https://*.google.com; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+  Header set X-Content-Type-Options "nosniff"
+  Header set Permissions-Policy "geolocation=(self), camera=(), microphone=()"
+  Header set Strict-Transport-Security "max-age=86400"
+  <FilesMatch "\.(html|js|css|txt|webmanifest)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+</IfModule>

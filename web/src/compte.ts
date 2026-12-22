@@ -1,0 +1,85 @@
+import { api, session, type MyBottle } from './api.ts';
+import { bottleArt, day, fill, h } from './dom.ts';
+import { dequeue } from '../../core/outbox.ts';
+import { formatPos } from '../../core/geo.ts';
+import { sendWaiting, waiting } from './horsligne.ts';
+import { go } from './nav.ts';
+
+/** Bouteilles gardées sur l'appareil en attendant le réseau. */
+function waitingList(): HTMLElement | null {
+  const list = waiting();
+  if (!list.length) return null;
+  const box = h('section.attente', {}, h('h2', {}, 'En attente de réseau'), h('ul.miennes', {}, ...list.map((w) => h('li', {}, h('div', {},
+    h('strong', {}, w.draft.title || 'Sans titre'), h('span', {}, w.error ? `Refusée : ${w.error}` : `${formatPos({ lat: w.draft.lat!, lon: w.draft.lon! })}, jetée le ${day(w.dropped_at)}`)),
+    h('button.lien', { type: 'button', onclick: () => {
+      localStorage.setItem('brouillon', JSON.stringify(w.draft));
+      dequeue(localStorage, w.draft.id);
+      go('/ecrire');
+    } }, 'Reprendre')))));
+  if (session.get()) box.append(h('button.contour', { type: 'button', onclick: () => void sendWaiting() }, 'Envoyer maintenant'));
+  return box;
+}
+
+export function loginPage(back: string): HTMLElement {
+  const page = h('main.page.connexion');
+  const error = h('p.erreur', { role: 'alert' });
+  const form = (submit: () => Promise<void>, ...children: (Node | string)[]) => {
+    const b = h('button.bouton.grand', { type: 'submit' }, 'Continuer');
+    return h('form', { onsubmit: async (e: Event) => {
+      e.preventDefault(); b.disabled = true; error.textContent = '';
+      try { await submit(); } catch (x) { error.textContent = (x as Error).message; }
+      b.disabled = false;
+    } }, ...children, error, b);
+  };
+  const askEmail = (value = '') => {
+    const email = h('input', { type: 'email', required: true, autocomplete: 'email', value });
+    fill(page, waitingList() ?? bottleArt(), h('h1', {}, 'Connexion'), h('p.doux', {}, 'On t\'envoie un code par e-mail. Pas de mot de passe à retenir.'),
+      form(async () => { await api('POST', '/auth/code', { email: email.value }); askCode(email.value); }, h('label.champ', {}, 'Ton adresse e-mail', email)));
+    email.focus();
+  };
+  const askCode = (email: string) => {
+    const code = h('input.code', { inputMode: 'numeric', autocomplete: 'one-time-code', required: true, maxLength: 7 });
+    fill(page, h('h1', {}, 'Ton code'), h('p.doux', {}, `Si ${email} fait partie des testeurs, un code à 6 chiffres vient d'arriver. Regarde aussi dans les indésirables.`),
+      form(async () => {
+        const r = await api<{ token: string }>('POST', '/auth/verify', { email, code: code.value });
+        session.set(r.token);
+        void sendWaiting();
+        go(back);
+      }, h('label.champ', {}, 'Code à 6 chiffres', code)),
+      h('button.lien', { type: 'button', onclick: () => askEmail(email) }, 'Changer d\'adresse ou recevoir un autre code'));
+    code.focus();
+  };
+  askEmail();
+  return page;
+}
+
+const STATUS = { brouillon: 'Brouillon', en_mer: 'En mer', arrivee: 'Arrivée', ouverte: 'Ouverte' };
+
+export function accountPage(): HTMLElement {
+  const list = h('ul.miennes', {}, h('li', {}, 'Chargement…'));
+  const error = h('p.erreur', { role: 'alert' });
+  const fail = (e: Error) => { if (!session.get()) go('/connexion'); else { error.textContent = e.message; if (list.textContent === 'Chargement…') list.replaceChildren(); } };
+  /** Demande une confirmation dans la page, au second appui. */
+  const confirm = (label: string, sure: string, act: () => Promise<void>) => {
+    const b = h('button.lien', { type: 'button', onclick: async () => {
+      if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = sure; b.classList.add('danger'); return; }
+      b.disabled = true;
+      await act().catch(fail);
+    } }, label);
+    return b;
+  };
+  const load = () => api<{ bottles: MyBottle[] }>('GET', '/bottles').then(({ bottles }) => {
+    fill(list, ...bottles.map((b) => h('li', {}, h('a', { href: `/ecrire/${b.id}` }, h('strong', {}, b.title || (b.num ? `Bouteille n° ${b.num}` : 'Sans titre')),
+      h('span', {}, b.suspended ? 'Signalée, retirée pour vérification'
+        : b.status === 'brouillon' ? STATUS.brouillon
+        : `${b.visibility === 'publique' ? (b.found ? `Trouvée ${b.found} fois` : 'Sur la carte') : STATUS[b.status]}, jetée le ${day(b.thrown_at!)}`)),
+      b.suspended ? null : confirm('Supprimer', 'Supprimer pour toujours ?', async () => { await api('DELETE', `/bottles/${b.id}`); await load(); }))));
+    if (!bottles.length) fill(list, h('li.vide', {}, h('p', {}, 'Aucune bouteille pour l\'instant.'), h('a.bouton', { href: '/ecrire' }, 'Écrire la première')));
+  }).catch(fail);
+  void load();
+  const who = h('p.doux');
+  api<{ email: string }>('GET', '/me').then((m) => { who.textContent = m.email; }).catch(() => {});
+  return h('main.page', {}, h('h1', {}, 'Mes bouteilles'), waitingList(), error, list, h('section.compte', {}, h('h2', {}, 'Mon compte'), who,
+    h('button.lien', { type: 'button', onclick: async () => { await api('POST', '/logout').catch(() => {}); session.set(null); go('/'); } }, 'Me déconnecter'),
+    confirm('Supprimer mon compte', 'Supprimer le compte et toutes ses bouteilles ?', async () => { await api('DELETE', '/me'); session.set(null); go('/'); })));
+}
