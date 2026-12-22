@@ -1,7 +1,8 @@
 import { distanceKm, googleMapsUrl } from '../../core/geo.ts';
 import { api, type Attached, type FileView, type Hint, type Opened, type Place, type PublicBottle } from './api.ts';
 import { contents, filesView, keepFile, shrinkPhoto, upload } from './fichiers.ts';
-import { day, fill, h } from './dom.ts';
+import { motifOf, postmarkSvg, sceneSvg } from '../../core/timbres.ts';
+import { art, day, fill, h, stampOf } from './dom.ts';
 import { chooseMap } from './fond.ts';
 import { findOf, markSigned, proof, receiptFor, remember, steps } from './trouvailles.ts';
 import { locate, type Fix } from './position.ts';
@@ -14,8 +15,8 @@ const away = (d: number) => (d < 1 ? `${Math.round(d * 1000)} m` : `${d.toLocale
 const teaser = (b: PublicBottle) => b.body || b.preview || (b.hints ? `${b.hints} indice${b.hints > 1 ? 's' : ''} à découvrir en approchant` : 'Aucun indice');
 const name = (b: PublicBottle) => b.title || `Bouteille n° ${b.num}`;
 
-/** Lettre dépliée, avec le signalement : commune à la chasse et au lien privé. */
-export function letter(o: { title?: string; body?: string; from: string; num: number; thrown_at: string; files?: FileView[] }, report: (reason: string) => Promise<unknown>): HTMLElement {
+/** Bouteille ouverte : le décor de son timbre, sa carte postale et le signalement. Commune à la chasse et au lien privé. `found` est la date de découverte, si elle compte. */
+export function opened(id: string, title: string, o: { title?: string; body?: string; from: string; num: number; thrown_at: string; files?: FileView[] }, report: (reason: string) => Promise<unknown>, found?: string): HTMLElement {
   const zone = h('div.signaler');
   const ask = h('button.lien', { type: 'button', onclick: () => {
     const why = h('textarea', { maxLength: 500, rows: 2, 'aria-label': 'Raison du signalement', placeholder: 'Qu\'est-ce qui ne va pas ?' });
@@ -28,8 +29,9 @@ export function letter(o: { title?: string; body?: string; from: string; num: nu
     why.focus();
   } }, 'Signaler ce message');
   zone.append(ask);
-  return h('div', {}, h('article.papier.deplie', { tabIndex: -1 }, o.title ? h('h2', {}, o.title) : null, o.body ? h('p.texte', {}, o.body) : null, filesView(o.files),
-    h('p.signature', {}, o.from || 'Sans signature'), h('p.cachet', {}, `Bouteille n° ${o.num}, jetée le ${day(o.thrown_at)}`)), zone);
+  return h('div.ouverte', {}, art('div.decor', sceneSvg(motifOf(id, o.title), true)), h('article.papier.deplie', { tabIndex: -1 }, h('h1', {}, title), o.title ? h('h2', {}, o.title) : null, o.body ? h('p.texte', {}, o.body) : null, filesView(o.files),
+    h('div.pied', {}, h('div', {}, h('p.signature', {}, o.from || 'Sans signature'), h('p.cachet', {}, `Bouteille n° ${o.num}, jetée le ${day(o.thrown_at)}`)),
+      art('span.cachet-poste', postmarkSvg(found ? 'TROUVÉE' : 'JETÉE', found ?? o.thrown_at, 'Barlow Condensed')))), zone);
 }
 
 /** Mot laissé à l'auteur après l'ouverture. */
@@ -95,11 +97,11 @@ function hintBox(b: PublicBottle, moved: (p: Fix) => void): HTMLElement {
 export function mapPage(wanted?: string): HTMLElement {
   let bottles: PublicBottle[] = [];
   let me: Fix | null = null;
-  const panel = h('section.panneau', { 'aria-label': 'Bouteilles' });
+  const panel = h('section.panneau.sombre', { 'aria-label': 'Bouteilles' });
   const map = chooseMap({ onSelect: (id) => select(id) });
 
   const intro = () => h('div', {}, h('h1', {}, 'Des messages cachés dans le monde. Va les chercher.'),
-    h('p.doux', {}, 'Chaque repère est une bouteille. Son aperçu se lit ici, le reste seulement sur place.'));
+    h('p.doux', {}, 'Chaque timbre est une bouteille. Son aperçu se lit ici, le reste seulement sur place.'));
 
   const list = () => {
     const near = [...bottles];
@@ -109,7 +111,7 @@ export function mapPage(wanted?: string): HTMLElement {
       bottles.length > 1 ? h('button.contour', { type: 'button', onclick: (e: Event) => around(e.currentTarget as HTMLButtonElement) }, me ? 'Actualiser ma position' : 'Voir les plus proches de moi') : null,
       bottles.length
         ? h('ul.liste', {}, ...near.slice(0, 100).map((b) => h('li', {}, h('button', { type: 'button', onclick: () => select(b.id) },
-            h('strong', {}, name(b)), h('span', {}, teaser(b)), me ? h('em', {}, away(distanceKm(me, b))) : null))))
+            stampOf(b, 'span.timbre.mini'), h('strong', {}, name(b)), h('em', {}, me ? away(distanceKm(me, b)) : ''), h('span.extrait', {}, teaser(b))))))
         : h('div.vide', {}, h('p', {}, 'Aucune bouteille sur la carte pour l\'instant.'), h('a.bouton', { href: '/ecrire' }, 'Cacher la première')),
       bottles.length ? h('details.google', {}, h('summary', {}, 'Voir la carte dans Google Earth'),
         h('p', {}, 'Sur ordinateur, ouvre ce fichier dans Google Earth Pro : les nouvelles bouteilles y arrivent toutes seules.'),
@@ -144,8 +146,8 @@ export function mapPage(wanted?: string): HTMLElement {
         if (!known) { stopWatch(); me = await locate(); map.setUser(me); }
         const o = await api<Opened>('POST', `/carte/${id}/open`, { ...(known ? {} : me), ...proof(id), receipt: receiptFor(id) });
         remember(o);
-        const page = letter(o, (reason) => api('POST', `/carte/${id}/report`, { reason, receipt: o.receipt }));
-        fill(panel, back, h('p.trouve', {}, o.receipt ? 'Tu l\'as trouvée.' : 'Ta bouteille est bien là.'), page, o.next.length ? h('section.jeu', {}, h('h2', {}, 'Le parcours continue'), h('p.doux', {}, 'Cette étape n\'apparaît que pour toi, sur cet appareil et dans ton compte.'),
+        const page = opened(id, o.receipt ? 'Tu l\'as trouvée.' : 'Ta bouteille est bien là.', o, (reason) => api('POST', `/carte/${id}/report`, { reason, receipt: o.receipt }), o.receipt ? findOf(id)?.found_at : undefined);
+        fill(panel, back, page, o.next.length ? h('section.jeu', {}, h('h2', {}, 'Le parcours continue'), h('p.doux', {}, 'Cette étape n\'apparaît que pour toi, sur cet appareil et dans ton compte.'),
           ...o.next.map((n) => h('button.bouton', { type: 'button', onclick: () => { merge(); select(n.id); } }, name(n)))) : null, o.receipt ? logForm(o) : null);
         panel.scrollTo(0, 0);
         page.querySelector('article')!.focus({ preventScroll: true });
@@ -156,13 +158,13 @@ export function mapPage(wanted?: string): HTMLElement {
     } }, known ? 'Relire la bouteille' : gone ? 'Déjà trouvée' : ready ? 'Je suis sur place, ouvrir' : `S'ouvre le ${day(b.arrives_at)}`);
     const back = h('button.lien', { type: 'button', onclick: () => { history.replaceState(null, '', '/carte'); list(); } }, '← Toutes les bouteilles');
     fill(panel, back,
-      h('h1', { tabIndex: -1 }, name(b)),
+      h('div.entete', {}, h('div', {}, h('h1', { tabIndex: -1 }, name(b)), me ? h('p.distance', {}, away(distanceKm(me, b))) : null), stampOf(b)),
       h('p.doux', {}, [b.from && `Par ${b.from}`, `jetée le ${day(b.thrown_at)}`, b.found ? `trouvée ${b.found} fois` : 'jamais trouvée'].filter(Boolean).join(', ')),
-      b.body ? h('div.papier', {}, h('p.texte', {}, b.body)) : h('div.papier.ferme', {}, h('p.texte', {}, teaser(b)), h('p.suite', {}, 'La suite se lit sur place.')),
+      h('p.indice', {}, teaser(b)), b.body ? null : h('p.suite', {}, 'Le reste du message se lit sur place, à moins de 50 m.'),
       Object.keys(b.contents).length ? h('p', {}, `Dedans : ${contents(b.contents)}.`) : null,
       b.once ? h('p', {}, gone ? 'Bouteille unique : une personne l\'a déjà ouverte.' : 'Bouteille unique : seule la première personne sur place pourra l\'ouvrir.') : null,
       b.expires_at ? h('p', {}, `Elle disparaît le ${day(b.expires_at)}.`) : null,
-      b.place === 'exacte' ? null : h('p.doux', {}, 'Le point est approximatif. La bouteille est quelque part dans la zone rouge.'),
+      b.place === 'exacte' ? null : h('p.doux', {}, 'Le point est approximatif. La bouteille est quelque part dans la zone jaune.'),
       b.hints && !known && !gone ? hintBox(b, (p) => { me = p; map.setUser(p); }) : null,
       h('div.actions', {}, open, h('a.contour', { href: googleMapsUrl(b), target: '_blank', rel: 'noopener' }, 'Voir dans Google Maps')),
       status);

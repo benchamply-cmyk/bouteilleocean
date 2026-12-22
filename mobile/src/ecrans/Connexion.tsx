@@ -5,7 +5,8 @@ import { sendWaiting } from '../envoi';
 import type { Props } from '../nav';
 import { session } from '../stock';
 import { claimFinds } from '../trouvailles';
-import { BottleArt, Button, Field, Link, Page, Status, T, useSay } from '../ui';
+import { Timbre } from '../timbres';
+import { Button, Field, Link, Page, Status, T, useSay } from '../ui';
 
 export function Connexion({ navigation }: Props<'connexion'>) {
   const [email, setEmail] = useState(''), [code, setCode] = useState(''), [sent, setSent] = useState(false);
@@ -29,7 +30,7 @@ export function Connexion({ navigation }: Props<'connexion'>) {
     </Page>
   ) : (
     <Page>
-      <BottleArt />
+      <Timbre b={{ id: '', title: 'phare' }} width={120} tilt={-3} />
       <Text accessibilityRole="header" style={T.h1}>Connexion</Text>
       <Text style={T.doux}>On t'envoie un code par e-mail. Pas de mot de passe à retenir. Ton compte est le même que sur bouteilleocean.com.</Text>
       <Field key="email" testID="email" label="Ton adresse e-mail" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" textContentType="emailAddress" onSubmitEditing={ask} />

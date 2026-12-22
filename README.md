@@ -40,6 +40,8 @@ npm run build && PHP_CLI_SERVER_WORKERS=4 php -S localhost:8080 scripts/serveur.
 
 Les codes de connexion s'affichent dans la console. `BO_LOCAL_GOOGLE=<clé>` active la vue Google Maps.
 
+Les timbres et les repères sont dessinés dans `core/timbres.ts`, le logo dans `web/public/icone.svg`. Après un changement, `node scripts/images.mjs` refait les images (demande Playwright). Polices Barlow et Shantell Sans, sous licence OFL.
+
 ## App iPhone
 
 Tout ce que fait le site, plus une alerte à l'approche d'une bouteille et l'envoi hors ligne quand l'app est fermée, au moment choisi par iOS.

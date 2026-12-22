@@ -1,4 +1,5 @@
 import type { Point } from '../../core/geo.ts';
+import { motifOf, PIN, pinSvg } from '../../core/timbres.ts';
 import type { MapEvents, MapView, Marker } from './map.ts';
 
 /** Le strict nécessaire de l'API Google Maps, chargée seulement si la personne l'a acceptée. */
@@ -8,6 +9,7 @@ type GLayer = { setMap(m: GMap | null): void; addListener(e: string, f: () => vo
 type Google = { maps: {
   Map: new (el: HTMLElement, o: object) => GMap;
   Marker: new (o: object) => GLayer; Circle: new (o: object) => GLayer;
+  Size: new (w: number, h: number) => object; Point: new (x: number, y: number) => object;
   SymbolPath: { CIRCLE: number };
 } };
 
@@ -25,7 +27,6 @@ function load(key: string): Promise<Google> {
 }
 
 const at = (p: Point): GPoint => ({ lat: p.lat, lng: p.lon });
-const PIN = 'M0 0C-3-7-10-10-10-18a10 10 0 1 1 20 0C10-10 3-7 0 0z';
 
 /** `refused` est appelé si Google rejette la clé, ce qu'il n'annonce qu'après avoir affiché la carte. */
 export async function googleMap(key: string, ev: MapEvents, refused: () => void): Promise<MapView> {
@@ -41,16 +42,17 @@ export async function googleMap(key: string, ev: MapEvents, refused: () => void)
     setMarkers(markers: Marker[], selected?: string) {
       layers.forEach((l) => l.setMap(null));
       layers = markers.flatMap((m) => {
+        const k = m.id === selected ? 1.4 : 1, width = PIN.width * k, height = PIN.height * k;
         const pin = new g.Marker({ map, position: at(m), title: m.label, zIndex: m.id === selected ? 2 : 1,
-          icon: { path: PIN, fillColor: '#B50D12', fillOpacity: 1, strokeColor: '#fff', strokeWeight: 2, scale: m.id === selected ? 1.4 : 1 } });
+          icon: { url: `data:image/svg+xml,${encodeURIComponent(pinSvg(motifOf(m.id, m.label)))}`, scaledSize: new g.Size(width, height), anchor: new g.Point(width / 2, height) } });
         pin.addListener('click', () => ev.onSelect?.(m.id));
         if (!m.radius) return [pin];
-        return [pin, new g.Circle({ map, center: at(m), radius: m.radius * 1000, clickable: false, fillColor: '#B50D12', fillOpacity: 0.15, strokeColor: '#B50D12', strokeWeight: 1 })];
+        return [pin, new g.Circle({ map, center: at(m), radius: m.radius * 1000, clickable: false, fillColor: '#FFD447', fillOpacity: 0.3, strokeColor: '#FFD447', strokeWeight: 3 })];
       });
     },
     setUser(p) {
       me?.setMap(null);
-      me = p ? new g.Marker({ map, position: at(p), title: 'Toi', icon: { path: g.SymbolPath.CIRCLE, scale: 7, fillColor: '#1B5FAA', fillOpacity: 1, strokeColor: '#fff', strokeWeight: 3 } }) : null;
+      me = p ? new g.Marker({ map, position: at(p), title: 'Toi', icon: { path: g.SymbolPath.CIRCLE, scale: 7, fillColor: '#063A4F', fillOpacity: 1, strokeColor: '#fff', strokeWeight: 3 } }) : null;
     },
     center(p, zoom = 40) { map.setCenter(at(p)); map.setZoom(Math.max(map.getZoom(), zoom >= 1000 ? 17 : zoom >= 40 ? 9 : 5)); },
   };

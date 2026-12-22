@@ -5,7 +5,8 @@ import { api, fileUrl, SITE } from '../api';
 import { myKnown, refreshMine } from '../carte';
 import { Files } from '../lettre';
 import type { Props } from '../nav';
-import { BottleArt, Button, C, day, Link, Page, Paper, S, Status, T, useSay } from '../ui';
+import { Timbre } from '../timbres';
+import { Button, C, day, Link, Page, Paper, S, Status, T, useSay } from '../ui';
 
 type Entry = { id: string; name: string; note: string; photo: string | null; found_at: string };
 
@@ -36,7 +37,7 @@ export function Mienne({ route, navigation }: Props<'mienne'>) {
   const url = `${SITE}${pub ? `/carte/${b.id}` : `/b/${b.secret}`}`;
   return (
     <Page>
-      <BottleArt />
+      <Timbre b={b} width={130} tilt={-3} />
       <Text accessibilityRole="header" style={T.h1}>{just ? 'Elle est partie.' : `Bouteille n° ${b.num}`}</Text>
       {b.suspended ? <Text style={T.erreur}>Cette bouteille a été signalée. Elle est retirée en attendant une vérification.</Text> : null}
       <Text style={T.p}>{pub ? 'Elle est sur la carte' : `Envoie ce lien ${b.recipient ? `à ${b.recipient}` : 'à la personne de ton choix'}`}. {open ? 'Elle peut déjà être ouverte.' : `Elle s'ouvrira le ${day(b.arrives_at!)}.`}</Text>

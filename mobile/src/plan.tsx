@@ -3,6 +3,8 @@ import type { StyleProp, ViewStyle } from 'react-native';
 import MapView, { Circle, Marker, type MapViewProps } from 'react-native-maps';
 import type { Point } from '../../core/geo.ts';
 import type { Place } from '../../core/types.ts';
+import { PIN } from '../../core/timbres.ts';
+import { pinOf } from './timbres';
 import { C } from './ui';
 
 /** Rayon affiché, en mètres, autour d'une position approximative. */
@@ -19,8 +21,8 @@ export const Plan = forwardRef<MapView, Omit<MapViewProps, 'style'> & { pins: Pi
     <MapView ref={ref} style={[{ flex: 1 }, style]} rotateEnabled={false} pitchEnabled={false} {...more}>
       {pins.map((p) => (
         <Fragment key={p.id}>
-          {RADIUS[p.place] ? <Circle center={{ latitude: p.lat, longitude: p.lon }} radius={RADIUS[p.place]} fillColor="rgba(181,13,18,0.14)" strokeColor="rgba(181,13,18,0.4)" /> : null}
-          <Marker identifier={p.id} coordinate={{ latitude: p.lat, longitude: p.lon }} pinColor={C.rouge} accessibilityLabel={p.label} onPress={onPin && (() => onPin(p.id))} />
+          {RADIUS[p.place] ? <Circle center={{ latitude: p.lat, longitude: p.lon }} radius={RADIUS[p.place]} fillColor="rgba(255,212,71,0.3)" strokeColor={C.jaune} strokeWidth={3} /> : null}
+          <Marker identifier={p.id} coordinate={{ latitude: p.lat, longitude: p.lon }} image={pinOf({ id: p.id, title: p.label })} anchor={{ x: 0.5, y: 1 }} centerOffset={{ x: 0, y: -PIN.height / 2 }} accessibilityLabel={p.label} onPress={onPin && (() => onPin(p.id))} />
         </Fragment>
       ))}
     </MapView>

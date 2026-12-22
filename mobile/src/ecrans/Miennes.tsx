@@ -7,6 +7,7 @@ import { api } from '../api';
 import { myKnown, refreshMine } from '../carte';
 import { sendWaiting, takeBack, waiting } from '../envoi';
 import { save, session } from '../stock';
+import { Timbre } from '../timbres';
 import { Button, Confirm, day, Field, Link, Page, S, Status, T, useSay, useStock } from '../ui';
 
 const STATUS = { brouillon: 'Brouillon', en_mer: 'En mer', arrivee: 'Arrivée', ouverte: 'Ouverte', finie: 'Terminée' };
@@ -44,8 +45,9 @@ export function Miennes() {
       {!token ? <View style={S.bloc}><Text style={T.p}>Connecte-toi pour jeter des bouteilles et les retrouver ici, comme sur le site.</Text><Button label="Me connecter" onPress={() => navigate('connexion')} /></View>
         : bottles.length ? <View>{bottles.map((b) => (
             <View key={b.id} style={S.rangee}>
-              <Pressable accessibilityRole="button" onPress={() => navigate(b.status === 'brouillon' ? 'brouillon' : 'mienne', { id: b.id })}>
-                <Text style={T.nom}>{b.title || (b.num ? `Bouteille n° ${b.num}` : 'Sans titre')}</Text><Text style={T.doux}>{state(b)}</Text>
+              <Pressable accessibilityRole="button" onPress={() => navigate(b.status === 'brouillon' ? 'brouillon' : 'mienne', { id: b.id })} style={S.ligne}>
+                <Timbre b={b} width={56} thrown={b.status !== 'brouillon'} />
+                <View style={{ flex: 1 }}><Text style={T.nom}>{b.title || (b.num ? `Bouteille n° ${b.num}` : 'Sans titre')}</Text><Text style={T.doux}>{state(b)}</Text></View>
               </Pressable>
               {b.suspended ? null : <Confirm label="Supprimer" sure="Supprimer pour toujours ?" act={() => run(async () => { await api('DELETE', `/bottles/${b.id}`); setBottles(await refreshMine()); })} />}
             </View>))}</View>

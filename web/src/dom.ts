@@ -1,3 +1,5 @@
+import { motifOf, stampSvg } from '../../core/timbres.ts';
+
 type Child = Node | string | null | false | undefined;
 type Props = Record<string, unknown>;
 
@@ -17,18 +19,14 @@ export function h<K extends string>(tag: K, props: Props = {}, ...children: Chil
   return el as never;
 }
 
-export function bottleArt(): SVGSVGElement {
-  const t = document.createElement('template');
-  t.innerHTML = `<svg class="bouteille" viewBox="0 0 220 150" aria-hidden="true">
-    <g class="flotte"><g transform="rotate(-68 110 75)">
-      <path d="M99 6h22v30c0 9 20 13 20 34v58a13 13 0 0 1-13 13H92a13 13 0 0 1-13-13V70c0-21 20-25 20-34z" fill="#DDEBE6" stroke="#2F5D62" stroke-width="3"/>
-      <rect x="93" y="70" width="34" height="58" rx="5" fill="#FBF3E2" stroke="#C9A76B" stroke-width="2"/>
-      <path d="M99 82h22M99 91h22M99 100h15" stroke="#A9906A" stroke-width="2"/><rect x="91" y="110" width="38" height="6" fill="#B50D12"/>
-      <rect x="97" y="-6" width="26" height="18" rx="3" fill="#D3A46A"/><path d="M87 72v50" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
-    </g></g>
-    <path d="M0 108q18-13 37 0t37 0 37 0 37 0 37 0 37 0v42H0z" fill="#8FB9BF"/><path d="M-18 122q18-11 37 0t37 0 37 0 37 0 37 0 37 0 37 0v28H-18z" fill="#4F8790"/></svg>`;
-  return t.content.firstChild as SVGSVGElement;
+/** Dessin fait par nos propres modules, jamais avec un texte saisi. */
+export function art(tag: string, svg: string): HTMLElement {
+  const el = h(tag, { 'aria-hidden': 'true' });
+  el.innerHTML = svg;
+  return el;
 }
+/** Timbre d'une bouteille. Une fois jetée, elle flotte dedans. */
+export const stampOf = (b: { id: string; title?: string }, tag = 'span.timbre', thrown = true): HTMLElement => art(tag, stampSvg(motifOf(b.id, b.title), thrown));
 
 export const day = (iso: string): string => new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
 
