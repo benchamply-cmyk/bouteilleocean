@@ -10,5 +10,6 @@ appId: com.bouteilleocean.app
           when: { visible: { id: 'alertes', text: '0' } }
           commands:
             - tapOn: { id: 'alertes' }
-- extendedWaitUntil: { visible: { id: 'alertes', text: '1' }, timeout: 60000 }
+# L'interrupteur se débloque quand les zones sont posées.
+- extendedWaitUntil: { visible: { id: 'alertes', text: '1', enabled: true }, timeout: 90000 }
 - takeScreenshot: vues/2-alertes
