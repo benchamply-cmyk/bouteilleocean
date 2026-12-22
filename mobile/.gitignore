@@ -4,3 +4,4 @@ android/
 expo-env.d.ts
 essai/vues/
 dist/
+essai/*.txt

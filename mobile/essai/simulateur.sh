@@ -3,6 +3,7 @@
 # Usage : simulateur.sh <app compilée pour le simulateur>. Captures dans mobile/essai/vues.
 set -euo pipefail
 cd "$(dirname "$0")"
+: "${RUNNER_TEMP:=$(mktemp -d)}"
 export MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_DRIVER_STARTUP_TIMEOUT=300000
 APP=$1 ECHECS= LOG=$(mktemp) RACINE=$(cd ../.. && pwd) ID=com.bouteilleocean.app
 mkdir -p vues/journal
@@ -30,23 +31,35 @@ demarrer() {
 demarrer
 xcrun simctl status_bar "$UDID" override --time 9:41 --batteryLevel 100 || true
 limite 600 xcrun simctl install "$UDID" "$APP"
+swiftc -O lire.swift -o "$RUNNER_TEMP/lire"
+lire() { xcrun simctl io "$UDID" screenshot "$1" >/dev/null 2>&1; "$RUNNER_TEMP/lire" "$1"; }
 # Un flux en échec laisse son écran et son journal dans les captures ; les suivants tournent quand même.
 flux() {
   local f=$1; shift
   echo "== $f"
-  limite 720 maestro --device "$UDID" test --debug-output "vues/journal/${f%.yaml}" --flatten-debug-output "$@" "$f" && return
+  for n in 1 2; do
+    limite 540 maestro --device "$UDID" test --debug-output "vues/journal/${f%.yaml}" --flatten-debug-output "$@" "$f" 2>&1 | tee flux.txt && return
+    # Une panne de l'outil n'est pas un échec de l'app : un second essai.
+    grep -qE "Unreachable|not ready in time" flux.txt || break
+    echo "-- Panne de l'outil d'essai, on recommence"
+  done
   ECHECS+=" $f"
-  xcrun simctl io "$UDID" screenshot "vues/echec-${f%.yaml}.png" || true
+  echo "-- Capture au moment de l'échec"; lire "vues/echec-${f%.yaml}.png" || true
   limite 180 maestro --device "$UDID" hierarchy > "vues/journal/${f%.yaml}-ecran.json" 2>/dev/null || true
   echo "-- Écran au moment de l'échec"; node ecran.mjs "vues/journal/${f%.yaml}-ecran.json" || true
 }
 
 xcrun simctl location "$UDID" set 48.45,-4.60
 flux 1-alertes.yaml
-xcrun simctl launch "$UDID" com.apple.Preferences; sleep 5
-flux 1a-autoriser.yaml
-xcrun simctl launch "$UDID" "$ID"; sleep 25
-xcrun simctl io "$UDID" screenshot vues/2-alertes.png
+POINT=
+for n in 1 2 3 4 5 6; do
+  sleep 10
+  echo "-- Question d'iOS, lecture $n"; lire vues/2-question.png | tee question.txt || true
+  POINT=$(awk -F'\t' '$2 == "Allow" || $2 == "Autoriser" { print $1; exit }' question.txt)
+  [ -z "$POINT" ] || break
+done
+rm -f question.txt
+flux 1a-autoriser.yaml -e POINT="${POINT:-50%,50%}"
 
 echo "== Alerte de proximité, app en arrière-plan"
 xcrun simctl launch "$UDID" com.apple.Preferences; sleep 3

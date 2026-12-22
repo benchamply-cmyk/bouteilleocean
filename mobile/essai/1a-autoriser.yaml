@@ -1,5 +1,6 @@
-# La question d'iOS n'est lisible qu'une fois l'app quittée pour une autre.
-appId: com.apple.Preferences
+# La question d'iOS échappe souvent à l'outil d'essai : sa place est lue sur la capture par simulateur.sh.
+appId: com.bouteilleocean.app
 ---
-- extendedWaitUntil: { visible: 'Allow|Autoriser', timeout: 60000 }
-- tapOn: 'Allow|Autoriser'
+- tapOn: { point: '${POINT}' }
+- extendedWaitUntil: { visible: { id: 'alertes', text: '1' }, timeout: 90000 }
+- takeScreenshot: vues/2-alertes
