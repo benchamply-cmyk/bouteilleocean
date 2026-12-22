@@ -53,8 +53,17 @@ jobs:
             <key>manageAppVersionAndBuildNumber</key><false/>
           </dict></plist>
           EOF
-          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/app.xcarchive" -exportPath "$RUNNER_TEMP/export" -exportOptionsPlist "$RUNNER_TEMP/export.plist" \
-            -allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/asc.p8" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER"
+          exporter() {
+            xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/app.xcarchive" -exportPath "$RUNNER_TEMP/$1" -exportOptionsPlist "$RUNNER_TEMP/export.plist" \
+              -allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/asc.p8" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER"
+          }
+          # D'abord sur le disque : l'app signée doit porter son identifiant, sinon iOS lui refuse le trousseau et personne ne reste connecté.
+          /usr/libexec/PlistBuddy -c "Set :destination export" "$RUNNER_TEMP/export.plist"
+          exporter essai
+          unzip -q "$RUNNER_TEMP"/essai/*.ipa -d "$RUNNER_TEMP/ipa"
+          codesign -d --entitlements - --xml "$RUNNER_TEMP"/ipa/Payload/*.app 2>/dev/null | grep -q "$TEAM.com.bouteilleocean.app" || { echo "::error::App signée sans son identifiant"; exit 1; }
+          /usr/libexec/PlistBuddy -c "Set :destination upload" "$RUNNER_TEMP/export.plist"
+          exporter envoi
       - name: Effacer la clé
         if: always()
         working-directory: .

@@ -32,12 +32,13 @@ jobs:
       - run: npm ci && npm run build
       - run: npm ci && npx expo prebuild --platform ios --no-install && (cd ios && pod install)
         working-directory: mobile
+      # Signature locale, sans compte Apple : sans elle, iOS refuse le trousseau où l'app garde la connexion.
       - name: Compiler pour le simulateur
         working-directory: mobile
         run: |
           set -o pipefail
           xcodebuild -workspace ios/BouteilleOcean.xcworkspace -scheme BouteilleOcean -configuration Release -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dd" ARCHS=arm64 CODE_SIGNING_ALLOWED=NO \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dd" ARCHS=arm64 CODE_SIGN_IDENTITY=- \
             | grep -E "error|warning: .*(core|mobile/src)|BUILD|\*\*" || (echo "::error::Compilation impossible"; exit 1)
       - name: Outils d'essai
         run: |
