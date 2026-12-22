@@ -2,7 +2,8 @@ name: TestFlight
 # Envoi sur TestFlight, lancé à la main seulement.
 # Signature : l'archive est faite sans certificat, puis signée à l'envoi avec le certificat de distribution géré par Apple.
 # Aucun certificat de développement n'est créé ni révoqué : les autres apps du même compte Apple ne sont pas touchées.
-# Secrets propres à cette app : BO_ASC_KEY_P8, BO_ASC_KEY_ID, BO_ASC_ISSUER_ID (clé App Store Connect, rôle Admin), BO_APPLE_TEAM.
+# Secrets propres à cette app : BO_ASC_KEY_P8, BO_ASC_KEY_ID, BO_ASC_ISSUER_ID (clé App Store Connect, rôle Admin), BO_APPLE_TEAM, BO_GOOGLE_MAPS_IOS_KEY.
+# Clé Google distincte de celle du site, limitée à com.bouteilleocean.app.
 on:
   workflow_dispatch:
 permissions:
@@ -12,16 +13,16 @@ jobs:
   envoyer:
     runs-on: xcode-27
     timeout-minutes: 90
-    env: { LANG: en_US.UTF-8 }
+    env: { LANG: en_US.UTF-8, EXPO_PUBLIC_GOOGLE_MAPS_IOS: '${{ secrets.BO_GOOGLE_MAPS_IOS_KEY }}' }
     defaults: { run: { working-directory: mobile } }
     steps:
       - name: Vérifier les secrets
         working-directory: .
         env:
           P8: ${{ secrets.BO_ASC_KEY_P8 }}
-          COMPLET: ${{ secrets.BO_ASC_KEY_P8 != '' && secrets.BO_ASC_KEY_ID != '' && secrets.BO_ASC_ISSUER_ID != '' && secrets.BO_APPLE_TEAM != '' }}
+          COMPLET: ${{ secrets.BO_ASC_KEY_P8 != '' && secrets.BO_ASC_KEY_ID != '' && secrets.BO_ASC_ISSUER_ID != '' && secrets.BO_APPLE_TEAM != '' && secrets.BO_GOOGLE_MAPS_IOS_KEY != '' }}
         run: |
-          [ "$COMPLET" = true ] || { echo "::error::Secrets BO_ASC_KEY_P8, BO_ASC_KEY_ID, BO_ASC_ISSUER_ID ou BO_APPLE_TEAM manquants."; exit 1; }
+          [ "$COMPLET" = true ] || { echo "::error::Secrets BO_ASC_KEY_P8, BO_ASC_KEY_ID, BO_ASC_ISSUER_ID, BO_APPLE_TEAM ou BO_GOOGLE_MAPS_IOS_KEY manquants."; exit 1; }
           (umask 077; printf '%s\n' "$P8" > "$RUNNER_TEMP/asc.p8")
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
