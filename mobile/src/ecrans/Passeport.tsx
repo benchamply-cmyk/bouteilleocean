@@ -9,16 +9,12 @@ import { api } from '../api';
 import { session } from '../stock';
 import { claimFinds, localFinds, type Found } from '../trouvailles';
 import { Timbre } from '../timbres';
+import { countryName } from '../pays';
 import { Button, C, day, Link, Page, S, Status, T } from '../ui';
 
 type Line = Omit<Found, 'receipt' | 'signed'>;
 let countries: Promise<Country[]> | null = null;
 const loadCountries = () => (countries ??= Asset.fromModule(countriesFile).downloadAsync().then((a) => new File(a.localUri!).text()).then(parseCountries).catch(() => { countries = null; return []; }));
-
-/** Nom du pays en français, ou son code si le téléphone ne le connaît pas. */
-function countryName(code: string): string {
-  try { return new Intl.DisplayNames('fr', { type: 'region' }).of(code) ?? code; } catch { return code; }
-}
 
 export function Passeport() {
   const { navigate } = useNavigation();

@@ -1,6 +1,14 @@
-# La question d'iOS échappe souvent à l'outil d'essai : sa place est lue sur la capture par simulateur.sh.
+# La question d'iOS peut arriver après plusieurs minutes, et cache l'app à l'outil d'essai tant qu'elle est là.
 appId: com.bouteilleocean.app
 ---
-- tapOn: { point: '${POINT}' }
-- extendedWaitUntil: { visible: { id: 'alertes', text: '1' }, timeout: 90000 }
+- repeat:
+    times: 12
+    while: { notVisible: { id: 'alertes', text: '1' } }
+    commands:
+      - tapOn: { text: 'Allow|Autoriser', optional: true }
+      - runFlow:
+          when: { visible: { id: 'alertes', text: '0' } }
+          commands:
+            - tapOn: { id: 'alertes' }
+- extendedWaitUntil: { visible: { id: 'alertes', text: '1' }, timeout: 60000 }
 - takeScreenshot: vues/2-alertes
