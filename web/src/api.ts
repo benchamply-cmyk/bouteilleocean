@@ -3,17 +3,18 @@ import type { Point } from '../../core/geo.ts';
 export type Place = 'exacte' | 'quartier' | 'region';
 export type Shown = 'title' | 'from' | 'body';
 export type PublicBottle = Point & {
+  once: boolean; expires_at: string | null;
   id: string; num: number; title: string; from: string; preview: string; body: string; found: number;
   place: Place; thrown_at: string; arrives_at: string;
 };
-export type Opened = { num: number; title: string; body: string; from: string; thrown_at: string; receipt: string };
+export type Opened = Point & { id: string; signed: boolean; num: number; title: string; body: string; from: string; thrown_at: string; receipt: string };
 export type Draft = {
   id: string; title: string; body: string; preview: string; shown: Shown[]; recipient: string;
-  lat: number | null; lon: number | null; visibility: 'publique' | 'privee' | null; place: Place;
+  lat: number | null; lon: number | null; visibility: 'publique' | 'privee' | null; place: Place; once: boolean;
 };
 export type MyBottle = Draft & {
   num: number | null; found: number; secret: string | null; suspended: boolean;
-  status: 'brouillon' | 'en_mer' | 'arrivee' | 'ouverte'; created_at: string; thrown_at: string | null; arrives_at: string | null;
+  status: 'brouillon' | 'en_mer' | 'arrivee' | 'ouverte' | 'finie'; expires_at: string | null; created_at: string; thrown_at: string | null; arrives_at: string | null;
 };
 export type Letter = Point & {
   status: 'en_mer' | 'ouverte'; num: number; from: string; to: string; place: Place;

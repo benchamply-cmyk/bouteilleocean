@@ -15,6 +15,13 @@ export function parseCoasts(src: string): Ring[] {
   });
 }
 
+/** Distance à vol d'oiseau. */
+export function distanceKm(a: Point, b: Point): number {
+  const r = Math.PI / 180;
+  const s = Math.sin(((b.lat - a.lat) * r) / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(((b.lon - a.lon) * r) / 2) ** 2;
+  return 12742 * Math.asin(Math.min(1, Math.sqrt(s)));
+}
+
 export function formatPos({ lat, lon }: Point): string {
   const f = (v: number, plus: string, minus: string) => `${Math.abs(v).toFixed(4).replace('.', ',')}° ${v < 0 ? minus : plus}`;
   return `${f(lat, 'N', 'S')}, ${f(lon, 'E', 'O')}`;

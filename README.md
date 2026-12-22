@@ -8,6 +8,10 @@ Application indépendante, prévue pour [bouteilleocean.com](https://bouteilleoc
 - **Écrire** : un message, un endroit, et ce que les autres verront avant de l'ouvrir.
 - **Chercher** : une carte de toutes les bouteilles publiques, aussi disponible pour Google Earth.
 - **Ouvrir** : le serveur ne donne la partie cachée qu'à moins de 50 m du vrai point (jusqu'à 50 m de plus si le GPS est imprécis).
+- **Bouteille unique** : seule la première personne sur place l'ouvre.
+- **Dates** : une bouteille peut s'ouvrir plus tard, et disparaître à une date choisie.
+- **Carnet** : qui trouve une bouteille peut laisser un mot, lu par son auteur seulement.
+- **Passeport** : bouteilles trouvées, pays, distance et badges.
 - **Bouteille privée** : absente de la carte, elle se lit avec un lien secret.
 - **Sans réseau** : la bouteille est gardée sur l'appareil avec le lieu et l'heure du dépôt, puis publiée au retour du réseau, quand le site est ouvert.
 
@@ -48,4 +52,4 @@ Les codes de connexion s'affichent dans la console. `BO_LOCAL_GOOGLE=<clé>` act
 
 Ce dépôt est public : aucun secret, aucune adresse personnelle et aucune vraie bouteille n'y entrent.
 
-Côtes : Natural Earth, domaine public.
+Côtes et pays : Natural Earth, domaine public (pays tirés du paquet `world-atlas`, licence ISC).

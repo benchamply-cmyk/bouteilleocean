@@ -1,17 +1,13 @@
-import { googleMapsUrl, type Point } from '../../core/geo.ts';
+import { distanceKm, googleMapsUrl } from '../../core/geo.ts';
 import { api, type Opened, type Place, type PublicBottle } from './api.ts';
 import { day, fill, h } from './dom.ts';
 import { chooseMap } from './fond.ts';
+import { findOf, markSigned, receiptFor, remember } from './trouvailles.ts';
 import { locate, type Fix } from './position.ts';
 
 /** Rayon affiché, en km, autour d'une position approximative. */
 export const RADIUS: Record<Place, number> = { exacte: 0, quartier: 0.8, region: 8 };
 
-const km = (a: Point, b: Point): number => {
-  const r = Math.PI / 180;
-  const s = Math.sin(((b.lat - a.lat) * r) / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(((b.lon - a.lon) * r) / 2) ** 2;
-  return 12742 * Math.asin(Math.min(1, Math.sqrt(s)));
-};
 const away = (d: number) => (d < 1 ? `${Math.round(d * 1000)} m` : `${d.toLocaleString('fr-FR', { maximumFractionDigits: d < 10 ? 1 : 0 })} km`);
 
 const name = (b: PublicBottle) => b.title || `Bouteille n° ${b.num}`;
@@ -34,6 +30,25 @@ export function letter(o: { title?: string; body?: string; from: string; num: nu
     h('p.signature', {}, o.from || 'Sans signature'), h('p.cachet', {}, `Bouteille n° ${o.num}, jetée le ${day(o.thrown_at)}`)), zone);
 }
 
+/** Mot laissé à l'auteur après l'ouverture. */
+function logForm(o: Opened): HTMLElement {
+  const box = h('section.carnet');
+  if (o.signed) return h('p.doux', {}, 'Tu as laissé un mot dans son carnet.');
+  const note = h('textarea', { maxLength: 280, rows: 3 }), who = h('input', { maxLength: 60, autocomplete: 'given-name' });
+  const error = h('p.erreur', { role: 'alert' });
+  const send = h('button.bouton', { type: 'button', onclick: async () => {
+    send.disabled = true; error.textContent = '';
+    try {
+      await api('POST', `/carte/${o.id}/note`, { receipt: o.receipt, note: note.value, name: who.value });
+      markSigned(o.id);
+      box.replaceChildren(h('p', { role: 'status' }, 'Ton mot est dans son carnet.'));
+    } catch (e) { send.disabled = false; error.textContent = (e as Error).message; }
+  } }, 'Laisser ce mot');
+  box.append(h('h2', {}, 'Laisse un mot dans son carnet'), h('p.doux', {}, 'Seule la personne qui a écrit la bouteille le lira.'),
+    h('label.champ', {}, 'Ton mot', note), h('label.champ', {}, 'Ton prénom', who), error, send);
+  return box;
+}
+
 export function mapPage(wanted?: string): HTMLElement {
   let bottles: PublicBottle[] = [];
   let me: Fix | null = null;
@@ -45,13 +60,13 @@ export function mapPage(wanted?: string): HTMLElement {
 
   const list = () => {
     const near = [...bottles];
-    if (me) near.sort((a, b) => km(me!, a) - km(me!, b));
+    if (me) near.sort((a, b) => distanceKm(me!, a) - distanceKm(me!, b));
     map.setMarkers(bottles.map((b) => ({ id: b.id, lat: b.lat, lon: b.lon, label: name(b), radius: RADIUS[b.place] })));
     fill(panel, intro(),
       bottles.length > 1 ? h('button.contour', { type: 'button', onclick: (e: Event) => around(e.currentTarget as HTMLButtonElement) }, me ? 'Actualiser ma position' : 'Voir les plus proches de moi') : null,
       bottles.length
         ? h('ul.liste', {}, ...near.slice(0, 100).map((b) => h('li', {}, h('button', { type: 'button', onclick: () => select(b.id) },
-            h('strong', {}, name(b)), h('span', {}, b.body || b.preview || 'Aucun indice'), me ? h('em', {}, away(km(me, b))) : null))))
+            h('strong', {}, name(b)), h('span', {}, b.body || b.preview || 'Aucun indice'), me ? h('em', {}, away(distanceKm(me, b))) : null))))
         : h('div.vide', {}, h('p', {}, 'Aucune bouteille sur la carte pour l\'instant.'), h('a.bouton', { href: '/ecrire' }, 'Cacher la première')),
       bottles.length ? h('details.google', {}, h('summary', {}, 'Voir la carte dans Google Earth'),
         h('p', {}, 'Sur ordinateur, ouvre ce fichier dans Google Earth Pro : les nouvelles bouteilles y arrivent toutes seules.'),
@@ -75,25 +90,29 @@ export function mapPage(wanted?: string): HTMLElement {
     map.center(b, b.place === 'exacte' ? 1000 : 40);
     const ready = Date.parse(b.arrives_at) <= Date.now();
     const status = h('p.etat', { role: 'status' });
-    const open = h('button.bouton.grand', { type: 'button', disabled: !ready, onclick: async () => {
-      open.disabled = true; status.className = 'etat'; status.textContent = 'Recherche de ta position…';
+    const known = findOf(id);
+    const gone = b.once && b.found > 0 && !known;
+    const open = h('button.bouton.grand', { type: 'button', disabled: !known && (!ready || gone), onclick: async () => {
+      open.disabled = true; status.className = 'etat'; status.textContent = known ? '' : 'Recherche de ta position…';
       try {
-        me = await locate();
-        map.setUser(me);
-        const o = await api<Opened>('POST', `/carte/${id}/open`, me);
+        if (!known) { me = await locate(); map.setUser(me); }
+        const o = await api<Opened>('POST', `/carte/${id}/open`, { ...(known ? {} : me), receipt: receiptFor(id) });
+        remember(o);
         const page = letter(o, (reason) => api('POST', `/carte/${id}/report`, { reason, receipt: o.receipt }));
-        fill(panel, back, h('p.trouve', {}, 'Tu l\'as trouvée.'), page);
+        fill(panel, back, h('p.trouve', {}, o.receipt ? 'Tu l\'as trouvée.' : 'Ta bouteille est bien là.'), page, o.receipt ? logForm(o) : null);
         panel.scrollTo(0, 0);
         page.querySelector('article')!.focus({ preventScroll: true });
       } catch (e) {
         open.disabled = false; status.className = 'etat erreur'; status.textContent = (e as Error).message;
       }
-    } }, ready ? 'Je suis sur place, ouvrir' : `S'ouvre le ${day(b.arrives_at)}`);
+    } }, known ? 'Relire la bouteille' : gone ? 'Déjà trouvée' : ready ? 'Je suis sur place, ouvrir' : `S'ouvre le ${day(b.arrives_at)}`);
     const back = h('button.lien', { type: 'button', onclick: () => { history.replaceState(null, '', '/carte'); list(); } }, '← Toutes les bouteilles');
     fill(panel, back,
       h('h1', { tabIndex: -1 }, name(b)),
       h('p.doux', {}, [b.from && `Par ${b.from}`, `jetée le ${day(b.thrown_at)}`, b.found ? `trouvée ${b.found} fois` : 'jamais trouvée'].filter(Boolean).join(', ')),
       b.body ? h('div.papier', {}, h('p.texte', {}, b.body)) : h('div.papier.ferme', {}, b.preview ? h('p.texte', {}, b.preview) : h('p.texte', {}, 'Aucun indice.'), h('p.suite', {}, 'La suite se lit sur place.')),
+      b.once ? h('p', {}, gone ? 'Bouteille unique : une personne l\'a déjà ouverte.' : 'Bouteille unique : seule la première personne sur place pourra l\'ouvrir.') : null,
+      b.expires_at ? h('p', {}, `Elle disparaît le ${day(b.expires_at)}.`) : null,
       b.place === 'exacte' ? null : h('p.doux', {}, 'Le point est approximatif. La bouteille est quelque part dans la zone rouge.'),
       h('div.actions', {}, open, h('a.contour', { href: googleMapsUrl(b), target: '_blank', rel: 'noopener' }, 'Voir dans Google Maps')),
       status);

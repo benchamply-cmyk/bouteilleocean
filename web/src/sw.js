@@ -1,6 +1,6 @@
 // Garde le site sur l'appareil pour écrire et jeter une bouteille sans réseau. VERSION est remplacée à chaque construction.
 const CACHE = 'bouteille-ocean-VERSION';
-const SHELL = ['/', '/app.html', '/app.js', '/style.css', '/cotes.txt', '/icone.svg', '/icone-192.png', '/manifest.webmanifest'];
+const SHELL = ['/', '/app.html', '/app.js', '/style.css', '/cotes.txt', '/pays.txt', '/icone.svg', '/icone-192.png', '/manifest.webmanifest'];
 
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())));

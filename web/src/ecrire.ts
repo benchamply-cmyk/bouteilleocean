@@ -9,11 +9,10 @@ import { go } from './nav.ts';
 import { locate } from './position.ts';
 
 const LOCAL = 'brouillon';
-const blank = (): Draft => ({ id: crypto.randomUUID(), title: '', body: '', preview: '', shown: ['title', 'from'], recipient: '', lat: null, lon: null, visibility: null, place: 'exacte' });
+const blank = (): Draft => ({ id: crypto.randomUUID(), title: '', body: '', preview: '', shown: ['title', 'from'], recipient: '', lat: null, lon: null, visibility: null, place: 'exacte', once: false });
 const local = (): Draft | null => { try { return JSON.parse(localStorage.getItem(LOCAL) ?? 'null'); } catch { return null; } };
 
 const PLACES: [Place, string][] = [['exacte', 'Le point exact'], ['quartier', 'Une zone d\'environ 1 km'], ['region', 'Une zone d\'environ 10 km']];
-const DAYS: [number, string][] = [[0, 'Tout de suite'], [1, 'Demain'], [3, 'Dans 3 jours'], [7, 'Dans une semaine'], [30, 'Dans un mois'], [365, 'Dans un an']];
 
 export function writePage(id?: string): HTMLElement {
   const page = h('main.page.ecrire');
@@ -30,7 +29,6 @@ export function writePage(id?: string): HTMLElement {
 
 function editor(page: HTMLElement, start: Draft) {
   const d: Draft = { ...start };
-  let days = 0;
   const fresh = !('created_at' in start);
   const keep = () => { if (fresh) localStorage.setItem(LOCAL, JSON.stringify(d)); update(); };
   const status = h('p.etat', { role: 'status' });
@@ -81,7 +79,12 @@ function editor(page: HTMLElement, start: Draft) {
     here.disabled = false;
   } }, 'Ici, où je suis');
   const precision = h('select', { onchange: () => { d.place = precision.value as Place; keep(); } }, ...PLACES.map(([v, t]) => h('option', { value: v, selected: v === d.place }, t)));
-  const when = h('select', { onchange: () => { days = Number(when.value); update(); } }, ...DAYS.map(([v, t]) => h('option', { value: String(v) }, t)));
+  // Dates et heures de l'appareil ; champ vide = tout de suite, ou jamais.
+  const moment = () => h('input', { type: 'datetime-local', onchange: () => { say(''); update(); } });
+  const opens = moment(), ends = moment();
+  const iso = (i: HTMLInputElement) => (i.value ? new Date(i.value).toISOString() : null);
+  const once = h('input', { type: 'checkbox', checked: d.once, onchange: () => { d.once = once.checked; keep(); } });
+  const onceBox = h('label.oeil', {}, once, 'Bouteille unique : seule la première personne sur place l\'ouvre');
   const placeNote = h('p.conseil');
 
   // ---------- 4. Jeter ----------
@@ -101,10 +104,11 @@ function editor(page: HTMLElement, start: Draft) {
     return true;
   };
   const cast = h('button.bouton.grand', { type: 'button', onclick: () => run(cast, async () => {
-    const missing = !d.body.trim() ? 'Écris un message avant de la jeter.' : !d.visibility ? 'Choisis pour qui est cette bouteille.' : d.lat === null ? 'Choisis un endroit sur la carte.' : '';
+    const missing = !d.body.trim() ? 'Écris un message avant de la jeter.' : !d.visibility ? 'Choisis pour qui est cette bouteille.' : d.lat === null ? 'Choisis un endroit sur la carte.'
+      : ends.value && Date.parse(ends.value) <= Math.max(Date.now(), Date.parse(opens.value) || 0) ? 'La date de fin doit suivre la date d\'ouverture.' : '';
     if (missing) return say(missing, true);
     // Le lieu et l'heure sont ceux du dépôt, même si l'envoi attend le réseau.
-    const w: Waiting<Draft> = { draft: { ...d }, days, name: myName, dropped_at: new Date().toISOString() };
+    const w: Waiting<Draft> = { draft: { ...d }, opens_at: iso(opens), expires_at: iso(ends), name: myName, dropped_at: new Date().toISOString() };
     if (navigator.onLine && needsLogin()) return;
     let b: MyBottle;
     try {
@@ -131,7 +135,7 @@ function editor(page: HTMLElement, start: Draft) {
 
   const update = () => {
     const pub = d.visibility === 'publique';
-    seen.hidden = !pub; toBox.hidden = d.visibility !== 'privee';
+    seen.hidden = !pub; onceBox.hidden = !pub; toBox.hidden = d.visibility !== 'privee';
     const show = (k: Shown) => d.shown.includes(k);
     fill(card, h('strong', {}, (show('title') && d.title) || 'Bouteille n° …'), show('from') && myName ? h('small', {}, `Par ${myName}`) : null,
       h('p', {}, (show('body') ? d.body : d.preview) || 'Aucun indice'), show('body') ? null : h('p.suite', {}, 'La suite se lit sur place.'));
@@ -148,7 +152,8 @@ function editor(page: HTMLElement, start: Draft) {
     h('section', {}, h('div.papier.feuille', {}, title, body, signature)),
     h('section', {}, h('h2', {}, 'Pour qui ?'), who, toBox, seen),
     h('section', {}, h('h2', {}, 'À quel endroit ?'), h('div.carte-choix', {}, map.el), where,
-      h('div.actions', {}, here), h('div.reglages', {}, h('label.champ', {}, 'Coordonnées', coords), h('label.champ', {}, 'Position montrée', precision), h('label.champ', {}, 'Elle s\'ouvre', when)), placeNote),
+      h('div.actions', {}, here), h('div.reglages', {}, h('label.champ', {}, 'Coordonnées', coords), h('label.champ', {}, 'Position montrée', precision)), placeNote),
+    h('section', {}, h('h2', {}, 'Quand ?'), h('div.reglages', {}, h('label.champ', {}, 'S\'ouvre à partir du (vide : tout de suite)', opens), h('label.champ', {}, 'Disparaît le (vide : jamais)', ends)), onceBox),
     h('section.fin', {}, status, h('div.actions', {}, cast, later)));
   if (d.lat !== null && d.lon !== null) { coords.value = `${d.lat}, ${d.lon}`; map.center({ lat: d.lat, lon: d.lon }, 40); }
   update();
@@ -179,7 +184,21 @@ function thrown(page: HTMLElement, b: MyBottle, justNow = false) {
     h('p.grand-texte', {}, `${pub ? 'Elle est sur la carte' : `Envoie ce lien ${b.recipient ? `à ${b.recipient}` : 'à la personne de ton choix'}`}. ${open ? 'Elle peut déjà être ouverte.' : `Elle s'ouvrira le ${day(b.arrives_at!)}.`}`),
     h('div.partage', {}, link, copy, share),
     h('div.papier', {}, b.title ? h('h2', {}, b.title) : null, h('p.texte', {}, b.body)),
+    b.expires_at ? h('p', {}, `${b.status === 'finie' ? 'Elle a disparu' : 'Elle disparaît'} le ${day(b.expires_at)}.`) : null,
     h('p.doux', {}, `${formatPos({ lat: b.lat!, lon: b.lon! })}. ${pub ? (b.found ? `Trouvée ${b.found} fois.` : 'Pas encore trouvée.') : b.status === 'ouverte' ? 'Déjà lue.' : 'Pas encore lue.'}`),
+    pub && b.found ? logBook(b) : null,
     h('div.actions', {}, h('a.contour', { href: '/mes-bouteilles' }, 'Mes bouteilles'), h('a.contour', { href: '/ecrire' }, 'En écrire une autre')));
   scrollTo(0, 0);
+}
+
+type Entry = { id: string; name: string; note: string; found_at: string };
+
+/** Carnet de découvertes, lu par l'auteur seulement. */
+function logBook(b: MyBottle): HTMLElement {
+  const list = h('ul.miennes', {}, h('li', {}, 'Chargement…'));
+  const load = () => api<{ log: Entry[] }>('GET', `/bottles/${b.id}/log`).then(({ log }) => fill(list, ...log.map((e) => h('li', {},
+    h('div', {}, h('strong', {}, e.name || 'Quelqu\'un'), e.note ? h('p.mot', {}, e.note) : null, h('span', {}, `Le ${day(e.found_at)}`)),
+    e.name || e.note ? h('button.lien', { type: 'button', onclick: () => api('DELETE', `/bottles/${b.id}/log/${e.id}`).then(load) }, 'Retirer ce mot') : null)))).catch((e: Error) => fill(list, h('li.erreur', {}, e.message)));
+  void load();
+  return h('section', {}, h('h2', {}, 'Carnet de découvertes'), list);
 }

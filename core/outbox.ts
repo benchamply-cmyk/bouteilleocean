@@ -2,7 +2,7 @@
  * Bouteilles jetées sans réseau. Elles sont gardées sur l'appareil avec l'endroit et l'heure du dépôt,
  * puis envoyées au retour du réseau. L'identifiant vient de l'appareil : un renvoi ne crée jamais de doublon.
  */
-export type Waiting<D extends { id: string } = { id: string }> = { draft: D; days: number; name: string; dropped_at: string; error?: string };
+export type Waiting<D extends { id: string } = { id: string }> = { draft: D; opens_at: string | null; expires_at: string | null; name: string; dropped_at: string; error?: string };
 export type Store = { getItem(k: string): string | null; setItem(k: string, v: string): void };
 export type Send = (method: string, path: string, body: unknown) => Promise<unknown>;
 
@@ -20,7 +20,7 @@ export function dequeue(s: Store, id: string): void { write(s, readOutbox(s).fil
 export async function publish(send: Send, w: Waiting): Promise<unknown> {
   if (w.name.trim()) await send('PATCH', '/me', { name: w.name });
   try { await send('PUT', `/bottles/${w.draft.id}`, w.draft); } catch (e) { if ((e as { status?: number }).status !== 409) throw e; }
-  return send('POST', `/bottles/${w.draft.id}/throw`, { days: w.days, dropped_at: w.dropped_at });
+  return send('POST', `/bottles/${w.draft.id}/throw`, { opens_at: w.opens_at, expires_at: w.expires_at, dropped_at: w.dropped_at });
 }
 
 /** Le serveur a refusé la bouteille elle-même : la renvoyer telle quelle ne servirait à rien. */

@@ -3,6 +3,7 @@ import { bottleArt, day, fill, h } from './dom.ts';
 import { dequeue } from '../../core/outbox.ts';
 import { formatPos } from '../../core/geo.ts';
 import { sendWaiting, waiting } from './horsligne.ts';
+import { claimFinds } from './trouvailles.ts';
 import { go } from './nav.ts';
 
 /** Bouteilles gardées sur l'appareil en attendant le réseau. */
@@ -44,6 +45,7 @@ export function loginPage(back: string): HTMLElement {
         const r = await api<{ token: string }>('POST', '/auth/verify', { email, code: code.value });
         session.set(r.token);
         void sendWaiting();
+        void claimFinds().catch(() => {});
         go(back);
       }, h('label.champ', {}, 'Code à 6 chiffres', code)),
       h('button.lien', { type: 'button', onclick: () => askEmail(email) }, 'Changer d\'adresse ou recevoir un autre code'));
@@ -53,7 +55,7 @@ export function loginPage(back: string): HTMLElement {
   return page;
 }
 
-const STATUS = { brouillon: 'Brouillon', en_mer: 'En mer', arrivee: 'Arrivée', ouverte: 'Ouverte' };
+const STATUS = { brouillon: 'Brouillon', en_mer: 'En mer', arrivee: 'Arrivée', ouverte: 'Ouverte', finie: 'Terminée' };
 
 export function accountPage(): HTMLElement {
   const list = h('ul.miennes', {}, h('li', {}, 'Chargement…'));
@@ -72,6 +74,7 @@ export function accountPage(): HTMLElement {
     fill(list, ...bottles.map((b) => h('li', {}, h('a', { href: `/ecrire/${b.id}` }, h('strong', {}, b.title || (b.num ? `Bouteille n° ${b.num}` : 'Sans titre')),
       h('span', {}, b.suspended ? 'Signalée, retirée pour vérification'
         : b.status === 'brouillon' ? STATUS.brouillon
+        : b.status === 'finie' ? `${STATUS.finie} le ${day(b.expires_at!)}`
         : `${b.visibility === 'publique' ? (b.found ? `Trouvée ${b.found} fois` : 'Sur la carte') : STATUS[b.status]}, jetée le ${day(b.thrown_at!)}`)),
       b.suspended ? null : confirm('Supprimer', 'Supprimer pour toujours ?', async () => { await api('DELETE', `/bottles/${b.id}`); await load(); }))));
     if (!bottles.length) fill(list, h('li.vide', {}, h('p', {}, 'Aucune bouteille pour l\'instant.'), h('a.bouton', { href: '/ecrire' }, 'Écrire la première')));

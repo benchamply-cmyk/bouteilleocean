@@ -81,8 +81,14 @@ textarea { resize: vertical; display: block; } input[type=radio], input[type=che
   .chasse { grid-template-columns: 1fr; grid-template-rows: 46dvh auto; height: auto; } .panneau { border: 0; overflow: visible; }
   .visible { grid-template-columns: 1fr; }
 }
-@media (max-width: 480px) { .marque { font-size: 0; gap: 0; } .accroche .bouteille { width: 92px; } }
+@media (max-width: 560px) { .haut nav { gap: .7rem; font-size: .92rem; } .haut nav a { white-space: nowrap; } .haut nav .bouton { padding-inline: .8rem; } .marque { font-size: 0; gap: 0; } .accroche .bouteille { width: 92px; } }
+@media (max-width: 370px) { .haut { padding-inline: .5rem; } .haut nav { gap: .5rem; font-size: .8rem; } }
 @media (prefers-reduced-motion: reduce) { .flotte, .deplie { animation: none; } }
+
+.carnet { display: grid; gap: .9rem; margin: 1.5rem 0; padding-top: 1.5rem; border-top: 1px solid var(--trait); justify-items: start; } .carnet > * { margin: 0; } .carnet .champ { width: 100%; }
+.mot { font-family: var(--serif); font-size: 1.1rem; margin: .2rem 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.chiffres { display: flex; flex-wrap: wrap; gap: 1rem 2.5rem; margin: 1rem 0 1.5rem; } .chiffres div { color: var(--doux); } .chiffres strong { display: block; font: 600 2.2rem/1.1 var(--serif); color: var(--rouge); }
+.badges { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: .8rem; } .badges li { padding: 1rem; border: 1.5px dashed #9DB0B3; border-radius: 12px; color: var(--doux); } .badges strong, .badges span { display: block; } .badges .gagne { border: 1.5px solid var(--rouge); background: #fff; color: var(--encre); } .badges .gagne strong { color: var(--rouge); }
 
 /* Page de présentation */
 .vitrine { background: #fff; }

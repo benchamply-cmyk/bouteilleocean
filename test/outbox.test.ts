@@ -4,7 +4,7 @@ import { dequeue, enqueue, flush, readOutbox, type Send, type Store } from '../c
 
 const memory = (): Store => { const m = new Map<string, string>(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v) }; };
 const fail = (status: number) => Object.assign(new Error(`erreur ${status}`), { status });
-const w = (id: string) => ({ draft: { id, lat: 48.1, lon: -4.2 }, days: 0, name: '', dropped_at: '2026-12-27T10:00:00Z' });
+const w = (id: string) => ({ draft: { id, lat: 48.1, lon: -4.2 }, opens_at: null, expires_at: null, name: '', dropped_at: '2026-12-27T10:00:00Z' });
 
 test('hors ligne : la bouteille attend avec son lieu et son heure, puis part une seule fois', async () => {
   const s = memory(), calls: unknown[][] = [];
@@ -14,7 +14,7 @@ test('hors ligne : la bouteille attend avec son lieu et son heure, puis part une
   assert.equal(readOutbox(s).length, 2);
   assert.equal(await flush(s, async (...c) => { calls.push(c); }), 2);
   assert.deepEqual(calls[0], ['PUT', '/bottles/a', { id: 'a', lat: 48.1, lon: -4.2 }]);
-  assert.deepEqual(calls[1], ['POST', '/bottles/a/throw', { days: 0, dropped_at: '2026-12-27T10:00:00Z' }]);
+  assert.deepEqual(calls[1], ['POST', '/bottles/a/throw', { opens_at: null, expires_at: null, dropped_at: '2026-12-27T10:00:00Z' }]);
   assert.equal(readOutbox(s).length, 0);
   assert.equal(await flush(s, async () => { throw new Error('ne doit pas être appelé'); }), 0);
 });

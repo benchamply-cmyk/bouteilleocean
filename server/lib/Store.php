@@ -49,11 +49,25 @@ final class Store
             thrown_at VARCHAR(20) NULL,
             arrives_at VARCHAR(20) NULL,
             opened_at VARCHAR(20) NULL,
+            expires_at VARCHAR(20) NULL,
+            once INT NOT NULL,
             visibility VARCHAR(10) NOT NULL,
             place VARCHAR(10) NOT NULL,
             found INT NOT NULL,
             suspended INT NOT NULL,
             UNIQUE (user_id, num)
+        )');
+        // Une découverte : token_hash la rattache à l'appareil, user_id au compte. Le lieu reste si la bouteille est supprimée ensuite.
+        $this->db->exec('CREATE TABLE IF NOT EXISTS finds (
+            id VARCHAR(32) PRIMARY KEY,
+            token_hash VARCHAR(64) NOT NULL UNIQUE,
+            bottle_id VARCHAR(64) NOT NULL,
+            user_id VARCHAR(32) NULL,
+            name VARCHAR(60) NOT NULL,
+            note VARCHAR(280) NOT NULL,
+            lat DOUBLE PRECISION NOT NULL,
+            lon DOUBLE PRECISION NOT NULL,
+            found_at VARCHAR(20) NOT NULL
         )');
         $this->db->exec('CREATE TABLE IF NOT EXISTS reports (
             id VARCHAR(32) PRIMARY KEY,
