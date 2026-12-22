@@ -3,14 +3,15 @@ import type { Point } from '../../core/geo.ts';
 export type Place = 'exacte' | 'quartier' | 'region';
 export type Shown = 'title' | 'from' | 'body';
 export type PublicBottle = Point & {
-  once: boolean; expires_at: string | null;
+  once: boolean; expires_at: string | null; hints: number;
   id: string; num: number; title: string; from: string; preview: string; body: string; found: number;
   place: Place; thrown_at: string; arrives_at: string;
 };
-export type Opened = Point & { id: string; signed: boolean; num: number; title: string; body: string; from: string; thrown_at: string; receipt: string };
+export type Opened = Point & { id: string; signed: boolean; next: PublicBottle[]; num: number; title: string; body: string; from: string; thrown_at: string; receipt: string };
+export type Hint = { m: number; text: string };
 export type Draft = {
   id: string; title: string; body: string; preview: string; shown: Shown[]; recipient: string;
-  lat: number | null; lon: number | null; visibility: 'publique' | 'privee' | null; place: Place; once: boolean;
+  lat: number | null; lon: number | null; visibility: 'publique' | 'privee' | null; place: Place; once: boolean; hints: Hint[]; after_id: string;
 };
 export type MyBottle = Draft & {
   num: number | null; found: number; secret: string | null; suspended: boolean;

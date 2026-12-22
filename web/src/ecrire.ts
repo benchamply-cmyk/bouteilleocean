@@ -1,17 +1,20 @@
 import { formatPos, googleMapsUrl, parsePos, type Point } from '../../core/geo.ts';
-import { api, ApiError, session, type Draft, type MyBottle, type Place, type Shown } from './api.ts';
-import { RADIUS } from './chasse.ts';
+import { api, ApiError, session, type Draft, type Hint, type MyBottle, type Place, type Shown } from './api.ts';
+import { metres, RADIUS } from './chasse.ts';
 import { bottleArt, day, fill, h } from './dom.ts';
 import { chooseMap } from './fond.ts';
 import { enqueue, publish, type Waiting } from '../../core/outbox.ts';
-import { sendWaiting } from './horsligne.ts';
+import { sendWaiting, waiting } from './horsligne.ts';
 import { go } from './nav.ts';
 import { locate } from './position.ts';
 
 const LOCAL = 'brouillon';
-const blank = (): Draft => ({ id: crypto.randomUUID(), title: '', body: '', preview: '', shown: ['title', 'from'], recipient: '', lat: null, lon: null, visibility: null, place: 'exacte', once: false });
+const blank = (): Draft => ({ id: crypto.randomUUID(), title: '', body: '', preview: '', shown: ['title', 'from'], recipient: '', lat: null, lon: null, visibility: null, place: 'exacte', once: false, hints: [], after_id: '' });
 const local = (): Draft | null => { try { return JSON.parse(localStorage.getItem(LOCAL) ?? 'null'); } catch { return null; } };
 
+/** Bouteilles publiques de l'auteur, gardées pour composer un parcours même sans réseau. */
+const TRAIL = 'mes-publiques';
+const DISTANCES = [50_000, 10_000, 5000, 2000, 1000, 500, 200, 100];
 const PLACES: [Place, string][] = [['exacte', 'Le point exact'], ['quartier', 'Une zone d\'environ 1 km'], ['region', 'Une zone d\'environ 10 km']];
 
 export function writePage(id?: string): HTMLElement {
@@ -28,7 +31,7 @@ export function writePage(id?: string): HTMLElement {
 }
 
 function editor(page: HTMLElement, start: Draft) {
-  const d: Draft = { ...start };
+  const d: Draft = { ...blank(), ...start };
   const fresh = !('created_at' in start);
   const keep = () => { if (fresh) localStorage.setItem(LOCAL, JSON.stringify(d)); update(); };
   const status = h('p.etat', { role: 'status' });
@@ -60,6 +63,32 @@ function editor(page: HTMLElement, start: Draft) {
     h('fieldset', {}, h('legend', {}, 'Montrer aussi'), eye('title', 'Le titre'), eye('from', 'Ma signature'), eye('body', 'Tout le message'))),
     h('div', {}, h('p.legende', {}, 'Ce que verront les chasseurs'), card));
 
+  // ---------- Le jeu : indices, parcours, bouteille unique ----------
+  const hintList = h('div.lignes');
+  const drawHints = () => fill(hintList, ...d.hints.map((x, i) => {
+    const m = h('select', { 'aria-label': `Distance de l'indice ${i + 1}`, onchange: () => { x.m = Number(m.value); keep(); } }, ...DISTANCES.map((v) => h('option', { value: String(v), selected: v === x.m }, `À moins de ${metres(v)}`)));
+    const text = h('input', { value: x.text, maxLength: 280, placeholder: 'L\'indice', 'aria-label': `Texte de l'indice ${i + 1}`, oninput: () => { x.text = text.value; keep(); } });
+    return h('div.ligne', {}, m, text, h('button.lien', { type: 'button', onclick: () => { d.hints.splice(i, 1); drawHints(); keep(); } }, 'Retirer'));
+  }), d.hints.length < 5 ? h('button.contour', { type: 'button', onclick: () => {
+    const nearest = Math.min(...d.hints.map((x: Hint) => x.m), DISTANCES[0] + 1);
+    d.hints.push({ m: DISTANCES.find((v) => v < nearest) ?? DISTANCES.at(-1)!, text: '' });
+    drawHints(); keep();
+  } }, d.hints.length ? 'Ajouter un indice' : 'Ajouter un indice qui se dévoile en approchant') : null);
+  d.hints = d.hints.map((x) => ({ ...x }));
+  drawHints();
+  const after = h('select', { onchange: () => { d.after_id = after.value; keep(); } });
+  const drawTrail = () => {
+    const known: [string, string][] = JSON.parse(localStorage.getItem(TRAIL) ?? '[]');
+    const all = [...known, ...waiting().filter((w) => w.draft.visibility === 'publique').map((w): [string, string] => [w.draft.id, w.draft.title || 'Sans titre'])].filter(([id]) => id !== d.id);
+    if (d.after_id && !all.some(([id]) => id === d.after_id)) d.after_id = '';
+    fill(after, h('option', { value: '' }, 'Tout de suite, sur la carte'), ...all.map(([id, t]) => h('option', { value: id, selected: id === d.after_id }, `Seulement après avoir ouvert « ${t} »`)));
+  };
+  drawTrail();
+  if (session.get()) api<{ bottles: MyBottle[] }>('GET', '/bottles').then(({ bottles }) => {
+    localStorage.setItem(TRAIL, JSON.stringify(bottles.filter((b) => b.visibility === 'publique' && b.thrown_at && b.status !== 'finie').map((b) => [b.id, b.title || `Bouteille n° ${b.num}`])));
+    drawTrail();
+  }).catch(() => {});
+
   // ---------- 3. L'endroit ----------
   const map = chooseMap({ onPick: (p) => setPoint(p) });
   const coords = h('input', { inputMode: 'text', placeholder: '48.3846, -4.4952', onchange: () => {
@@ -86,6 +115,7 @@ function editor(page: HTMLElement, start: Draft) {
   const once = h('input', { type: 'checkbox', checked: d.once, onchange: () => { d.once = once.checked; keep(); } });
   const onceBox = h('label.oeil', {}, once, 'Bouteille unique : seule la première personne sur place l\'ouvre');
   const placeNote = h('p.conseil');
+  const game = h('section', {}, h('h2', {}, 'Le jeu'), hintList, h('label.champ.parcours', {}, 'Elle apparaît', after), onceBox);
 
   // ---------- 4. Jeter ----------
   const save = async () => {
@@ -135,7 +165,7 @@ function editor(page: HTMLElement, start: Draft) {
 
   const update = () => {
     const pub = d.visibility === 'publique';
-    seen.hidden = !pub; onceBox.hidden = !pub; toBox.hidden = d.visibility !== 'privee';
+    seen.hidden = !pub; game.hidden = !pub; toBox.hidden = d.visibility !== 'privee';
     const show = (k: Shown) => d.shown.includes(k);
     fill(card, h('strong', {}, (show('title') && d.title) || 'Bouteille n° …'), show('from') && myName ? h('small', {}, `Par ${myName}`) : null,
       h('p', {}, (show('body') ? d.body : d.preview) || 'Aucun indice'), show('body') ? null : h('p.suite', {}, 'La suite se lit sur place.'));
@@ -153,7 +183,7 @@ function editor(page: HTMLElement, start: Draft) {
     h('section', {}, h('h2', {}, 'Pour qui ?'), who, toBox, seen),
     h('section', {}, h('h2', {}, 'À quel endroit ?'), h('div.carte-choix', {}, map.el), where,
       h('div.actions', {}, here), h('div.reglages', {}, h('label.champ', {}, 'Coordonnées', coords), h('label.champ', {}, 'Position montrée', precision)), placeNote),
-    h('section', {}, h('h2', {}, 'Quand ?'), h('div.reglages', {}, h('label.champ', {}, 'S\'ouvre à partir du (vide : tout de suite)', opens), h('label.champ', {}, 'Disparaît le (vide : jamais)', ends)), onceBox),
+    h('section', {}, h('h2', {}, 'Quand ?'), h('div.reglages', {}, h('label.champ', {}, 'S\'ouvre à partir du (vide : tout de suite)', opens), h('label.champ', {}, 'Disparaît le (vide : jamais)', ends))), game,
     h('section.fin', {}, status, h('div.actions', {}, cast, later)));
   if (d.lat !== null && d.lon !== null) { coords.value = `${d.lat}, ${d.lon}`; map.center({ lat: d.lat, lon: d.lon }, 40); }
   update();

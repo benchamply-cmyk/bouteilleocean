@@ -191,6 +191,37 @@ check($call('GET', "/b/{$lb['secret']}")[0] === 404 && count(array_filter($call(
 $call('DELETE', '/bottles/chasse-unique', $auteur);
 check($call('GET', '/me/finds', $lea)[1]['finds'][0]['title'] === '', 'bouteille supprimée : le passeport garde le lieu, pas le titre');
 
+// ---------- Indices progressifs et parcours ----------
+$put('chasse-indices', ['visibility' => 'publique', 'place' => 'region', 'hints' => [['m' => 200, 'text' => 'Regarde en bas'], ['m' => 2000, 'text' => 'Vers le port'], ['m' => 500, 'text' => ' ']]]);
+$call('POST', '/bottles/chasse-indices/throw', $auteur, []);
+$near = fn(string $id, float $lat, array $more = [], ?string $t = null) => $call('POST', "/carte/$id/hints", $t, ['lat' => $lat, 'lon' => -4.49521] + $more);
+check($card('chasse-indices')['hints'] === 2 && !str_contains(json_encode($call('GET', '/carte')[1]), 'Vers le port'), 'indices : seul leur nombre est public');
+check($near('chasse-indices', 48.5)[1] === ['hints' => [], 'next' => 2000], 'indices : rien de loin, distance du prochain');
+check(array_column($near('chasse-indices', 48.394)[1]['hints'], 'text') === ['Vers le port'], 'indices : le premier en approchant');
+check($near('chasse-indices', 48.3855)[1]['next'] === null && count($near('chasse-indices', 48.3855)[1]['hints']) === 2, 'indices : tous à proximité');
+check($put('bouteille-x', ['hints' => [['m' => 5, 'text' => 'x']]])[0] === 422 && $put('bouteille-x', ['hints' => array_fill(0, 6, ['m' => 100, 'text' => 'x'])])[0] === 422, 'indices : distance et nombre contrôlés');
+
+$put('etape-un', ['visibility' => 'publique', 'title' => 'Départ']); $call('POST', '/bottles/etape-un/throw', $auteur, []);
+check($put('etape-deux', ['visibility' => 'publique', 'after_id' => 'chasse-inconnue'])[0] === 422 && $call('PUT', '/bottles/etape-volee', $lea, ['visibility' => 'publique', 'after_id' => 'etape-un'] + $draft)[0] === 422, 'parcours : seulement après une de ses bouteilles publiées');
+foreach (['etape-deux' => 'etape-un', 'etape-trois' => 'etape-deux'] as $step => $after) {
+    $put($step, ['visibility' => 'publique', 'after_id' => $after, 'title' => $step, 'hints' => [['m' => 1000, 'text' => 'Indice caché']]]);
+    $call('POST', "/bottles/$step/throw", $auteur, []);
+}
+$json = json_encode($call('GET', '/carte')[1]) . $call('GET', '/carte.kml')[1]['__raw'];
+check(str_contains($json, 'etape-un') && !str_contains($json, 'etape-deux') && !str_contains($json, 'etape-trois'), 'parcours : seule la première étape est sur la carte');
+check($open('etape-deux', 48.38456, -4.49521)[0] === 403 && $near('etape-deux', 48.38456)[0] === 403, 'parcours : ni ouverture ni indice avant l\'étape précédente');
+[$c, $e1] = $call('POST', '/carte/etape-un/open', null, $at);
+check(array_column($e1['next'], 'id') === ['etape-deux'] && !str_contains(json_encode($e1), 'etape-trois') && !isset($e1['next'][0]['hints'][0]), 'parcours : ouvrir une étape montre la suivante seulement');
+check($near('etape-deux', 48.38456, ['previous' => $e1['receipt']])[1]['hints'][0]['text'] === 'Indice caché', 'parcours : indices de la suite débloqués');
+[$c, $e2] = $call('POST', '/carte/etape-deux/open', null, $at + ['previous' => $e1['receipt']]);
+check($c === 200 && $e2['next'][0]['id'] === 'etape-trois', 'parcours : la suite s\'ouvre avec le reçu précédent');
+check($call('POST', '/carte/etape-trois/open', null, $at + ['previous' => $e1['receipt']])[0] === 403, 'parcours : on ne saute pas d\'étape');
+$call('POST', '/carte/etape-un/open', $lea, $at);
+check($call('POST', '/carte/etape-deux/open', $lea, $at)[0] === 200, 'parcours : le compte suffit, même sur un autre appareil');
+$call('DELETE', '/bottles/etape-deux', $auteur);
+check($call('POST', '/carte/etape-un/open', null, ['receipt' => $e1['receipt']])[1]['next'][0]['id'] === 'etape-trois', 'parcours : une étape supprimée est remplacée par la suivante');
+$call('DELETE', '/bottles/etape-un', $auteur); $call('DELETE', '/bottles/etape-trois', $auteur); $call('DELETE', '/bottles/chasse-indices', $auteur);
+
 // ---------- Bouteille jetée hors ligne ----------
 $put('hors-ligne'); $drop = gmdate('Y-m-d\TH:i:s\Z', $now - 5 * 86400);
 $h = $call('POST', '/bottles/hors-ligne/throw', $auteur, ['opens_at' => $in(-2), 'dropped_at' => gmdate('Y-m-d\TH:i:s', $now - 5 * 86400) . '.123Z'])[1];

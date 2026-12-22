@@ -51,6 +51,8 @@ final class Store
             opened_at VARCHAR(20) NULL,
             expires_at VARCHAR(20) NULL,
             once INT NOT NULL,
+            hints TEXT NOT NULL,
+            after_id VARCHAR(64) NULL,
             visibility VARCHAR(10) NOT NULL,
             place VARCHAR(10) NOT NULL,
             found INT NOT NULL,

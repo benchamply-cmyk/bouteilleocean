@@ -71,9 +71,10 @@ final class Api
             if (!is_array($in)) throw new ApiError(400, 'illisible', 'Requête illisible.');
         }
         if ($method === 'GET' && $path === '/carte') return ['bottles' => $this->publicBottles()];
-        if (preg_match('#^/carte/([A-Za-z0-9-]{8,64})/(open|note|report)$#', $path, $m) && $method === 'POST') {
+        if (preg_match('#^/carte/([A-Za-z0-9-]{8,64})/(open|hints|note|report)$#', $path, $m) && $method === 'POST') {
             return match ($m[2]) {
                 'open' => $this->openOnSite($m[1], $in, $ip, $this->userOrNull($headers)),
+                'hints' => $this->hintsNear($m[1], $in, $ip, $this->userOrNull($headers)),
                 'note' => $this->signLog($m[1], $in),
                 'report' => $this->reportPublic($m[1], $in, $ip),
             };
@@ -119,6 +120,14 @@ final class Api
             if ($method === 'POST' && isset($m[2])) return $this->throwBottle($user, $m[1], $in);
             if ($method === 'DELETE' && !isset($m[2])) {
                 $this->store->run('DELETE FROM reports WHERE bottle_id IN (SELECT id FROM bottles WHERE id = ? AND user_id = ? AND suspended = 0)', [$m[1], $user['id']]);
+                // Dans un parcours, l'étape suivante prend la place de celle qui disparaît : elle ne devient jamais introuvable.
+                $gone = $this->store->one('SELECT after_id FROM bottles WHERE id = ? AND user_id = ? AND suspended = 0', [$m[1], $user['id']]);
+                if ($gone !== null) {
+                    $this->store->run('UPDATE bottles SET after_id = ? WHERE after_id = ?', [$gone['after_id'], $m[1]]);
+                    // Son carnet part avec elle ; les passeports gardent seulement le lieu et la date.
+                    $this->store->run('DELETE FROM finds WHERE bottle_id = ? AND user_id IS NULL', [$m[1]]);
+                    $this->store->run("UPDATE finds SET name = '', note = '' WHERE bottle_id = ?", [$m[1]]);
+                }
                 $this->store->run('DELETE FROM bottles WHERE id = ? AND user_id = ? AND suspended = 0', [$m[1], $user['id']]);
                 return ['ok' => true];
             }
@@ -220,15 +229,21 @@ final class Api
         if (!is_array($shown) || array_diff($shown, self::SHOWN)) throw new ApiError(422, 'apercu', 'Aperçu inconnu.');
         $once = $in['once'] ?? false;
         if (!is_bool($once)) throw new ApiError(422, 'unique', 'Réglage illisible.');
+        $hints = self::hints($in);
+        $after = self::text($in, 'after_id', 64);
+        if ($after !== '' && ($after === $id || !$this->store->one("SELECT id FROM bottles WHERE id = ? AND user_id = ? AND visibility = 'publique' AND thrown_at IS NOT NULL", [$after, $user['id']]))) {
+            throw new ApiError(422, 'parcours', "L'étape précédente doit être une de tes bouteilles déjà sur la carte.");
+        }
+        if ($after !== '' && $visibility !== 'publique') $after = '';
         $shown = implode(',', array_values(array_intersect(self::SHOWN, $shown)));
-        $v = [self::text($in, 'title', 120), self::text($in, 'body', 5000), self::text($in, 'preview', 280), $shown, self::text($in, 'recipient', 60), $lat, $lon, $visibility, $place, (int)$once];
+        $v = [self::text($in, 'title', 120), self::text($in, 'body', 5000), self::text($in, 'preview', 280), $shown, self::text($in, 'recipient', 60), $lat, $lon, $visibility, $place, (int)$once, json_encode($hints, JSON_UNESCAPED_UNICODE), $after === '' ? null : $after];
         $cur = $this->store->one('SELECT user_id, thrown_at FROM bottles WHERE id = ?', [$id]);
         if ($cur !== null && $cur['user_id'] !== $user['id']) throw new ApiError(404, 'introuvable', 'Bouteille introuvable.');
         if ($cur === null) {
-            $this->store->run('INSERT INTO bottles (title, body, preview, shown, recipient, lat, lon, visibility, place, once, id, user_id, created_at, updated_at, found, suspended) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0)', [...$v, $id, $user['id'], $now, $now]);
+            $this->store->run('INSERT INTO bottles (title, body, preview, shown, recipient, lat, lon, visibility, place, once, hints, after_id, id, user_id, created_at, updated_at, found, suspended) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0)', [...$v, $id, $user['id'], $now, $now]);
         } else {
             if ($cur['thrown_at'] !== null) throw new ApiError(409, 'jetee', 'Cette bouteille est à la mer : son message ne change plus.');
-            $this->store->run('UPDATE bottles SET title = ?, body = ?, preview = ?, shown = ?, recipient = ?, lat = ?, lon = ?, visibility = ?, place = ?, once = ?, updated_at = ? WHERE id = ? AND thrown_at IS NULL', [...$v, $now, $id]);
+            $this->store->run('UPDATE bottles SET title = ?, body = ?, preview = ?, shown = ?, recipient = ?, lat = ?, lon = ?, visibility = ?, place = ?, once = ?, hints = ?, after_id = ?, updated_at = ? WHERE id = ? AND thrown_at IS NULL', [...$v, $now, $id]);
         }
         return $this->mine($this->own($user, $id));
     }
@@ -283,6 +298,7 @@ final class Api
             'secret' => $b['secret'], 'status' => $this->status($b), 'suspended' => (bool)$b['suspended'],
             'created_at' => $b['created_at'], 'thrown_at' => $b['thrown_at'], 'arrives_at' => $b['arrives_at'], 'opened_at' => $b['opened_at'],
             'expires_at' => $b['expires_at'], 'once' => (bool)$b['once'],
+            'hints' => json_decode($b['hints'], true), 'after_id' => $b['after_id'] ?? '',
         ];
     }
 
@@ -347,6 +363,7 @@ final class Api
         if ($lat === null || $lon === null || (!is_int($acc) && !is_float($acc)) || $acc < 0) throw new ApiError(422, 'position', 'Position illisible.');
         if (!$this->store->allow('open:' . $this->hash('ip', $ip), 40, 3600, $now)) throw new ApiError(429, 'trop_de_demandes', 'Trop d\'essais. Réessaie dans une heure.');
         $b = $this->onMap($id);
+        $this->checkStep($b, $in, $user);
         if ($b['arrives_at'] > self::iso($now)) throw new ApiError(409, 'pas_encore', "Cette bouteille n'est pas encore ouvrable.");
         $d = self::distance($lat, $lon, (float)$b['lat'], (float)$b['lon']);
         if ($d > self::RADIUS + min((float)$acc, self::MAX_ACCURACY)) {
@@ -366,10 +383,50 @@ final class Api
         return $this->opened($b, $receipt);
     }
 
+    /** Une étape de parcours ne s'ouvre qu'après la précédente, prouvée par le compte ou par le reçu de l'appareil. */
+    private function checkStep(array $b, array $in, ?array $user): void
+    {
+        if ($b['after_id'] === null || ($user !== null && $user['id'] === $b['user_id'])) return;
+        if ($this->findOf($b['after_id'], self::text($in, 'previous', 64), $user) === null) throw new ApiError(403, 'parcours', "Trouve d'abord l'étape précédente du parcours.");
+    }
+
+    /** Indices débloqués à la distance où se trouve la personne, et distance du prochain. */
+    private function hintsNear(string $id, array $in, string $ip, ?array $user): array
+    {
+        $now = ($this->clock)();
+        $lat = self::coord($in, 'lat', 90);
+        $lon = self::coord($in, 'lon', 180);
+        if ($lat === null || $lon === null) throw new ApiError(422, 'position', 'Position illisible.');
+        if (!$this->store->allow('hints:' . $this->hash('ip', $ip), 300, 3600, $now)) throw new ApiError(429, 'trop_de_demandes', 'Trop de demandes. Réessaie plus tard.');
+        $b = $this->onMap($id);
+        $this->checkStep($b, $in, $user);
+        $d = self::distance($lat, $lon, (float)$b['lat'], (float)$b['lon']);
+        $all = json_decode($b['hints'], true);
+        $next = array_filter($all, fn(array $h): bool => $h['m'] < $d);
+        return ['hints' => array_values(array_filter($all, fn(array $h): bool => $h['m'] >= $d)), 'next' => $next ? max(array_column($next, 'm')) : null];
+    }
+
+    /** @return array{m: int, text: string}[] du plus loin au plus près */
+    private static function hints(array $in): array
+    {
+        $list = $in['hints'] ?? [];
+        if (!is_array($list) || count($list) > 5) throw new ApiError(422, 'indices', 'Cinq indices au plus.');
+        $out = [];
+        foreach ($list as $h) {
+            if (!is_array($h) || !is_int($h['m'] ?? null) || $h['m'] < 50 || $h['m'] > 100_000) throw new ApiError(422, 'indices', 'Distance d\'indice invalide.');
+            $text = self::text($h, 'text', 280);
+            if ($text !== '') $out[] = ['m' => $h['m'], 'text' => $text];
+        }
+        usort($out, fn(array $a, array $b): int => $b['m'] <=> $a['m']);
+        return $out;
+    }
+
     private function opened(array $b, string $receipt, ?array $find = null): array
     {
         return ['id' => $b['id'], 'num' => (int)$b['num'], 'title' => $b['title'], 'body' => $b['body'], 'from' => $b['name'], 'thrown_at' => $b['thrown_at'],
-            'lat' => (float)$b['lat'], 'lon' => (float)$b['lon'], 'receipt' => $receipt, 'signed' => $find !== null && $find['note'] . $find['name'] !== ''];
+            'lat' => (float)$b['lat'], 'lon' => (float)$b['lon'], 'receipt' => $receipt,
+            'next' => array_map($this->card(...), $this->store->all(self::ON_MAP . ' AND b.after_id = ? ORDER BY b.thrown_at, b.id LIMIT 10', [self::iso(($this->clock)()), $b['id']])),
+            'signed' => $find !== null && $find['note'] . $find['name'] !== ''];
     }
 
     private function findOf(string $bottleId, string $receipt, ?array $user = null): ?array
@@ -425,15 +482,20 @@ final class Api
     /** Bouteilles publiques, avec seulement ce que l'auteur laisse voir. */
     private function publicBottles(): array
     {
-        $rows = $this->store->all(self::ON_MAP . ' ORDER BY b.thrown_at DESC, b.id LIMIT 2000', [self::iso(($this->clock)())]);
-        return array_map(function (array $b): array {
+        // Les étapes suivantes d'un parcours restent hors de la carte : on les découvre en ouvrant la précédente.
+        $rows = $this->store->all(self::ON_MAP . ' AND b.after_id IS NULL ORDER BY b.thrown_at DESC, b.id LIMIT 2000', [self::iso(($this->clock)())]);
+        return array_map($this->card(...), $rows);
+    }
+
+    /** Ce qu'une personne voit d'une bouteille avant de l'ouvrir. */
+    private function card(array $b): array
+    {
             $p = self::shownPosition($b);
             $see = fn(string $k, string $v): string => in_array($k, self::shown($b), true) ? $v : '';
             return ['id' => $b['id'], 'num' => (int)$b['num'], 'title' => $see('title', $b['title']), 'from' => $see('from', $b['name']),
                 'preview' => $b['preview'], 'body' => $see('body', $b['body']), 'found' => (int)$b['found'],
                 'thrown_at' => $b['thrown_at'], 'arrives_at' => $b['arrives_at'], 'expires_at' => $b['expires_at'], 'once' => (bool)$b['once'],
-                'google_maps' => sprintf('https://www.google.com/maps/search/?api=1&query=%.4F,%.4F', $p['lat'], $p['lon'])] + $p;
-        }, $rows);
+                'google_maps' => sprintf('https://www.google.com/maps/search/?api=1&query=%.4F,%.4F', $p['lat'], $p['lon']), 'hints' => count(json_decode($b['hints'], true))] + $p;
     }
 
     private function placemarks(): string

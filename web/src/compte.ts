@@ -83,6 +83,6 @@ export function accountPage(): HTMLElement {
   const who = h('p.doux');
   api<{ email: string }>('GET', '/me').then((m) => { who.textContent = m.email; }).catch(() => {});
   return h('main.page', {}, h('h1', {}, 'Mes bouteilles'), waitingList(), error, list, h('section.compte', {}, h('h2', {}, 'Mon compte'), who,
-    h('button.lien', { type: 'button', onclick: async () => { await api('POST', '/logout').catch(() => {}); session.set(null); go('/carte'); } }, 'Me déconnecter'),
+    h('button.lien', { type: 'button', onclick: async () => { await api('POST', '/logout').catch(() => {}); session.set(null); localStorage.removeItem('mes-publiques'); go('/carte'); } }, 'Me déconnecter'),
     confirm('Supprimer mon compte', 'Supprimer le compte et toutes ses bouteilles ?', async () => { await api('DELETE', '/me'); session.set(null); go('/carte'); })));
 }
