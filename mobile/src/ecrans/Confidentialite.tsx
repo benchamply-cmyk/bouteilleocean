@@ -14,7 +14,7 @@ const PARTS: [string, string[]][] = [
     'Pour écrire, voir les bouteilles proches ou en ouvrir une, l\'app la demande quand tu touches un bouton.',
     'Pour ouvrir une bouteille ou recevoir un indice, elle est envoyée au service, comparée, puis oubliée.',
     'Les alertes de proximité sont facultatives. Le téléphone compare lui-même ta position à la carte, même app fermée. Elle n\'est envoyée à personne.',
-    'Le plan affiché vient d\'Apple sur iPhone et de Google sur Android, qui reçoivent la zone regardée.']],
+    'La carte vient de Google Maps, ou d\'Apple Plans si l\'app est compilée sans Google. Le fournisseur reçoit ton adresse IP et la zone regardée.']],
   ['Ce que les autres voient', [
     'Une bouteille publique montre à tous l\'aperçu et les éléments que tu as choisis, sa position avec la précision choisie, et sa date.',
     'Sa partie cachée est donnée aux personnes dont l\'appareil indique qu\'elles sont sur place. Un appareil peut mentir sur sa position : n\'y mets rien de confidentiel.',

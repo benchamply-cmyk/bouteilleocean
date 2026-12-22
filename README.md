@@ -52,7 +52,7 @@ EXPO_PUBLIC_SITE=http://localhost:8080 npx expo run:ios
 ```
 
 - À chaque PR, « App iPhone » compile l'app et l'essaie dans un simulateur avec le serveur du dépôt (`mobile/essai/`). Les captures sont jointes au passage.
-- « TestFlight » se lance à la main. Il lui faut une clé App Store Connect propre à cette app : `BO_ASC_KEY_P8`, `BO_ASC_KEY_ID`, `BO_ASC_ISSUER_ID`, `BO_APPLE_TEAM`.
+- « TestFlight » se lance à la main. Il lui faut une clé App Store Connect propre à cette app : `BO_ASC_KEY_P8`, `BO_ASC_KEY_ID`, `BO_ASC_ISSUER_ID`, `BO_APPLE_TEAM`, et une clé Google Maps limitée à l'app iPhone : `BO_GOOGLE_MAPS_IOS_KEY`.
 
 ## Mettre en ligne
 

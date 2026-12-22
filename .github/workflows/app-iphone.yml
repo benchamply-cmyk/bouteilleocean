@@ -20,7 +20,11 @@ jobs:
     needs: code
     runs-on: xcode-27
     timeout-minutes: 75
-    env: { LANG: en_US.UTF-8, EXPO_PUBLIC_SITE: 'http://localhost:8080' }
+    env:
+      LANG: en_US.UTF-8
+      EXPO_PUBLIC_SITE: 'http://localhost:8080'
+      # Sans la vraie clé, Google Maps se compile quand même et laisse un fond vide.
+      EXPO_PUBLIC_GOOGLE_MAPS_IOS: ${{ secrets.BO_GOOGLE_MAPS_IOS_KEY || 'essai-sans-cle' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -28,12 +32,13 @@ jobs:
       - run: npm ci && npm run build
       - run: npm ci && npx expo prebuild --platform ios --no-install && (cd ios && pod install)
         working-directory: mobile
+      # Signature locale, sans compte Apple : sans elle, iOS refuse le trousseau où l'app garde la connexion.
       - name: Compiler pour le simulateur
         working-directory: mobile
         run: |
           set -o pipefail
           xcodebuild -workspace ios/BouteilleOcean.xcworkspace -scheme BouteilleOcean -configuration Release -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dd" ARCHS=arm64 CODE_SIGNING_ALLOWED=NO \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dd" ARCHS=arm64 CODE_SIGN_IDENTITY=- \
             | grep -E "error|warning: .*(core|mobile/src)|BUILD|\*\*" || (echo "::error::Compilation impossible"; exit 1)
       - name: Outils d'essai
         run: |

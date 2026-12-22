@@ -25,6 +25,7 @@ flux() {
   ECHECS+=" $f"
   xcrun simctl io "$UDID" screenshot "vues/echec-${f%.yaml}.png" || true
   maestro --device "$UDID" hierarchy > "vues/journal/${f%.yaml}-ecran.json" 2>/dev/null || true
+  echo "-- Écran au moment de l'échec"; node ecran.mjs "vues/journal/${f%.yaml}-ecran.json" || true
 }
 
 xcrun simctl location "$UDID" set 48.45,-4.60
@@ -33,7 +34,7 @@ flux 1-alertes.yaml
 echo "== Alerte de proximité, app en arrière-plan"
 xcrun simctl launch "$UDID" com.apple.Preferences; sleep 3
 xcrun simctl location "$UDID" set 48.3846,-4.4952; sleep 25
-xcrun simctl io "$UDID" screenshot vues/3-notification.png
+flux 1b-notification.yaml
 
 flux 2-trouver.yaml
 flux 3-connexion.yaml
@@ -44,4 +45,5 @@ flux 5-hors-ligne.yaml
 serveur
 flux 6-retour.yaml
 cp "$LOG" vues/journal/serveur.log
+grep -E "\[[45][0-9]{2}\]" "$LOG" | tail -20 || true
 [ -z "$ECHECS" ] || { echo "::error::Essais en échec :$ECHECS"; exit 1; }
