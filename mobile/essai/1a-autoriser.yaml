@@ -1,0 +1,7 @@
+# La question d'iOS appartient au système : un flux à part la voit, celui de l'app non.
+appId: com.apple.springboard
+---
+- extendedWaitUntil: { visible: 'Allow|Autoriser', timeout: 60000 }
+- tapOn: 'Allow|Autoriser'
+- waitForAnimationToEnd
+- takeScreenshot: vues/2-alertes

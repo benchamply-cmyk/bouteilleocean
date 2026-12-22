@@ -2,7 +2,12 @@ appId: com.bouteilleocean.app
 ---
 - launchApp: { stopApp: true }
 - openLink: bouteilleocean://carte/essai-phare
-- tapOn: { text: 'Open|Ouvrir', optional: true }
+# La question d'iOS peut arriver tard et cacher la fiche.
+- repeat:
+    times: 6
+    while: { notVisible: 'Je suis sur place, ouvrir' }
+    commands:
+      - tapOn: { text: 'Open|Ouvrir', optional: true }
 - extendedWaitUntil: { visible: 'Je suis sur place, ouvrir', timeout: 20000 }
 - takeScreenshot: vues/4-bouteille
 - scrollUntilVisible: { element: 'Je suis sur place, ouvrir', centerElement: true }

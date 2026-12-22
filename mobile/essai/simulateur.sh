@@ -43,6 +43,8 @@ flux() {
 
 xcrun simctl location "$UDID" set 48.45,-4.60
 flux 1-alertes.yaml
+flux 1a-autoriser.yaml
+sleep 10
 
 echo "== Alerte de proximité, app en arrière-plan"
 xcrun simctl launch "$UDID" com.apple.Preferences; sleep 3

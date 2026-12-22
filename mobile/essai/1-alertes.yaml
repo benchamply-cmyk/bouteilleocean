@@ -7,7 +7,3 @@ appId: com.bouteilleocean.app
 - takeScreenshot: vues/1-carte
 - tapOn: "Me prévenir quand je passe près d'une bouteille"
 - tapOn: { id: 'alertes' }
-- extendedWaitUntil: { visible: 'Allow|Autoriser', timeout: 60000 }
-- tapOn: 'Allow|Autoriser'
-- waitForAnimationToEnd
-- takeScreenshot: vues/2-alertes
