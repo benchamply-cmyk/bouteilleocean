@@ -288,7 +288,7 @@ final class Api
                 $this->store->run('UPDATE users SET next_num = next_num - 1 WHERE id = ?', [$user['id']]);
                 return;
             }
-            $parts = $this->store->all('SELECT kind, ready FROM media WHERE bottle_id = ? AND find_id IS NULL', [$id]);
+            $parts = $this->store->all('SELECT kind, ready FROM media WHERE bottle_id = ? AND find_id IS NULL ORDER BY rank_no, id', [$id]);
             if (in_array(0, array_map('intval', array_column($parts, 'ready')), true)) throw new ApiError(409, 'envoi', "Un fichier n'est pas encore arrivé en entier. Réessaie.");
             if (trim($b['body']) === '' && !$parts) throw new ApiError(422, 'vide', 'Écris un message avant de la jeter.');
             if ($b['lat'] === null) throw new ApiError(422, 'position', 'Choisis un point de départ.');
