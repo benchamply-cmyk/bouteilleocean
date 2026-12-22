@@ -1,0 +1,28 @@
+import { Fragment, forwardRef } from 'react';
+import type { StyleProp, ViewStyle } from 'react-native';
+import MapView, { Circle, Marker, type MapViewProps } from 'react-native-maps';
+import type { Point } from '../../core/geo.ts';
+import type { Place } from '../../core/types.ts';
+import { C } from './ui';
+
+/** Rayon affiché, en mètres, autour d'une position approximative. */
+const RADIUS: Record<Place, number> = { exacte: 0, quartier: 800, region: 8000 };
+export type Pin = Point & { id: string; label: string; place: Place };
+
+/** Zone de carte autour d'un point, large de `km` kilomètres. */
+export const around = (p: Point, km: number) => ({ latitude: p.lat, longitude: p.lon, latitudeDelta: km / 111, longitudeDelta: km / (111 * Math.max(0.1, Math.cos((p.lat * Math.PI) / 180))) });
+export const span = (place: Place): number => (place === 'exacte' ? 2 : place === 'quartier' ? 5 : 40);
+
+/** Plan du téléphone : Apple Plans sur iPhone, Google Maps sur Android. */
+export const Plan = forwardRef<MapView, Omit<MapViewProps, 'style'> & { pins: Pin[]; onPin?: (id: string) => void; style?: StyleProp<ViewStyle> }>(function Plan({ pins, onPin, style, ...more }, ref) {
+  return (
+    <MapView ref={ref} style={[{ flex: 1 }, style]} rotateEnabled={false} pitchEnabled={false} {...more}>
+      {pins.map((p) => (
+        <Fragment key={p.id}>
+          {RADIUS[p.place] ? <Circle center={{ latitude: p.lat, longitude: p.lon }} radius={RADIUS[p.place]} fillColor="rgba(181,13,18,0.14)" strokeColor="rgba(181,13,18,0.4)" /> : null}
+          <Marker identifier={p.id} coordinate={{ latitude: p.lat, longitude: p.lon }} pinColor={C.rouge} accessibilityLabel={p.label} onPress={onPin && (() => onPin(p.id))} />
+        </Fragment>
+      ))}
+    </MapView>
+  );
+});

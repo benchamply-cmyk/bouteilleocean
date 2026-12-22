@@ -1,0 +1,94 @@
+import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { DefaultTheme, NavigationContainer, type LinkingOptions } from '@react-navigation/native';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import * as Notifications from 'expo-notifications';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import Svg, { Circle, Path } from 'react-native-svg';
+import { refreshMap } from './carte';
+import { Bouteille } from './ecrans/Bouteille';
+import { Brouillon, Ecrire } from './ecrans/Ecrire';
+import { Carte } from './ecrans/Carte';
+import { Confidentialite } from './ecrans/Confidentialite';
+import { Connexion } from './ecrans/Connexion';
+import { LettrePrivee } from './ecrans/LettrePrivee';
+import { Mienne } from './ecrans/Mienne';
+import { Miennes } from './ecrans/Miennes';
+import { Passeport } from './ecrans/Passeport';
+import { Reglages } from './ecrans/Reglages';
+import { startSending } from './envoi';
+import { nav, type Pages, type Tabs } from './nav';
+import { registerWake, watchAround } from './taches';
+import { C, SERIF } from './ui';
+
+const Tab = createBottomTabNavigator<Tabs>();
+const Stack = createNativeStackNavigator<Pages>();
+
+const ICONS: Record<keyof Tabs, string> = {
+  carte: 'M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z',
+  ecrire: 'M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 0l.5.5a2.1 2.1 0 0 1 0 3L8.5 19 4 20zM14.5 6l3.5 3.5',
+  miennes: 'M10 3h4v4.5c0 1.5 3 2.5 3 6V19a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2v-5.5c0-3.5 3-4.5 3-6zM10 15h4',
+  passeport: 'M6 3h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM9 17.5h6',
+};
+const icon = (name: keyof Tabs) => ({ color, size }: { color: string; size: number }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+    <Path d={ICONS[name]} />{name === 'carte' ? <Circle cx={12} cy={9.5} r={2.4} /> : name === 'passeport' ? <Circle cx={12} cy={10} r={3.4} /> : null}
+  </Svg>
+);
+
+function Onglets() {
+  return (
+    <Tab.Navigator screenOptions={{ headerShown: false, tabBarActiveTintColor: C.rouge, tabBarInactiveTintColor: C.doux, tabBarStyle: { backgroundColor: C.blanc, borderTopColor: C.trait } }}>
+      <Tab.Screen name="carte" component={Carte} options={{ title: 'Carte', tabBarIcon: icon('carte') }} />
+      <Tab.Screen name="ecrire" component={Ecrire} options={{ title: 'Écrire', tabBarIcon: icon('ecrire') }} />
+      <Tab.Screen name="miennes" component={Miennes} options={{ title: 'Mes bouteilles', tabBarIcon: icon('miennes') }} />
+      <Tab.Screen name="passeport" component={Passeport} options={{ title: 'Passeport', tabBarIcon: icon('passeport') }} />
+    </Tab.Navigator>
+  );
+}
+
+const theme = { ...DefaultTheme, colors: { ...DefaultTheme.colors, primary: C.rouge, background: C.ecume, card: C.blanc, text: C.encre, border: C.trait } };
+const linking: LinkingOptions<Pages> = {
+  prefixes: ['bouteilleocean://'],
+  config: { initialRouteName: 'onglets', screens: {
+    onglets: { screens: { carte: 'carte', ecrire: 'ecrire', miennes: 'mes-bouteilles', passeport: 'passeport' } },
+    bouteille: 'carte/:id', lettre: 'b/:secret', reglages: 'reglages', connexion: 'connexion', confidentialite: 'confidentialite',
+  } },
+};
+
+/** Ouvre la page annoncée par une notification touchée. */
+function follow(r: Notifications.NotificationResponse | null): void {
+  const d = r?.notification.request.content.data as { page?: string; id?: string } | undefined;
+  if (!d?.page || !nav.isReady()) return;
+  if (d.page === 'bouteille' && d.id) nav.navigate('bouteille', { id: d.id });
+  else nav.navigate('onglets', { screen: 'miennes' });
+  Notifications.clearLastNotificationResponse();
+}
+
+export function App() {
+  useEffect(() => {
+    void registerWake().catch(() => {});
+    // Les alertes suivent la carte la plus récente à chaque ouverture.
+    void refreshMap().catch(() => {}).then(watchAround).catch(() => {});
+    const stop = startSending(), tap = Notifications.addNotificationResponseReceivedListener(follow);
+    return () => { stop(); tap.remove(); };
+  }, []);
+  return (
+    <SafeAreaProvider>
+      <StatusBar style="dark" />
+      <NavigationContainer ref={nav} theme={theme} linking={linking} onReady={() => follow(Notifications.getLastNotificationResponse())}>
+        <Stack.Navigator screenOptions={{ headerTintColor: C.rouge, headerTitleStyle: { fontFamily: SERIF, color: C.encre }, headerBackButtonDisplayMode: 'minimal' }}>
+          <Stack.Screen name="onglets" component={Onglets} options={{ headerShown: false, title: 'Accueil' }} />
+          <Stack.Screen name="bouteille" component={Bouteille} options={{ title: 'Bouteille' }} />
+          <Stack.Screen name="lettre" component={LettrePrivee} options={{ title: 'Une bouteille pour toi' }} />
+          <Stack.Screen name="mienne" component={Mienne} options={{ title: 'Ma bouteille' }} />
+          <Stack.Screen name="brouillon" component={Brouillon} options={{ title: 'Brouillon' }} />
+          <Stack.Screen name="connexion" component={Connexion} options={{ title: 'Connexion', presentation: 'modal' }} />
+          <Stack.Screen name="reglages" component={Reglages} options={{ title: 'Réglages' }} />
+          <Stack.Screen name="confidentialite" component={Confidentialite} options={{ title: 'Confidentialité' }} />
+        </Stack.Navigator>
+      </NavigationContainer>
+    </SafeAreaProvider>
+  );
+}

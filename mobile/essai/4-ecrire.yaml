@@ -1,0 +1,29 @@
+appId: com.bouteilleocean.app
+---
+- tapOn: { id: 'code' }
+- inputText: ${CODE}
+- tapOn: 'Continuer'
+- extendedWaitUntil: { visible: 'Écrire la première', timeout: 20000 }
+- tapOn: 'Écrire la première'
+- tapOn: { id: 'titre' }
+- inputText: 'Depuis le simulateur'
+- tapOn: { id: 'message' }
+- inputText: 'Une photo est dans la bouteille.'
+- takeScreenshot: vues/6-ecrire
+- scrollUntilVisible: { element: 'Ajouter une photo', centerElement: true }
+- tapOn: 'Ajouter une photo'
+- tapOn: 'Choisir dans mes photos'
+- waitForAnimationToEnd
+- takeScreenshot: vues/7-photos
+- tapOn: { point: '16%,45%' }
+- extendedWaitUntil: { visible: 'Retirer', timeout: 30000 }
+- scrollUntilVisible: { element: 'À trouver sur la carte.*', centerElement: true }
+- tapOn: 'À trouver sur la carte.*'
+- scrollUntilVisible: { element: "Ici, où je suis", centerElement: true }
+- tapOn: "Ici, où je suis"
+- extendedWaitUntil: { visible: 'Position trouvée.*', timeout: 60000 }
+- takeScreenshot: vues/8-lieu
+- scrollUntilVisible: { element: 'Jeter la bouteille', timeout: 60000 }
+- tapOn: 'Jeter la bouteille'
+- extendedWaitUntil: { visible: 'Elle est partie.', timeout: 60000 }
+- takeScreenshot: vues/9-partie

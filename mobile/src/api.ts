@@ -1,0 +1,34 @@
+import { session } from './stock';
+import type { Config } from '../../core/types.ts';
+
+/** Seul serveur de l'app. EXPO_PUBLIC_SITE sert aux essais avec un serveur local. */
+export const SITE = process.env.EXPO_PUBLIC_SITE ?? 'https://bouteilleocean.com';
+/** Les fichiers arrivent avec une adresse relative au site. */
+export const fileUrl = (url: string): string => (url.startsWith('/') ? SITE + url : url);
+
+export class ApiError extends Error {
+  constructor(public status: number, message: string) { super(message); }
+}
+
+export async function api<T = { ok: true }>(method: string, path: string, body?: unknown): Promise<T> {
+  const headers: Record<string, string> = { Accept: 'application/json' };
+  const token = session.get();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 30_000);
+  let status = 0, out: unknown = null;
+  try {
+    const r = await fetch(`${SITE}/api${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: stop.signal });
+    status = r.status;
+    out = await r.json().catch(() => null);
+  } catch {
+    throw new ApiError(0, 'Pas de réseau. Réessaie dans un instant.');
+  } finally { clearTimeout(timer); }
+  if (status < 200 || status > 299 || out === null) {
+    if (status === 401 && token) session.set(null);
+    throw new ApiError(status, (out as { message?: string } | null)?.message ?? 'Le serveur ne répond pas. Réessaie plus tard.');
+  }
+  return out as T;
+}
+
+export const getConfig = (): Promise<Config> => api<Config>('GET', '/config');

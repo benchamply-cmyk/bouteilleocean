@@ -1,0 +1,299 @@
+import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
+import { useNavigation } from '@react-navigation/native';
+import { randomUUID } from 'expo-crypto';
+import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
+import * as ImagePicker from 'expo-image-picker';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ActionSheetIOS, Linking, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import type MapView from 'react-native-maps';
+import { formatPos, googleMapsUrl, parsePos, type Point } from '../../../core/geo.ts';
+import { enqueue, publish, type Waiting } from '../../../core/outbox.ts';
+import type { Attached, Draft, FileView, Kind, MyBottle, Place, Shown } from '../../../core/types.ts';
+import { api, ApiError, fileUrl } from '../api';
+import { myKnown, refreshMine } from '../carte';
+import { dropFiles, sendFiles, waiting } from '../envoi';
+import { dropFile, keepFile, localFile, shrinkPhoto } from '../fichiers';
+import { FileItem } from '../lettre';
+import type { Props } from '../nav';
+import { around, Plan, span } from '../plan';
+import { locate } from '../position';
+import { changed, forget, load, save, session, store } from '../stock';
+import { BottleArt, Button, C, Check, day, Field, Link, metres, Options, Page, Paper, S, Status, T, useSay } from '../ui';
+
+const LOCAL = 'brouillon', SIGN = 'signature', VOICE_MAX = 180;
+const DISTANCES = [50_000, 10_000, 5000, 2000, 1000, 500, 200, 100];
+const blank = (): Draft => ({ id: randomUUID(), title: '', body: '', preview: '', shown: ['title', 'from'], recipient: '', lat: null, lon: null, visibility: null, place: 'exacte', once: false, hints: [], after_id: '', media: [] });
+
+/** Date facultative. L'iPhone montre son sélecteur dans la page, Android ouvre le sien. */
+function Moment({ label, empty, value, onChange }: { label: string; empty: string; value: Date | null; onChange: (d: Date | null) => void }) {
+  const add = () => {
+    const start = value ?? new Date(Date.now() + 86_400_000);
+    if (Platform.OS !== 'android') return onChange(start);
+    DateTimePickerAndroid.open({ value: start, mode: 'date', onChange: (e, d) => {
+      if (e.type === 'set' && d) DateTimePickerAndroid.open({ value: d, mode: 'time', is24Hour: true, onChange: (f, t) => { if (f.type === 'set' && t) onChange(t); } });
+    } });
+  };
+  return (
+    <View style={{ gap: 6 }}>
+      <Text style={T.label}>{label}</Text>
+      <View style={[S.ligne, { flexWrap: 'wrap' }]}>
+        {!value ? <Button kind="contour" label={empty} onPress={add} />
+          : <>{Platform.OS === 'ios' ? <DateTimePicker value={value} mode="datetime" display="compact" locale="fr-FR" accentColor={C.rouge} onChange={(_, d) => d && onChange(d)} style={{ marginLeft: -10 }} />
+              : <Button kind="contour" label={value.toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' })} onPress={add} />}
+              <Link label="Retirer" onPress={() => onChange(null)} /></>}
+      </View>
+    </View>
+  );
+}
+
+function Recorder({ done, say }: { done: (uri: string) => Promise<void>; say: (t: string) => void }) {
+  const rec = useAudioRecorder({ ...RecordingPresets.HIGH_QUALITY, numberOfChannels: 1, bitRate: 64_000 }), state = useAudioRecorderState(rec, 500);
+  const on = useRef(false);
+  const stop = useCallback(async () => {
+    if (!on.current) return;
+    on.current = false;
+    await rec.stop();
+    await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true });
+    if (rec.uri) await done(rec.uri);
+  }, [rec, done]);
+  const left = Math.max(0, VOICE_MAX - Math.floor(state.durationMillis / 1000));
+  useEffect(() => { if (state.isRecording && left === 0) void stop(); }, [left, state.isRecording, stop]);
+  // Page quittée : le micro ne reste jamais ouvert.
+  useEffect(() => () => { if (on.current) { on.current = false; void setAudioModeAsync({ allowsRecording: false }).catch(() => {}); } }, []);
+  const start = async () => {
+    if (!(await requestRecordingPermissionsAsync()).granted) return say('Le micro est refusé. Autorise-le pour Bouteille Ocean dans les réglages du téléphone.');
+    await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+    await rec.prepareToRecordAsync();
+    rec.record();
+    on.current = true;
+  };
+  return <Button kind={state.isRecording ? 'plein' : 'contour'} onPress={state.isRecording ? stop : start} label={state.isRecording ? `Arrêter (${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')})` : 'Enregistrer ma voix'} />;
+}
+
+function Picker({ bottle, media, setMedia, sent, setSent }: { bottle: string; media: Attached[]; setMedia: (m: Attached[]) => void; sent: FileView[]; setSent: (s: FileView[]) => void }) {
+  const [say, setSay, run] = useSay();
+  const latest = useRef(media);
+  latest.current = media;
+  const add = useCallback((kind: Kind, uri: string) => run(async () => { setMedia([...latest.current, await keepFile(kind, uri)]); }), [run, setMedia]);
+  const pick = (camera: boolean, kind: 'photo' | 'video') => run(async () => {
+    const o: ImagePicker.ImagePickerOptions = { mediaTypes: [kind === 'photo' ? 'images' : 'videos'], videoMaxDuration: 60, videoExportPreset: ImagePicker.VideoExportPreset.H264_1280x720 };
+    if (camera && !(await ImagePicker.requestCameraPermissionsAsync()).granted) throw new Error('L\'appareil photo est refusé. Autorise-le pour Bouteille Ocean dans les réglages du téléphone.');
+    const a = (camera ? await ImagePicker.launchCameraAsync(o) : await ImagePicker.launchImageLibraryAsync(o)).assets?.[0];
+    if (!a) return;
+    setSay({ text: 'Préparation…' });
+    await add(kind, kind === 'photo' ? await shrinkPhoto(a.uri, a.width, a.height) : a.uri);
+    setSay(null);
+  });
+  const ask = (kind: 'photo' | 'video') => {
+    if (Platform.OS !== 'ios') return pick(false, kind);
+    return new Promise<void>((ok) => ActionSheetIOS.showActionSheetWithOptions({ options: [kind === 'photo' ? 'Prendre une photo' : 'Filmer', 'Choisir dans mes photos', 'Annuler'], cancelButtonIndex: 2 },
+      (i) => { ok(); if (i < 2) void pick(i === 0, kind); }));
+  };
+  const remove = (a: Attached) => {
+    dropFile(a);
+    setMedia(latest.current.filter((x) => x.id !== a.id));
+    if (session.get()) void api('DELETE', `/bottles/${bottle}/media/${a.id}`).catch(() => {});
+  };
+  return (
+    <View style={S.bloc}>
+      <Text accessibilityRole="header" style={T.h2}>Photo, voix, vidéo</Text>
+      <Text style={T.doux}>Cinq fichiers au plus, cachés avec le message. Le lieu de prise de vue est retiré.</Text>
+      {sent.map((f) => <View key={f.id}><FileItem kind={f.kind} uri={fileUrl(f.url)} /><Link label="Retirer" onPress={() => run(async () => { await api('DELETE', `/bottles/${bottle}/media/${f.id}`); setSent(sent.filter((x) => x.id !== f.id)); })} /></View>)}
+      {media.map((a) => <View key={a.id}><FileItem kind={a.kind} uri={localFile(a).uri} /><Link label="Retirer" onPress={() => remove(a)} /></View>)}
+      {media.length + sent.length < 5 ? <View style={S.actions}>
+        <Button kind="contour" label="Ajouter une photo" onPress={() => ask('photo')} />
+        <Recorder done={(uri) => add('voix', uri)} say={(text) => setSay({ text, bad: true })} />
+        <Button kind="contour" label="Ajouter une vidéo" onPress={() => ask('video')} />
+      </View> : null}
+      <Status say={say} />
+    </View>
+  );
+}
+
+function Editor({ start, fresh, reset }: { start: Draft & { files?: FileView[] }; fresh: boolean; reset: () => void }) {
+  const { navigate } = useNavigation(), map = useRef<MapView>(null);
+  const [d, setD] = useState<Draft>(() => ({ ...blank(), ...start })), [sent, setSent] = useState(start.files ?? []);
+  const [name, setName] = useState(() => load(SIGN, '')), [opens, setOpens] = useState<Date | null>(null), [ends, setEnds] = useState<Date | null>(null);
+  const [coords, setCoords] = useState(d.lat === null ? '' : `${d.lat}, ${d.lon}`), [kept, setKept] = useState<Waiting<Draft> | null>(null);
+  const [say, setSay, run] = useSay(), [where, setWhere, runWhere] = useSay();
+  const put = useCallback((more: Partial<Draft>) => setD((x) => ({ ...x, ...more })), []);
+  const done = useRef(false);
+  useEffect(() => { if (fresh && !done.current) save(LOCAL, d); }, [d, fresh]);
+  useEffect(() => { save(SIGN, name); }, [name]);
+  useEffect(() => {
+    if (!session.get()) return;
+    if (!load(SIGN, '')) api<{ name: string }>('GET', '/me').then((m) => setName((n) => n || m.name)).catch(() => {});
+    void refreshMine().catch(() => {});
+  }, []);
+
+  const pub = d.visibility === 'publique', shows = (k: Shown) => d.shown.includes(k);
+  const point = d.lat === null || d.lon === null ? null : { lat: d.lat, lon: d.lon };
+  const setPoint = (p: Point, move = false) => {
+    const lat = Number(p.lat.toFixed(6)), lon = Number(p.lon.toFixed(6));
+    put({ lat, lon });
+    setCoords(`${lat.toFixed(5)}, ${lon.toFixed(5)}`);
+    if (move) map.current?.animateToRegion(around(p, span(d.place)));
+  };
+  const typed = () => {
+    if (!coords.trim()) return;
+    const p = parsePos(coords);
+    if (p) { setWhere(null); setPoint(p, true); } else setWhere({ text: 'Coordonnées illisibles. Exemple : 48.3846, -4.4952', bad: true });
+  };
+  const here = () => runWhere(async () => { setWhere({ text: 'Recherche de ta position…' }); const f = await locate(); setPoint(f, true); setWhere({ text: `Position trouvée, à ${Math.round(f.accuracy)} m près.` }); });
+
+  /** Étapes possibles avant celle-ci : mes bouteilles publiques, même encore en attente de réseau. */
+  const before: [string, string][] = [
+    ...myKnown().filter((b) => b.visibility === 'publique' && b.thrown_at && b.status !== 'finie').map((b): [string, string] => [b.id, b.title || `Bouteille n° ${b.num}`]),
+    ...waiting().filter((w) => w.draft.visibility === 'publique').map((w): [string, string] => [w.draft.id, w.draft.title || 'Sans titre'])].filter(([id]) => id !== d.id);
+
+  const finish = () => { done.current = true; if (fresh) forget(LOCAL); };
+  const cast = () => run(async () => {
+    if (!d.body.trim() && !d.media.length && !sent.length) throw new Error('Mets un message ou un fichier dans ta bouteille.');
+    if (!d.visibility) throw new Error('Choisis pour qui est cette bouteille.');
+    if (!point) throw new Error('Choisis un endroit sur la carte.');
+    if (ends && ends.getTime() <= Math.max(Date.now(), opens?.getTime() ?? 0)) throw new Error('La date de fin doit suivre la date d\'ouverture.');
+    // Le lieu et l'heure sont ceux du dépôt, même si l'envoi attend le réseau.
+    const w: Waiting<Draft> = { draft: d, opens_at: opens?.toISOString() ?? null, expires_at: ends?.toISOString() ?? null, name, dropped_at: new Date().toISOString() };
+    try {
+      if (!session.get()) throw new ApiError(0, '');
+      setSay({ text: 'La bouteille part…' });
+      const b = await publish(api, w, () => sendFiles(d, (text) => setSay({ text }))) as MyBottle;
+      finish();
+      dropFiles(d);
+      setSay(null);
+      void refreshMine().catch(() => {});
+      reset();
+      navigate('mienne', { id: b.id, just: true });
+    } catch (e) {
+      if (!(e instanceof ApiError) || (e.status !== 0 && e.status !== 401)) throw e;
+      enqueue(store, w);
+      finish();
+      changed();
+      setKept(w);
+    }
+  });
+  const later = () => run(async () => {
+    if (!session.get()) return navigate('connexion');
+    if (name.trim()) await api('PATCH', '/me', { name });
+    await api('PUT', `/bottles/${d.id}`, { ...d, visibility: d.visibility ?? 'privee' });
+    await sendFiles(d, (text) => setSay({ text }));
+    finish();
+    dropFiles(d);
+    reset();
+    navigate('onglets', { screen: 'miennes' });
+  });
+
+  if (kept) return (
+    <Page top={fresh}>
+      <BottleArt />
+      <Text accessibilityRole="header" style={T.h1}>{session.get() ? 'Elle attend le réseau' : 'Elle attend ta connexion'}</Text>
+      <Text style={T.p}>Ta bouteille est gardée sur ce téléphone, avec l'endroit et l'heure où tu l'as jetée. {session.get() ? 'Elle partira toute seule au retour du réseau.' : 'Elle partira dès que tu seras connecté à ton compte.'}</Text>
+      <Text style={T.doux}>{formatPos({ lat: kept.draft.lat!, lon: kept.draft.lon! })}. App fermée, c'est l'iPhone qui choisit le moment de l'envoi. Ouvre l'app pour l'envoyer tout de suite.</Text>
+      {session.get() ? null : <Button label="Me connecter" onPress={() => navigate('connexion')} />}
+      <Button kind="contour" label="En écrire une autre" onPress={reset} />
+      <Button kind="contour" label="Mes bouteilles" onPress={() => { reset(); navigate('onglets', { screen: 'miennes' }); }} />
+    </Page>
+  );
+
+  return (
+    <Page top={fresh}>
+      <View style={S.ligne}><BottleArt size={104} /><View style={{ flex: 1 }}><Text accessibilityRole="header" style={T.h1}>Écris ta bouteille</Text><Text style={T.doux}>Une fois jetée, son message ne change plus.</Text></View></View>
+
+      <Paper>
+        <TextInput testID="titre" accessibilityLabel="Titre" placeholder="Un titre" placeholderTextColor="#7A6843" maxLength={120} value={d.title} onChangeText={(title) => put({ title })} style={E.titre} />
+        <TextInput testID="message" accessibilityLabel="Message" placeholder="Écris ici ce que la personne lira en ouvrant la bouteille…" placeholderTextColor="#7A6843" multiline scrollEnabled={false} maxLength={5000} value={d.body} onChangeText={(body) => put({ body })} style={E.corps} />
+        <TextInput accessibilityLabel="Signature, la même pour toutes tes bouteilles" placeholder="Ta signature" placeholderTextColor="#7A6843" maxLength={60} value={name} onChangeText={setName} style={[T.signature, { padding: 0 }]} />
+      </Paper>
+
+      <Picker bottle={d.id} media={d.media} setMedia={(media) => put({ media })} sent={sent} setSent={setSent} />
+
+      <View style={S.bloc}>
+        <Text accessibilityRole="header" style={T.h2}>Pour qui ?</Text>
+        <Options value={d.visibility} onPick={(visibility) => put({ visibility })} list={[['publique', 'À trouver sur la carte', 'Visible de tous. Il faut aller sur place pour l\'ouvrir.'], ['privee', 'Pour quelqu\'un, par un lien', 'Absente de la carte. Seul le lien permet de la lire.']]} />
+        {d.visibility === 'privee' ? <Field label="Son prénom" maxLength={60} value={d.recipient} onChangeText={(recipient) => put({ recipient })} /> : null}
+        {pub ? <>
+          <Field label="Aperçu visible sur la carte" multiline maxLength={280} editable={!shows('body')} placeholder="Un indice, le début de l'histoire…" value={d.preview} onChangeText={(preview) => put({ preview })} />
+          <Text style={T.label}>Montrer aussi</Text>
+          {([['title', 'Le titre'], ['from', 'Ma signature'], ['body', 'Tout le message']] as [Shown, string][]).map(([k, label]) =>
+            <Check key={k} label={label} on={shows(k)} onPress={() => put({ shown: shows(k) ? d.shown.filter((x) => x !== k) : [...d.shown, k] })} />)}
+          <Text style={T.label}>Ce que verront les chasseurs</Text>
+          <View style={E.apercu}>
+            <Text style={T.nom}>{(shows('title') && d.title) || 'Bouteille n° …'}</Text>
+            {shows('from') && name ? <Text style={T.doux}>Par {name}</Text> : null}
+            <Text numberOfLines={6} style={T.p}>{(shows('body') ? d.body : d.preview) || 'Aucun indice'}</Text>
+            {shows('body') ? null : <Text style={T.suite}>La suite se lit sur place.</Text>}
+          </View>
+        </> : null}
+      </View>
+
+      <View style={S.bloc}>
+        <Text accessibilityRole="header" style={T.h2}>À quel endroit ?</Text>
+        <Button label="Ici, où je suis" onPress={here} />
+        <View style={{ height: 300, borderRadius: 12, overflow: 'hidden' }}>
+          <Plan ref={map} pins={point ? [{ id: 'ici', ...point, label: 'Ta bouteille', place: d.place }] : []} onPress={(e) => { const c = e.nativeEvent.coordinate; setWhere(null); setPoint({ lat: c.latitude, lon: c.longitude }); }}
+            initialRegion={point ? around(point, span(d.place)) : { latitude: 40, longitude: -5, latitudeDelta: 60, longitudeDelta: 60 }} />
+        </View>
+        <Status say={where} />
+        {point ? <View style={[S.ligne, { flexWrap: 'wrap' }]}><Text style={T.doux}>{formatPos(point)}</Text><Link label="Vérifier dans Google Maps" onPress={() => Linking.openURL(googleMapsUrl(point))} /></View>
+          : <Text style={T.doux}>Touche la carte, ou colle des coordonnées copiées depuis Google Maps.</Text>}
+        <Field label="Coordonnées" placeholder="48.3846, -4.4952" keyboardType="numbers-and-punctuation" autoCorrect={false} value={coords} onChangeText={setCoords} onBlur={typed} onSubmitEditing={typed} />
+        <Text style={T.label}>Position montrée</Text>
+        <Options<Place> value={d.place} onPick={(place) => put({ place })} list={[['exacte', 'Le point exact'], ['quartier', 'Une zone d\'environ 1 km'], ['region', 'Une zone d\'environ 10 km']]} />
+        <Text style={T.doux}>{pub ? `Elle s'ouvrira à moins de 50 m du vrai point${d.place === 'exacte' ? '' : ', même si la carte montre seulement une zone'}. Choisis un lieu public et sans danger, jamais ton domicile.` : 'La personne qui reçoit le lien verra cet endroit, avec la précision choisie.'}</Text>
+      </View>
+
+      <View style={S.bloc}>
+        <Text accessibilityRole="header" style={T.h2}>Quand ?</Text>
+        <Moment label="S'ouvre" empty="Tout de suite. Choisir une date" value={opens} onChange={setOpens} />
+        <Moment label="Disparaît" empty="Jamais. Choisir une date" value={ends} onChange={setEnds} />
+      </View>
+
+      {pub ? <View style={S.bloc}>
+        <Text accessibilityRole="header" style={T.h2}>Le jeu</Text>
+        {d.hints.map((x, i) => {
+          const change = (more: Partial<typeof x>) => put({ hints: d.hints.map((y, j) => (j === i ? { ...y, ...more } : y)) });
+          const turn = (by: number) => change({ m: DISTANCES[(DISTANCES.indexOf(x.m) + by + DISTANCES.length) % DISTANCES.length] });
+          return <View key={i} style={[E.apercu, { gap: 8 }]}>
+            <View style={[S.ligne, { justifyContent: 'space-between' }]}>
+              <Text style={T.label}>À moins de {metres(x.m)}</Text>
+              <View style={S.ligne}>{([['Plus loin', '+', -1], ['Plus près', '−', 1]] as const).map(([label, sign, by]) =>
+                <Pressable key={label} accessibilityRole="button" accessibilityLabel={label} disabled={x.m === DISTANCES.at(by === 1 ? -1 : 0)} onPress={() => turn(by)} style={E.rond}><Text style={T.h2}>{sign}</Text></Pressable>)}</View>
+            </View>
+            <Field label={`Indice ${i + 1}`} maxLength={280} value={x.text} onChangeText={(text) => change({ text })} />
+            <Link label="Retirer cet indice" onPress={() => put({ hints: d.hints.filter((_, j) => j !== i) })} />
+          </View>;
+        })}
+        {d.hints.length < 5 ? <Button kind="contour" label={d.hints.length ? 'Ajouter un indice' : 'Ajouter un indice qui se dévoile en approchant'}
+          onPress={() => { const nearest = Math.min(...d.hints.map((x) => x.m), DISTANCES[0] + 1); put({ hints: [...d.hints, { m: DISTANCES.find((v) => v < nearest) ?? DISTANCES.at(-1)!, text: '' }] }); }} /> : null}
+        {before.length ? <><Text style={T.label}>Elle apparaît</Text>
+          <Options value={before.some(([id]) => id === d.after_id) ? d.after_id : ''} onPick={(after_id) => put({ after_id })} list={[['', 'Tout de suite, sur la carte'], ...before.map(([id, t]): [string, string] => [id, `Seulement après avoir ouvert « ${t} »`])]} /></> : null}
+        <Check label="Bouteille unique : seule la première personne sur place l'ouvre" on={d.once} onPress={() => put({ once: !d.once })} />
+      </View> : null}
+
+      <Status say={say} />
+      <Button big label={opens ? `Jeter, ouverture le ${day(opens.toISOString())}` : 'Jeter la bouteille'} onPress={cast} />
+      <Button kind="contour" label="Garder en brouillon" onPress={later} />
+    </Page>
+  );
+}
+const E = StyleSheet.create({
+  titre: { fontFamily: T.h1.fontFamily, fontWeight: '600', fontSize: 24, color: C.encre, padding: 0 },
+  corps: { ...T.lettre, minHeight: 190, padding: 0, textAlignVertical: 'top' },
+  apercu: { backgroundColor: C.blanc, borderRadius: 12, borderWidth: 1, borderColor: C.trait, padding: 16, gap: 4 },
+  rond: { width: 44, height: 44, borderRadius: 22, borderWidth: 1.5, borderColor: C.champ, alignItems: 'center', justifyContent: 'center' },
+});
+
+const stored = () => load<Draft | null>(LOCAL, null);
+
+export function Ecrire() {
+  const nav = useNavigation(), [start, setStart] = useState(() => stored() ?? blank());
+  // Une bouteille reprise depuis la file d'attente remplace celle affichée.
+  useEffect(() => nav.addListener('focus', () => { const s = stored(); if (s) setStart((x) => (s.id === x.id ? x : s)); }), [nav]);
+  return <Editor key={start.id} fresh start={start} reset={() => { forget(LOCAL); setStart(blank()); }} />;
+}
+
+export function Brouillon({ route, navigation }: Props<'brouillon'>) {
+  const [b, setB] = useState<MyBottle | null>(null), [say, , run] = useSay();
+  useEffect(() => { void run(async () => { const f = (await refreshMine()).find((q) => q.id === route.params.id); if (!f) throw new Error('Bouteille introuvable.'); setB(f); }); }, [route.params.id]);
+  return b ? <Editor start={b} fresh={false} reset={() => navigation.goBack()} /> : <Page><Status say={say ?? { text: 'Chargement…' }} /></Page>;
+}

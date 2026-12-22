@@ -1,0 +1,60 @@
+name: TestFlight
+# Envoi sur TestFlight, lancé à la main seulement.
+# Signature : l'archive est faite sans certificat, puis signée à l'envoi avec le certificat de distribution géré par Apple.
+# Aucun certificat de développement n'est créé ni révoqué : les autres apps du même compte Apple ne sont pas touchées.
+# Secrets propres à cette app : BO_ASC_KEY_P8, BO_ASC_KEY_ID, BO_ASC_ISSUER_ID (clé App Store Connect, rôle Admin), BO_APPLE_TEAM.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: { group: testflight, cancel-in-progress: false }
+jobs:
+  envoyer:
+    runs-on: xcode-27
+    timeout-minutes: 90
+    env: { LANG: en_US.UTF-8 }
+    defaults: { run: { working-directory: mobile } }
+    steps:
+      - name: Vérifier les secrets
+        working-directory: .
+        env:
+          P8: ${{ secrets.BO_ASC_KEY_P8 }}
+          COMPLET: ${{ secrets.BO_ASC_KEY_P8 != '' && secrets.BO_ASC_KEY_ID != '' && secrets.BO_ASC_ISSUER_ID != '' && secrets.BO_APPLE_TEAM != '' }}
+        run: |
+          [ "$COMPLET" = true ] || { echo "::error::Secrets BO_ASC_KEY_P8, BO_ASC_KEY_ID, BO_ASC_ISSUER_ID ou BO_APPLE_TEAM manquants."; exit 1; }
+          (umask 077; printf '%s\n' "$P8" > "$RUNNER_TEMP/asc.p8")
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: mobile/package-lock.json }
+      - run: npm ci && npm run check
+      - run: npx expo prebuild --platform ios --no-install && (cd ios && pod install)
+      - name: Archiver sans signature
+        run: |
+          set -o pipefail
+          xcodebuild archive -workspace ios/BouteilleOcean.xcworkspace -scheme BouteilleOcean -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/app.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION=${{ github.run_number }} | grep -E "error|\*\*"
+          test -d "$RUNNER_TEMP/app.xcarchive"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${{ github.run_number }}" "$RUNNER_TEMP"/app.xcarchive/Products/Applications/*.app/Info.plist
+      - name: Signer et envoyer
+        env:
+          KEY_ID: ${{ secrets.BO_ASC_KEY_ID }}
+          ISSUER: ${{ secrets.BO_ASC_ISSUER_ID }}
+          TEAM: ${{ secrets.BO_APPLE_TEAM }}
+        run: |
+          cat > "$RUNNER_TEMP/export.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>$TEAM</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict></plist>
+          EOF
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/app.xcarchive" -exportPath "$RUNNER_TEMP/export" -exportOptionsPlist "$RUNNER_TEMP/export.plist" \
+            -allowProvisioningUpdates -authenticationKeyPath "$RUNNER_TEMP/asc.p8" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER"
+      - name: Effacer la clé
+        if: always()
+        working-directory: .
+        run: rm -f "$RUNNER_TEMP/asc.p8"

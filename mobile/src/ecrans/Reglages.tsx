@@ -1,0 +1,45 @@
+import { useNavigation } from '@react-navigation/native';
+import { useEffect, useState } from 'react';
+import { Linking, Switch, Text, View } from 'react-native';
+import { ALERT_M } from '../../../core/alertes.ts';
+import { api } from '../api';
+import { forget, save, session } from '../stock';
+import { alertsOn, turnAlerts } from '../taches';
+import { Button, C, Confirm, Link, Page, S, Status, T, useSay, useStock } from '../ui';
+
+export function Reglages() {
+  const { navigate } = useNavigation();
+  useStock();
+  const [email, setEmail] = useState(''), [busy, setBusy] = useState(false), [say, , run] = useSay(), [mine, , runMine] = useSay();
+  const token = session.get();
+  useEffect(() => { if (token) api<{ email: string }>('GET', '/me').then((m) => setEmail(m.email)).catch(() => {}); }, [token]);
+  const leave = () => { session.set(null); forget('miennes'); save('signature', ''); };
+  return (
+    <Page>
+      <View style={S.bloc}>
+        <View style={[S.ligne, { justifyContent: 'space-between' }]}>
+          <Text style={[T.h2, { flex: 1 }]}>Alertes de proximité</Text>
+          <Switch testID="alertes" accessibilityLabel="Alertes de proximité" value={alertsOn()} disabled={busy} trackColor={{ true: C.rouge }}
+            onValueChange={(v) => { setBusy(true); void run(() => turnAlerts(v)).finally(() => setBusy(false)); }} />
+        </View>
+        <Text style={T.doux}>Une notification quand tu passes à moins de {ALERT_M.exacte} m d'une bouteille, même si l'app est fermée. Le calcul se fait sur ton téléphone : ta position n'est envoyée à personne pour ces alertes.</Text>
+        <Status say={say} />
+        {say?.bad ? <Button kind="contour" label="Ouvrir les réglages du téléphone" onPress={() => Linking.openSettings()} /> : null}
+      </View>
+      <View style={S.bloc}>
+        <Text accessibilityRole="header" style={T.h2}>Mon compte</Text>
+        {token ? <>
+          {email ? <Text style={T.doux}>{email}</Text> : null}
+          <Link label="Me déconnecter" onPress={async () => { await api('POST', '/logout').catch(() => {}); leave(); }} />
+          <Confirm label="Supprimer mon compte" sure="Supprimer le compte et toutes ses bouteilles ?" act={() => runMine(async () => { await api('DELETE', '/me'); leave(); })} />
+          <Status say={mine} />
+        </> : <Button label="Me connecter" onPress={() => navigate('connexion')} />}
+      </View>
+      <View style={S.bloc}>
+        <Text accessibilityRole="header" style={T.h2}>À propos</Text>
+        <Link label="Confidentialité" onPress={() => navigate('confidentialite')} />
+        <Link label="Le site bouteilleocean.com" onPress={() => Linking.openURL('https://bouteilleocean.com')} />
+      </View>
+    </Page>
+  );
+}

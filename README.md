@@ -1,7 +1,7 @@
 # Bouteille Ocean
 
 Cache un message quelque part dans le monde. Son aperçu est sur la carte, le reste se lit seulement sur place.
-Application indépendante, prévue pour [bouteilleocean.com](https://bouteilleocean.com). Une app mobile utilisera la même API.
+Application indépendante, prévue pour [bouteilleocean.com](https://bouteilleocean.com). L'app iPhone (`mobile/`) utilise les mêmes comptes, la même API et la même base.
 
 ## Fonctionnement
 
@@ -26,6 +26,7 @@ La position vient de l'appareil : une personne décidée peut la falsifier. Ne r
 |---|---|
 | `core/` | Calculs et file d'attente hors ligne, en TypeScript sans dépendance |
 | `web/` | Page de présentation et app web |
+| `mobile/` | App iPhone (Expo), Android possible |
 | `server/` | API en PHP 8.4, base MySQL (SQLite dans les tests) |
 | `deploy/`, `.github/` | Vérifications et mise en ligne chez OVH |
 
@@ -38,6 +39,18 @@ npm run build && PHP_CLI_SERVER_WORKERS=4 php -S localhost:8080 scripts/serveur.
 ```
 
 Les codes de connexion s'affichent dans la console. `BO_LOCAL_GOOGLE=<clé>` active la vue Google Maps.
+
+## App iPhone
+
+Tout ce que fait le site, plus une alerte à l'approche d'une bouteille et l'envoi hors ligne quand l'app est fermée, au moment choisi par iOS.
+
+```sh
+cd mobile && npm ci && npm run check
+EXPO_PUBLIC_SITE=http://localhost:8080 npx expo run:ios
+```
+
+- À chaque PR, « App iPhone » compile l'app et l'essaie dans un simulateur avec le serveur du dépôt (`mobile/essai/`). Les captures sont jointes au passage.
+- « TestFlight » se lance à la main. Il lui faut une clé App Store Connect propre à cette app : `BO_ASC_KEY_P8`, `BO_ASC_KEY_ID`, `BO_ASC_ISSUER_ID`, `BO_APPLE_TEAM`.
 
 ## Mettre en ligne
 

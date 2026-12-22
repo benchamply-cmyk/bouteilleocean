@@ -1,0 +1,47 @@
+name: App iPhone
+# Vérifie l'app mobile sans compte Apple : types, paquet JavaScript, puis compilation et essai dans un simulateur.
+on:
+  pull_request:
+    paths: ['mobile/**', 'core/**', 'server/**', '.github/workflows/app-iphone.yml']
+permissions:
+  contents: read
+concurrency: { group: 'app-iphone-${{ github.ref }}', cancel-in-progress: true }
+jobs:
+  code:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: mobile } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: mobile/package-lock.json }
+      - run: npm ci
+      - run: npm run check
+  simulateur:
+    needs: code
+    runs-on: xcode-27
+    timeout-minutes: 75
+    env: { LANG: en_US.UTF-8, EXPO_PUBLIC_SITE: 'http://localhost:8080' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: mobile/package-lock.json }
+      - run: npm ci && npm run build
+      - run: npm ci && npx expo prebuild --platform ios --no-install && (cd ios && pod install)
+        working-directory: mobile
+      - name: Compiler pour le simulateur
+        working-directory: mobile
+        run: |
+          set -o pipefail
+          xcodebuild -workspace ios/BouteilleOcean.xcworkspace -scheme BouteilleOcean -configuration Release -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dd" ARCHS=arm64 CODE_SIGNING_ALLOWED=NO \
+            | grep -E "error|warning: .*(core|mobile/src)|BUILD|\*\*" || (echo "::error::Compilation impossible"; exit 1)
+      - name: Outils d'essai
+        run: |
+          php -v >/dev/null 2>&1 || brew install --quiet php
+          curl -fsSL https://get.maestro.mobile.dev | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+      - name: Essayer l'app
+        run: mobile/essai/simulateur.sh "$RUNNER_TEMP/dd/Build/Products/Release-iphonesimulator/BouteilleOcean.app"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: captures-iphone, path: mobile/essai/vues, if-no-files-found: ignore }

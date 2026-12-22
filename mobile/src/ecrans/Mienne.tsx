@@ -1,0 +1,52 @@
+import { useEffect, useState } from 'react';
+import { Image, Share, Text, View } from 'react-native';
+import { formatPos } from '../../../core/geo.ts';
+import { api, fileUrl, SITE } from '../api';
+import { myKnown, refreshMine } from '../carte';
+import { Files } from '../lettre';
+import type { Props } from '../nav';
+import { BottleArt, Button, C, day, Link, Page, Paper, S, Status, T, useSay } from '../ui';
+
+type Entry = { id: string; name: string; note: string; photo: string | null; found_at: string };
+
+/** Carnet de découvertes, lu par l'auteur seulement. */
+function LogBook({ id }: { id: string }) {
+  const [log, setLog] = useState<Entry[]>([]), [say, , run] = useSay();
+  const load = () => run(async () => setLog((await api<{ log: Entry[] }>('GET', `/bottles/${id}/log`)).log));
+  useEffect(() => { void load(); }, [id]);
+  return (
+    <View>
+      <Text accessibilityRole="header" style={T.h2}>Carnet de découvertes</Text><Status say={say} />
+      {log.map((e) => <View key={e.id} style={S.rangee}>
+        <Text style={T.nom}>{e.name || 'Quelqu\'un'}</Text>{e.note ? <Text style={T.lettre}>{e.note}</Text> : null}
+        {e.photo ? <Image source={{ uri: fileUrl(e.photo) }} accessibilityLabel="Photo laissée dans le carnet" resizeMode="cover" style={{ width: 220, height: 165, borderRadius: 6, backgroundColor: C.trait }} /> : null}
+        <Text style={T.doux}>Le {day(e.found_at)}</Text>
+        {e.name || e.note || e.photo ? <Link label="Retirer ce mot" onPress={() => run(async () => { await api('DELETE', `/bottles/${id}/log/${e.id}`); await load(); })} /> : null}
+      </View>)}
+    </View>
+  );
+}
+
+export function Mienne({ route, navigation }: Props<'mienne'>) {
+  const { id, just } = route.params;
+  const [b, setB] = useState(() => myKnown().find((q) => q.id === id)), [say, , run] = useSay();
+  useEffect(() => { void run(async () => setB((await refreshMine()).find((q) => q.id === id))); }, [id]);
+  if (!b) return <Page><Status say={say ?? { text: 'Chargement…' }} /></Page>;
+  const pub = b.visibility === 'publique', open = Date.parse(b.arrives_at!) <= Date.now();
+  const url = `${SITE}${pub ? `/carte/${b.id}` : `/b/${b.secret}`}`;
+  return (
+    <Page>
+      <BottleArt />
+      <Text accessibilityRole="header" style={T.h1}>{just ? 'Elle est partie.' : `Bouteille n° ${b.num}`}</Text>
+      {b.suspended ? <Text style={T.erreur}>Cette bouteille a été signalée. Elle est retirée en attendant une vérification.</Text> : null}
+      <Text style={T.p}>{pub ? 'Elle est sur la carte' : `Envoie ce lien ${b.recipient ? `à ${b.recipient}` : 'à la personne de ton choix'}`}. {open ? 'Elle peut déjà être ouverte.' : `Elle s'ouvrira le ${day(b.arrives_at!)}.`}</Text>
+      <Button big label="Partager le lien" onPress={() => Share.share({ message: url }).catch(() => {})} />
+      <Text selectable numberOfLines={1} style={T.doux}>{url}</Text>
+      <Paper>{b.title ? <Text style={T.h2}>{b.title}</Text> : null}{b.body ? <Text style={T.lettre}>{b.body}</Text> : null}<Files files={b.files} /></Paper>
+      {b.expires_at ? <Text style={T.p}>{b.status === 'finie' ? 'Elle a disparu' : 'Elle disparaît'} le {day(b.expires_at)}.</Text> : null}
+      <Text style={T.doux}>{formatPos({ lat: b.lat!, lon: b.lon! })}. {pub ? (b.found ? `Trouvée ${b.found} fois.` : 'Pas encore trouvée.') : b.status === 'ouverte' ? 'Déjà lue.' : 'Pas encore lue.'}</Text>
+      {pub && b.found ? <LogBook id={b.id} /> : null}
+      <Button kind="contour" label="En écrire une autre" onPress={() => navigation.navigate('onglets', { screen: 'ecrire' })} />
+    </Page>
+  );
+}

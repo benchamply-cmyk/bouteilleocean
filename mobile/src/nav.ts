@@ -1,0 +1,23 @@
+import { createNavigationContainerRef, type NavigatorScreenParams } from '@react-navigation/native';
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+
+export type Tabs = { carte: undefined; ecrire: undefined; miennes: undefined; passeport: undefined };
+export type Pages = {
+  onglets: NavigatorScreenParams<Tabs> | undefined;
+  /** Une bouteille de la carte, à trouver ou à relire. */
+  bouteille: { id: string };
+  /** Une bouteille reçue par lien privé. */
+  lettre: { secret: string };
+  /** Une de mes bouteilles, déjà jetée. */
+  mienne: { id: string; just?: boolean };
+  brouillon: { id: string };
+  connexion: undefined;
+  reglages: undefined;
+  confidentialite: undefined;
+};
+export type Props<K extends keyof Pages> = NativeStackScreenProps<Pages, K>;
+
+declare global { namespace ReactNavigation { interface RootParamList extends Pages {} } }
+
+/** Pour ouvrir une page depuis une notification, hors d'un écran. */
+export const nav = createNavigationContainerRef<Pages>();

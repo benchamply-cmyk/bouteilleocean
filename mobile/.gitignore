@@ -1,0 +1,6 @@
+.expo/
+ios/
+android/
+expo-env.d.ts
+essai/vues/
+dist/

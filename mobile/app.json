@@ -1,0 +1,49 @@
+{
+  "expo": {
+    "name": "Bouteille Ocean",
+    "slug": "bouteille-ocean",
+    "scheme": "bouteilleocean",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icone.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "bundleIdentifier": "com.bouteilleocean.app",
+      "supportsTablet": false,
+      "infoPlist": {
+        "CFBundleDevelopmentRegion": "fr",
+        "CFBundleAllowMixedLocalizations": true,
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSAppTransportSecurity": { "NSAllowsArbitraryLoads": false, "NSAllowsLocalNetworking": true }
+      }
+    },
+    "android": {
+      "package": "com.bouteilleocean.app",
+      "adaptiveIcon": { "foregroundImage": "./assets/icone-android.png", "backgroundColor": "#B50D12" }
+    },
+    "plugins": [
+      ["expo-location", {
+        "locationWhenInUsePermission": "Ta position sert à poser une bouteille, à voir les plus proches et à les ouvrir sur place.",
+        "locationAlwaysAndWhenInUsePermission": "Avec « Toujours », le téléphone te prévient quand tu passes près d'une bouteille, même si l'app est fermée. Ta position ne quitte pas le téléphone pour ces alertes.",
+        "locationAlwaysPermission": false,
+        "motionUsagePermission": false,
+        "locationFullAccuracyPermission": false,
+        "isAndroidBackgroundLocationEnabled": true
+      }],
+      "./plugins/sansPush.js",
+      "expo-notifications",
+      "expo-background-task",
+      "expo-sqlite",
+      ["expo-secure-store", { "faceIDPermission": false }],
+      ["expo-image-picker", {
+        "photosPermission": "Pour joindre une photo ou une vidéo à une bouteille.",
+        "cameraPermission": "Pour prendre une photo ou une vidéo à mettre dans une bouteille.",
+        "microphonePermission": "Pour enregistrer ta voix ou le son d'une vidéo dans une bouteille."
+      }],
+      ["expo-audio", { "microphonePermission": "Pour enregistrer ta voix ou le son d'une vidéo dans une bouteille.", "enableBackgroundPlayback": false }],
+      "expo-video",
+      "@react-native-community/datetimepicker",
+      ["expo-splash-screen", { "image": "./assets/ouverture.png", "imageWidth": 160, "backgroundColor": "#B50D12" }]
+    ]
+  }
+}
