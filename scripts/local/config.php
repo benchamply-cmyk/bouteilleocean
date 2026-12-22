@@ -1,0 +1,12 @@
+<?php
+// Réglages du serveur local seulement. La clé n'a aucune valeur ailleurs.
+return [
+    'dsn' => 'sqlite:' . (getenv('BO_LOCAL_DB') ?: sys_get_temp_dir() . '/bouteille-ocean.sqlite'),
+    'key' => 'cle-locale-sans-valeur-0123456789abcdef',
+    'site' => 'http://localhost:8080',
+    'mail_from' => 'local@localhost',
+    'contact' => 'contact@localhost',
+    'media' => sys_get_temp_dir() . '/bouteille-ocean-fichiers',
+    'google_maps_key' => getenv('BO_LOCAL_GOOGLE') ?: '',
+    'mail' => static function (string $to, string $subject, string $body): bool { error_log("E-mail pour $to : $body"); return true; },
+];

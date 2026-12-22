@@ -1,0 +1,26 @@
+name: Vérifier
+on:
+  pull_request:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env: { MYSQL_ROOT_PASSWORD: test, MYSQL_DATABASE: test }
+        ports: ['3306:3306']
+        options: --health-cmd="mysqladmin ping -ptest" --health-interval=5s --health-timeout=5s --health-retries=20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: shivammathur/setup-php@v2
+        with: { php-version: '8.4', extensions: pdo_mysql, pdo_sqlite, gd }
+      - run: npm ci
+      - run: npm run check
+      - name: Serveur sur MySQL, comme en production
+        run: php server/tests/run.php
+        env: { BO_TEST_DSN: 'mysql:host=127.0.0.1;dbname=test;charset=utf8mb4', BO_TEST_USER: root, BO_TEST_PASSWORD: test }

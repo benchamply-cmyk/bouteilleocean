@@ -1,2 +1,58 @@
-# bouteilleocean
-La bouteille que tu jettes a l'ocean
+# Bouteille Ocean
+
+Cache un message quelque part dans le monde. Son aperçu est sur la carte, le reste se lit seulement sur place.
+Application indépendante, prévue pour [bouteilleocean.com](https://bouteilleocean.com). Une app mobile utilisera la même API.
+
+## Fonctionnement
+
+- **Écrire** : un message, un endroit, et ce que les autres verront avant de l'ouvrir.
+- **Chercher** : une carte de toutes les bouteilles publiques, aussi disponible pour Google Earth.
+- **Ouvrir** : le serveur ne donne la partie cachée qu'à moins de 50 m du vrai point (jusqu'à 50 m de plus si le GPS est imprécis).
+- **Bouteille unique** : seule la première personne sur place l'ouvre.
+- **Photo, voix, vidéo** : cinq fichiers au plus par bouteille. Le lieu de prise de vue est effacé par le serveur.
+- **Indices** : jusqu'à cinq, dévoilés à mesure qu'on approche.
+- **Parcours** : une étape n'apparaît qu'après avoir ouvert la précédente.
+- **Dates** : une bouteille peut s'ouvrir plus tard, et disparaître à une date choisie.
+- **Carnet** : qui trouve une bouteille peut laisser un mot, lu par son auteur seulement.
+- **Passeport** : bouteilles trouvées, pays, distance et badges.
+- **Bouteille privée** : absente de la carte, elle se lit avec un lien secret.
+- **Sans réseau** : la bouteille est gardée sur l'appareil avec le lieu et l'heure du dépôt, puis publiée au retour du réseau, quand le site est ouvert.
+
+La position vient de l'appareil : une personne décidée peut la falsifier. Ne rien cacher de confidentiel.
+
+## Organisation
+
+| Dossier | Contenu |
+|---|---|
+| `core/` | Calculs et file d'attente hors ligne, en TypeScript sans dépendance |
+| `web/` | Page de présentation et app web |
+| `server/` | API en PHP 8.4, base MySQL (SQLite dans les tests) |
+| `deploy/`, `.github/` | Vérifications et mise en ligne chez OVH |
+
+## Développer
+
+```sh
+npm ci
+npm run check
+npm run build && PHP_CLI_SERVER_WORKERS=4 php -S localhost:8080 scripts/serveur.php
+```
+
+Les codes de connexion s'affichent dans la console. `BO_LOCAL_GOOGLE=<clé>` active la vue Google Maps.
+
+## Mettre en ligne
+
+- **Site et app web** : Netlify construit `dist/` à chaque arrivée sur `main` (`netlify.toml`), et un aperçu pour chaque PR.
+- **API et base** : chez OVH, sur `api.bouteilleocean.com`. GitHub vérifie puis envoie le serveur, si les secrets existent.
+- Netlify relaie `/api/*` vers OVH et signe chaque demande avec `BO_PROXY_KEY`, la même valeur des deux côtés.
+
+| Secret GitHub | Valeur |
+|---|---|
+| `BO_SFTP_USER`, `BO_SFTP_PASSWORD` | accès SFTP |
+| `BO_DB_HOST`, `BO_DB_NAME`, `BO_DB_PASSWORD` | base MySQL (`BO_DB_USER` seulement si l'utilisateur ne porte pas le nom de la base) |
+| `BO_BETA_EMAILS` | adresses admises pendant la bêta |
+| `BO_PROXY_KEY` | longue phrase au hasard, aussi dans les variables Netlify |
+| `BO_GOOGLE_MAPS_KEY` | facultatif, clé limitée au domaine |
+
+Ce dépôt est public : aucun secret, aucune adresse personnelle et aucune vraie bouteille n'y entrent.
+
+Côtes et pays : Natural Earth, domaine public (pays tirés du paquet `world-atlas`, licence ISC).

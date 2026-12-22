@@ -1,0 +1,8 @@
+Options -Indexes
+RewriteEngine On
+RewriteCond %{HTTPS} !=on
+RewriteCond %{HTTP:X-Forwarded-Proto} !=https
+RewriteRule ^ https://api.bouteilleocean.com%{REQUEST_URI} [R=301,L]
+# L'en-tête de connexion n'arrive pas toujours jusqu'à PHP sans cette ligne.
+SetEnvIf Authorization "(.+)" HTTP_AUTHORIZATION=$1
+RewriteRule ^ index.php [L]

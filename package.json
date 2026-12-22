@@ -1,0 +1,20 @@
+{
+  "name": "bouteille-ocean",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "typecheck": "tsc",
+    "test": "node --test test/*.test.ts",
+    "test:server": "php server/tests/run.php",
+    "build": "node scripts/build.mjs",
+    "check": "npm run typecheck && npm test && npm run test:server && npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.1.2"
+  }
+}

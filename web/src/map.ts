@@ -1,0 +1,187 @@
+import { parseCoasts, wrapLon, type Point, type Ring } from '../../core/geo.ts';
+
+export type Marker = Point & { id: string; label: string; /** Rayon en km d'une position approximative, 0 si elle est exacte. */ radius: number };
+export interface MapView {
+  el: HTMLElement;
+  setMarkers(markers: Marker[], selected?: string): void;
+  setUser(p: Point | null): void;
+  center(p: Point, zoom?: number): void;
+}
+export type MapEvents = { onSelect?: (id: string) => void; onPick?: (p: Point) => void };
+
+let coasts: Promise<Ring[]> | null = null;
+const loadCoasts = (): Promise<Ring[]> => (coasts ??= fetch('/cotes.txt').then((r) => r.text()).then(parseCoasts));
+
+const clampLat = (lat: number) => Math.max(-83, Math.min(83, lat));
+const mercY = (lat: number) => 0.5 - Math.log(Math.tan(Math.PI / 4 + (clampLat(lat) * Math.PI) / 360)) / (2 * Math.PI);
+const TOP = mercY(80), BOTTOM = mercY(-58);
+const mercX = (lon: number) => (lon + 180) / 360;
+const unmerc = (x: number, y: number): Point => ({ lon: wrapLon(x * 360 - 180), lat: (360 / Math.PI) * Math.atan(Math.exp((0.5 - y) * 2 * Math.PI)) - 90 });
+
+/** Carte du monde dessinée par le site, sans aucun service extérieur. Elle suffit pour voir où aller, pas pour suivre une rue. */
+export class CoastMap implements MapView {
+  el = document.createElement('div');
+  private canvas = document.createElement('canvas');
+  private shapes: { x: number; y: number; w: number; h: number; path: Path2D }[] = [];
+  private markers: Marker[] = [];
+  private selected?: string;
+  private user: Point | null = null;
+  private cx = mercX(10);
+  private cy = mercY(30);
+  private scale = 0;
+  private queued = false;
+  private fingers = new Map<number, { x: number; y: number }>();
+  private moved = 0;
+  private ev: MapEvents;
+
+  constructor(ev: MapEvents = {}) {
+    this.ev = ev;
+    this.el.className = 'carte';
+    this.canvas.tabIndex = 0;
+    this.canvas.setAttribute('role', 'img');
+    this.canvas.setAttribute('aria-label', 'Carte du monde. Flèches pour se déplacer, + et - pour zoomer.');
+    const zoom = document.createElement('div');
+    zoom.className = 'zoom';
+    for (const [t, name, k] of [['+', 'Zoomer', 1.8], ['−', 'Dézoomer', 1 / 1.8]] as const) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = t; b.setAttribute('aria-label', name);
+      b.onclick = () => this.zoom(k);
+      zoom.append(b);
+    }
+    this.el.append(this.canvas, zoom);
+    new ResizeObserver(() => this.draw()).observe(this.el);
+    this.listen();
+    void loadCoasts().then((rings) => {
+      this.shapes = rings.map((r) => {
+        const path = new Path2D();
+        r.pts.forEach(([lon, lat], i) => (i ? path.lineTo(mercX(lon), mercY(lat)) : path.moveTo(mercX(lon), mercY(lat))));
+        path.closePath();
+        const x = mercX(r.minLon), y = mercY(r.maxLat);
+        return { x, y, w: mercX(r.maxLon) - x, h: mercY(r.minLat) - y, path };
+      });
+      this.draw();
+    });
+  }
+
+  setMarkers(markers: Marker[], selected?: string) { this.markers = markers; this.selected = selected; this.draw(); }
+  setUser(p: Point | null) { this.user = p; this.draw(); }
+  center(p: Point, zoom = 40) {
+    this.cx = mercX(p.lon); this.cy = mercY(p.lat);
+    this.scale = Math.max(this.scale, this.min() * Math.min(zoom, 150));
+    this.draw();
+  }
+
+  /** Au plus loin, le monde habité remplit la carte : l'Antarctique et les pôles restent hors cadre. */
+  private min() { return Math.max(this.el.clientWidth, this.el.clientHeight / (BOTTOM - TOP), 1); }
+  private zoom(k: number, px = this.el.clientWidth / 2, py = this.el.clientHeight / 2) {
+    const before = this.at(px, py);
+    this.scale = Math.max(this.min(), Math.min(this.min() * 4000, this.scale * k));
+    const after = this.at(px, py);
+    this.cx += before.x - after.x; this.cy += before.y - after.y;
+    this.draw();
+  }
+  private at(px: number, py: number) { return { x: this.cx + (px - this.el.clientWidth / 2) / this.scale, y: this.cy + (py - this.el.clientHeight / 2) / this.scale }; }
+  /** Position à l'écran, sur la copie du monde la plus proche du centre. */
+  private toScreen(p: Point) {
+    let x = mercX(p.lon);
+    x += Math.round(this.cx - x);
+    return { x: (x - this.cx) * this.scale + this.el.clientWidth / 2, y: (mercY(p.lat) - this.cy) * this.scale + this.el.clientHeight / 2 };
+  }
+
+  private listen() {
+    const c = this.canvas;
+    const pos = (e: MouseEvent) => { const b = c.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top }; };
+    c.addEventListener('pointerdown', (e) => {
+      c.setPointerCapture(e.pointerId);
+      if (!this.fingers.size) this.moved = 0;
+      this.fingers.set(e.pointerId, pos(e));
+    });
+    c.addEventListener('pointermove', (e) => {
+      const old = this.fingers.get(e.pointerId);
+      if (!old) return;
+      const now = pos(e);
+      const other = [...this.fingers].find(([id]) => id !== e.pointerId)?.[1];
+      this.moved += Math.hypot(now.x - old.x, now.y - old.y);
+      if (other) {
+        const k = Math.hypot(now.x - other.x, now.y - other.y) / Math.max(1, Math.hypot(old.x - other.x, old.y - other.y));
+        this.zoom(k, (now.x + other.x) / 2, (now.y + other.y) / 2);
+      } else {
+        this.cx -= (now.x - old.x) / this.scale; this.cy -= (now.y - old.y) / this.scale;
+      }
+      this.fingers.set(e.pointerId, now);
+      this.draw();
+    });
+    const up = (e: PointerEvent) => {
+      const p = this.fingers.get(e.pointerId);
+      this.fingers.delete(e.pointerId);
+      if (e.type === 'pointerup' && p && !this.fingers.size && this.moved < 6) this.tap(p.x, p.y);
+    };
+    c.addEventListener('pointerup', up);
+    c.addEventListener('pointercancel', up);
+    c.addEventListener('wheel', (e) => { e.preventDefault(); const p = pos(e); this.zoom(Math.exp(-e.deltaY / 400), p.x, p.y); }, { passive: false });
+    c.addEventListener('keydown', (e) => {
+      const d = 60 / this.scale;
+      const moves: Record<string, () => void> = {
+        ArrowLeft: () => (this.cx -= d), ArrowRight: () => (this.cx += d), ArrowUp: () => (this.cy -= d), ArrowDown: () => (this.cy += d),
+        '+': () => this.zoom(1.5), '-': () => this.zoom(1 / 1.5),
+      };
+      if (!moves[e.key]) return;
+      e.preventDefault(); moves[e.key](); this.draw();
+    });
+  }
+
+  private tap(x: number, y: number) {
+    const near = this.markers.map((m) => ({ m, s: this.toScreen(m) })).map(({ m, s }) => ({ m, d: Math.hypot(s.x - x, s.y - 14 - y) }))
+      .filter((q) => q.d < 26).sort((a, b) => a.d - b.d)[0];
+    if (near && this.ev.onSelect) this.ev.onSelect(near.m.id);
+    else if (this.ev.onPick) { const p = this.at(x, y); this.ev.onPick(unmerc(p.x, p.y)); }
+  }
+
+  private draw() {
+    if (this.queued) return;
+    this.queued = true;
+    requestAnimationFrame(() => { this.queued = false; this.render(); });
+  }
+
+  private render() {
+    const w = this.el.clientWidth, hgt = this.el.clientHeight, dpr = window.devicePixelRatio || 1;
+    if (!w || !hgt) return;
+    if (this.canvas.width !== Math.round(w * dpr) || this.canvas.height !== Math.round(hgt * dpr)) { this.canvas.width = Math.round(w * dpr); this.canvas.height = Math.round(hgt * dpr); }
+    this.scale = Math.max(this.scale, this.min());
+    this.cx = ((this.cx % 1) + 1) % 1;
+    const half = hgt / 2 / this.scale;
+    this.cy = Math.max(TOP + half, Math.min(BOTTOM - half, this.cy));
+    const g = this.canvas.getContext('2d')!;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.fillStyle = '#C5DCE0';
+    g.fillRect(0, 0, this.canvas.width, this.canvas.height);
+    const x0 = this.cx - w / 2 / this.scale, x1 = this.cx + w / 2 / this.scale, y0 = this.cy - half, y1 = this.cy + half;
+    g.fillStyle = '#F6EEDD'; g.strokeStyle = '#B9A98A';
+    for (const world of [-1, 0, 1]) {
+      const k = this.scale * dpr;
+      g.setTransform(k, 0, 0, k, (world - x0) * k, -y0 * k);
+      g.lineWidth = 0.8 / this.scale;
+      for (const s of this.shapes) {
+        if (s.x + world > x1 || s.x + s.w + world < x0 || s.y > y1 || s.y + s.h < y0) continue;
+        g.fill(s.path); g.stroke(s.path);
+      }
+    }
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    for (const m of [...this.markers].sort((a, b) => Number(a.id === this.selected) - Number(b.id === this.selected))) {
+      const s = this.toScreen(m), on = m.id === this.selected;
+      if (m.radius) {
+        const r = (m.radius / (40075 * Math.cos((m.lat * Math.PI) / 180))) * this.scale;
+        g.beginPath(); g.arc(s.x, s.y, r, 0, 7); g.fillStyle = 'rgba(181,13,18,.14)'; g.fill();
+      }
+      const k = on ? 1.35 : 1;
+      g.beginPath(); g.arc(s.x, s.y - 16 * k, 9 * k, Math.PI * 0.85, Math.PI * 0.15); g.lineTo(s.x, s.y); g.closePath();
+      g.fillStyle = '#B50D12'; g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke();
+      g.beginPath(); g.arc(s.x, s.y - 16 * k, 3 * k, 0, 7); g.fillStyle = '#fff'; g.fill();
+    }
+    if (this.user) {
+      const s = this.toScreen(this.user);
+      g.beginPath(); g.arc(s.x, s.y, 7, 0, 7); g.fillStyle = '#1B5FAA'; g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 3; g.stroke();
+    }
+  }
+
+}
