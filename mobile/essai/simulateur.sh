@@ -3,8 +3,9 @@
 # Usage : simulateur.sh <app compilée pour le simulateur>. Captures dans mobile/essai/vues.
 set -euo pipefail
 cd "$(dirname "$0")"
-APP=$1 LOG=$(mktemp) RACINE=$(cd ../.. && pwd) ID=com.bouteilleocean.app
-mkdir -p vues
+export MAESTRO_CLI_NO_ANALYTICS=1
+APP=$1 ECHECS= LOG=$(mktemp) RACINE=$(cd ../.. && pwd) ID=com.bouteilleocean.app
+mkdir -p vues/journal
 export BO_LOCAL_DB=$(mktemp -d)/base.sqlite
 serveur() { (cd "$RACINE" && exec env PHP_CLI_SERVER_WORKERS=4 php -S localhost:8080 scripts/serveur.php) >> "$LOG" 2>&1 & PHP=$!; sleep 2; }
 arret() { pkill -P "$PHP" 2>/dev/null || true; kill "$PHP" 2>/dev/null || true; }
@@ -16,7 +17,16 @@ UDID=$(xcrun simctl list devices available -j | node -e 'const d=JSON.parse(requ
 xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
 xcrun simctl status_bar "$UDID" override --time 9:41 --batteryLevel 100 || true
 xcrun simctl install "$UDID" "$APP"
-flux() { echo "== $1"; local f=$1; shift; maestro --device "$UDID" test "$@" "$f"; }
+# Un flux en échec laisse son écran et son journal dans les captures ; les suivants tournent quand même.
+flux() {
+  local f=$1; shift
+  echo "== $f"
+  maestro --device "$UDID" test --debug-output "vues/journal/${f%.yaml}" --flatten-debug-output "$@" "$f" && return
+  ECHECS+=" $f"
+  xcrun simctl io "$UDID" screenshot "vues/echec-${f%.yaml}.png" || true
+  maestro --device "$UDID" hierarchy > "vues/journal/${f%.yaml}-ecran.json" 2>/dev/null || true
+  echo "-- Écran au moment de l'échec"; node ecran.mjs "vues/journal/${f%.yaml}-ecran.json" || true
+}
 
 xcrun simctl location "$UDID" set 48.45,-4.60
 flux 1-alertes.yaml
@@ -24,7 +34,7 @@ flux 1-alertes.yaml
 echo "== Alerte de proximité, app en arrière-plan"
 xcrun simctl launch "$UDID" com.apple.Preferences; sleep 3
 xcrun simctl location "$UDID" set 48.3846,-4.4952; sleep 25
-xcrun simctl io "$UDID" screenshot vues/3-notification.png
+flux 1b-notification.yaml
 
 flux 2-trouver.yaml
 flux 3-connexion.yaml
@@ -34,3 +44,6 @@ arret
 flux 5-hors-ligne.yaml
 serveur
 flux 6-retour.yaml
+cp "$LOG" vues/journal/serveur.log
+grep -E "\[[45][0-9]{2}\]" "$LOG" | tail -20 || true
+[ -z "$ECHECS" ] || { echo "::error::Essais en échec :$ECHECS"; exit 1; }

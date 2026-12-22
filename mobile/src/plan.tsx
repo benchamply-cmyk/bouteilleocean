@@ -1,6 +1,6 @@
 import { Fragment, forwardRef } from 'react';
-import type { StyleProp, ViewStyle } from 'react-native';
-import MapView, { Circle, Marker, type MapViewProps } from 'react-native-maps';
+import { Platform, type StyleProp, type ViewStyle } from 'react-native';
+import MapView, { Circle, Marker, PROVIDER_GOOGLE, type MapViewProps } from 'react-native-maps';
 import type { Point } from '../../core/geo.ts';
 import type { Place } from '../../core/types.ts';
 import { C } from './ui';
@@ -13,10 +13,12 @@ export type Pin = Point & { id: string; label: string; place: Place };
 export const around = (p: Point, km: number) => ({ latitude: p.lat, longitude: p.lon, latitudeDelta: km / 111, longitudeDelta: km / (111 * Math.max(0.1, Math.cos((p.lat * Math.PI) / 180))) });
 export const span = (place: Place): number => (place === 'exacte' ? 2 : place === 'quartier' ? 5 : 40);
 
-/** Plan du téléphone : Apple Plans sur iPhone, Google Maps sur Android. */
+/** Google Maps, ou Apple Plans dans une app iPhone compilée sans clé Google. */
+const GOOGLE = Platform.OS === 'android' || !!process.env.EXPO_PUBLIC_GOOGLE_MAPS_IOS;
+
 export const Plan = forwardRef<MapView, Omit<MapViewProps, 'style'> & { pins: Pin[]; onPin?: (id: string) => void; style?: StyleProp<ViewStyle> }>(function Plan({ pins, onPin, style, ...more }, ref) {
   return (
-    <MapView ref={ref} style={[{ flex: 1 }, style]} rotateEnabled={false} pitchEnabled={false} {...more}>
+    <MapView ref={ref} provider={GOOGLE ? PROVIDER_GOOGLE : undefined} style={[{ flex: 1 }, style]} rotateEnabled={false} pitchEnabled={false} {...more}>
       {pins.map((p) => (
         <Fragment key={p.id}>
           {RADIUS[p.place] ? <Circle center={{ latitude: p.lat, longitude: p.lon }} radius={RADIUS[p.place]} fillColor="rgba(181,13,18,0.14)" strokeColor="rgba(181,13,18,0.4)" /> : null}

@@ -1,0 +1,6 @@
+appId: com.apple.Preferences
+---
+- swipe: { start: '50%,1%', end: '50%,85%', duration: 600 }
+- extendedWaitUntil: { visible: '.*Une bouteille à moins de 300 m.*', timeout: 15000 }
+- takeScreenshot: vues/3-notification
+- pressKey: Home
