@@ -19,7 +19,7 @@ jobs:
   simulateur:
     needs: code
     runs-on: xcode-27
-    timeout-minutes: 75
+    timeout-minutes: 100
     env:
       LANG: en_US.UTF-8
       EXPO_PUBLIC_SITE: 'http://localhost:8080'

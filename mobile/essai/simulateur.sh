@@ -14,17 +14,30 @@ trap arret EXIT
 serveur
 node preparer.mjs "$LOG"
 UDID=$(xcrun simctl list devices available -j | node -e 'const d=JSON.parse(require("fs").readFileSync(0)).devices;const l=Object.entries(d).filter(([k])=>k.includes("iOS")).flatMap(([,v])=>v).filter((x)=>/^iPhone \d+/.test(x.name));console.log(l.at(-1).udid)')
-xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
+# Le simulateur se fige parfois au démarrage : chaque commande longue a une limite, et le démarrage trois essais.
+limite() { perl -e 'alarm shift; exec @ARGV or exit 127' "$@"; }
+demarrer() {
+  for n in 1 2 3; do
+    echo "== Démarrage du simulateur, essai $n"
+    limite 60 xcrun simctl boot "$UDID" || true
+    limite 420 xcrun simctl bootstatus "$UDID" && return
+    limite 60 xcrun simctl shutdown "$UDID" || true
+    [ -z "${CI:-}" ] || killall -9 com.apple.CoreSimulator.CoreSimulatorService || true
+    sleep 5
+  done
+  echo "::error::Le simulateur ne démarre pas"; exit 1
+}
+demarrer
 xcrun simctl status_bar "$UDID" override --time 9:41 --batteryLevel 100 || true
-xcrun simctl install "$UDID" "$APP"
+limite 600 xcrun simctl install "$UDID" "$APP"
 # Un flux en échec laisse son écran et son journal dans les captures ; les suivants tournent quand même.
 flux() {
   local f=$1; shift
   echo "== $f"
-  maestro --device "$UDID" test --debug-output "vues/journal/${f%.yaml}" --flatten-debug-output "$@" "$f" && return
+  limite 720 maestro --device "$UDID" test --debug-output "vues/journal/${f%.yaml}" --flatten-debug-output "$@" "$f" && return
   ECHECS+=" $f"
   xcrun simctl io "$UDID" screenshot "vues/echec-${f%.yaml}.png" || true
-  maestro --device "$UDID" hierarchy > "vues/journal/${f%.yaml}-ecran.json" 2>/dev/null || true
+  limite 180 maestro --device "$UDID" hierarchy > "vues/journal/${f%.yaml}-ecran.json" 2>/dev/null || true
   echo "-- Écran au moment de l'échec"; node ecran.mjs "vues/journal/${f%.yaml}-ecran.json" || true
 }
 
