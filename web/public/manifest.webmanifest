@@ -1,5 +1,5 @@
 {
-  "name": "Bouteille Ocean", "short_name": "Bouteille", "lang": "fr", "start_url": "/", "display": "standalone",
+  "name": "Bouteille Ocean", "short_name": "Bouteille", "lang": "fr", "start_url": "/carte", "display": "standalone",
   "background_color": "#EEF4F4", "theme_color": "#B50D12",
   "icons": [
     { "src": "/icone-192.png", "sizes": "192x192", "type": "image/png" },

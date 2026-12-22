@@ -18,6 +18,6 @@ export function letterPage(secret?: string): HTMLElement {
       h('div.carte-lettre', {}, map.el), h('p.doux', {}, `Jetée le ${day(b.thrown_at)}, ${b.place === 'exacte' ? '' : 'vers '}${formatPos(b)}`));
     map.setMarkers([{ id: 'b', lat: b.lat, lon: b.lon, label: 'Point de départ', radius: RADIUS[b.place] }]);
     map.center(b, 12);
-  }).catch((e: Error) => fill(page, h('h1', {}, 'Bouteille introuvable'), h('p', { role: 'alert' }, e.message), h('a', { href: '/' }, 'Voir la carte des bouteilles')));
+  }).catch((e: Error) => fill(page, h('h1', {}, 'Bouteille introuvable'), h('p', { role: 'alert' }, e.message), h('a', { href: '/carte' }, 'Voir la carte des bouteilles')));
   return page;
 }

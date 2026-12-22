@@ -171,5 +171,19 @@ $call('DELETE', '/me', $auteur);
 check($call('GET', '/me', $auteur)[0] === 401 && $call('GET', '/carte')[1]['bottles'] === [], 'compte supprimé : session et bouteilles effacées');
 check($store->all('SELECT * FROM reports') === [], 'compte supprimé : signalements effacés');
 
+// ---------- Relais Netlify ----------
+require_once __DIR__ . '/../lib/Relay.php';
+$b64 = fn(string $x): string => rtrim(strtr(base64_encode($x), '+/', '-_'), '=');
+$sign = function (string $key, array $claims, string $alg = 'HS256') use ($b64): string {
+    $x = $b64(json_encode(['alg' => $alg, 'typ' => 'JWT'])) . '.' . $b64(json_encode($claims));
+    return "$x." . $b64(hash_hmac('sha256', $x, $key, true));
+};
+$ok = ['iss' => 'netlify', 'exp' => $now + 60];
+$via = fn(string $sig, array $more = []) => Relay::clientIp('phrase', ['x-nf-sign' => $sig] + $more, '10.0.0.1', $now);
+check($via($sign('phrase', $ok), ['x-nf-client-connection-ip' => '5.5.5.5']) === '5.5.5.5', 'relais signé : adresse du visiteur retenue');
+check($via($sign('phrase', $ok)) === '10.0.0.1', 'relais signé sans adresse : celle de la connexion');
+check($via($sign('autre', $ok)) === null && $via($sign('phrase', ['exp' => $now - 1] + $ok)) === null && $via($sign('phrase', ['iss' => 'x'] + $ok)) === null && $via($sign('phrase', $ok, 'none')) === null && $via('') === null, 'signature fausse, expirée ou absente : refusé');
+check(Relay::clientIp('', ['x-nf-client-connection-ip' => '5.5.5.5'], '10.0.0.1', $now) === '10.0.0.1', 'sans relais configuré : adresse annoncée ignorée');
+
 echo "\n$n tests, $fails échec(s)\n";
 exit($fails ? 1 : 0);

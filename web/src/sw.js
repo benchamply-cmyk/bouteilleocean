@@ -1,6 +1,6 @@
 // Garde le site sur l'appareil pour écrire et jeter une bouteille sans réseau. VERSION est remplacée à chaque construction.
 const CACHE = 'bouteille-ocean-VERSION';
-const SHELL = ['/', '/app.js', '/style.css', '/cotes.txt', '/icone.svg', '/icone-192.png', '/manifest.webmanifest'];
+const SHELL = ['/', '/app.html', '/app.js', '/style.css', '/cotes.txt', '/icone.svg', '/icone-192.png', '/manifest.webmanifest'];
 
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
@@ -14,7 +14,7 @@ self.addEventListener('fetch', (e) => {
       return r;
     }).catch(async () => (await caches.match('/api/carte')) ?? Response.error()));
   } else if (!url.pathname.startsWith('/api/')) {
-    const key = e.request.mode === 'navigate' ? '/' : url.pathname;
+    const key = e.request.mode === 'navigate' && url.pathname !== '/' ? '/app.html' : url.pathname;
     e.respondWith(fetch(e.request).catch(async () => (await caches.match(key)) ?? Response.error()));
   }
 });

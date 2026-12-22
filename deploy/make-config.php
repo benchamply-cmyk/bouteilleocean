@@ -16,5 +16,6 @@ echo "<?php\nreturn " . var_export([
     'site' => 'https://bouteilleocean.com',
     // Bêta fermée. Pour ouvrir au public, remplacer par une liste vide, une fois la modération prête.
     'beta_emails' => $emails,
+    'proxy_key' => $need('BO_PROXY_KEY'),
     'google_maps_key' => trim((string)getenv('BO_GOOGLE_MAPS_KEY')),
 ], true) . ";\n";

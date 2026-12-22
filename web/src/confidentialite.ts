@@ -10,7 +10,7 @@ export function privacyPage(): HTMLElement {
       'Ton adresse e-mail, pour te connecter, et ta signature.',
       'Tes bouteilles : texte, aperçu, position, dates, et nombre de personnes qui les ont trouvées.',
       'Une empreinte de ton adresse IP pendant 24 heures environ, pour limiter les abus.',
-      'L\'hébergeur, OVH, tient aussi ses propres journaux techniques.'),
+      'Tes données sont chez OVH. Le site passe par Netlify. Tous deux tiennent leurs propres journaux techniques.'),
     part('Ce que les autres voient',
       'Une bouteille publique montre à tous l\'aperçu et les éléments que tu as choisis, sa position avec la précision choisie, et sa date.',
       'Sa partie cachée est donnée aux personnes dont l\'appareil indique qu\'elles sont sur place. Un appareil peut mentir sur sa position : n\'y mets rien de confidentiel.',

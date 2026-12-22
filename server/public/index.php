@@ -1,10 +1,11 @@
 <?php
 declare(strict_types=1);
 
-// Point d'entrée de l'API (bouteilleocean.com/api). Le code et la configuration sont hors du dossier public.
-$priv = getenv('BO_PRIVATE') ?: dirname(__DIR__, 2) . '/bouteille-private';
+// Point d'entrée de l'API (api.bouteilleocean.com, relayé par bouteilleocean.com/api). Le code et la configuration sont hors du dossier public.
+$priv = getenv('BO_PRIVATE') ?: dirname(__DIR__) . '/bouteille-private';
 $config = require $priv . '/config.php';
 require_once $priv . '/lib/Api.php';
+require_once $priv . '/lib/Relay.php';
 
 /** Clé secrète du serveur, tirée au premier démarrage puis conservée hors du dossier public. */
 function server_key(string $file): string
@@ -36,7 +37,11 @@ try {
     $api = new Api($store, $config['key'] ?? server_key($priv . '/cle'), $mail, time(...), $config['beta_emails'] ?? [], $config['contact'] ?? '', $config['site'] ?? 'https://bouteilleocean.com', $config['google_maps_key'] ?? '');
     $headers = array_change_key_case(getallheaders(), CASE_LOWER);
     $uri = (string)preg_replace('#^/api(?=/|$)#', '', $_SERVER['REQUEST_URI'] ?? '/');
-    [$code, $out] = $api->handle($_SERVER['REQUEST_METHOD'], $uri, $headers, (string)file_get_contents('php://input'), $_SERVER['REMOTE_ADDR'] ?? '');
+    $ip = Relay::clientIp($config['proxy_key'] ?? '', $headers, $_SERVER['REMOTE_ADDR'] ?? '', time());
+    // L'état du serveur reste lisible sans passer par le site : la mise en ligne s'en sert pour vérifier la base.
+    [$code, $out] = $ip === null && $uri !== '/health'
+        ? [403, ['error' => 'relais', 'message' => 'Passe par bouteilleocean.com.']]
+        : $api->handle($_SERVER['REQUEST_METHOD'], $uri, $headers, (string)file_get_contents('php://input'), (string)$ip);
 } catch (Throwable $e) {
     error_log('bouteille-ocean: ' . $e->getMessage());
     [$code, $out] = [500, ['error' => 'serveur', 'message' => 'Le serveur a un problème. Réessaie plus tard.']];

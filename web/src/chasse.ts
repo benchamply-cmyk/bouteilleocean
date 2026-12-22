@@ -89,7 +89,7 @@ export function mapPage(wanted?: string): HTMLElement {
         open.disabled = false; status.className = 'etat erreur'; status.textContent = (e as Error).message;
       }
     } }, ready ? 'Je suis sur place, ouvrir' : `S'ouvre le ${day(b.arrives_at)}`);
-    const back = h('button.lien', { type: 'button', onclick: () => { history.replaceState(null, '', '/'); list(); } }, '← Toutes les bouteilles');
+    const back = h('button.lien', { type: 'button', onclick: () => { history.replaceState(null, '', '/carte'); list(); } }, '← Toutes les bouteilles');
     fill(panel, back,
       h('h1', { tabIndex: -1 }, name(b)),
       h('p.doux', {}, [b.from && `Par ${b.from}`, `jetée le ${day(b.thrown_at)}`, b.found ? `trouvée ${b.found} fois` : 'jamais trouvée'].filter(Boolean).join(', ')),
