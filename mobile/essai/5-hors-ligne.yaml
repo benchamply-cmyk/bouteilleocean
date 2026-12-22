@@ -11,11 +11,9 @@ appId: com.bouteilleocean.app
 - extendedWaitUntil: { visible: 'Position trouvée.*', timeout: 60000 }
 # Le doigt passe à gauche de la carte, qui garde sinon le geste pour elle.
 - repeat:
-    times: 14
-    while: { notVisible: 'Jeter la bouteille' }
+    times: 12
     commands:
       - swipe: { start: '3%,75%', end: '3%,30%' }
-- swipe: { start: '3%,75%', end: '3%,30%' }
 - tapOn: 'Jeter la bouteille'
 - extendedWaitUntil: { visible: 'Elle attend le réseau', timeout: 60000 }
 - takeScreenshot: vues/10-attente

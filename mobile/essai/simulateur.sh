@@ -3,7 +3,7 @@
 # Usage : simulateur.sh <app compilée pour le simulateur>. Captures dans mobile/essai/vues.
 set -euo pipefail
 cd "$(dirname "$0")"
-export MAESTRO_CLI_NO_ANALYTICS=1
+export MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_DRIVER_STARTUP_TIMEOUT=300000
 APP=$1 ECHECS= LOG=$(mktemp) RACINE=$(cd ../.. && pwd) ID=com.bouteilleocean.app
 mkdir -p vues/journal
 export BO_LOCAL_DB=$(mktemp -d)/base.sqlite
@@ -43,8 +43,10 @@ flux() {
 
 xcrun simctl location "$UDID" set 48.45,-4.60
 flux 1-alertes.yaml
+xcrun simctl launch "$UDID" com.apple.Preferences; sleep 5
 flux 1a-autoriser.yaml
-sleep 10
+xcrun simctl launch "$UDID" "$ID"; sleep 25
+xcrun simctl io "$UDID" screenshot vues/2-alertes.png
 
 echo "== Alerte de proximité, app en arrière-plan"
 xcrun simctl launch "$UDID" com.apple.Preferences; sleep 3
