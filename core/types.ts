@@ -1,0 +1,30 @@
+/** Échanges avec l'API, partagés par le site et l'app mobile. */
+import type { Point } from './geo.ts';
+
+export type Place = 'exacte' | 'quartier' | 'region';
+export type Shown = 'title' | 'from' | 'body';
+export type Kind = 'photo' | 'voix' | 'video';
+/** Fichier choisi sur l'appareil, envoyé plus tard. */
+export type Attached = { id: string; kind: Kind; size: number };
+export type FileView = { id: string; kind: Kind; mime: string; url: string };
+export type PublicBottle = Point & {
+  once: boolean; expires_at: string | null; hints: number; contents: Partial<Record<Kind, number>>;
+  id: string; num: number; title: string; from: string; preview: string; body: string; found: number;
+  place: Place; thrown_at: string; arrives_at: string;
+};
+export type Opened = Point & { id: string; signed: boolean; next: PublicBottle[]; files: FileView[]; num: number; title: string; body: string; from: string; thrown_at: string; receipt: string };
+export type Hint = { m: number; text: string };
+export type Draft = {
+  id: string; title: string; body: string; preview: string; shown: Shown[]; recipient: string;
+  lat: number | null; lon: number | null; visibility: 'publique' | 'privee' | null; place: Place; once: boolean; hints: Hint[]; after_id: string; media: Attached[];
+};
+export type MyBottle = Draft & {
+  files?: FileView[];
+  num: number | null; found: number; secret: string | null; suspended: boolean;
+  status: 'brouillon' | 'en_mer' | 'arrivee' | 'ouverte' | 'finie'; expires_at: string | null; created_at: string; thrown_at: string | null; arrives_at: string | null;
+};
+export type Letter = Point & {
+  status: 'en_mer' | 'ouverte'; num: number; from: string; to: string; place: Place;
+  thrown_at: string; arrives_at: string; title?: string; body?: string; files?: FileView[];
+};
+export type Config = { contact: string; google_maps_key: string; beta: boolean };

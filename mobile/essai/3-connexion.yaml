@@ -1,0 +1,9 @@
+appId: com.bouteilleocean.app
+---
+- launchApp: { stopApp: true }
+- tapOn: 'Mes bouteilles.*'
+- tapOn: 'Me connecter'
+- tapOn: { id: 'email' }
+- inputText: 'sam@essai.test'
+- tapOn: 'Continuer'
+- extendedWaitUntil: { visible: 'Ton code', timeout: 20000 }

@@ -1,0 +1,15 @@
+appId: com.bouteilleocean.app
+---
+- launchApp: { stopApp: true }
+- tapOn: 'Écrire.*'
+- tapOn: { id: 'message' }
+- inputText: 'Jetée sans serveur.'
+- scrollUntilVisible: { element: "Pour quelqu'un, par un lien.*", centerElement: true }
+- tapOn: "Pour quelqu'un, par un lien.*"
+- scrollUntilVisible: { element: "Ici, où je suis", centerElement: true }
+- tapOn: "Ici, où je suis"
+- extendedWaitUntil: { visible: 'Position trouvée.*', timeout: 60000 }
+- scrollUntilVisible: { element: 'Jeter la bouteille', timeout: 60000 }
+- tapOn: 'Jeter la bouteille'
+- extendedWaitUntil: { visible: 'Elle attend le réseau', timeout: 60000 }
+- takeScreenshot: vues/10-attente

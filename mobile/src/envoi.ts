@@ -1,0 +1,46 @@
+import NetInfo from '@react-native-community/netinfo';
+import { AppState } from 'react-native';
+import { dequeue, flush, readOutbox, type Waiting } from '../../core/outbox.ts';
+import type { Draft } from '../../core/types.ts';
+import { api } from './api';
+import { dropFile, upload } from './fichiers';
+import { changed, session, store } from './stock';
+
+export const waiting = (): Waiting<Draft>[] => readOutbox<Draft>(store);
+
+/** Envoie les fichiers d'une bouteille avant de la jeter. Ils restent sur l'appareil jusqu'à ce qu'elle soit partie. */
+export async function sendFiles(d: Pick<Draft, 'id' | 'media'>, tell?: (text: string) => void): Promise<void> {
+  for (const [i, a] of d.media.entries()) await upload(`/bottles/${d.id}/media`, a, {}, (p) => tell?.(`Envoi du fichier ${i + 1} : ${Math.round(p * 100)} %`));
+}
+export const dropFiles = (d: Pick<Draft, 'media'>): void => d.media.forEach(dropFile);
+
+let running: Promise<number> | null = null;
+/** Envoie les bouteilles en attente, une seule fois à la fois. Renvoie le nombre de bouteilles parties. */
+export function sendWaiting(): Promise<number> {
+  if (!session.get() || !waiting().some((w) => !w.error)) return Promise.resolve(0);
+  return (running ??= (async () => {
+    const before = waiting();
+    try {
+      const n = await flush(store, api, (w) => sendFiles((w as Waiting<Draft>).draft));
+      const left = new Set(waiting().map((w) => w.draft.id));
+      before.filter((w) => !left.has(w.draft.id)).forEach((w) => dropFiles(w.draft));
+      return n;
+    } finally { running = null; changed(); }
+  })());
+}
+export function takeBack(id: string): Draft | undefined {
+  const w = waiting().find((q) => q.draft.id === id);
+  dequeue(store, id);
+  changed();
+  return w?.draft;
+}
+
+/** Réessaie dès que le réseau revient, à l'ouverture de l'app, puis chaque minute tant qu'elle est affichée. */
+export function startSending(): () => void {
+  const retry = () => { if (AppState.currentState === 'active') void sendWaiting(); };
+  const net = NetInfo.addEventListener((s) => { if (s.isConnected) void sendWaiting(); });
+  const app = AppState.addEventListener('change', retry);
+  const timer = setInterval(retry, 60_000);
+  retry();
+  return () => { net(); app.remove(); clearInterval(timer); };
+}
