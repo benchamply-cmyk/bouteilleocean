@@ -18,7 +18,8 @@ import type { Props } from '../nav';
 import { around, Plan, span } from '../plan';
 import { locate } from '../position';
 import { changed, forget, load, save, session, store } from '../stock';
-import { BottleArt, Button, C, Check, day, Field, Link, metres, Options, Page, Paper, S, Status, T, useSay } from '../ui';
+import { Timbre } from '../timbres';
+import { Button, C, Check, day, Field, Link, metres, Options, Page, Paper, S, Status, T, T_BLEU, useSay } from '../ui';
 
 const LOCAL = 'brouillon', SIGN = 'signature', VOICE_MAX = 180;
 const DISTANCES = [50_000, 10_000, 5000, 2000, 1000, 500, 200, 100];
@@ -38,7 +39,7 @@ function Moment({ label, empty, value, onChange }: { label: string; empty: strin
       <Text style={T.label}>{label}</Text>
       <View style={[S.ligne, { flexWrap: 'wrap' }]}>
         {!value ? <Button kind="contour" label={empty} onPress={add} />
-          : <>{Platform.OS === 'ios' ? <DateTimePicker value={value} mode="datetime" display="compact" locale="fr-FR" accentColor={C.rouge} onChange={(_, d) => d && onChange(d)} style={{ marginLeft: -10 }} />
+          : <>{Platform.OS === 'ios' ? <DateTimePicker value={value} mode="datetime" display="compact" locale="fr-FR" accentColor={C.bleu} onChange={(_, d) => d && onChange(d)} style={{ marginLeft: -10 }} />
               : <Button kind="contour" label={value.toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' })} onPress={add} />}
               <Link label="Retirer" onPress={() => onChange(null)} /></>}
       </View>
@@ -184,8 +185,8 @@ function Editor({ start, fresh, reset }: { start: Draft & { files?: FileView[] }
   });
 
   if (kept) return (
-    <Page top={fresh}>
-      <BottleArt />
+    <Page top={fresh} fond={C.pale}>
+      <Timbre b={kept.draft} width={130} tilt={-3} />
       <Text accessibilityRole="header" style={T.h1}>{session.get() ? 'Elle attend le réseau' : 'Elle attend ta connexion'}</Text>
       <Text style={T.p}>Ta bouteille est gardée sur ce téléphone, avec l'endroit et l'heure où tu l'as jetée. {session.get() ? 'Elle partira toute seule au retour du réseau.' : 'Elle partira dès que tu seras connecté à ton compte.'}</Text>
       <Text style={T.doux}>{formatPos({ lat: kept.draft.lat!, lon: kept.draft.lon! })}. App fermée, c'est l'iPhone qui choisit le moment de l'envoi. Ouvre l'app pour l'envoyer tout de suite.</Text>
@@ -196,13 +197,22 @@ function Editor({ start, fresh, reset }: { start: Draft & { files?: FileView[] }
   );
 
   return (
-    <Page top={fresh}>
-      <View style={S.ligne}><BottleArt size={104} /><View style={{ flex: 1 }}><Text accessibilityRole="header" style={T.h1}>Écris ta bouteille</Text><Text style={T.doux}>Une fois jetée, son message ne change plus.</Text></View></View>
+    <Page top={fresh} fond={C.pale}>
+      <View><Text accessibilityRole="header" style={T.h1}>Écris ta bouteille</Text><Text style={T.doux}>Une fois jetée, son message ne change plus.</Text></View>
 
       <Paper>
-        <TextInput testID="titre" accessibilityLabel="Titre" placeholder="Un titre" placeholderTextColor="#7A6843" maxLength={120} value={d.title} onChangeText={(title) => put({ title })} style={E.titre} />
-        <TextInput testID="message" accessibilityLabel="Message" placeholder="Écris ici ce que la personne lira en ouvrant la bouteille…" placeholderTextColor="#7A6843" multiline scrollEnabled={false} maxLength={5000} value={d.body} onChangeText={(body) => put({ body })} style={E.corps} />
-        <TextInput accessibilityLabel="Signature, la même pour toutes tes bouteilles" placeholder="Ta signature" placeholderTextColor="#7A6843" maxLength={60} value={name} onChangeText={setName} style={[T.signature, { padding: 0 }]} />
+        <View style={[S.ligne, { alignItems: 'flex-start' }]}>
+          <View style={{ flex: 1, gap: 6 }}>
+            <TextInput testID="titre" accessibilityLabel="Titre" placeholder="Un titre" placeholderTextColor="#41717F" maxLength={120} multiline scrollEnabled={false} submitBehavior="blurAndSubmit" value={d.title} onChangeText={(title) => put({ title: title.replace(/\n+/g, ' ') })} style={E.titre} />
+            <Text style={T.doux}>{point ? formatPos(point) : 'Choisis son lieu plus bas.'}</Text>
+          </View>
+          <Timbre b={d} width={92} tilt={3} thrown={false} />
+        </View>
+        <View style={E.filet} />
+        <Text style={T.label}>{d.visibility === 'privee' ? 'Le message, à lire avec le lien' : shows('body') ? 'Le message, visible sur la carte' : 'Caché, à lire sur place'}</Text>
+        <TextInput testID="message" accessibilityLabel="Message" placeholder="Écris ici ce que la personne lira en ouvrant la bouteille…" placeholderTextColor="#41717F" multiline scrollEnabled={false} maxLength={5000} value={d.body} onChangeText={(body) => put({ body })} style={E.corps} />
+        <View style={E.filet} />
+        <TextInput accessibilityLabel="Signature, la même pour toutes tes bouteilles" placeholder="Ta signature" placeholderTextColor="#41717F" maxLength={60} value={name} onChangeText={setName} style={[T.signature, { padding: 0 }]} />
       </Paper>
 
       <Picker bottle={d.id} media={d.media} setMedia={(media) => put({ media })} sent={sent} setSent={setSent} />
@@ -217,11 +227,11 @@ function Editor({ start, fresh, reset }: { start: Draft & { files?: FileView[] }
           {([['title', 'Le titre'], ['from', 'Ma signature'], ['body', 'Tout le message']] as [Shown, string][]).map(([k, label]) =>
             <Check key={k} label={label} on={shows(k)} onPress={() => put({ shown: shows(k) ? d.shown.filter((x) => x !== k) : [...d.shown, k] })} />)}
           <Text style={T.label}>Ce que verront les chasseurs</Text>
-          <View style={E.apercu}>
-            <Text style={T.nom}>{(shows('title') && d.title) || 'Bouteille n° …'}</Text>
-            {shows('from') && name ? <Text style={T.doux}>Par {name}</Text> : null}
-            <Text numberOfLines={6} style={T.p}>{(shows('body') ? d.body : d.preview) || 'Aucun indice'}</Text>
-            {shows('body') ? null : <Text style={T.suite}>La suite se lit sur place.</Text>}
+          <View style={[E.apercu, { backgroundColor: C.bleu }]}>
+            <Text style={T_BLEU.nom}>{(shows('title') && d.title) || 'Bouteille n° …'}</Text>
+            {shows('from') && name ? <Text style={T_BLEU.doux}>Par {name}</Text> : null}
+            <Text numberOfLines={6} style={[T.lettre, { color: C.blanc }]}>{(shows('body') ? d.body : d.preview) || 'Aucun indice'}</Text>
+            {shows('body') ? null : <Text style={T_BLEU.doux}>La suite se lit sur place.</Text>}
           </View>
         </> : null}
       </View>
@@ -229,8 +239,8 @@ function Editor({ start, fresh, reset }: { start: Draft & { files?: FileView[] }
       <View style={S.bloc}>
         <Text accessibilityRole="header" style={T.h2}>À quel endroit ?</Text>
         <Button label="Ici, où je suis" onPress={here} />
-        <View style={{ height: 300, borderRadius: 12, overflow: 'hidden' }}>
-          <Plan ref={map} pins={point ? [{ id: 'ici', ...point, label: 'Ta bouteille', place: d.place }] : []} onPress={(e) => { const c = e.nativeEvent.coordinate; setWhere(null); setPoint({ lat: c.latitude, lon: c.longitude }); }}
+        <View style={{ height: 300, borderRadius: 6, overflow: 'hidden' }}>
+          <Plan ref={map} pins={point ? [{ id: d.id, ...point, label: d.title || 'Ta bouteille', place: d.place }] : []} onPress={(e) => { const c = e.nativeEvent.coordinate; setWhere(null); setPoint({ lat: c.latitude, lon: c.longitude }); }}
             initialRegion={point ? around(point, span(d.place)) : { latitude: 40, longitude: -5, latitudeDelta: 60, longitudeDelta: 60 }} />
         </View>
         <Status say={where} />
@@ -277,9 +287,10 @@ function Editor({ start, fresh, reset }: { start: Draft & { files?: FileView[] }
   );
 }
 const E = StyleSheet.create({
-  titre: { fontFamily: T.h1.fontFamily, fontWeight: '600', fontSize: 24, color: C.encre, padding: 0 },
+  filet: { height: 2.5, backgroundColor: C.nuit },
+  titre: { fontFamily: T.h1.fontFamily, fontSize: 28, lineHeight: 30, color: C.nuit, padding: 0 },
   corps: { ...T.lettre, minHeight: 190, padding: 0, textAlignVertical: 'top' },
-  apercu: { backgroundColor: C.blanc, borderRadius: 12, borderWidth: 1, borderColor: C.trait, padding: 16, gap: 4 },
+  apercu: { backgroundColor: C.blanc, borderRadius: 6, padding: 16, gap: 4 },
   rond: { width: 44, height: 44, borderRadius: 22, borderWidth: 1.5, borderColor: C.champ, alignItems: 'center', justifyContent: 'center' },
 });
 

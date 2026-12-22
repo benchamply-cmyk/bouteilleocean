@@ -19,7 +19,7 @@ export function Reglages() {
       <View style={S.bloc}>
         <View style={[S.ligne, { justifyContent: 'space-between' }]}>
           <Text style={[T.h2, { flex: 1 }]}>Alertes de proximité</Text>
-          <Switch testID="alertes" accessibilityLabel="Alertes de proximité" value={alertsOn()} disabled={busy} trackColor={{ true: C.rouge }}
+          <Switch testID="alertes" accessibilityLabel="Alertes de proximité" value={alertsOn()} disabled={busy} trackColor={{ true: C.bleu }}
             onValueChange={(v) => { setBusy(true); void run(() => turnAlerts(v)).finally(() => setBusy(false)); }} />
         </View>
         <Text style={T.doux}>Une notification quand tu passes à moins de {ALERT_M.exacte} m d'une bouteille, même si l'app est fermée. Le calcul se fait sur ton téléphone : ta position n'est envoyée à personne pour ces alertes.</Text>

@@ -1,3 +1,4 @@
+import { motifOf, PIN, pinSvg, type Motif } from '../../core/timbres.ts';
 import { parseCoasts, wrapLon, type Point, type Ring } from '../../core/geo.ts';
 
 export type Marker = Point & { id: string; label: string; /** Rayon en km d'une position approximative, 0 si elle est exacte. */ radius: number };
@@ -11,6 +12,19 @@ export type MapEvents = { onSelect?: (id: string) => void; onPick?: (p: Point) =
 
 let coasts: Promise<Ring[]> | null = null;
 const loadCoasts = (): Promise<Ring[]> => (coasts ??= fetch('/cotes.txt').then((r) => r.text()).then(parseCoasts));
+
+/** Image de chaque repère, préparée une seule fois. */
+const pins = new Map<Motif, HTMLImageElement>();
+function pinImage(motif: Motif, ready: () => void): HTMLImageElement {
+  let img = pins.get(motif);
+  if (!img) {
+    img = new Image();
+    img.src = `data:image/svg+xml,${encodeURIComponent(pinSvg(motif))}`;
+    pins.set(motif, img);
+  }
+  if (!img.complete) img.addEventListener('load', ready, { once: true });
+  return img;
+}
 
 const clampLat = (lat: number) => Math.max(-83, Math.min(83, lat));
 const mercY = (lat: number) => 0.5 - Math.log(Math.tan(Math.PI / 4 + (clampLat(lat) * Math.PI) / 360)) / (2 * Math.PI);
@@ -131,8 +145,8 @@ export class CoastMap implements MapView {
   }
 
   private tap(x: number, y: number) {
-    const near = this.markers.map((m) => ({ m, s: this.toScreen(m) })).map(({ m, s }) => ({ m, d: Math.hypot(s.x - x, s.y - 14 - y) }))
-      .filter((q) => q.d < 26).sort((a, b) => a.d - b.d)[0];
+    const near = this.markers.map((m) => ({ m, s: this.toScreen(m) })).map(({ m, s }) => ({ m, d: Math.hypot(s.x - x, s.y - PIN.height / 2 - y) }))
+      .filter((q) => q.d < 34).sort((a, b) => a.d - b.d)[0];
     if (near && this.ev.onSelect) this.ev.onSelect(near.m.id);
     else if (this.ev.onPick) { const p = this.at(x, y); this.ev.onPick(unmerc(p.x, p.y)); }
   }
@@ -153,14 +167,14 @@ export class CoastMap implements MapView {
     this.cy = Math.max(TOP + half, Math.min(BOTTOM - half, this.cy));
     const g = this.canvas.getContext('2d')!;
     g.setTransform(1, 0, 0, 1, 0, 0);
-    g.fillStyle = '#C5DCE0';
+    g.fillStyle = '#CDEBF1';
     g.fillRect(0, 0, this.canvas.width, this.canvas.height);
     const x0 = this.cx - w / 2 / this.scale, x1 = this.cx + w / 2 / this.scale, y0 = this.cy - half, y1 = this.cy + half;
-    g.fillStyle = '#F6EEDD'; g.strokeStyle = '#B9A98A';
+    g.fillStyle = '#fff'; g.strokeStyle = '#0B6685';
     for (const world of [-1, 0, 1]) {
       const k = this.scale * dpr;
       g.setTransform(k, 0, 0, k, (world - x0) * k, -y0 * k);
-      g.lineWidth = 0.8 / this.scale;
+      g.lineWidth = 1.2 / this.scale;
       for (const s of this.shapes) {
         if (s.x + world > x1 || s.x + s.w + world < x0 || s.y > y1 || s.y + s.h < y0) continue;
         g.fill(s.path); g.stroke(s.path);
@@ -171,16 +185,14 @@ export class CoastMap implements MapView {
       const s = this.toScreen(m), on = m.id === this.selected;
       if (m.radius) {
         const r = (m.radius / (40075 * Math.cos((m.lat * Math.PI) / 180))) * this.scale;
-        g.beginPath(); g.arc(s.x, s.y, r, 0, 7); g.fillStyle = 'rgba(181,13,18,.14)'; g.fill();
+        g.beginPath(); g.arc(s.x, s.y, r, 0, 7); g.fillStyle = 'rgba(255,212,71,.4)'; g.fill(); g.strokeStyle = '#0B6685'; g.lineWidth = 2; g.stroke();
       }
-      const k = on ? 1.35 : 1;
-      g.beginPath(); g.arc(s.x, s.y - 16 * k, 9 * k, Math.PI * 0.85, Math.PI * 0.15); g.lineTo(s.x, s.y); g.closePath();
-      g.fillStyle = '#B50D12'; g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke();
-      g.beginPath(); g.arc(s.x, s.y - 16 * k, 3 * k, 0, 7); g.fillStyle = '#fff'; g.fill();
+      const k = on ? 1.4 : 1, img = pinImage(motifOf(m.id, m.label), () => this.draw());
+      if (img.complete && img.naturalWidth) g.drawImage(img, s.x - (PIN.width * k) / 2, s.y - PIN.height * k, PIN.width * k, PIN.height * k);
     }
     if (this.user) {
       const s = this.toScreen(this.user);
-      g.beginPath(); g.arc(s.x, s.y, 7, 0, 7); g.fillStyle = '#1B5FAA'; g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 3; g.stroke();
+      g.beginPath(); g.arc(s.x, s.y, 7, 0, 7); g.fillStyle = '#063A4F'; g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 3; g.stroke();
     }
   }
 

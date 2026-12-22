@@ -31,6 +31,7 @@ export function chooseMap(ev: MapEvents): MapView {
         note.textContent = 'Google Maps est indisponible. Voici la carte simple.';
         note.hidden = false;
       }));
+      bar.classList.add('fait');
       bar.replaceChildren(h('button', { type: 'button', onclick: () => { localStorage.removeItem(CONSENT); location.reload(); } }, 'Carte simple'));
     } catch (e) {
       note.textContent = (e as Error).message;
@@ -41,7 +42,7 @@ export function chooseMap(ev: MapEvents): MapView {
     if (!key) return;
     bar.hidden = false;
     if (localStorage.getItem(CONSENT)) return useGoogle(key);
-    bar.append(h('button', { type: 'button', title: 'Google recevra ton adresse IP et tes déplacements sur la carte.', onclick: () => { localStorage.setItem(CONSENT, '1'); void useGoogle(key); } }, 'Passer à la vue Google Maps'));
+    bar.append(h('p', {}, 'Voir les bouteilles sur Google Maps ? Google recevra ton adresse IP et tes déplacements sur la carte.'), h('button', { type: 'button', onclick: () => { localStorage.setItem(CONSENT, '1'); void useGoogle(key); } }, 'Ouvrir Google Maps'));
   }).catch(() => {});
 
   return {

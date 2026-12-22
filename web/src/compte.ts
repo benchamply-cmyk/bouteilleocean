@@ -1,5 +1,6 @@
 import { api, session, type MyBottle } from './api.ts';
-import { bottleArt, day, fill, h } from './dom.ts';
+import { stampSvg } from '../../core/timbres.ts';
+import { art, day, fill, h, stampOf } from './dom.ts';
 import { dequeue } from '../../core/outbox.ts';
 import { formatPos } from '../../core/geo.ts';
 import { sendWaiting, waiting } from './horsligne.ts';
@@ -10,8 +11,8 @@ import { go } from './nav.ts';
 function waitingList(): HTMLElement | null {
   const list = waiting();
   if (!list.length) return null;
-  const box = h('section.attente', {}, h('h2', {}, 'En attente de réseau'), h('ul.miennes', {}, ...list.map((w) => h('li', {}, h('div', {},
-    h('strong', {}, w.draft.title || 'Sans titre'), h('span', {}, w.error ? `Refusée : ${w.error}` : `${formatPos({ lat: w.draft.lat!, lon: w.draft.lon! })}, jetée le ${day(w.dropped_at)}`)),
+  const box = h('section.attente', {}, h('h2', {}, 'En attente de réseau'), h('ul.miennes', {}, ...list.map((w) => h('li', {}, stampOf(w.draft, 'span.timbre.mini'), h('div.large', {},
+    h('strong', {}, w.draft.title || 'Sans titre'), h('span.detail', {}, w.error ? `Refusée : ${w.error}` : `${formatPos({ lat: w.draft.lat!, lon: w.draft.lon! })}, jetée le ${day(w.dropped_at)}`)),
     h('button.lien', { type: 'button', onclick: () => {
       localStorage.setItem('brouillon', JSON.stringify(w.draft));
       dequeue(localStorage, w.draft.id);
@@ -34,7 +35,7 @@ export function loginPage(back: string): HTMLElement {
   };
   const askEmail = (value = '') => {
     const email = h('input', { type: 'email', required: true, autocomplete: 'email', value });
-    fill(page, waitingList() ?? bottleArt(), h('h1', {}, 'Connexion'), h('p.doux', {}, 'On t\'envoie un code par e-mail. Pas de mot de passe à retenir.'),
+    fill(page, waitingList() ?? art('div.timbre', stampSvg('phare', true)), h('h1', {}, 'Connexion'), h('p.doux', {}, 'On t\'envoie un code par e-mail. Pas de mot de passe à retenir.'),
       form(async () => { await api('POST', '/auth/code', { email: email.value }); askCode(email.value); }, h('label.champ', {}, 'Ton adresse e-mail', email)));
     email.focus();
   };
@@ -71,11 +72,11 @@ export function accountPage(): HTMLElement {
     return b;
   };
   const load = () => api<{ bottles: MyBottle[] }>('GET', '/bottles').then(({ bottles }) => {
-    fill(list, ...bottles.map((b) => h('li', {}, h('a', { href: `/ecrire/${b.id}` }, h('strong', {}, b.title || (b.num ? `Bouteille n° ${b.num}` : 'Sans titre')),
-      h('span', {}, b.suspended ? 'Signalée, retirée pour vérification'
+    fill(list, ...bottles.map((b) => h('li', {}, h('a', { href: `/ecrire/${b.id}` }, stampOf(b, 'span.timbre.mini', b.status !== 'brouillon'), h('span', {}, h('strong', {}, b.title || (b.num ? `Bouteille n° ${b.num}` : 'Sans titre')),
+      h('span.detail', {}, b.suspended ? 'Signalée, retirée pour vérification'
         : b.status === 'brouillon' ? STATUS.brouillon
         : b.status === 'finie' ? `${STATUS.finie} le ${day(b.expires_at!)}`
-        : `${b.visibility === 'publique' ? (b.found ? `Trouvée ${b.found} fois` : 'Sur la carte') : STATUS[b.status]}, jetée le ${day(b.thrown_at!)}`)),
+        : `${b.visibility === 'publique' ? (b.found ? `Trouvée ${b.found} fois` : 'Sur la carte') : STATUS[b.status]}, jetée le ${day(b.thrown_at!)}`))),
       b.suspended ? null : confirm('Supprimer', 'Supprimer pour toujours ?', async () => { await api('DELETE', `/bottles/${b.id}`); await load(); }))));
     if (!bottles.length) fill(list, h('li.vide', {}, h('p', {}, 'Aucune bouteille pour l\'instant.'), h('a.bouton', { href: '/ecrire' }, 'Écrire la première')));
   }).catch(fail);
