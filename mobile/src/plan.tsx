@@ -48,6 +48,9 @@ const NEAR = 0.3;
 const moved = (a: Region, b: Region): boolean => Math.abs(a.latitude - b.latitude) > a.latitudeDelta / 2 || Math.abs(a.longitude - b.longitude) > a.longitudeDelta / 2
   || Math.abs(Math.log(b.latitudeDelta / a.latitudeDelta)) > 0.5;
 
+/** Sur Google Maps, react-native-maps 1.29 laisse vide un repère donné par `image` ; `icon` s'affiche. Apple Plans ne connaît que `image`. */
+const pin = (p: Pin) => { const i = pinOf({ id: p.id, title: p.label }); return GOOGLE ? { icon: i } : { image: i }; };
+
 export const Plan = forwardRef<MapView, Omit<MapViewProps, 'style'> & { pins: Pin[]; onPin?: (id: string) => void; style?: StyleProp<ViewStyle> }>(function Plan({ pins, onPin, style, ...more }, ref) {
   const off = useOffline(), [region, setRegion] = useState(more.initialRegion);
   return (
@@ -56,7 +59,7 @@ export const Plan = forwardRef<MapView, Omit<MapViewProps, 'style'> & { pins: Pi
       {pins.map((p) => (
         <Fragment key={p.id}>
           {RADIUS[p.place] ? <Circle center={{ latitude: p.lat, longitude: p.lon }} radius={RADIUS[p.place]} fillColor="rgba(255,212,71,0.3)" strokeColor={C.jaune} strokeWidth={3} zIndex={3} /> : null}
-          <Marker identifier={p.id} coordinate={{ latitude: p.lat, longitude: p.lon }} image={pinOf({ id: p.id, title: p.label })} anchor={{ x: 0.5, y: 1 }} centerOffset={{ x: 0, y: -PIN.height / 2 }} accessibilityLabel={p.label} onPress={onPin && (() => onPin(p.id))} />
+          <Marker identifier={p.id} coordinate={{ latitude: p.lat, longitude: p.lon }} {...pin(p)} anchor={{ x: 0.5, y: 1 }} centerOffset={{ x: 0, y: -PIN.height / 2 }} accessibilityLabel={p.label} onPress={onPin && (() => onPin(p.id))} />
         </Fragment>
       ))}
     </MapView>

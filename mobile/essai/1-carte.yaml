@@ -4,4 +4,6 @@ appId: com.bouteilleocean.app
     clearState: true
     permissions: { location: always, notifications: unset }
 - extendedWaitUntil: { visible: '.*Le phare.*', timeout: 60000 }
+# Les repères arrivent après la liste.
+- runScript: { file: pause.js, env: { SECONDES: '8' } }
 - takeScreenshot: vues/1-carte
