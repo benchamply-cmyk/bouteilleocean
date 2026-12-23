@@ -1,0 +1,16 @@
+# La question d'iOS peut arriver après plusieurs minutes. L'interrupteur passe à 1 dès le toucher,
+# mais reste bloqué tant que l'autorisation et les zones ne sont pas là : seul « 1 et débloqué » prouve que c'est fait.
+appId: com.bouteilleocean.app
+---
+- repeat:
+    times: 12
+    while: { notVisible: { id: 'alertes', text: '1', enabled: true } }
+    commands:
+      - tapOn: { text: 'Allow|Autoriser', optional: true }
+      - runScript: { file: pause.js, env: { SECONDES: '24' } }
+      - runFlow:
+          when: { visible: { id: 'alertes', text: '0', enabled: true } }
+          commands:
+            - tapOn: { id: 'alertes' }
+- extendedWaitUntil: { visible: { id: 'alertes', text: '1', enabled: true }, timeout: 60000 }
+- takeScreenshot: vues/2-alertes

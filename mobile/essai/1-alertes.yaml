@@ -1,12 +1,10 @@
 appId: com.bouteilleocean.app
 ---
-- launchApp:
-    clearState: true
-    permissions: { location: always, notifications: allow }
-- extendedWaitUntil: { visible: 'Le phare.*', timeout: 60000 }
-- takeScreenshot: vues/1-carte
-- tapOn: "Me prévenir quand je passe près d'une bouteille"
+# La carte bouge encore à l'ouverture : le premier toucher peut tomber à côté.
+- repeat:
+    times: 4
+    while: { notVisible: { id: 'alertes' } }
+    commands:
+      - tapOn: { text: "Me prévenir quand je passe près d'une bouteille", optional: true }
+      - runScript: { file: pause.js, env: { SECONDES: '16' } }
 - tapOn: { id: 'alertes' }
-- tapOn: { text: 'Allow|Autoriser', optional: true }
-- waitForAnimationToEnd
-- takeScreenshot: vues/2-alertes

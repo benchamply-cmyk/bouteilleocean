@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import { Text } from 'react-native';
+import { Text, View } from 'react-native';
 import { api } from '../api';
 import { sendWaiting } from '../envoi';
 import type { Props } from '../nav';
 import { session } from '../stock';
 import { claimFinds } from '../trouvailles';
 import { Timbre } from '../timbres';
-import { Button, Field, Link, Page, Status, T, useSay } from '../ui';
+import { Button, Field, Link, Page, S, Status, T, useSay } from '../ui';
 
 export function Connexion({ navigation }: Props<'connexion'>) {
   const [email, setEmail] = useState(''), [code, setCode] = useState(''), [sent, setSent] = useState(false);
@@ -30,8 +30,10 @@ export function Connexion({ navigation }: Props<'connexion'>) {
     </Page>
   ) : (
     <Page>
-      <Timbre b={{ id: '', title: 'phare' }} width={120} tilt={-3} />
-      <Text accessibilityRole="header" style={T.h1}>Connexion</Text>
+      <View style={S.ligne}>
+        <Text accessibilityRole="header" style={[T.h1, { flex: 1 }]}>Connexion</Text>
+        <Timbre b={{ id: '', title: 'phare' }} width={64} tilt={3} />
+      </View>
       <Text style={T.doux}>On t'envoie un code par e-mail. Pas de mot de passe à retenir. Ton compte est le même que sur bouteilleocean.com.</Text>
       <Field key="email" testID="email" label="Ton adresse e-mail" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" textContentType="emailAddress" onSubmitEditing={ask} />
       <Status say={say} />

@@ -119,7 +119,7 @@ export function Bouteille({ route, navigation }: Props<'bouteille'>) {
   const ready = Date.parse(b.arrives_at) <= Date.now(), gone = b.once && b.found > 0 && !known;
   return (
     <Page fond={C.bleu}>
-      <View style={{ height: 250, marginHorizontal: -20, marginTop: -20 }}>
+      <View style={{ height: 220, marginHorizontal: -20, marginTop: -20 }}>
         <Plan pins={[{ id, lat: b.lat, lon: b.lon, label: nameOf(b), place: b.place }]} initialRegion={around(b, span(b.place))} showsUserLocation={me !== null} />
       </View>
       <View style={S.bloc}>
@@ -135,9 +135,9 @@ export function Bouteille({ route, navigation }: Props<'bouteille'>) {
       {b.once ? <Text style={T.p}>{gone ? 'Bouteille unique : une personne l\'a déjà ouverte.' : 'Bouteille unique : seule la première personne sur place pourra l\'ouvrir.'}</Text> : null}
       {b.expires_at ? <Text style={T.p}>Elle disparaît le {day(b.expires_at)}.</Text> : null}
       {b.place === 'exacte' ? null : <Text style={T.doux}>Le point est approximatif. La bouteille est quelque part dans la zone jaune.</Text>}
-      {b.hints && !known && !gone ? <Hints b={b} moved={setMe} /> : null}
       <Status say={say} />
       <Button big disabled={!known && (!ready || gone)} onPress={open} label={known ? 'Relire la bouteille' : gone ? 'Déjà trouvée' : ready ? 'Je suis sur place, ouvrir' : `S'ouvre le ${day(b.arrives_at)}`} />
+      {b.hints && !known && !gone ? <Hints b={b} moved={setMe} /> : null}
       <Button kind="contour" label="Voir dans Google Maps" onPress={() => Linking.openURL(googleMapsUrl(b))} />
     </Page>
   );

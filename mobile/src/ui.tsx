@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { onChange } from './stock';
@@ -57,7 +57,7 @@ export function Button({ label, onPress, kind = 'plein', disabled = false, big =
   const bleu = useContext(SurBleu), full = kind === 'plein', off = disabled || busy;
   const fill = bleu ? C.jaune : C.bleu, ink = full ? (bleu ? C.nuit : C.blanc) : bleu ? C.blanc : C.nuit;
   // Un seul appui à la fois : le bouton attend la fin de son action.
-  const press = async () => { setBusy(true); try { await onPress(); } finally { setBusy(false); } };
+  const press = async () => { Keyboard.dismiss(); setBusy(true); try { await onPress(); } finally { setBusy(false); } };
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ disabled: off, busy }} disabled={off} onPress={() => void press()}
       style={({ pressed }) => [B.base, big && B.grand, { borderColor: full ? fill : ink, backgroundColor: full ? fill : 'transparent' }, pressed && { opacity: 0.75 }, off && { opacity: 0.6 }]}>
@@ -104,7 +104,7 @@ export function Options<V extends string>({ value, onPick, list }: { value: V | 
       {list.map(([v, label, hint]) => {
         const on = v === value;
         return (
-          <Pressable key={v} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => onPick(v)}
+          <Pressable key={v} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => { Keyboard.dismiss(); onPick(v); }}
             style={[S.ligne, { padding: 14, borderRadius: 6, borderWidth: 2.5, borderColor: on ? C.bleu : C.blanc, backgroundColor: C.blanc }]}>
             <View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: on ? 6 : 2, borderColor: on ? C.bleu : C.champ }} />
             <View style={{ flex: 1 }}><Text style={T.label}>{label}</Text>{hint ? <Text style={T.doux}>{hint}</Text> : null}</View>

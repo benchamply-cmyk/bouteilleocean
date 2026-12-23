@@ -4,12 +4,18 @@ appId: com.bouteilleocean.app
 - tapOn: 'Écrire.*'
 - tapOn: { id: 'message' }
 - inputText: 'Jetée sans serveur.'
+# Toucher la page ferme le clavier.
+- tapOn: 'Caché, à lire sur place'
 - scrollUntilVisible: { element: "Pour quelqu'un, par un lien.*", centerElement: true }
 - tapOn: "Pour quelqu'un, par un lien.*"
 - scrollUntilVisible: { element: "Ici, où je suis", centerElement: true }
 - tapOn: "Ici, où je suis"
 - extendedWaitUntil: { visible: 'Position trouvée.*', timeout: 60000 }
-- scrollUntilVisible: { element: 'Jeter la bouteille', timeout: 60000 }
+# Le doigt passe à gauche de la carte, qui garde sinon le geste pour elle.
+- repeat:
+    times: 12
+    commands:
+      - swipe: { start: '3%,75%', end: '3%,30%' }
 - tapOn: 'Jeter la bouteille'
 - extendedWaitUntil: { visible: 'Elle attend le réseau', timeout: 60000 }
 - takeScreenshot: vues/10-attente

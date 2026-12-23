@@ -2,7 +2,7 @@ appId: com.bouteilleocean.app
 ---
 - launchApp: { stopApp: true }
 - tapOn: 'Mes bouteilles.*'
-- extendedWaitUntil: { visible: 'Bouteille n° .*', timeout: 60000 }
+- extendedWaitUntil: { visible: '.*Bouteille n° .*', timeout: 60000 }
 - assertNotVisible: '.*attente de réseau.*'
 - takeScreenshot: vues/11-miennes
 - tapOn: 'Passeport.*'

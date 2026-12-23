@@ -16,15 +16,15 @@ jobs:
         with: { node-version: 22, cache: npm, cache-dependency-path: mobile/package-lock.json }
       - run: npm ci
       - run: npm run check
-  simulateur:
+  compiler:
     needs: code
     runs-on: xcode-27
-    timeout-minutes: 75
+    timeout-minutes: 60
     env:
       LANG: en_US.UTF-8
       EXPO_PUBLIC_SITE: 'http://localhost:8080'
-      # Sans la vraie clé, Google Maps se compile quand même et laisse un fond vide.
-      EXPO_PUBLIC_GOOGLE_MAPS_IOS: ${{ secrets.BO_GOOGLE_MAPS_IOS_KEY || 'essai-sans-cle' }}
+      # Jamais la vraie clé ici : l'app compilée devient un artefact que tout le monde peut télécharger. Le fond de carte reste vide.
+      EXPO_PUBLIC_GOOGLE_MAPS_IOS: essai-sans-cle
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -40,13 +40,54 @@ jobs:
           xcodebuild -workspace ios/BouteilleOcean.xcworkspace -scheme BouteilleOcean -configuration Release -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dd" ARCHS=arm64 CODE_SIGN_IDENTITY=- \
             | grep -E "error|warning: .*(core|mobile/src)|BUILD|\*\*" || (echo "::error::Compilation impossible"; exit 1)
+      # En archive : les artefacts perdent les droits d'exécution.
+      - run: tar -czf app.tgz -C "$RUNNER_TEMP/dd/Build/Products/Release-iphonesimulator" BouteilleOcean.app
+      - uses: actions/upload-artifact@v4
+        with: { name: app-simulateur, path: app.tgz, retention-days: 3 }
+  simulateur:
+    needs: compiler
+    runs-on: xcode-27
+    timeout-minutes: 90
+    env: { LANG: en_US.UTF-8 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci && npm run build
+      - uses: actions/download-artifact@v4
+        with: { name: app-simulateur }
+      - run: tar -xzf app.tgz -C "$RUNNER_TEMP"
       - name: Outils d'essai
         run: |
           php -v >/dev/null 2>&1 || brew install --quiet php
           curl -fsSL https://get.maestro.mobile.dev | bash
           echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
       - name: Essayer l'app
-        run: mobile/essai/simulateur.sh "$RUNNER_TEMP/dd/Build/Products/Release-iphonesimulator/BouteilleOcean.app"
+        run: mobile/essai/simulateur.sh "$RUNNER_TEMP/BouteilleOcean.app"
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: captures-iphone, path: mobile/essai/vues, if-no-files-found: ignore }
+  # Les simulateurs iOS 27 refusent toute surveillance de zone (kCLErrorDomain 5) : l'alerte à 300 m s'essaie sur iOS 26.
+  alertes:
+    needs: compiler
+    runs-on: macos-26
+    timeout-minutes: 60
+    env: { LANG: en_US.UTF-8 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci && npm run build
+      - uses: actions/download-artifact@v4
+        with: { name: app-simulateur }
+      - run: tar -xzf app.tgz -C "$RUNNER_TEMP"
+      - name: Outils d'essai
+        run: |
+          php -v >/dev/null 2>&1 || brew install --quiet php
+          curl -fsSL https://get.maestro.mobile.dev | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+      - name: Essayer l'alerte à 300 m
+        run: mobile/essai/simulateur.sh "$RUNNER_TEMP/BouteilleOcean.app" alertes
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: captures-alertes, path: mobile/essai/vues, if-no-files-found: ignore }
