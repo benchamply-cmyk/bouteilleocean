@@ -1,7 +1,7 @@
 import { Asset } from 'expo-asset';
 import { File } from 'expo-file-system';
 import { Fragment, forwardRef, useEffect, useMemo, useState } from 'react';
-import { Platform, type StyleProp, type ViewStyle } from 'react-native';
+import { Image, Platform, type StyleProp, type ViewStyle } from 'react-native';
 import MapView, { Circle, Marker, Polygon, PROVIDER_GOOGLE, type MapViewProps, type Region } from 'react-native-maps';
 import { clipRing, parseCoasts, type Point, type Ring } from '../../core/geo.ts';
 import coastsFile from '../../web/public/cotes.txt';
@@ -48,8 +48,21 @@ const NEAR = 0.3;
 const moved = (a: Region, b: Region): boolean => Math.abs(a.latitude - b.latitude) > a.latitudeDelta / 2 || Math.abs(a.longitude - b.longitude) > a.longitudeDelta / 2
   || Math.abs(Math.log(b.latitudeDelta / a.latitudeDelta)) > 0.5;
 
-/** Sur Google Maps, react-native-maps 1.29 laisse vide un repère donné par `image` ; `icon` s'affiche. Apple Plans ne connaît que `image`. */
-const pin = (p: Pin) => { const i = pinOf({ id: p.id, title: p.label }); return GOOGLE ? { icon: i } : { image: i }; };
+/**
+ * Repère d'une bouteille. Sur iPhone, l'image est une vue placée dans le repère : react-native-maps 1.29 charge `image` et `icon`
+ * par RCTBridge.currentBridge, toujours vide avec React Native 0.88, et le repère reste invisible.
+ */
+function Repere({ p, onPress }: { p: Pin; onPress?: () => void }) {
+  const [drawn, setDrawn] = useState(false), ios = Platform.OS === 'ios', image = pinOf({ id: p.id, title: p.label });
+  // La carte ne redessine le repère que le temps d'afficher son image : la suivre toujours userait la batterie.
+  const ready = () => setTimeout(() => setDrawn(true), 500);
+  return (
+    <Marker identifier={p.id} coordinate={{ latitude: p.lat, longitude: p.lon }} image={ios ? undefined : image} tracksViewChanges={ios && !drawn}
+      anchor={{ x: 0.5, y: 1 }} centerOffset={{ x: 0, y: -PIN.height / 2 }} accessibilityLabel={p.label} onPress={onPress}>
+      {ios ? <Image source={image} fadeDuration={0} onLoad={ready} style={{ width: PIN.width, height: PIN.height }} /> : null}
+    </Marker>
+  );
+}
 
 export const Plan = forwardRef<MapView, Omit<MapViewProps, 'style'> & { pins: Pin[]; onPin?: (id: string) => void; style?: StyleProp<ViewStyle> }>(function Plan({ pins, onPin, style, ...more }, ref) {
   const off = useOffline(), [region, setRegion] = useState(more.initialRegion);
@@ -59,7 +72,7 @@ export const Plan = forwardRef<MapView, Omit<MapViewProps, 'style'> & { pins: Pi
       {pins.map((p) => (
         <Fragment key={p.id}>
           {RADIUS[p.place] ? <Circle center={{ latitude: p.lat, longitude: p.lon }} radius={RADIUS[p.place]} fillColor="rgba(255,212,71,0.3)" strokeColor={C.jaune} strokeWidth={3} zIndex={3} /> : null}
-          <Marker identifier={p.id} coordinate={{ latitude: p.lat, longitude: p.lon }} {...pin(p)} anchor={{ x: 0.5, y: 1 }} centerOffset={{ x: 0, y: -PIN.height / 2 }} accessibilityLabel={p.label} onPress={onPin && (() => onPin(p.id))} />
+          <Repere p={p} onPress={onPin && (() => onPin(p.id))} />
         </Fragment>
       ))}
     </MapView>
