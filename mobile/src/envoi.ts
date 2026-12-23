@@ -4,6 +4,7 @@ import { dequeue, flush, readOutbox, type Waiting } from '../../core/outbox.ts';
 import type { Draft } from '../../core/types.ts';
 import { api } from './api';
 import { dropFile, upload } from './fichiers';
+import { sendPassages } from './passages';
 import { changed, session, store } from './stock';
 
 export const waiting = (): Waiting<Draft>[] => readOutbox<Draft>(store);
@@ -14,6 +15,11 @@ export async function sendFiles(d: Pick<Draft, 'id' | 'media'>, tell?: (text: st
 }
 export const dropFiles = (d: Pick<Draft, 'media'>): void => d.media.forEach(dropFile);
 
+/** Envoi en cours, pour l'afficher : bouteille concernée et avancement de ses fichiers. */
+let now: { id: string; text: string } | null = null;
+export const sending = (id: string): string | undefined => (now?.id === id ? now.text : undefined);
+const show = (next: typeof now): void => { if (next?.id !== now?.id || next?.text !== now?.text) { now = next; changed(); } };
+
 let running: Promise<number> | null = null;
 /** Envoie les bouteilles en attente, une seule fois à la fois. Renvoie le nombre de bouteilles parties. */
 export function sendWaiting(): Promise<number> {
@@ -21,11 +27,14 @@ export function sendWaiting(): Promise<number> {
   return (running ??= (async () => {
     const before = waiting();
     try {
-      const n = await flush(store, api, (w) => sendFiles((w as Waiting<Draft>).draft));
+      const n = await flush(store, api, async (w) => {
+        show({ id: w.draft.id, text: 'Envoi en cours' });
+        await sendFiles((w as Waiting<Draft>).draft, (text) => show({ id: w.draft.id, text }));
+      });
       const left = new Set(waiting().map((w) => w.draft.id));
       before.filter((w) => !left.has(w.draft.id)).forEach((w) => dropFiles(w.draft));
       return n;
-    } finally { running = null; changed(); }
+    } finally { running = null; now = null; changed(); }
   })());
 }
 export function takeBack(id: string): Draft | undefined {
@@ -35,10 +44,16 @@ export function takeBack(id: string): Draft | undefined {
   return w?.draft;
 }
 
-/** Réessaie dès que le réseau revient, à l'ouverture de l'app, puis chaque minute tant qu'elle est affichée. */
-export function startSending(): () => void {
-  const retry = () => { if (AppState.currentState === 'active') void sendWaiting(); };
-  const net = NetInfo.addEventListener((s) => { if (s.isConnected) void sendWaiting(); });
+/** Réessaie dès que le réseau revient, à l'ouverture de l'app, puis chaque minute tant qu'elle est affichée. `back` suit chaque retour du réseau. */
+export function startSending(back: () => void): () => void {
+  const all = () => { void sendWaiting().catch(() => {}); void sendPassages().catch(() => {}); };
+  const retry = () => { if (AppState.currentState === 'active') all(); };
+  let cut = false;
+  const net = NetInfo.addEventListener((s) => {
+    if (!s.isConnected || s.isInternetReachable === false) { cut = true; return; }
+    all();
+    if (cut) { cut = false; back(); }
+  });
   const app = AppState.addEventListener('change', retry);
   const timer = setInterval(retry, 60_000);
   retry();

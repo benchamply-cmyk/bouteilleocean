@@ -6,12 +6,13 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { parseCountries, passport, type Country } from '../../../core/passeport.ts';
 import countriesFile from '../../../web/public/pays.txt';
 import { api } from '../api';
-import { session } from '../stock';
+import { load, save, session } from '../stock';
 import { claimFinds, localFinds, type Found } from '../trouvailles';
 import { Timbre } from '../timbres';
 import { countryName } from '../pays';
 import { Button, C, day, Link, Page, S, Status, T } from '../ui';
 
+const SEEN = 'passeport';
 type Line = Omit<Found, 'receipt' | 'signed'>;
 let countries: Promise<Country[]> | null = null;
 const loadCountries = () => (countries ??= Asset.fromModule(countriesFile).downloadAsync().then((a) => new File(a.localUri!).text()).then(parseCountries).catch(() => { countries = null; return []; }));
@@ -26,8 +27,13 @@ export function Passeport() {
       let finds: Line[] = localFinds(), note = '';
       if (live) setData((d) => d ?? { finds, list, note });
       if (session.get()) {
-        try { await claimFinds(); finds = (await api<{ finds: Line[] }>('GET', '/me/finds')).finds; }
-        catch (e) { note = `${(e as Error).message} Voici les découvertes gardées sur cet appareil.`; }
+        try { await claimFinds(); finds = (await api<{ finds: Line[] }>('GET', '/me/finds')).finds; save(SEEN, finds); }
+        catch (e) {
+          // Dernier passeport reçu, complété par ce qui a été trouvé depuis.
+          const seen = load<Line[]>(SEEN, []), has = new Set(seen.map((f) => f.bottle_id));
+          finds = [...seen, ...localFinds().filter((f) => !has.has(f.bottle_id))];
+          note = `${(e as Error).message} Voici les découvertes gardées sur cet appareil.`;
+        }
       }
       if (live) setData({ finds, list, note });
     })();

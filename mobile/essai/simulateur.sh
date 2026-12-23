@@ -76,8 +76,12 @@ else
   flux 4-ecrire.yaml -e CODE="$CODE"
   arret
   flux 5-hors-ligne.yaml
+  # Toujours sans serveur : relire une bouteille, puis en ouvrir une autre sur place, dans sa zone approximative.
+  xcrun simctl location "$UDID" set 44.589,-1.213
+  flux 5a-sur-place.yaml
   serveur
   flux 6-retour.yaml
+  flux 6a-ouverte.yaml
 fi
 cp "$LOG" vues/journal/serveur.log
 grep -E "\[[45][0-9]{2}\]" "$LOG" | tail -20 || true

@@ -1,0 +1,30 @@
+appId: com.bouteilleocean.app
+---
+- launchApp: { stopApp: true }
+- extendedWaitUntil: { visible: 'Pas de réseau. Voici la carte.*', timeout: 60000 }
+- takeScreenshot: vues/10a-cotes
+# Déjà ouverte : elle se relit sans réseau.
+- tapOn: 'Passeport.*'
+- tapOn: 'Le phare.*'
+- extendedWaitUntil: { visible: 'Relire la bouteille', timeout: 30000 }
+- scrollUntilVisible: { element: 'Relire la bouteille', centerElement: true }
+- tapOn: 'Relire la bouteille'
+- extendedWaitUntil: { visible: 'Assieds-toi sur le banc.*', timeout: 30000 }
+- takeScreenshot: vues/10b-relue
+- launchApp: { stopApp: true }
+- openLink: bouteilleocean://carte/essai-dune
+- runScript: { file: pause.js, env: { SECONDES: '8' } }
+- repeat:
+    times: 6
+    while: { notVisible: 'Je suis sur place, ouvrir' }
+    commands:
+      - tapOn: { text: 'Open|Ouvrir', optional: true }
+      - runScript: { file: pause.js, env: { SECONDES: '16' } }
+- scrollUntilVisible: { element: 'Je suis sur place, ouvrir', centerElement: true }
+- tapOn: 'Je suis sur place, ouvrir'
+- extendedWaitUntil: { visible: 'Ton passage est gardé.', timeout: 60000 }
+- takeScreenshot: vues/10c-passage
+- scrollUntilVisible: { element: "Me guider jusqu'à elle", centerElement: true }
+- tapOn: "Me guider jusqu'à elle"
+- extendedWaitUntil: { visible: 'Vers .*', timeout: 60000 }
+- takeScreenshot: vues/10d-guide

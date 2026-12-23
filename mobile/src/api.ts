@@ -1,4 +1,4 @@
-import { session } from './stock';
+import { changed, session } from './stock';
 import type { Config } from '../../core/types.ts';
 
 /** Seul serveur de l'app. EXPO_PUBLIC_SITE sert aux essais avec un serveur local. */
@@ -10,6 +10,11 @@ export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message); }
 }
 
+/** Vrai après un appel resté sans aucune réponse, jusqu'au prochain qui aboutit. Un serveur en panne répond quand même, par le site. */
+let silent = false;
+export const lastCallFailed = (): boolean => silent;
+const heard = (yes: boolean): void => { if (silent === yes) { silent = !yes; changed(); } };
+
 export async function api<T = { ok: true }>(method: string, path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' };
   const token = session.get();
@@ -20,8 +25,10 @@ export async function api<T = { ok: true }>(method: string, path: string, body?:
   try {
     const r = await fetch(`${SITE}/api${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: stop.signal });
     status = r.status;
+    heard(true);
     out = await r.json().catch(() => null);
   } catch {
+    heard(false);
     throw new ApiError(0, 'Pas de réseau. Réessaie dans un instant.');
   } finally { clearTimeout(timer); }
   if (status < 200 || status > 299 || out === null) {

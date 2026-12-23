@@ -137,6 +137,7 @@ export function Status({ say }: { say: Say | null }) {
 export function Paper({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) { return <SurBleu.Provider value={false}><View style={[S.papier, style]}>{children}</View></SurBleu.Provider>; }
 
 export const day = (iso: string): string => new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+export const moment = (iso: string): string => new Date(iso).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 export const metres = (m: number): string => (m < 1000 ? `${m} m` : `${(m / 1000).toLocaleString('fr-FR')} km`);
 export const away = (km: number): string => (km < 1 ? `${Math.round(km * 1000)} m` : `${km.toLocaleString('fr-FR', { maximumFractionDigits: km < 10 ? 1 : 0 })} km`);
 

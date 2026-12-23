@@ -29,10 +29,24 @@ export async function publish(send: Send, w: Waiting, files: (w: Waiting) => Pro
 /** Le serveur a refusé la bouteille elle-même : la renvoyer telle quelle ne servirait à rien. */
 const refused = (status?: number) => status !== undefined && [400, 404, 409, 413, 422].includes(status);
 
+type Sized = { after_id?: string; media?: { size: number }[] };
+/** Les plus légères d'abord : une vidéo ne retient pas les autres quand le réseau est faible. Une étape de parcours part toujours après la précédente. */
+export function lightFirst(list: Waiting[]): Waiting[] {
+  const by = new Map(list.map((w) => [w.draft.id, w]));
+  const weigh = (w: Waiting, seen: string[] = []): [number, number] => {
+    const d = w.draft as Waiting['draft'] & Sized, own = (d.media ?? []).reduce((n, m) => n + m.size, 0);
+    const before = d.after_id && !seen.includes(d.id) ? by.get(d.after_id) : undefined;
+    if (!before) return [own, 0];
+    const [size, depth] = weigh(before, [...seen, d.id]);
+    return own > size ? [own, depth + 1] : [size, depth + 1];
+  };
+  return list.map((w) => ({ w, k: weigh(w) })).sort((a, b) => a.k[0] - b.k[0] || a.k[1] - b.k[1]).map((x) => x.w);
+}
+
 /** Tente d'envoyer tout ce qui attend. S'arrête au premier problème de réseau, de connexion ou de serveur. */
 export async function flush(s: Store, send: Send, files?: (w: Waiting) => Promise<void>): Promise<number> {
   let sent = 0;
-  for (const w of readOutbox(s)) {
+  for (const w of lightFirst(readOutbox(s))) {
     if (w.error) continue;
     try {
       await publish(send, w, files);

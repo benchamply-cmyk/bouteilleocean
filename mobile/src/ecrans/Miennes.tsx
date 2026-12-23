@@ -5,10 +5,11 @@ import { formatPos } from '../../../core/geo.ts';
 import type { MyBottle } from '../../../core/types.ts';
 import { api } from '../api';
 import { myKnown, refreshMine } from '../carte';
-import { sendWaiting, takeBack, waiting } from '../envoi';
+import { sending, sendWaiting, takeBack, waiting } from '../envoi';
+import { forgetPassage, forgetWord, passages, sendPassages, words } from '../passages';
 import { save, session } from '../stock';
 import { Timbre } from '../timbres';
-import { Button, Confirm, day, Field, Link, Page, S, Status, T, useSay, useStock } from '../ui';
+import { Button, Confirm, day, Field, Link, moment, Page, S, Status, T, useSay, useStock } from '../ui';
 
 const STATUS = { brouillon: 'Brouillon', en_mer: 'En mer', arrivee: 'Arrivée', ouverte: 'Ouverte', finie: 'Terminée' };
 const state = (b: MyBottle) => (b.suspended ? 'Signalée, retirée pour vérification'
@@ -18,11 +19,13 @@ const state = (b: MyBottle) => (b.suspended ? 'Signalée, retirée pour vérific
 
 export function Miennes() {
   const { navigate } = useNavigation();
-  const stock = useStock(), token = session.get(), queue = waiting();
+  useStock();
+  const token = session.get(), queue = waiting(), stops = passages(), notes = words();
   const [bottles, setBottles] = useState(myKnown), [link, setLink] = useState(''), [say, setSay, run] = useSay(), [bad, , runLink] = useSay();
   const load = useCallback(() => run(async () => { setBottles(myKnown()); if (session.get()) setBottles(await refreshMine()); }), [run]);
-  useFocusEffect(useCallback(() => { void load(); }, [load, token, stock]));
-  const send = () => run(async () => { await sendWaiting(); setSay(waiting().some((w) => !w.error) ? { text: 'Pas encore de réseau suffisant. L\'envoi reprendra tout seul.' } : null); });
+  // Relue quand une bouteille est partie, pas à chaque avancée d'un envoi.
+  useFocusEffect(useCallback(() => { void load(); }, [load, token, queue.length]));
+  const send = () => run(async () => { await Promise.all([sendWaiting(), sendPassages()]); setSay([...waiting(), ...passages(), ...words()].some((w) => !w.error) ? { text: 'Pas encore de réseau suffisant. L\'envoi reprendra tout seul.' } : null); });
   const read = () => runLink(async () => {
     const secret = /(?:\/b\/|^)([A-Za-z0-9_-]{20,64})\/?$/.exec(link.trim())?.[1];
     if (!secret) throw new Error('Ce lien ne ressemble pas à celui d\'une bouteille.');
@@ -32,14 +35,26 @@ export function Miennes() {
   return (
     <Page top>
       <View style={[S.ligne, { justifyContent: 'space-between' }]}><Text accessibilityRole="header" style={[T.h1, { flex: 1 }]}>Mes bouteilles</Text><Link label="Réglages" onPress={() => navigate('reglages')} /></View>
-      {queue.length ? <View style={S.bloc}>
+      {queue.length + stops.length + notes.length ? <View style={S.bloc}>
         <Text accessibilityRole="header" style={T.h2}>En attente de réseau</Text>
         {queue.map((w) => <View key={w.draft.id} style={S.rangee}>
           <Text style={T.nom}>{w.draft.title || 'Sans titre'}</Text>
           <Text style={w.error ? T.erreur : T.doux}>{w.error ? `Refusée : ${w.error}` : `${formatPos({ lat: w.draft.lat!, lon: w.draft.lon! })}, jetée le ${day(w.dropped_at)}`}</Text>
-          <Link label="Reprendre" onPress={() => { save('brouillon', takeBack(w.draft.id)); navigate('onglets', { screen: 'ecrire' }); }} />
+          {sending(w.draft.id) ? <Text accessibilityLiveRegion="polite" style={T.label}>{sending(w.draft.id)}</Text>
+            : <Link label="Reprendre" onPress={() => { save('brouillon', takeBack(w.draft.id)); navigate('onglets', { screen: 'ecrire' }); }} />}
         </View>)}
-        {token ? <Button kind="contour" label="Envoyer maintenant" onPress={send} /> : <Text style={T.erreur}>Connecte-toi pour qu'elles partent.</Text>}
+        {stops.map((p) => <View key={`p${p.id}`} style={S.rangee}>
+          <Text style={T.nom}>{p.title || 'Une bouteille trouvée'}</Text>
+          <Text style={p.error ? T.erreur : T.doux}>{p.error ? `Pas ouverte : ${p.error}` : `Trouvée sur place le ${moment(p.spots.at(-1)!.at)}, à ouvrir`}</Text>
+          <Confirm label="Oublier ce passage" sure="Oublier pour de bon ?" act={() => forgetPassage(p.id)} />
+        </View>)}
+        {notes.map((w) => <View key={`m${w.id}`} style={S.rangee}>
+          <Text style={T.nom}>{w.title ? `Ton mot pour « ${w.title} »` : 'Ton mot pour une bouteille'}</Text>
+          <Text style={w.error ? T.erreur : T.doux}>{w.error ? `Refusé : ${w.error}` : w.note || w.name}</Text>
+          <Confirm label="Retirer ce mot" sure="Retirer pour de bon ?" act={() => forgetWord(w)} />
+        </View>)}
+        {queue.length && !token ? <Text style={T.erreur}>Connecte-toi pour que tes bouteilles partent.</Text> : null}
+        {token || stops.length + notes.length ? <Button kind="contour" label="Envoyer maintenant" onPress={send} /> : null}
       </View> : null}
       <Status say={say} />
       {!token ? <View style={S.bloc}><Text style={T.p}>Connecte-toi pour jeter des bouteilles et les retrouver ici, comme sur le site.</Text><Button label="Me connecter" onPress={() => navigate('connexion')} /></View>

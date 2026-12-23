@@ -29,11 +29,12 @@ export function proof(id: string): { previous?: string } {
   return before ? { previous: findOf(before)?.receipt } : {};
 }
 
-export function remember(o: Opened): void {
+/** `at` : heure du passage sur place, si la bouteille a été ouverte sans réseau. */
+export function remember(o: Opened, at?: string): void {
   save(STEPS, [...steps().filter((s) => s.previous !== o.id), ...o.next.map((b) => ({ ...b, previous: o.id }))]);
   if (o.receipt) {
     const old = findOf(o.id);
-    const f: Found = { bottle_id: o.id, receipt: o.receipt, lat: o.lat, lon: o.lon, num: o.num, title: o.title, found_at: old?.found_at ?? new Date().toISOString(), signed: o.signed || (old?.signed ?? false) };
+    const f: Found = { bottle_id: o.id, receipt: o.receipt, lat: o.lat, lon: o.lon, num: o.num, title: o.title, found_at: old?.found_at ?? at ?? new Date().toISOString(), signed: o.signed || (old?.signed ?? false) };
     save(FINDS, [...localFinds().filter((q) => q.bottle_id !== o.id), f]);
   }
   changed();

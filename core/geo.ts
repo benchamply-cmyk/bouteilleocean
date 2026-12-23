@@ -22,6 +22,16 @@ export function distanceKm(a: Point, b: Point): number {
   return 12742 * Math.asin(Math.min(1, Math.sqrt(s)));
 }
 
+/** Direction à suivre de `a` vers `b`, en degrés depuis le nord géographique. */
+export function bearing(a: Point, b: Point): number {
+  const r = Math.PI / 180, dLon = (b.lon - a.lon) * r;
+  const y = Math.sin(dLon) * Math.cos(b.lat * r);
+  const x = Math.cos(a.lat * r) * Math.sin(b.lat * r) - Math.sin(a.lat * r) * Math.cos(b.lat * r) * Math.cos(dLon);
+  return (Math.atan2(y, x) / r + 360) % 360;
+}
+const WINDS = ['le nord', 'le nord-est', "l'est", 'le sud-est', 'le sud', 'le sud-ouest', "l'ouest", 'le nord-ouest'];
+export const windOf = (degrees: number): string => WINDS[Math.round((((degrees % 360) + 360) % 360) / 45) % 8];
+
 export function formatPos({ lat, lon }: Point): string {
   const f = (v: number, plus: string, minus: string) => `${Math.abs(v).toFixed(4).replace('.', ',')}° ${v < 0 ? minus : plus}`;
   return `${f(lat, 'N', 'S')}, ${f(lon, 'E', 'O')}`;

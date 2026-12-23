@@ -12,7 +12,7 @@ const PARTS: [string, string[]][] = [
     'Tes données sont chez OVH. L\'app passe par le site, publié par Netlify. Tous deux tiennent leurs propres journaux techniques.']],
   ['Ta position', [
     'Pour écrire, voir les bouteilles proches ou en ouvrir une, l\'app la demande quand tu touches un bouton.',
-    'Pour ouvrir une bouteille ou recevoir un indice, elle est envoyée au service, comparée, puis oubliée.',
+    'Pour ouvrir une bouteille ou recevoir un indice, elle est envoyée au service, comparée, puis oubliée. Sans réseau, elle attend sur ton téléphone avec l\'heure de ton passage, et en est effacée une fois la bouteille ouverte.',
     'Les alertes de proximité sont facultatives. Le téléphone compare lui-même ta position à la carte, même app fermée. Elle n\'est envoyée à personne.',
     'La carte vient de Google Maps, ou d\'Apple Plans si l\'app est compilée sans Google. Le fournisseur reçoit ton adresse IP et la zone regardée.']],
   ['Ce que les autres voient', [
@@ -24,7 +24,8 @@ const PARTS: [string, string[]][] = [
   ['Photos, voix et vidéos', [
     'Le lieu et la date de prise de vue des photos sont effacés, comme le lieu des vidéos. Ce qu\'on voit ou entend peut quand même révéler un endroit.',
     'Seules les personnes qui ouvrent la bouteille y ont accès. Rien ne les empêche d\'en garder une copie.',
-    'En attendant le réseau, les fichiers restent sur ton téléphone. Ils en sont effacés après l\'envoi.']],
+    'En attendant le réseau, les fichiers restent sur ton téléphone. Ils en sont effacés après l\'envoi.',
+    'Les bouteilles que tu as ouvertes restent aussi sur ton téléphone, avec leurs photos et messages vocaux, pour être relues sans réseau.']],
   ['Tes droits', [
     'Tu peux supprimer une bouteille ou tout ton compte dans l\'app. L\'effacement est immédiat.',
     'Une bouteille signalée est retirée, puis vérifiée.',

@@ -3,7 +3,7 @@ import { api } from './api';
 import { load, save, session } from './stock';
 import { steps } from './trouvailles';
 
-const MAP = 'carte', MINE = 'miennes';
+const MAP = 'carte', MINE = 'miennes', WHEN = 'carte-date';
 
 /** Dernière carte reçue, avec les étapes de parcours dévoilées ici. Elle reste lisible sans réseau. */
 export function knownBottles(): PublicBottle[] {
@@ -12,8 +12,11 @@ export function knownBottles(): PublicBottle[] {
 }
 export async function refreshMap(): Promise<PublicBottle[]> {
   save(MAP, (await api<{ bottles: PublicBottle[] }>('GET', '/carte')).bottles);
+  save(WHEN, new Date().toISOString());
   return knownBottles();
 }
+/** Date de la dernière carte reçue. */
+export const mapDate = (): string | null => load<string | null>(WHEN, null);
 
 /** Bouteilles de l'auteur, gardées pour composer un parcours et les écarter des alertes. */
 export const myKnown = (): MyBottle[] => (session.get() ? load<MyBottle[]>(MINE, []) : []);
