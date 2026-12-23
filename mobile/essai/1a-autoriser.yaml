@@ -1,15 +1,15 @@
-# La question d'iOS peut arriver après plusieurs minutes, et cache l'app à l'outil d'essai tant qu'elle est là.
+# La question d'iOS peut arriver après plusieurs minutes. L'interrupteur passe à 1 dès le toucher,
+# mais reste bloqué tant que l'autorisation et les zones ne sont pas là : seul « 1 et débloqué » prouve que c'est fait.
 appId: com.bouteilleocean.app
 ---
 - repeat:
-    times: 12
-    while: { notVisible: { id: 'alertes', text: '1' } }
+    times: 30
+    while: { notVisible: { id: 'alertes', text: '1', enabled: true } }
     commands:
       - tapOn: { text: 'Allow|Autoriser', optional: true }
       - runFlow:
-          when: { visible: { id: 'alertes', text: '0' } }
+          when: { visible: { id: 'alertes', text: '0', enabled: true } }
           commands:
             - tapOn: { id: 'alertes' }
-# L'interrupteur se débloque quand les zones sont posées.
-- extendedWaitUntil: { visible: { id: 'alertes', text: '1', enabled: true }, timeout: 90000 }
+- extendedWaitUntil: { visible: { id: 'alertes', text: '1', enabled: true }, timeout: 60000 }
 - takeScreenshot: vues/2-alertes
