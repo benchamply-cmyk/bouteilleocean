@@ -71,3 +71,5 @@ EXPO_PUBLIC_SITE=http://localhost:8080 npx expo run:ios
 Ce dépôt est public : aucun secret, aucune adresse personnelle et aucune vraie bouteille n'y entrent.
 
 Côtes et pays : Natural Earth, domaine public (pays tirés du paquet `world-atlas`, licence ISC).
+
+Contrôler la base en ligne : lancer à la main le workflow « Contrôler la base en ligne ». Il joue un parcours complet dans une transaction toujours annulée, donc rien ne reste dans la base.

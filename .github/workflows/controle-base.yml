@@ -2,9 +2,6 @@ name: Contrôler la base en ligne
 # Lancé à la main : le contrôle écrit dans une transaction toujours annulée, rien ne reste dans la base ni sur le serveur.
 on:
   workflow_dispatch:
-  # Provisoire : premier passage avant la fusion.
-  push:
-    branches: [claude/project-thread-vzruar]
 permissions:
   contents: read
 concurrency: { group: mise-en-ligne, cancel-in-progress: false }
