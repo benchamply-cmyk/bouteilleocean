@@ -18,10 +18,11 @@ import { Mienne } from './ecrans/Mienne';
 import { Miennes } from './ecrans/Miennes';
 import { Passeport } from './ecrans/Passeport';
 import { Reglages } from './ecrans/Reglages';
-import { startSending } from './envoi';
+import { startSending, waiting } from './envoi';
 import { nav, type Pages, type Tabs } from './nav';
+import { passages, words } from './passages';
 import { registerWake, watchAround } from './taches';
-import { C, F } from './ui';
+import { C, F, useStock } from './ui';
 
 const Tab = createBottomTabNavigator<Tabs>();
 const Stack = createNativeStackNavigator<Pages>();
@@ -39,11 +40,13 @@ const icon = (name: keyof Tabs) => ({ color, size, focused }: { color: string; s
 );
 
 function Onglets() {
+  useStock();
+  const left = waiting().length + passages().length + words().length;
   return (
     <Tab.Navigator screenOptions={{ headerShown: false, tabBarActiveTintColor: C.jaune, tabBarInactiveTintColor: C.pale, tabBarLabelStyle: { fontFamily: F.gras, fontSize: 11 }, tabBarStyle: { backgroundColor: C.nuit, borderTopWidth: 0 } }}>
       <Tab.Screen name="carte" component={Carte} options={{ title: 'Carte', tabBarIcon: icon('carte') }} />
       <Tab.Screen name="ecrire" component={Ecrire} options={{ title: 'Écrire', tabBarIcon: icon('ecrire') }} />
-      <Tab.Screen name="miennes" component={Miennes} options={{ title: 'Mes bouteilles', tabBarIcon: icon('miennes') }} />
+      <Tab.Screen name="miennes" component={Miennes} options={{ title: 'Mes bouteilles', tabBarIcon: icon('miennes'), tabBarBadge: left || undefined, tabBarBadgeStyle: { backgroundColor: C.jaune, color: C.nuit } }} />
       <Tab.Screen name="passeport" component={Passeport} options={{ title: 'Passeport', tabBarIcon: icon('passeport') }} />
     </Tab.Navigator>
   );
@@ -72,7 +75,7 @@ export function App() {
     void registerWake().catch(() => {});
     // Les alertes suivent la carte la plus récente à chaque ouverture.
     void refreshMap().catch(() => {}).then(watchAround).catch(() => {});
-    const stop = startSending(), tap = Notifications.addNotificationResponseReceivedListener(follow);
+    const stop = startSending(() => { void refreshMap().then(watchAround).catch(() => {}); }), tap = Notifications.addNotificationResponseReceivedListener(follow);
     return () => { stop(); tap.remove(); };
   }, []);
   return (

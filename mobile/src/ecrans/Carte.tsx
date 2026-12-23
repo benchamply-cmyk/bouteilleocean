@@ -5,12 +5,13 @@ import type MapView from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { distanceKm } from '../../../core/geo.ts';
 import type { PublicBottle } from '../../../core/types.ts';
-import { knownBottles, refreshMap } from '../carte';
+import { knownBottles, mapDate, refreshMap } from '../carte';
 import { around, Plan } from '../plan';
 import { locate, type Fix } from '../position';
+import { unreachable } from '../reseau';
 import { alertsOn } from '../taches';
 import { Timbre } from '../timbres';
-import { away, Button, C, Link, S, Status, SurBleu, T_BLEU as T, useSay, useStock } from '../ui';
+import { away, Button, C, Link, moment, S, Status, SurBleu, T_BLEU as T, useSay, useStock } from '../ui';
 
 export const nameOf = (b: { title: string; num: number }): string => b.title || `Bouteille n° ${b.num}`;
 export const teaser = (b: PublicBottle): string => b.body || b.preview || (b.hints ? `${b.hints} indice${b.hints > 1 ? 's' : ''} à découvrir en approchant` : 'Aucun indice');
@@ -26,10 +27,14 @@ export function Carte() {
     setLoading(true);
     await run(async () => {
       try { await refreshMap(); setFresh((n) => n + 1); }
-      catch (e) { throw new Error(knownBottles().length ? `${(e as Error).message} Voici la dernière carte reçue.` : (e as Error).message); }
+      catch (e) {
+        const at = mapDate();
+        if (!at || !unreachable(e)) throw e;
+        setSay({ text: `Pas de réseau. Voici la carte du ${moment(at)}, avec ses bouteilles et leurs aperçus.` });
+      }
     });
     setLoading(false);
-  }, [run]);
+  }, [run, setSay]);
   useFocusEffect(useCallback(() => { void refresh(); }, [refresh]));
 
   const near = useMemo(() => (me ? [...bottles].sort((a, b) => distanceKm(me, a) - distanceKm(me, b)) : bottles).slice(0, 100), [bottles, me]);

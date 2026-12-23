@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { formatPos, googleMapsUrl, parseCoasts, parsePos, wrapLon } from '../core/geo.ts';
+import { clipRing, formatPos, googleMapsUrl, parseCoasts, parsePos, wrapLon } from '../core/geo.ts';
 
 const rings = parseCoasts(readFileSync(new URL('../web/public/cotes.txt', import.meta.url), 'utf8'));
 
@@ -17,4 +17,16 @@ test('positions lues et écrites', () => {
   assert.equal(parsePos('Brest'), null);
   assert.equal(formatPos({ lat: 48.3846, lon: -4.4952 }), '48,3846° N, 4,4952° O');
   assert.equal(googleMapsUrl({ lat: 1, lon: 2 }), 'https://www.google.com/maps/search/?api=1&query=1.0000,2.0000');
+});
+
+test('côtes : seule la partie visible est dessinée, sans détail inutile', () => {
+  const box = { minLon: -5.5, maxLon: -3.5, minLat: 47.5, maxLat: 49 };
+  const near = rings.map((r) => clipRing(r, box, 0.005)).filter((p) => p.length);
+  assert.ok(near.length > 0, 'la Bretagne est visible');
+  for (const [lon, lat] of near.flat()) assert.ok(lon >= box.minLon && lon <= box.maxLon && lat >= box.minLat && lat <= box.maxLat);
+  assert.deepEqual(rings.map((r) => clipRing(r, { minLon: -40, maxLon: -39, minLat: 40, maxLat: 41 }, 0.01)).filter((p) => p.length), []);
+  const world = rings.map((r) => clipRing(r, { minLon: -180, maxLon: 180, minLat: -90, maxLat: 90 }, 0.4)).flat();
+  assert.ok(world.length < 11000, `${world.length} points pour le monde entier`);
+  // Au milieu des terres, le cadre entier est de la terre.
+  assert.deepEqual(rings.map((r) => clipRing(r, { minLon: 2, maxLon: 3, minLat: 46, maxLat: 47 }, 0)).filter((p) => p.length).map((p) => p.length), [4]);
 });

@@ -13,7 +13,7 @@ export function Reglages() {
   const [email, setEmail] = useState(''), [busy, setBusy] = useState(false), [say, , run] = useSay(), [mine, , runMine] = useSay();
   const token = session.get();
   useEffect(() => { if (token) api<{ email: string }>('GET', '/me').then((m) => setEmail(m.email)).catch(() => {}); }, [token]);
-  const leave = () => { session.set(null); forget('miennes'); save('signature', ''); };
+  const leave = () => { session.set(null); forget('miennes'); forget('passeport'); save('signature', ''); };
   return (
     <Page>
       <View style={S.bloc}>

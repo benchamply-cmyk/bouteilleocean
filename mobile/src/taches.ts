@@ -7,6 +7,7 @@ import { alertText, HERE, planZones, type Zone } from '../../core/alertes.ts';
 import { distanceKm } from '../../core/geo.ts';
 import { knownBottles, myKnown, refreshMap } from './carte';
 import { sendWaiting, waiting } from './envoi';
+import { sendPassages } from './passages';
 import { toFix } from './position';
 import { changed, load, save } from './stock';
 import { localFinds } from './trouvailles';
@@ -26,6 +27,8 @@ const notify = (title: string, body: string, data: Record<string, string>) =>
 /** Envoie ce qui attend. Si l'app n'est pas à l'écran, une notification le dit. */
 async function sendQuietly(): Promise<void> {
   const n = await sendWaiting();
+  const [found, ...more] = await sendPassages();
+  if (found && AppState.currentState !== 'active') await notify(more.length ? `${more.length + 1} bouteilles sont ouvertes` : 'Ta bouteille est ouverte', `Le réseau est revenu : « ${found.title || `Bouteille n° ${found.num}`} » peut se lire.`, { page: 'bouteille', id: found.id });
   const left = waiting().some((w) => w.error);
   if (n && AppState.currentState !== 'active') await notify(n > 1 ? `${n} bouteilles sont parties` : 'Ta bouteille est partie', left ? 'Une autre a été refusée : ouvre l\'app pour voir pourquoi.' : 'Le réseau est revenu, elle est publiée.', { page: 'miennes' });
 }
@@ -72,7 +75,8 @@ TaskManager.defineTask<{ eventType: Location.GeofencingEventType; region: Locati
 TaskManager.defineTask(WAKE, async () => {
   try {
     await sendQuietly();
-    if (alertsOn()) { await refreshMap(); await watchAround(); }
+    // Sans carte neuve, les zones se recalculent sur la dernière reçue.
+    if (alertsOn()) { await refreshMap().catch(() => {}); await watchAround(); }
     return BackgroundTask.BackgroundTaskResult.Success;
   } catch { return BackgroundTask.BackgroundTaskResult.Failed; }
 });

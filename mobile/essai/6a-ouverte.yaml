@@ -1,0 +1,12 @@
+appId: com.bouteilleocean.app
+---
+# Le passage gardé sans réseau a été validé par le serveur : la bouteille est dans le passeport et se lit.
+- launchApp: { stopApp: true }
+- tapOn: 'Passeport.*'
+- extendedWaitUntil: { visible: 'La dune.*', timeout: 60000 }
+- tapOn: 'La dune.*'
+- extendedWaitUntil: { visible: 'Relire la bouteille', timeout: 30000 }
+- scrollUntilVisible: { element: 'Relire la bouteille', centerElement: true }
+- tapOn: 'Relire la bouteille'
+- extendedWaitUntil: { visible: "Tu l'as trouvée.", timeout: 60000 }
+- takeScreenshot: vues/13-ouverte-apres-coup

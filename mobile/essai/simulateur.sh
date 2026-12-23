@@ -76,9 +76,20 @@ else
   flux 4-ecrire.yaml -e CODE="$CODE"
   arret
   flux 5-hors-ligne.yaml
+  # Toujours sans serveur : relire une bouteille, puis en ouvrir une autre sur place, dans sa zone approximative.
+  xcrun simctl location "$UDID" set 44.589,-1.213
+  flux 5a-sur-place.yaml
   serveur
   flux 6-retour.yaml
+  flux 6a-ouverte.yaml
 fi
 cp "$LOG" vues/journal/serveur.log
 grep -E "\[[45][0-9]{2}\]" "$LOG" | tail -20 || true
+# Captures réduites dans le journal, pour les relire là où l'artefact ne se télécharge pas.
+for v in 1-carte 10a-cotes 10e-pres-de-moi 10d-guide $(for f in $ECHECS; do echo "echec-${f%.yaml}"; done); do
+  f=$(find . -name "$v.png" | head -1)
+  [ -n "$f" ] || { echo "Pas de capture $v"; continue; }
+  sips -s format jpeg -s formatOptions 55 -Z 900 "$f" --out reduite.jpg || continue
+  echo "::group::Capture $v"; base64 -i reduite.jpg | fold -w 180; echo; echo "::endgroup::"
+done
 [ -z "$ECHECS" ] || { echo "::error::Essais en échec :$ECHECS"; exit 1; }

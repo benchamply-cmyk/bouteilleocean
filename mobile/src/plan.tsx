@@ -1,9 +1,13 @@
-import { Fragment, forwardRef } from 'react';
-import { Platform, type StyleProp, type ViewStyle } from 'react-native';
-import MapView, { Circle, Marker, PROVIDER_GOOGLE, type MapViewProps } from 'react-native-maps';
-import type { Point } from '../../core/geo.ts';
+import { Asset } from 'expo-asset';
+import { File } from 'expo-file-system';
+import { Fragment, forwardRef, useEffect, useMemo, useState } from 'react';
+import { Image, Platform, type StyleProp, type ViewStyle } from 'react-native';
+import MapView, { Circle, Marker, Polygon, PROVIDER_GOOGLE, type MapViewProps, type Region } from 'react-native-maps';
+import { clipRing, parseCoasts, type Point, type Ring } from '../../core/geo.ts';
+import coastsFile from '../../web/public/cotes.txt';
 import type { Place } from '../../core/types.ts';
 import { PIN } from '../../core/timbres.ts';
+import { useOffline } from './reseau';
 import { pinOf } from './timbres';
 import { C } from './ui';
 
@@ -18,13 +22,57 @@ export const span = (place: Place): number => (place === 'exacte' ? 2 : place ==
 /** Google Maps, ou Apple Plans dans une app iPhone compilée sans clé Google. */
 const GOOGLE = Platform.OS === 'android' || !!process.env.EXPO_PUBLIC_GOOGLE_MAPS_IOS;
 
-export const Plan = forwardRef<MapView, Omit<MapViewProps, 'style'> & { pins: Pin[]; onPin?: (id: string) => void; style?: StyleProp<ViewStyle> }>(function Plan({ pins, onPin, style, ...more }, ref) {
+let coasts: Promise<Ring[]> | null = null;
+const loadCoasts = () => (coasts ??= Asset.fromModule(coastsFile).downloadAsync().then((a) => new File(a.localUri!).text()).then(parseCoasts).catch(() => { coasts = null; return []; }));
+
+/** Contour des côtes, inclus dans l'app : sans réseau, le fournisseur de cartes ne montre qu'un fond vide. */
+function Coasts({ region: r }: { region: Region }) {
+  const [rings, setRings] = useState<Ring[]>([]);
+  useEffect(() => { let live = true; void loadCoasts().then((l) => { if (live) setRings(l); }); return () => { live = false; }; }, []);
+  const seen = useMemo(() => {
+    const { latitude: lat, longitude: lon, latitudeDelta: h, longitudeDelta: w } = r;
+    const box = { minLat: Math.max(-84, lat - 1.5 * h), maxLat: Math.min(84, lat + 1.5 * h), minLon: Math.max(-179.9, lon - 1.5 * w), maxLon: Math.min(179.9, lon + 1.5 * w) };
+    // La mer d'abord, d'un bord à l'autre. Un point tous les 30° au plus : un côté plus long que la moitié du globe se replierait.
+    const n = Math.ceil((box.maxLon - box.minLon) / 30), lons = Array.from({ length: n + 1 }, (_, i) => box.minLon + ((box.maxLon - box.minLon) * i) / n);
+    const sea = [...lons.map((longitude) => ({ latitude: box.maxLat, longitude })), ...lons.reverse().map((longitude) => ({ latitude: box.minLat, longitude }))];
+    // Au plus près, le tracé garde tous ses points ; de loin, les détails d'un pixel et les petites îles disparaissent.
+    const land = rings.map((q) => clipRing(q, box, Math.max(h, w) / 150)).filter((p) => p.length).map((p) => p.map(([longitude, latitude]) => ({ latitude, longitude })));
+    return { sea, land };
+  }, [rings, r]);
+  if (!rings.length) return null;
+  return <><Polygon coordinates={seen.sea} fillColor={C.pale} strokeWidth={0} zIndex={1} />{seen.land.map((p, i) => <Polygon key={`${i} ${p.length}`} coordinates={p} fillColor={C.blanc} strokeColor={C.nuit} strokeWidth={1.5} zIndex={2} />)}</>;
+}
+/** Plus près, en degrés, ce tracé est trop grossier : mieux vaut ce que le fournisseur a gardé de l'endroit. */
+const NEAR = 0.3;
+/** Le tracé déborde largement de l'écran : inutile de le refaire à chaque petit mouvement. */
+const moved = (a: Region, b: Region): boolean => Math.abs(a.latitude - b.latitude) > a.latitudeDelta / 2 || Math.abs(a.longitude - b.longitude) > a.longitudeDelta / 2
+  || Math.abs(Math.log(b.latitudeDelta / a.latitudeDelta)) > 0.5;
+
+/**
+ * Repère d'une bouteille. Sur iPhone, l'image est une vue placée dans le repère : react-native-maps 1.29 charge `image` et `icon`
+ * par RCTBridge.currentBridge, toujours vide avec React Native 0.88, et le repère reste invisible.
+ */
+function Repere({ p, onPress }: { p: Pin; onPress?: () => void }) {
+  const [drawn, setDrawn] = useState(false), ios = Platform.OS === 'ios', image = pinOf({ id: p.id, title: p.label });
+  // La carte ne redessine le repère que le temps d'afficher son image : la suivre toujours userait la batterie.
+  const ready = () => setTimeout(() => setDrawn(true), 500);
   return (
-    <MapView ref={ref} provider={GOOGLE ? PROVIDER_GOOGLE : undefined} style={[{ flex: 1 }, style]} rotateEnabled={false} pitchEnabled={false} {...more}>
+    <Marker identifier={p.id} coordinate={{ latitude: p.lat, longitude: p.lon }} image={ios ? undefined : image} tracksViewChanges={ios && !drawn}
+      anchor={{ x: 0.5, y: 1 }} centerOffset={{ x: 0, y: -PIN.height / 2 }} accessibilityLabel={p.label} onPress={onPress}>
+      {ios ? <Image source={image} fadeDuration={0} onLoad={ready} style={{ width: PIN.width, height: PIN.height }} /> : null}
+    </Marker>
+  );
+}
+
+export const Plan = forwardRef<MapView, Omit<MapViewProps, 'style'> & { pins: Pin[]; onPin?: (id: string) => void; style?: StyleProp<ViewStyle> }>(function Plan({ pins, onPin, style, ...more }, ref) {
+  const off = useOffline(), [region, setRegion] = useState(more.initialRegion);
+  return (
+    <MapView ref={ref} provider={GOOGLE ? PROVIDER_GOOGLE : undefined} style={[{ flex: 1 }, style]} rotateEnabled={false} pitchEnabled={false} onRegionChangeComplete={(next) => setRegion((old) => (!old || moved(old, next) ? next : old))} {...more}>
+      {off && region && Math.max(region.latitudeDelta, region.longitudeDelta) > NEAR ? <Coasts region={region} /> : null}
       {pins.map((p) => (
         <Fragment key={p.id}>
-          {RADIUS[p.place] ? <Circle center={{ latitude: p.lat, longitude: p.lon }} radius={RADIUS[p.place]} fillColor="rgba(255,212,71,0.3)" strokeColor={C.jaune} strokeWidth={3} /> : null}
-          <Marker identifier={p.id} coordinate={{ latitude: p.lat, longitude: p.lon }} image={pinOf({ id: p.id, title: p.label })} anchor={{ x: 0.5, y: 1 }} centerOffset={{ x: 0, y: -PIN.height / 2 }} accessibilityLabel={p.label} onPress={onPin && (() => onPin(p.id))} />
+          {RADIUS[p.place] ? <Circle center={{ latitude: p.lat, longitude: p.lon }} radius={RADIUS[p.place]} fillColor="rgba(255,212,71,0.3)" strokeColor={C.jaune} strokeWidth={3} zIndex={3} /> : null}
+          <Repere p={p} onPress={onPin && (() => onPin(p.id))} />
         </Fragment>
       ))}
     </MapView>

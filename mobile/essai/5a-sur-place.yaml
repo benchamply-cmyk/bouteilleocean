@@ -1,0 +1,32 @@
+appId: com.bouteilleocean.app
+---
+- launchApp: { stopApp: true }
+- extendedWaitUntil: { visible: 'Pas de réseau. Voici la carte.*', timeout: 60000 }
+# Le temps que la carte dessine les côtes et les repères.
+- runScript: { file: pause.js, env: { SECONDES: '8' } }
+- takeScreenshot: vues/10a-cotes
+- tapOn: 'Près de moi'
+- extendedWaitUntil: { visible: 'Les plus proches de toi', timeout: 60000 }
+- runScript: { file: pause.js, env: { SECONDES: '8' } }
+- takeScreenshot: vues/10e-pres-de-moi
+# Déjà ouverte : elle se relit sans réseau.
+- tapOn: 'Passeport.*'
+- tapOn: 'Le phare.*'
+- extendedWaitUntil: { visible: 'Relire la bouteille', timeout: 30000 }
+- scrollUntilVisible: { element: 'Relire la bouteille', centerElement: true }
+- tapOn: 'Relire la bouteille'
+- extendedWaitUntil: { visible: 'Assieds-toi sur le banc.*', timeout: 30000 }
+- takeScreenshot: vues/10b-relue
+- launchApp: { stopApp: true }
+# Depuis la dernière carte reçue : un lien ouvert pendant le démarrage peut se perdre dans le simulateur.
+- extendedWaitUntil: { visible: 'La dune, .*', timeout: 60000 }
+- scrollUntilVisible: { element: 'La dune, .*', centerElement: true }
+- tapOn: 'La dune, .*'
+- scrollUntilVisible: { element: 'Je suis sur place, ouvrir', centerElement: true }
+- tapOn: 'Je suis sur place, ouvrir'
+- extendedWaitUntil: { visible: 'Ton passage est gardé.', timeout: 60000 }
+- takeScreenshot: vues/10c-passage
+- scrollUntilVisible: { element: "Me guider jusqu'à elle", centerElement: true }
+- tapOn: "Me guider jusqu'à elle"
+- extendedWaitUntil: { visible: 'Vers .*', timeout: 60000 }
+- takeScreenshot: vues/10d-guide

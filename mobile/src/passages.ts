@@ -1,0 +1,52 @@
+import { addWord, dropWord, flushWords, readWords, type Word } from '../../core/mots.ts';
+import { addPassage, dropPassage, flushPassages, readPassages, type Passage } from '../../core/passages.ts';
+import type { Opened } from '../../core/types.ts';
+import { api } from './api';
+import { knownBottles } from './carte';
+import { keepCopy } from './copies';
+import { dropFile, upload } from './fichiers';
+import type { Fix } from './position';
+import { changed, store } from './stock';
+import { markSigned, proof, receiptFor, remember } from './trouvailles';
+
+export const passages = (): Passage[] => readPassages(store);
+export const words = (): Word[] => readWords(store);
+export const passageOf = (id: string): Passage | undefined => passages().find((p) => p.id === id);
+export const forgetPassage = (id: string): void => { dropPassage(store, id); changed(); };
+
+/** Range une bouteille ouverte : passeport, étapes suivantes et copie à relire sans réseau. */
+export function keepOpened(o: Opened, at?: string): void {
+  const until = knownBottles().find((b) => b.id === o.id)?.expires_at ?? null;
+  remember(o, at);
+  dropPassage(store, o.id);
+  void keepCopy(o.id, o, until).then(changed);
+}
+
+export function keepPassage(id: string, title: string, p: Fix): void {
+  addPassage(store, id, title, { ...p, at: new Date().toISOString() });
+  changed();
+}
+export function forgetWord(w: Word): void { if (w.photo) dropFile(w.photo); dropWord(store, w.id); changed(); }
+export function keepWord(w: Word): void { addWord(store, w); changed(); }
+
+export async function sendWord(w: Word): Promise<void> {
+  if (w.photo) await upload(`/carte/${w.id}/media`, w.photo, { receipt: w.receipt });
+  await api('POST', `/carte/${w.id}/note`, { receipt: w.receipt, note: w.note, name: w.name });
+  if (w.photo) dropFile(w.photo);
+  markSigned(w.id);
+}
+
+let running: Promise<Opened[]> | null = null;
+/** Présente au serveur les bouteilles ouvertes sans réseau, puis envoie les mots en attente. Renvoie les bouteilles ouvertes. */
+export function sendPassages(): Promise<Opened[]> {
+  if (!passages().some((p) => !p.error) && !words().some((w) => !w.error)) return Promise.resolve([]);
+  return (running ??= (async () => {
+    const got: Opened[] = [];
+    try {
+      await flushPassages(store, (id, { lat, lon, accuracy }) => api<Opened>('POST', `/carte/${id}/open`, { lat, lon, accuracy, ...proof(id), receipt: receiptFor(id) }),
+        (o, spot) => { keepOpened(o, spot.at); got.push(o); });
+      await flushWords(store, sendWord);
+    } finally { running = null; changed(); }
+    return got;
+  })());
+}
