@@ -85,4 +85,8 @@ else
 fi
 cp "$LOG" vues/journal/serveur.log
 grep -E "\[[45][0-9]{2}\]" "$LOG" | tail -20 || true
+# Captures réduites dans le journal, pour les relire là où l'artefact ne se télécharge pas.
+for v in 10a-cotes 10b-relue 10c-passage 10d-guide 13-ouverte-apres-coup; do
+  [ -f "vues/$v.png" ] && sips -s format jpeg -s formatOptions 55 -Z 900 "vues/$v.png" --out reduite.jpg > /dev/null && echo "::group::Capture $v" && base64 -i reduite.jpg -b 180 && echo "::endgroup::" || true
+done
 [ -z "$ECHECS" ] || { echo "::error::Essais en échec :$ECHECS"; exit 1; }

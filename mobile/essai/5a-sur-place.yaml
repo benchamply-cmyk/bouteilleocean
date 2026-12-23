@@ -12,14 +12,10 @@ appId: com.bouteilleocean.app
 - extendedWaitUntil: { visible: 'Assieds-toi sur le banc.*', timeout: 30000 }
 - takeScreenshot: vues/10b-relue
 - launchApp: { stopApp: true }
-- openLink: bouteilleocean://carte/essai-dune
-- runScript: { file: pause.js, env: { SECONDES: '8' } }
-- repeat:
-    times: 6
-    while: { notVisible: 'Je suis sur place, ouvrir' }
-    commands:
-      - tapOn: { text: 'Open|Ouvrir', optional: true }
-      - runScript: { file: pause.js, env: { SECONDES: '16' } }
+# Depuis la dernière carte reçue : un lien ouvert pendant le démarrage peut se perdre dans le simulateur.
+- extendedWaitUntil: { visible: 'La dune, .*', timeout: 60000 }
+- scrollUntilVisible: { element: 'La dune, .*', centerElement: true }
+- tapOn: 'La dune, .*'
 - scrollUntilVisible: { element: 'Je suis sur place, ouvrir', centerElement: true }
 - tapOn: 'Je suis sur place, ouvrir'
 - extendedWaitUntil: { visible: 'Ton passage est gardé.', timeout: 60000 }
