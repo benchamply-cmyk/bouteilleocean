@@ -23,7 +23,7 @@ import { Button, C, Check, day, Field, Link, metres, Options, Page, Paper, S, St
 
 const LOCAL = 'brouillon', SIGN = 'signature', VOICE_MAX = 180;
 const DISTANCES = [50_000, 10_000, 5000, 2000, 1000, 500, 200, 100];
-const blank = (): Draft => ({ id: randomUUID(), title: '', body: '', preview: '', shown: ['title', 'from'], recipient: '', lat: null, lon: null, visibility: null, place: 'exacte', once: false, hints: [], after_id: '', media: [] });
+const blank = (): Draft => ({ id: randomUUID(), title: '', body: '', preview: '', shown: ['title', 'from'], recipient: '', lat: null, lon: null, visibility: null, place: 'exacte', once: false, hints: [], after_id: '', media: [], opens_at: null, expires_at: null });
 
 /** Date facultative. L'iPhone montre son sélecteur dans la page, Android ouvre le sien. */
 function Moment({ label, empty, value, onChange }: { label: string; empty: string; value: Date | null; onChange: (d: Date | null) => void }) {
@@ -114,7 +114,8 @@ function Picker({ bottle, media, setMedia, sent, setSent }: { bottle: string; me
 function Editor({ start, fresh, reset }: { start: Draft & { files?: FileView[] }; fresh: boolean; reset: () => void }) {
   const { navigate } = useNavigation(), map = useRef<MapView>(null);
   const [d, setD] = useState<Draft>(() => ({ ...blank(), ...start })), [sent, setSent] = useState(start.files ?? []);
-  const [name, setName] = useState(() => load(SIGN, '')), [opens, setOpens] = useState<Date | null>(null), [ends, setEnds] = useState<Date | null>(null);
+  const [name, setName] = useState(() => load(SIGN, ''));
+  const opens = d.opens_at ? new Date(d.opens_at) : null, ends = d.expires_at ? new Date(d.expires_at) : null;
   const [coords, setCoords] = useState(d.lat === null ? '' : `${d.lat}, ${d.lon}`), [kept, setKept] = useState<Waiting<Draft> | null>(null);
   const [say, setSay, run] = useSay(), [where, setWhere, runWhere] = useSay();
   const put = useCallback((more: Partial<Draft>) => setD((x) => ({ ...x, ...more })), []);
@@ -154,7 +155,7 @@ function Editor({ start, fresh, reset }: { start: Draft & { files?: FileView[] }
     if (!point) throw new Error('Choisis un endroit sur la carte.');
     if (ends && ends.getTime() <= Math.max(Date.now(), opens?.getTime() ?? 0)) throw new Error('La date de fin doit suivre la date d\'ouverture.');
     // Le lieu et l'heure sont ceux du dépôt, même si l'envoi attend le réseau.
-    const w: Waiting<Draft> = { draft: d, opens_at: opens?.toISOString() ?? null, expires_at: ends?.toISOString() ?? null, name, dropped_at: new Date().toISOString() };
+    const w: Waiting<Draft> = { draft: d, opens_at: d.opens_at, expires_at: d.expires_at, name, dropped_at: new Date().toISOString() };
     try {
       if (!session.get()) throw new ApiError(0, '');
       setSay({ text: 'La bouteille part…' });
@@ -254,8 +255,8 @@ function Editor({ start, fresh, reset }: { start: Draft & { files?: FileView[] }
 
       <View style={S.bloc}>
         <Text accessibilityRole="header" style={T.h2}>Quand ?</Text>
-        <Moment label="S'ouvre" empty="Tout de suite. Choisir une date" value={opens} onChange={setOpens} />
-        <Moment label="Disparaît" empty="Jamais. Choisir une date" value={ends} onChange={setEnds} />
+        <Moment label="S'ouvre" empty="Tout de suite. Choisir une date" value={opens} onChange={(t) => put({ opens_at: t?.toISOString() ?? null })} />
+        <Moment label="Disparaît" empty="Jamais. Choisir une date" value={ends} onChange={(t) => put({ expires_at: t?.toISOString() ?? null })} />
       </View>
 
       {pub ? <View style={S.bloc}>
@@ -275,6 +276,7 @@ function Editor({ start, fresh, reset }: { start: Draft & { files?: FileView[] }
         })}
         {d.hints.length < 5 ? <Button kind="contour" label={d.hints.length ? 'Ajouter un indice' : 'Ajouter un indice qui se dévoile en approchant'}
           onPress={() => { const nearest = Math.min(...d.hints.map((x) => x.m), DISTANCES[0] + 1); put({ hints: [...d.hints, { m: DISTANCES.find((v) => v < nearest) ?? DISTANCES.at(-1)!, text: '' }] }); }} /> : null}
+        {d.place !== 'exacte' && d.hints.length ? <Text style={T.doux}>La carte montre une zone : les distances des indices se comptent depuis son bord, et tous sont dévoilés à l'intérieur.</Text> : null}
         {before.length ? <><Text style={T.label}>Elle apparaît</Text>
           <Options value={before.some(([id]) => id === d.after_id) ? d.after_id : ''} onPick={(after_id) => put({ after_id })} list={[['', 'Tout de suite, sur la carte'], ...before.map(([id, t]): [string, string] => [id, `Seulement après avoir ouvert « ${t} »`])]} /></> : null}
         <Check label="Bouteille unique : seule la première personne sur place l'ouvre" on={d.once} onPress={() => put({ once: !d.once })} />

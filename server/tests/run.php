@@ -77,6 +77,12 @@ $again = $call('POST', '/bottles/bouteille-1/throw', $auteur, [])[1];
 check($again['secret'] === $b['secret'] && $again['arrives_at'] === $b['arrives_at'], 'jeter deux fois ne change rien');
 check($put('bouteille-1', ['body' => 'autre'])[0] === 409, 'message définitif après le jet');
 
+$dates = ['opens_at' => $in(2), 'expires_at' => $in(9)];
+check(array_intersect_key($put('bouteille-dates', $dates)[1], $dates) === $dates && $put('bouteille-dates', $dates)[1]['status'] === 'brouillon', 'un brouillon garde ses dates');
+check($put('bouteille-dates')[1]['opens_at'] === null, 'dates retirées du brouillon');
+check($put('bouteille-dates', ['opens_at' => 'demain'])[0] === 422, 'date illisible refusée');
+$call('DELETE', '/bottles/bouteille-dates', $auteur);
+
 // ---------- Destinataire ----------
 $url = '/b/' . $b['secret'];
 [$c, $r] = $call('GET', $url);
@@ -199,7 +205,8 @@ $call('POST', '/bottles/chasse-indices/throw', $auteur, []);
 $near = fn(string $id, float $lat, array $more = [], ?string $t = null) => $call('POST', "/carte/$id/hints", $t, ['lat' => $lat, 'lon' => -4.49521] + $more);
 check($card('chasse-indices')['hints'] === 2 && !str_contains(json_encode($call('GET', '/carte')[1]), 'Vers le port'), 'indices : seul leur nombre est public');
 check($near('chasse-indices', 48.5)[1] === ['hints' => [], 'next' => 2000], 'indices : rien de loin, distance du prochain');
-check(array_column($near('chasse-indices', 48.394)[1]['hints'], 'text') === ['Vers le port'], 'indices : le premier en approchant');
+check(array_column($near('chasse-indices', 48.482)[1]['hints'], 'text') === ['Vers le port'], 'indices : le premier en approchant');
+check($near('chasse-indices', 48.36)[1] === $near('chasse-indices', 48.44)[1], 'indices : même réponse partout dans la zone montrée');
 check($near('chasse-indices', 48.3855)[1]['next'] === null && count($near('chasse-indices', 48.3855)[1]['hints']) === 2, 'indices : tous à proximité');
 check($put('bouteille-x', ['hints' => [['m' => 5, 'text' => 'x']]])[0] === 422 && $put('bouteille-x', ['hints' => array_fill(0, 6, ['m' => 100, 'text' => 'x'])])[0] === 422, 'indices : distance et nombre contrôlés');
 
