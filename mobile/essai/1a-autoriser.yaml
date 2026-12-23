@@ -3,10 +3,11 @@
 appId: com.bouteilleocean.app
 ---
 - repeat:
-    times: 30
+    times: 12
     while: { notVisible: { id: 'alertes', text: '1', enabled: true } }
     commands:
       - tapOn: { text: 'Allow|Autoriser', optional: true }
+      - runScript: { file: pause.js, env: { SECONDES: '24' } }
       - runFlow:
           when: { visible: { id: 'alertes', text: '0', enabled: true } }
           commands:

@@ -9,7 +9,8 @@ mkdir -p vues/journal
 export BO_LOCAL_DB=$(mktemp -d)/base.sqlite
 serveur() { (cd "$RACINE" && exec env PHP_CLI_SERVER_WORKERS=4 php -S localhost:8080 scripts/serveur.php) >> "$LOG" 2>&1 & PHP=$!; sleep 2; }
 arret() { pkill -P "$PHP" 2>/dev/null || true; kill "$PHP" 2>/dev/null || true; }
-trap arret EXIT
+node -e 'require("http").createServer((q, r) => setTimeout(() => r.end("ok"), 8000)).listen(8099)' & PAUSE=$!
+trap 'arret; kill $PAUSE' EXIT
 
 serveur
 node preparer.mjs "$LOG"
@@ -48,6 +49,7 @@ flux() {
 
 xcrun simctl location "$UDID" set 48.45,-4.60
 flux 1-alertes.yaml
+sleep 60
 flux 1a-autoriser.yaml
 
 echo "== Alerte de proximité, app en arrière-plan"
