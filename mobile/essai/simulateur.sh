@@ -61,13 +61,12 @@ if [ "${2:-}" = alertes ]; then
   xcrun simctl location "$UDID" start --speed=100 --interval=1 48.41,-4.53 48.3846,-4.4952; sleep 45
   xcrun simctl location "$UDID" set 48.3846,-4.4952; sleep 30
   xcrun simctl io "$UDID" screenshot vues/3-arrivee.png || true
+  # La preuve est dans le journal d'iOS : l'app, en arrière-plan, a bien fait paraître une notification à l'arrivée.
+  limite 150 xcrun simctl spawn "$UDID" log show --last 5m --info --style compact --predicate 'eventMessage CONTAINS "com.bouteilleocean.app" AND (process == "locationd" OR process == "SpringBoard")' > vues/journal/ios.log 2>&1 || true
+  if grep "Posting notification id.*com.bouteilleocean.app" vues/journal/ios.log | cut -c1-200; then echo "-- Alerte reçue"
+  else ECHECS+=" alerte-300-m"; grep -iE "fence|notif" vues/journal/ios.log | cut -c1-260 | tail -80 || true; fi
+  # Le texte se lit dans le centre de notifications, qui ne s'ouvre pas à tous les coups.
   flux 1b-notification.yaml
-  case $ECHECS in *1b-*)
-    echo "-- Ce qu'iOS dit de l'app"
-    limite 150 xcrun simctl spawn "$UDID" log show --last 6m --info --style compact --predicate 'eventMessage CONTAINS "com.bouteilleocean.app" AND (process == "locationd" OR process == "SpringBoard" OR process == "usernotificationsd") OR (process BEGINSWITH "Bouteille" AND (subsystem BEGINSWITH "com.facebook" OR subsystem == "com.apple.locationd.Core" OR subsystem == "com.apple.UserNotifications"))' > vues/journal/ios.log 2>&1 || true
-    wc -l < vues/journal/ios.log
-    grep -iE "region|fence|notif|alerte|bouteilles-proches" vues/journal/ios.log | cut -c1-260 | tail -80 || true;;
-  esac
 else
   flux 2-trouver.yaml
   flux 3-connexion.yaml
