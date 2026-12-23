@@ -86,7 +86,7 @@ fi
 cp "$LOG" vues/journal/serveur.log
 grep -E "\[[45][0-9]{2}\]" "$LOG" | tail -20 || true
 # Captures réduites dans le journal, pour les relire là où l'artefact ne se télécharge pas.
-for v in 10a-cotes 10b-relue 10c-passage 10d-guide 13-ouverte-apres-coup $(for f in $ECHECS; do echo "echec-${f%.yaml}"; done); do
+for v in 10a-cotes 10e-pres-de-moi 10d-guide $(for f in $ECHECS; do echo "echec-${f%.yaml}"; done); do
   f=$(find . -name "$v.png" | head -1)
   [ -n "$f" ] || { echo "Pas de capture $v"; continue; }
   sips -s format jpeg -s formatOptions 55 -Z 900 "$f" --out reduite.jpg || continue

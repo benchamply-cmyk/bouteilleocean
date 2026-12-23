@@ -31,12 +31,19 @@ function Coasts({ region: r }: { region: Region }) {
   useEffect(() => { let live = true; void loadCoasts().then((l) => { if (live) setRings(l); }); return () => { live = false; }; }, []);
   const seen = useMemo(() => {
     const { latitude: lat, longitude: lon, latitudeDelta: h, longitudeDelta: w } = r;
-    const box = { minLat: lat - 1.5 * h, maxLat: lat + 1.5 * h, minLon: lon - 1.5 * w, maxLon: lon + 1.5 * w };
+    const box = { minLat: Math.max(-84, lat - 1.5 * h), maxLat: Math.min(84, lat + 1.5 * h), minLon: Math.max(-179.9, lon - 1.5 * w), maxLon: Math.min(179.9, lon + 1.5 * w) };
+    // La mer d'abord, d'un bord à l'autre. Un point tous les 30° au plus : un côté plus long que la moitié du globe se replierait.
+    const n = Math.ceil((box.maxLon - box.minLon) / 30), lons = Array.from({ length: n + 1 }, (_, i) => box.minLon + ((box.maxLon - box.minLon) * i) / n);
+    const sea = [...lons.map((longitude) => ({ latitude: box.maxLat, longitude })), ...lons.reverse().map((longitude) => ({ latitude: box.minLat, longitude }))];
     // Au plus près, le tracé garde tous ses points ; de loin, les détails d'un pixel et les petites îles disparaissent.
-    return rings.map((q) => clipRing(q, box, Math.max(h, w) / 150)).filter((p) => p.length).map((p) => p.map(([longitude, latitude]) => ({ latitude, longitude })));
+    const land = rings.map((q) => clipRing(q, box, Math.max(h, w) / 150)).filter((p) => p.length).map((p) => p.map(([longitude, latitude]) => ({ latitude, longitude })));
+    return { sea, land };
   }, [rings, r]);
-  return <>{seen.map((p, i) => <Polygon key={`${i} ${p.length}`} coordinates={p} fillColor="rgba(234,246,248,0.55)" strokeColor={C.nuit} strokeWidth={1.5} />)}</>;
+  if (!rings.length) return null;
+  return <><Polygon coordinates={seen.sea} fillColor={C.pale} strokeWidth={0} zIndex={1} />{seen.land.map((p, i) => <Polygon key={`${i} ${p.length}`} coordinates={p} fillColor={C.blanc} strokeColor={C.nuit} strokeWidth={1.5} zIndex={2} />)}</>;
 }
+/** Plus près, en degrés, ce tracé est trop grossier : mieux vaut ce que le fournisseur a gardé de l'endroit. */
+const NEAR = 0.3;
 /** Le tracé déborde largement de l'écran : inutile de le refaire à chaque petit mouvement. */
 const moved = (a: Region, b: Region): boolean => Math.abs(a.latitude - b.latitude) > a.latitudeDelta / 2 || Math.abs(a.longitude - b.longitude) > a.longitudeDelta / 2
   || Math.abs(Math.log(b.latitudeDelta / a.latitudeDelta)) > 0.5;
@@ -45,10 +52,10 @@ export const Plan = forwardRef<MapView, Omit<MapViewProps, 'style'> & { pins: Pi
   const off = useOffline(), [region, setRegion] = useState(more.initialRegion);
   return (
     <MapView ref={ref} provider={GOOGLE ? PROVIDER_GOOGLE : undefined} style={[{ flex: 1 }, style]} rotateEnabled={false} pitchEnabled={false} onRegionChangeComplete={(next) => setRegion((old) => (!old || moved(old, next) ? next : old))} {...more}>
-      {off && region ? <Coasts region={region} /> : null}
+      {off && region && Math.max(region.latitudeDelta, region.longitudeDelta) > NEAR ? <Coasts region={region} /> : null}
       {pins.map((p) => (
         <Fragment key={p.id}>
-          {RADIUS[p.place] ? <Circle center={{ latitude: p.lat, longitude: p.lon }} radius={RADIUS[p.place]} fillColor="rgba(255,212,71,0.3)" strokeColor={C.jaune} strokeWidth={3} /> : null}
+          {RADIUS[p.place] ? <Circle center={{ latitude: p.lat, longitude: p.lon }} radius={RADIUS[p.place]} fillColor="rgba(255,212,71,0.3)" strokeColor={C.jaune} strokeWidth={3} zIndex={3} /> : null}
           <Marker identifier={p.id} coordinate={{ latitude: p.lat, longitude: p.lon }} image={pinOf({ id: p.id, title: p.label })} anchor={{ x: 0.5, y: 1 }} centerOffset={{ x: 0, y: -PIN.height / 2 }} accessibilityLabel={p.label} onPress={onPin && (() => onPin(p.id))} />
         </Fragment>
       ))}

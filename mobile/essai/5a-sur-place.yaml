@@ -2,7 +2,13 @@ appId: com.bouteilleocean.app
 ---
 - launchApp: { stopApp: true }
 - extendedWaitUntil: { visible: 'Pas de réseau. Voici la carte.*', timeout: 60000 }
+# Le temps que la carte dessine les côtes et les repères.
+- runScript: { file: pause.js, env: { SECONDES: '8' } }
 - takeScreenshot: vues/10a-cotes
+- tapOn: 'Près de moi'
+- extendedWaitUntil: { visible: 'Les plus proches de toi', timeout: 60000 }
+- runScript: { file: pause.js, env: { SECONDES: '8' } }
+- takeScreenshot: vues/10e-pres-de-moi
 # Déjà ouverte : elle se relit sans réseau.
 - tapOn: 'Passeport.*'
 - tapOn: 'Le phare.*'
