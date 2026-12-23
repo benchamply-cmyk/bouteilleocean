@@ -17,11 +17,13 @@ export type Hint = { m: number; text: string };
 export type Draft = {
   id: string; title: string; body: string; preview: string; shown: Shown[]; recipient: string;
   lat: number | null; lon: number | null; visibility: 'publique' | 'privee' | null; place: Place; once: boolean; hints: Hint[]; after_id: string; media: Attached[];
+  /** Dates choisies par l'auteur ; null : tout de suite, ou jamais. */
+  opens_at: string | null; expires_at: string | null;
 };
 export type MyBottle = Draft & {
   files?: FileView[];
   num: number | null; found: number; secret: string | null; suspended: boolean;
-  status: 'brouillon' | 'en_mer' | 'arrivee' | 'ouverte' | 'finie'; expires_at: string | null; created_at: string; thrown_at: string | null; arrives_at: string | null;
+  status: 'brouillon' | 'en_mer' | 'arrivee' | 'ouverte' | 'finie'; created_at: string; thrown_at: string | null; arrives_at: string | null;
 };
 export type Letter = Point & {
   status: 'en_mer' | 'ouverte'; num: number; from: string; to: string; place: Place;

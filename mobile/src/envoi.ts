@@ -32,7 +32,7 @@ export function takeBack(id: string): Draft | undefined {
   const w = waiting().find((q) => q.draft.id === id);
   dequeue(store, id);
   changed();
-  return w?.draft;
+  return w && { ...w.draft, opens_at: w.opens_at, expires_at: w.expires_at };
 }
 
 /** Réessaie dès que le réseau revient, à l'ouverture de l'app, puis chaque minute tant qu'elle est affichée. */

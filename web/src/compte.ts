@@ -14,7 +14,7 @@ function waitingList(): HTMLElement | null {
   const box = h('section.attente', {}, h('h2', {}, 'En attente de réseau'), h('ul.miennes', {}, ...list.map((w) => h('li', {}, stampOf(w.draft, 'span.timbre.mini'), h('div.large', {},
     h('strong', {}, w.draft.title || 'Sans titre'), h('span.detail', {}, w.error ? `Refusée : ${w.error}` : `${formatPos({ lat: w.draft.lat!, lon: w.draft.lon! })}, jetée le ${day(w.dropped_at)}`)),
     h('button.lien', { type: 'button', onclick: () => {
-      localStorage.setItem('brouillon', JSON.stringify(w.draft));
+      localStorage.setItem('brouillon', JSON.stringify({ ...w.draft, opens_at: w.opens_at, expires_at: w.expires_at }));
       dequeue(localStorage, w.draft.id);
       go('/ecrire');
     } }, 'Reprendre')))));

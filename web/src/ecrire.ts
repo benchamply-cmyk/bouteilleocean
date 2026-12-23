@@ -11,7 +11,7 @@ import { go } from './nav.ts';
 import { locate } from './position.ts';
 
 const LOCAL = 'brouillon';
-const blank = (): Draft => ({ id: crypto.randomUUID(), title: '', body: '', preview: '', shown: ['title', 'from'], recipient: '', lat: null, lon: null, visibility: null, place: 'exacte', once: false, hints: [], after_id: '', media: [] });
+const blank = (): Draft => ({ id: crypto.randomUUID(), title: '', body: '', preview: '', shown: ['title', 'from'], recipient: '', lat: null, lon: null, visibility: null, place: 'exacte', once: false, hints: [], after_id: '', media: [], opens_at: null, expires_at: null });
 const local = (): Draft | null => { try { return JSON.parse(localStorage.getItem(LOCAL) ?? 'null'); } catch { return null; } };
 
 /** Bouteilles publiques de l'auteur, gardées pour composer un parcours même sans réseau. */
@@ -117,13 +117,17 @@ function editor(page: HTMLElement, start: Draft) {
   } }, 'Ici, où je suis');
   const precision = h('select', { onchange: () => { d.place = precision.value as Place; keep(); } }, ...PLACES.map(([v, t]) => h('option', { value: v, selected: v === d.place }, t)));
   // Dates et heures de l'appareil ; champ vide = tout de suite, ou jamais.
-  const moment = () => h('input', { type: 'datetime-local', onchange: () => { say(''); update(); } });
-  const opens = moment(), ends = moment();
-  const iso = (i: HTMLInputElement) => (i.value ? new Date(i.value).toISOString() : null);
+  const moment = (key: 'opens_at' | 'expires_at') => {
+    const at = d[key] ? new Date(d[key]) : null;
+    const i = h('input', { type: 'datetime-local', value: at ? new Date(at.getTime() - at.getTimezoneOffset() * 60_000).toISOString().slice(0, 16) : '',
+      onchange: () => { d[key] = i.value ? new Date(i.value).toISOString() : null; say(''); keep(); } });
+    return i;
+  };
+  const opens = moment('opens_at'), ends = moment('expires_at');
   const once = h('input', { type: 'checkbox', checked: d.once, onchange: () => { d.once = once.checked; keep(); } });
   const onceBox = h('label.oeil', {}, once, 'Bouteille unique : seule la première personne sur place l\'ouvre');
-  const placeNote = h('p.conseil');
-  const game = h('section', {}, h('h2', {}, 'Le jeu'), hintList, h('label.champ.parcours', {}, 'Elle apparaît', after), onceBox);
+  const placeNote = h('p.conseil'), zoneNote = h('p.doux', {}, 'La carte montre une zone : les distances des indices se comptent depuis son bord, et tous sont dévoilés à l\'intérieur.');
+  const game = h('section', {}, h('h2', {}, 'Le jeu'), hintList, zoneNote, h('label.champ.parcours', {}, 'Elle apparaît', after), onceBox);
 
   // ---------- 4. Jeter ----------
   const save = async () => {
@@ -144,10 +148,10 @@ function editor(page: HTMLElement, start: Draft) {
   };
   const cast = h('button.bouton.grand', { type: 'button', onclick: () => run(cast, async () => {
     const missing = !d.body.trim() && !d.media.length && !sent.length ? 'Mets un message ou un fichier dans ta bouteille.' : !d.visibility ? 'Choisis pour qui est cette bouteille.' : d.lat === null ? 'Choisis un endroit sur la carte.'
-      : ends.value && Date.parse(ends.value) <= Math.max(Date.now(), Date.parse(opens.value) || 0) ? 'La date de fin doit suivre la date d\'ouverture.' : '';
+      : d.expires_at && Date.parse(d.expires_at) <= Math.max(Date.now(), Date.parse(d.opens_at ?? '') || 0) ? 'La date de fin doit suivre la date d\'ouverture.' : '';
     if (missing) return say(missing, true);
     // Le lieu et l'heure sont ceux du dépôt, même si l'envoi attend le réseau.
-    const w: Waiting<Draft> = { draft: { ...d }, opens_at: iso(opens), expires_at: iso(ends), name: myName, dropped_at: new Date().toISOString() };
+    const w: Waiting<Draft> = { draft: { ...d }, opens_at: d.opens_at, expires_at: d.expires_at, name: myName, dropped_at: new Date().toISOString() };
     if (navigator.onLine && needsLogin()) return;
     let b: MyBottle;
     try {
@@ -176,7 +180,7 @@ function editor(page: HTMLElement, start: Draft) {
     const hidden = d.visibility === 'privee' ? 'Le message, à lire avec le lien' : d.shown.includes('body') ? 'Le message, visible sur la carte' : 'Caché, à lire sur place';
     bodyLabel.textContent = hidden; previewBox.hidden = d.visibility === 'privee';
     const pub = d.visibility === 'publique';
-    seen.hidden = !pub; game.hidden = !pub; toBox.hidden = d.visibility !== 'privee';
+    seen.hidden = !pub; game.hidden = !pub; toBox.hidden = d.visibility !== 'privee'; zoneNote.hidden = d.place === 'exacte' || !d.hints.length;
     const show = (k: Shown) => d.shown.includes(k);
     position.textContent = d.lat === null || d.lon === null ? 'Choisis son lieu plus bas.' : formatPos({ lat: d.lat, lon: d.lon });
     fill(card, h('strong', {}, (show('title') && d.title) || 'Bouteille n° …'), show('from') && myName ? h('small', {}, `Par ${myName}`) : null,
