@@ -1,0 +1,42 @@
+name: Contrôler la base en ligne
+# Lancé à la main : le contrôle écrit dans une transaction toujours annulée, rien ne reste dans la base ni sur le serveur.
+on:
+  workflow_dispatch:
+  # Provisoire : premier passage avant la fusion.
+  push:
+    branches: [claude/project-thread-vzruar]
+permissions:
+  contents: read
+concurrency: { group: mise-en-ligne, cancel-in-progress: false }
+jobs:
+  repetition:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env: { MYSQL_ROOT_PASSWORD: test, MYSQL_DATABASE: test }
+        ports: ['3306:3306']
+        options: --health-cmd="mysqladmin ping -ptest" --health-interval=5s --health-timeout=5s --health-retries=20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with: { php-version: '8.4', extensions: pdo_mysql, pdo_sqlite, gd }
+      - name: Répéter sur une base jetable
+        run: |
+          mkdir prive && cp -r server/lib prive/
+          echo "<?php return ['dsn' => 'mysql:host=127.0.0.1;dbname=test;charset=utf8mb4', 'db_user' => 'root', 'db_password' => 'test'];" > prive/config.php
+          php -r 'require "server/lib/Store.php"; (new Store(new PDO("mysql:host=127.0.0.1;dbname=test;charset=utf8mb4", "root", "test")))->migrate();'
+          BO_PRIVATE="$PWD/prive" php server/outils/controle-base.php
+  en-ligne:
+    needs: repetition
+    runs-on: ubuntu-latest
+    env:
+      SSH_USER: ${{ secrets.BO_SFTP_USER }}
+      SSHPASS: ${{ secrets.BO_SFTP_PASSWORD }}
+      SSH_HOST: ${{ vars.BO_SSH_HOST || 'ssh.cluster130.hosting.ovh.net' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Contrôler la base chez OVH
+        run: |
+          command -v sshpass > /dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq sshpass; }
+          sshpass -e ssh -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 "$SSH_USER@$SSH_HOST" /usr/local/php8.4/bin/php < server/outils/controle-base.php
