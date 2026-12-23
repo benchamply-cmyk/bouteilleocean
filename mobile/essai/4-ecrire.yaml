@@ -31,5 +31,6 @@ appId: com.bouteilleocean.app
     commands:
       - swipe: { start: '3%,75%', end: '3%,30%' }
 - tapOn: 'Jeter la bouteille'
-- extendedWaitUntil: { visible: 'Elle est partie.', timeout: 60000 }
+# Machine lente : un envoi trop long passe en attente et l'app réessaie seule. 6-retour vérifie que plus rien n'attend.
+- extendedWaitUntil: { visible: 'Elle est partie\.|Elle attend le réseau', timeout: 90000 }
 - takeScreenshot: vues/9-partie

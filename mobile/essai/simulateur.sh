@@ -68,6 +68,8 @@ if [ "${2:-}" = alertes ]; then
   # Le texte se lit dans le centre de notifications, qui ne s'ouvre pas à tous les coups.
   flux 1b-notification.yaml
 else
+  # Sur place, à côté du phare.
+  xcrun simctl location "$UDID" set 48.3846,-4.4952
   flux 2-trouver.yaml
   flux 3-connexion.yaml
   CODE=$(node preparer.mjs "$LOG" code)
