@@ -7,7 +7,9 @@ function check(bool $ok, string $label): void { global $fails, $n; $n++; if (!$o
 
 // SQLite par défaut ; BO_TEST_DSN permet de rejouer les mêmes tests sur une base MySQL vide.
 $dsn = getenv('BO_TEST_DSN') ?: 'sqlite::memory:';
-$store = new Store(new PDO($dsn, getenv('BO_TEST_USER') ?: null, getenv('BO_TEST_PASSWORD') ?: null));
+$mysql = str_starts_with($dsn, 'mysql:');
+// Même réglage tolérant que la base d'OVH.
+$store = new Store(new PDO($dsn, getenv('BO_TEST_USER') ?: null, getenv('BO_TEST_PASSWORD') ?: null, $mysql ? [PDO::MYSQL_ATTR_INIT_COMMAND => "SET SESSION sql_mode = ''"] : []));
 $store->migrate();
 $store->migrate();
 $now = 1_800_000_000;
@@ -29,6 +31,11 @@ $login = function (string $email) use ($call, $code): string {
     $call('POST', '/auth/code', null, ['email' => $email]);
     return $call('POST', '/auth/verify', null, ['email' => $email, 'code' => $code()])[1]['token'];
 };
+
+if ($mysql) {
+    try { $store->run('INSERT INTO hits (k, at_ts) VALUES (?, 0)', [str_repeat('x', 81)]); $cut = true; } catch (PDOException) { $cut = false; }
+    check(!$cut, 'texte trop long : refusé, jamais coupé en silence');
+}
 
 // ---------- Compte ----------
 check($call('GET', '/health')[0] === 200, 'santé publique');

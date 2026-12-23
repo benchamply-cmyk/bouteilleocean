@@ -8,6 +8,8 @@ final class Store
     {
         $this->db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
         $this->db->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+        // OVH laisse MySQL en mode tolérant : un texte trop long y serait coupé en silence. Ici, il est refusé.
+        if ($this->db->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql') $this->db->exec("SET SESSION sql_mode = CONCAT_WS(',', @@sql_mode, 'STRICT_ALL_TABLES')");
     }
 
     public function migrate(): void
