@@ -1,6 +1,7 @@
 #!/bin/bash
 # Essaie l'app dans un simulateur iPhone, avec le vrai serveur du dépôt lancé en local.
-# Usage : simulateur.sh <app compilée pour le simulateur>. Captures dans mobile/essai/vues.
+# Usage : simulateur.sh <app compilée pour le simulateur> [alertes]. Captures dans mobile/essai/vues.
+# « alertes » essaie seulement l'alerte à 300 m, sur iOS 26 : les simulateurs iOS 27 ne savent pas surveiller une zone.
 set -euo pipefail
 cd "$(dirname "$0")"
 export MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_DRIVER_STARTUP_TIMEOUT=300000
@@ -48,32 +49,35 @@ flux() {
 }
 
 xcrun simctl location "$UDID" set 48.45,-4.60
-flux 1-alertes.yaml
-sleep 60
-flux 1a-autoriser.yaml
+flux 1-carte.yaml
+if [ "${2:-}" = alertes ]; then
+  flux 1-alertes.yaml
+  sleep 60
+  flux 1a-autoriser.yaml
 
-echo "== Alerte de proximité, app en arrière-plan"
-xcrun simctl launch "$UDID" com.apple.Preferences; sleep 3
-# Un vrai trajet de 4 km en 40 s : un saut d'un point à l'autre ne réveille pas toujours les zones d'iOS.
-xcrun simctl location "$UDID" start --speed=100 --interval=1 48.41,-4.53 48.3846,-4.4952; sleep 45
-xcrun simctl location "$UDID" set 48.3846,-4.4952; sleep 30
-xcrun simctl io "$UDID" screenshot vues/3-arrivee.png || true
-flux 1b-notification.yaml
-case $ECHECS in *1b-*)
-  echo "-- Ce qu'iOS dit de l'app"
-  limite 150 xcrun simctl spawn "$UDID" log show --last 6m --info --style compact --predicate 'eventMessage CONTAINS "com.bouteilleocean.app" AND (process == "locationd" OR process == "SpringBoard" OR process == "usernotificationsd") OR (process BEGINSWITH "Bouteille" AND (subsystem BEGINSWITH "com.facebook" OR subsystem == "com.apple.locationd.Core" OR subsystem == "com.apple.UserNotifications"))' > vues/journal/ios.log 2>&1 || true
-  wc -l < vues/journal/ios.log
-  grep -iE "region|fence|notif|alerte|bouteilles-proches" vues/journal/ios.log | cut -c1-260 | tail -80 || true;;
-esac
-
-flux 2-trouver.yaml
-flux 3-connexion.yaml
-CODE=$(node preparer.mjs "$LOG" code)
-flux 4-ecrire.yaml -e CODE="$CODE"
-arret
-flux 5-hors-ligne.yaml
-serveur
-flux 6-retour.yaml
+  echo "== Alerte de proximité, app en arrière-plan"
+  xcrun simctl launch "$UDID" com.apple.Preferences; sleep 3
+  # Un vrai trajet de 4 km en 40 s : un saut d'un point à l'autre ne réveille pas toujours les zones d'iOS.
+  xcrun simctl location "$UDID" start --speed=100 --interval=1 48.41,-4.53 48.3846,-4.4952; sleep 45
+  xcrun simctl location "$UDID" set 48.3846,-4.4952; sleep 30
+  xcrun simctl io "$UDID" screenshot vues/3-arrivee.png || true
+  flux 1b-notification.yaml
+  case $ECHECS in *1b-*)
+    echo "-- Ce qu'iOS dit de l'app"
+    limite 150 xcrun simctl spawn "$UDID" log show --last 6m --info --style compact --predicate 'eventMessage CONTAINS "com.bouteilleocean.app" AND (process == "locationd" OR process == "SpringBoard" OR process == "usernotificationsd") OR (process BEGINSWITH "Bouteille" AND (subsystem BEGINSWITH "com.facebook" OR subsystem == "com.apple.locationd.Core" OR subsystem == "com.apple.UserNotifications"))' > vues/journal/ios.log 2>&1 || true
+    wc -l < vues/journal/ios.log
+    grep -iE "region|fence|notif|alerte|bouteilles-proches" vues/journal/ios.log | cut -c1-260 | tail -80 || true;;
+  esac
+else
+  flux 2-trouver.yaml
+  flux 3-connexion.yaml
+  CODE=$(node preparer.mjs "$LOG" code)
+  flux 4-ecrire.yaml -e CODE="$CODE"
+  arret
+  flux 5-hors-ligne.yaml
+  serveur
+  flux 6-retour.yaml
+fi
 cp "$LOG" vues/journal/serveur.log
 grep -E "\[[45][0-9]{2}\]" "$LOG" | tail -20 || true
 [ -z "$ECHECS" ] || { echo "::error::Essais en échec :$ECHECS"; exit 1; }

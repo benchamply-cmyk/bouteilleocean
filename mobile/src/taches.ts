@@ -95,7 +95,11 @@ export async function turnAlerts(on: boolean): Promise<void> {
     throw new Error('Pour te prévenir app fermée, choisis Position, puis « Toujours », dans les réglages du téléphone.');
   }
   save(ON, true);
-  changed();
   await refreshMap().catch(() => {});
-  await watchAround();
+  try { await watchAround(); } catch (e) {
+    // Sans zone surveillée, l'interrupteur ne doit pas rester allumé.
+    console.warn('alertes', (e as Error).message);
+    save(ON, false);
+    throw new Error('Les alertes n\'ont pas pu démarrer : le téléphone n\'a pas donné ta position ou ne surveille pas les zones. Réessaie dehors.');
+  } finally { changed(); }
 }
