@@ -86,7 +86,10 @@ fi
 cp "$LOG" vues/journal/serveur.log
 grep -E "\[[45][0-9]{2}\]" "$LOG" | tail -20 || true
 # Captures réduites dans le journal, pour les relire là où l'artefact ne se télécharge pas.
-for v in 10a-cotes 10b-relue 10c-passage 10d-guide 13-ouverte-apres-coup; do
-  [ -f "vues/$v.png" ] && sips -s format jpeg -s formatOptions 55 -Z 900 "vues/$v.png" --out reduite.jpg > /dev/null && echo "::group::Capture $v" && base64 -i reduite.jpg -b 180 && echo "::endgroup::" || true
+for v in 10a-cotes 10b-relue 10c-passage 10d-guide 13-ouverte-apres-coup $(for f in $ECHECS; do echo "echec-${f%.yaml}"; done); do
+  f=$(find . -name "$v.png" | head -1)
+  [ -n "$f" ] || { echo "Pas de capture $v"; continue; }
+  sips -s format jpeg -s formatOptions 55 -Z 900 "$f" --out reduite.jpg || continue
+  echo "::group::Capture $v"; base64 -i reduite.jpg | fold -w 180; echo; echo "::endgroup::"
 done
 [ -z "$ECHECS" ] || { echo "::error::Essais en échec :$ECHECS"; exit 1; }

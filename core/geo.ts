@@ -15,6 +15,34 @@ export function parseCoasts(src: string): Ring[] {
   });
 }
 
+export type Box = { minLon: number; maxLon: number; minLat: number; maxLat: number };
+/**
+ * Partie d'une côte visible dans un cadre, sans les détails plus petits que `step` degrés ni les îles de moins de trois pas.
+ * Un continent compte des milliers de points : le dessiner entier à chaque mouvement figerait la carte d'un téléphone.
+ */
+export function clipRing(q: Ring, b: Box, step: number): [number, number][] {
+  if (q.maxLon < b.minLon || q.minLon > b.maxLon || q.maxLat < b.minLat || q.minLat > b.maxLat || Math.max(q.maxLon - q.minLon, q.maxLat - q.minLat) < 3 * step) return [];
+  let out = q.pts;
+  // Un côté du cadre après l'autre : axe (0 longitude, 1 latitude), limite, et sens gardé.
+  for (const [axis, limit, sign] of [[0, b.minLon, 1], [0, b.maxLon, -1], [1, b.minLat, 1], [1, b.maxLat, -1]] as const) {
+    const from = out, inside = (p: [number, number]) => (p[axis] - limit) * sign >= 0;
+    out = [];
+    for (let i = 0; i < from.length; i++) {
+      const p = from[i], before = from[(i + from.length - 1) % from.length];
+      if (inside(p) !== inside(before)) {
+        const t = (limit - before[axis]) / (p[axis] - before[axis]);
+        const cut: [number, number] = [before[0] + t * (p[0] - before[0]), before[1] + t * (p[1] - before[1])];
+        cut[axis] = limit;
+        out.push(cut);
+      }
+      if (inside(p)) out.push(p);
+    }
+  }
+  const thin: [number, number][] = [];
+  for (const p of out) { const last = thin.at(-1); if (!last || Math.abs(p[0] - last[0]) + Math.abs(p[1] - last[1]) >= step) thin.push(p); }
+  return thin.length > 2 ? thin : [];
+}
+
 /** Distance à vol d'oiseau. */
 export function distanceKm(a: Point, b: Point): number {
   const r = Math.PI / 180;
