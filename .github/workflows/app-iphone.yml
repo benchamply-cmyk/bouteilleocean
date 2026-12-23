@@ -23,8 +23,8 @@ jobs:
     env:
       LANG: en_US.UTF-8
       EXPO_PUBLIC_SITE: 'http://localhost:8080'
-      # Sans la vraie clé, Google Maps se compile quand même et laisse un fond vide.
-      EXPO_PUBLIC_GOOGLE_MAPS_IOS: ${{ secrets.BO_GOOGLE_MAPS_IOS_KEY || 'essai-sans-cle' }}
+      # Jamais la vraie clé ici : l'app compilée devient un artefact que tout le monde peut télécharger. Le fond de carte reste vide.
+      EXPO_PUBLIC_GOOGLE_MAPS_IOS: essai-sans-cle
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
