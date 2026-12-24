@@ -20,7 +20,7 @@ export function search(list: PublicBottle[], s: Search, mine: (id: string) => bo
   return list.filter((b) => {
     if (!kind[s.kind](b) || (s.country && where(b) !== s.country)) return false;
     if (!words.length) return true;
-    const text = plain(`${b.title} ${b.from} ${b.preview} ${b.body} ${b.num}`);
+    const text = plain(`${b.title} ${b.from} ${b.preview} ${b.body} ${b.spot ?? ''} ${b.city ?? ''} ${b.num}`);
     return words.every((w) => text.includes(w));
   });
 }

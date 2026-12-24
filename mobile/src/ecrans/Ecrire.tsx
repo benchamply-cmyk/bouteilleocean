@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'rea
 import { ActionSheetIOS, Linking, Platform, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import type MapView from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { formatPos, googleMapsUrl, parsePos, type Point } from '../../../core/geo.ts';
+import { formatPos, googleMapsUrl, parsePos, plusCode, type Point } from '../../../core/geo.ts';
 import { enqueue, publish, type Waiting } from '../../../core/outbox.ts';
 import type { Attached, Draft, FileView, Kind, MyBottle, Place, Shown } from '../../../core/types.ts';
 import { api, ApiError, fileUrl } from '../api';
@@ -17,6 +17,7 @@ import { dropFiles, sendFiles, waiting } from '../envoi';
 import { dropFile, keepFile, localFile, shrinkPhoto } from '../fichiers';
 import { FileItem } from '../lettre';
 import type { Props } from '../nav';
+import { PhotoLieu, placeText } from '../lieu';
 import { around, Plan, span } from '../plan';
 import { locate } from '../position';
 import { changed, forget, load, save, session, store } from '../stock';
@@ -26,7 +27,7 @@ import { RollUp, SHEET, SMALL_BOTTLE, SmallBottle, ThrowAway, useCalm, type Box 
 
 const LOCAL = 'brouillon', SIGN = 'signature', VOICE_MAX = 180;
 const DISTANCES = [50_000, 10_000, 5000, 2000, 1000, 500, 200, 100];
-const blank = (): Draft => ({ id: randomUUID(), title: '', body: '', preview: '', shown: ['title', 'from'], recipient: '', lat: null, lon: null, visibility: null, place: 'exacte', once: false, hints: [], after_id: '', media: [], opens_at: null, expires_at: null });
+const blank = (): Draft => ({ id: randomUUID(), title: '', body: '', preview: '', shown: ['title', 'from'], recipient: '', lat: null, lon: null, visibility: null, place: 'exacte', once: false, hints: [], after_id: '', media: [], spot: '', city: '', opens_at: null, expires_at: null });
 
 /** Date facultative. L'iPhone montre son sélecteur dans la page, Android ouvre le sien. */
 function Moment({ label, empty, value, onChange }: { label: string; empty: string; value: Date | null; onChange: (d: Date | null) => void }) {
@@ -114,9 +115,37 @@ function Picker({ bottle, media, setMedia, sent, setSent }: { bottle: string; me
   );
 }
 
-function Editor({ start, fresh, reset }: { start: Draft & { files?: FileView[] }; fresh: boolean; reset: () => void }) {
+/** Photo du lieu, facultative et unique. Elle attend le réseau avec les autres fichiers. */
+function Cover({ bottle, media, setMedia, sent, setSent }: { bottle: string; media: Attached[]; setMedia: (m: Attached[]) => void; sent: FileView | null; setSent: (s: FileView | null) => void }) {
+  const [say, , run] = useSay();
+  const mine = media.find((a) => a.cover), uri = mine ? localFile(mine).uri : sent ? fileUrl(sent.url) : null;
+  const without = () => {
+    if (mine) { dropFile(mine); if (session.get()) void api('DELETE', `/bottles/${bottle}/media/${mine.id}`).catch(() => {}); }
+    return media.filter((a) => !a.cover);
+  };
+  const pick = () => run(async () => {
+    const a = (await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'] })).assets?.[0];
+    if (!a) return;
+    const kept = await keepFile('photo', await shrinkPhoto(a.uri, a.width, a.height));
+    setMedia([...without(), { ...kept, cover: true }]);
+  });
+  const remove = () => run(async () => {
+    if (mine) return setMedia(without());
+    await api('DELETE', `/bottles/${bottle}/media/${sent!.id}`);
+    setSent(null);
+  });
+  return (
+    <View style={S.bloc}>
+      {uri ? <><PhotoLieu uri={uri} /><Link label="Retirer la photo du lieu" onPress={remove} /></> : null}
+      <Button kind="contour" label={uri ? 'Changer la photo du lieu' : 'Ajouter une photo du lieu'} onPress={pick} />
+      <Status say={say} />
+    </View>
+  );
+}
+
+function Editor({ start, fresh, reset }: { start: Draft & { files?: FileView[]; cover?: FileView | null }; fresh: boolean; reset: () => void }) {
   const { navigate } = useNavigation(), map = useRef<MapView>(null);
-  const [d, setD] = useState<Draft>(() => ({ ...blank(), ...start })), [sent, setSent] = useState(start.files ?? []);
+  const [d, setD] = useState<Draft>(() => ({ ...blank(), ...start })), [sent, setSent] = useState(start.files ?? []), [cover, setCover] = useState(start.cover ?? null);
   const [name, setName] = useState(() => load(SIGN, ''));
   // Titre et signature sont facultatifs : chacun arrive sur la feuille quand on le demande.
   const [titled, setTitled] = useState(!!d.title), [signed, setSigned] = useState(!!name);
@@ -141,6 +170,7 @@ function Editor({ start, fresh, reset }: { start: Draft & { files?: FileView[] }
     setCoords(`${lat.toFixed(5)}, ${lon.toFixed(5)}`);
     if (move) map.current?.animateToRegion(around(p, span(d.place)));
   };
+  const seenPlace = placeText({ spot: d.place === 'exacte' ? d.spot : '', city: d.place === 'region' ? '' : d.city });
   const typed = () => {
     if (!coords.trim()) return;
     const p = parsePos(coords);
@@ -160,7 +190,7 @@ function Editor({ start, fresh, reset }: { start: Draft & { files?: FileView[] }
   const light = useIsFocused() && fresh ? <StatusBar style="light" /> : null, { width: wide } = useWindowDimensions();
   const turn = (on: boolean) => { setSay(null); setRolled(on); };
   const roll = () => {
-    if (!d.body.trim() && !d.media.length && !sent.length) return setSay({ text: 'Écris un mot, ou ajoute un fichier, avant de rouler la feuille.', bad: true });
+    if (!d.body.trim() && !d.media.some((m) => !m.cover) && !sent.length) return setSay({ text: 'Écris un mot, ou ajoute un fichier, avant de rouler la feuille.', bad: true });
     if (calm) return turn(true);
     root.current?.measureInWindow((x0, y0) => sheet.current?.measureInWindow((x, y, width, height) => setRolling({ x: x - x0, y: y - y0, width, height })));
   };
@@ -168,7 +198,7 @@ function Editor({ start, fresh, reset }: { start: Draft & { files?: FileView[] }
 
   const finish = () => { done.current = true; if (fresh) forget(LOCAL); };
   const cast = () => run(async () => {
-    if (!d.body.trim() && !d.media.length && !sent.length) throw new Error('Mets un message ou un fichier dans ta bouteille.');
+    if (!d.body.trim() && !d.media.some((m) => !m.cover) && !sent.length) throw new Error('Mets un message ou un fichier dans ta bouteille.');
     if (!d.visibility) throw new Error('Choisis pour qui est cette bouteille.');
     if (!point) throw new Error('Choisis un endroit sur la carte.');
     if (ends && ends.getTime() <= Math.max(Date.now(), opens?.getTime() ?? 0)) throw new Error('La date de fin doit suivre la date d\'ouverture.');
@@ -232,7 +262,7 @@ function Editor({ start, fresh, reset }: { start: Draft & { files?: FileView[] }
         {signed ? null : <Link label="Signer" onPress={() => setSigned(true)} />}
       </View>}
 
-      <Picker bottle={d.id} media={d.media} setMedia={(media) => put({ media })} sent={sent} setSent={setSent} />
+      <Picker bottle={d.id} media={d.media.filter((a) => !a.cover)} setMedia={(media) => put({ media: [...media, ...d.media.filter((a) => a.cover)] })} sent={sent} setSent={setSent} />
 
       <Text style={T.doux}>Une fois jetée, son message ne change plus.</Text>
       <Status say={say} />
@@ -256,6 +286,7 @@ function Editor({ start, fresh, reset }: { start: Draft & { files?: FileView[] }
           <Text style={T.label}>Ce que verront les chasseurs</Text>
           <SurNuit.Provider value><View style={[E.apercu, { backgroundColor: C.nuit }]}>
             <Text style={T_NUIT.nom}>{(shows('title') && d.title) || 'Bouteille n° …'}</Text>
+            {seenPlace ? <Text style={T_NUIT.label}>{seenPlace}</Text> : null}
             {shows('from') && name ? <Text style={T_NUIT.doux}>Par {name}</Text> : null}
             <Text numberOfLines={6} style={[T.lettre, { color: C.blanc }]}>{(shows('body') ? d.body : d.preview) || 'Aucun aperçu'}</Text>
             {shows('body') ? null : <Text style={T_NUIT.doux}>La suite se lit sur place.</Text>}
@@ -271,12 +302,20 @@ function Editor({ start, fresh, reset }: { start: Draft & { files?: FileView[] }
             initialRegion={point ? around(point, span(d.place)) : { latitude: 40, longitude: -5, latitudeDelta: 60, longitudeDelta: 60 }} />
         </View>
         <Status say={where} />
-        {point ? <View style={[S.ligne, { flexWrap: 'wrap' }]}><Text style={T.doux}>{formatPos(point)}</Text><Link label="Vérifier dans Google Maps" onPress={() => Linking.openURL(googleMapsUrl(point))} /></View>
+        {point ? <View style={[S.ligne, { flexWrap: 'wrap' }]}><Text style={T.doux}>{formatPos(point)}. Code plus : {plusCode(point)}</Text><Link label="Vérifier dans Google Maps" onPress={() => Linking.openURL(googleMapsUrl(point))} /></View>
           : <Text style={T.doux}>Touche la carte, ou colle des coordonnées copiées depuis Google Maps.</Text>}
         <Field label="Coordonnées" placeholder="48.3846, -4.4952" keyboardType="numbers-and-punctuation" autoCorrect={false} value={coords} onChangeText={setCoords} onBlur={typed} onSubmitEditing={typed} />
         <Text style={T.label}>Position montrée</Text>
         <Options<Place> value={d.place} onPick={(place) => put({ place })} list={[['exacte', 'Le point exact'], ['quartier', 'Une zone d\'environ 1 km'], ['region', 'Une zone d\'environ 10 km']]} />
         <Text style={T.doux}>{pub ? `Elle s'ouvrira à moins de 50 m du vrai point${d.place === 'exacte' ? '' : ', même si la carte montre seulement une zone'}. Choisis un lieu public et sans danger, jamais ton domicile.` : 'La personne qui reçoit le lien verra cet endroit, avec la précision choisie.'}</Text>
+        <Text accessibilityRole="header" style={T.nom}>La fiche du lieu</Text>
+        <Field label="Nom du lieu (facultatif)" maxLength={80} placeholder="Plage du Moulin Blanc" value={d.spot} onChangeText={(spot) => put({ spot })} />
+        <Field label="Ville (facultatif)" maxLength={80} placeholder="Brest" value={d.city} onChangeText={(city) => put({ city })} />
+        <Cover bottle={d.id} media={d.media} setMedia={(media) => put({ media })} sent={cover} setSent={setCover} />
+        <Text style={T.doux}>{!pub ? 'La personne qui reçoit le lien les verra en ouvrant la bouteille.'
+          : d.place === 'exacte' ? 'Visibles de tous sur la carte. Google peut aussi les montrer dans ses résultats.'
+          : d.place === 'quartier' ? 'La carte montre une zone : seule la ville est visible de tous. Le nom et la photo se découvrent à l\'ouverture.'
+          : 'La carte montre une grande zone : le nom, la ville et la photo se découvrent à l\'ouverture.'}</Text>
       </View>
 
       <View style={S.bloc}>

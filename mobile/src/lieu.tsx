@@ -1,0 +1,36 @@
+import { useState } from 'react';
+import { Image, Linking, Share, Text, View } from 'react-native';
+import { formatPos, googleDirectionsUrl, plusCode, type Point } from '../../core/geo.ts';
+import type { Place, Spot } from '../../core/types.ts';
+import { fileUrl, SITE } from './api';
+import { Button, C, S, T } from './ui';
+
+export const placeText = (b: Pick<Spot, 'spot' | 'city'>): string => [b.spot, b.city].filter(Boolean).join(', ');
+
+/** Sans réseau, une photo qui ne vient pas laisse la place au reste. */
+export function PhotoLieu({ uri }: { uri: string }) {
+  const [failed, setFailed] = useState('');
+  return failed === uri ? null : <Image source={{ uri }} accessibilityLabel="Photo du lieu" resizeMode="cover" onError={() => setFailed(uri)} style={{ width: '100%', aspectRatio: 16 / 9, backgroundColor: C.trait }} />;
+}
+
+/** Fiche du lieu : photo, nom, ville, coordonnées et code plus. Une zone n'a ni coordonnées ni code, qui passeraient pour le vrai point. */
+export function FicheLieu({ b }: { b: Spot & Point & { place?: Place } }) {
+  const text = placeText(b), exact = (b.place ?? 'exacte') === 'exacte';
+  if (!b.cover && !text && !exact) return null;
+  return (
+    <View style={S.bloc}>
+      {b.cover ? <PhotoLieu uri={fileUrl(b.cover)} /> : null}
+      {text ? <Text style={T.fort}>{text}</Text> : null}
+      {exact ? <Text selectable style={T.doux}>{formatPos(b)}{'\n'}Code plus : {plusCode(b)}</Text> : null}
+    </View>
+  );
+}
+
+export function ActionsLieu({ b }: { b: Point & { id: string; place: Place } }) {
+  return (
+    <View style={S.actions}>
+      <Button kind="contour" label={b.place === 'exacte' ? 'Itinéraire' : 'Itinéraire vers la zone'} onPress={() => Linking.openURL(googleDirectionsUrl(b))} />
+      <Button kind="contour" label="Partager" onPress={() => Share.share({ message: `${SITE}/carte/${b.id}` }).catch(() => {})} />
+    </View>
+  );
+}

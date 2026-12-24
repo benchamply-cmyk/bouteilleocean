@@ -8,6 +8,7 @@ import { block } from '../blocage';
 import { myKnown, refreshMine } from '../carte';
 import { Files } from '../lettre';
 import { sawNews } from '../nouvelles';
+import { PhotoLieu, placeText } from '../lieu';
 import type { Props } from '../nav';
 import { Depart, Titre } from '../affiche';
 import { Button, C, Confirm, day, Link, Page, Paper, S, Status, T, useSay } from '../ui';
@@ -51,6 +52,8 @@ export function Mienne({ route, navigation }: Props<'mienne'>) {
       <Button big label="Partager le lien" onPress={() => Share.share({ message: url }).catch(() => {})} />
       <Text selectable numberOfLines={1} style={T.doux}>{url}</Text>
       {b.body || b.files?.length || (just && b.title) ? <Paper>{just && b.title ? <Text style={T.h2}>{b.title}</Text> : null}{b.body ? <Text style={T.lettre}>{b.body}</Text> : null}<Files files={b.files} /></Paper> : null}
+      {placeText(b) ? <Text style={T.fort}>{placeText(b)}</Text> : null}
+      {b.cover ? <PhotoLieu uri={fileUrl(b.cover.url)} /> : null}
       {b.expires_at ? <Text style={T.p}>{b.status === 'finie' ? 'Elle a disparu' : 'Elle disparaît'} le {day(b.expires_at)}.</Text> : null}
       <Text style={T.doux}>{formatPos({ lat: b.lat!, lon: b.lon! })}. {pub ? (b.found ? `Trouvée ${b.found} fois.` : 'Pas encore trouvée.') : b.status === 'ouverte' ? 'Déjà lue.' : 'Pas encore lue.'}</Text>
       {pub && b.found ? <LogBook id={b.id} /> : null}

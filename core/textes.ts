@@ -26,7 +26,7 @@ const CONFIDENTIALITE: Doc = { title: 'Confidentialité', path: '/confidentialit
   ] },
   { title: 'Ce que le service garde', items: [
     'Ton adresse e-mail, pour te connecter, et ta signature.',
-    'Tes bouteilles : texte, photos, voix, vidéos, aperçu, position, dates, et nombre de personnes qui les ont trouvées.',
+    'Tes bouteilles : texte, photos, voix, vidéos, aperçu, position, nom et ville du lieu, dates, et nombre de personnes qui les ont trouvées.',
     'Tes découvertes : lieu, date, et le mot que tu laisses dans une bouteille trouvée. Sans compte, ton carnet de bord reste sur ton appareil.',
     'Les signalements, avec leur motif, et les personnes que tu bloques.',
     'Une empreinte de ton adresse IP pendant 24 heures environ, pour limiter les abus.',
@@ -46,7 +46,9 @@ const CONFIDENTIALITE: Doc = { title: 'Confidentialité', path: '/confidentialit
   ] },
   { title: 'Ce que les autres voient', items: [
     'Une bouteille publique montre à tous l\'aperçu et les éléments que tu as choisis, sa position avec la précision choisie, et sa date.',
+    'Le nom, la ville et la photo du lieu sont publics si la position est exacte. Avec une zone de 1 km, seule la ville l\'est. Avec une zone de 10 km, rien ne l\'est avant l\'ouverture.',
     'Sa partie cachée est donnée aux personnes dont l\'appareil indique qu\'elles sont sur place. Un appareil peut mentir sur sa position : n\'y mets rien de confidentiel.',
+    'Une bouteille publique a une page que les moteurs de recherche comme Google peuvent montrer, avec ce que la carte montre à tous, sauf ta signature. Après une suppression, un moteur peut la citer encore quelque temps.',
     'La carte publique peut être téléchargée. Une copie déjà téléchargée ne disparaît pas quand tu supprimes ta bouteille.',
     'Une bouteille privée se lit avec son lien. Toute personne qui a ce lien peut la lire.',
     'Le mot, le prénom et la photo laissés dans une bouteille trouvée sont lus par la personne qui l\'a écrite. Elle peut les retirer.',
@@ -61,7 +63,7 @@ const CONFIDENTIALITE: Doc = { title: 'Confidentialité', path: '/confidentialit
   ] },
   { title: 'Photos, voix et vidéos', items: [
     'Le lieu et la date de prise de vue des photos sont effacés, comme le lieu des vidéos. Ce qu\'on voit ou entend peut quand même révéler un endroit.',
-    'Seules les personnes qui ouvrent la bouteille y ont accès. Rien ne les empêche d\'en garder une copie.',
+    'Sauf la photo du lieu, seules les personnes qui ouvrent la bouteille y ont accès. Rien ne les empêche d\'en garder une copie.',
     'app: En attendant le réseau, les fichiers restent sur ton téléphone. Ils en sont effacés après l\'envoi.',
     'app: Les bouteilles que tu as ouvertes restent aussi sur ton téléphone, avec leurs photos et messages vocaux, pour être relues sans réseau.',
   ] },

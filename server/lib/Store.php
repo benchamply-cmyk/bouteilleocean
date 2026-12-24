@@ -13,7 +13,7 @@ final class Store
     }
 
     /** Version de la base attendue par ce code. Chaque évolution ajoute une étape à la fin de migrate(), sans toucher aux précédentes. */
-    public const VERSION = 5;
+    public const VERSION = 6;
 
     /**
      * Amène la base à la version du code, sans perdre de ligne. Appelé à chaque demande : une seule lecture quand il n'y a rien à faire.
@@ -33,6 +33,7 @@ final class Store
             if ($from < 3) $this->regles();
             if ($from < 4) $this->index();
             if ($from < 5) $this->nouvelles();
+            if ($from < 6) $this->lieu();
             if ($from < self::VERSION) $this->remember('version', (string)self::VERSION);
         } finally {
             if ($mysql) $this->one("SELECT RELEASE_LOCK(CONCAT(DATABASE(), '-evolution')) AS n");
@@ -95,6 +96,15 @@ final class Store
             created_at VARCHAR(20) NOT NULL,
             UNIQUE (user_id, blocked_id)
         )');
+    }
+
+    /** Étape 6 : fiche du lieu. */
+    private function lieu(): void
+    {
+        // spot : nom du lieu. cover : photo du lieu, visible sans ouvrir la bouteille quand la position est exacte.
+        $this->column('bottles', 'spot', "VARCHAR(80) NOT NULL DEFAULT ''");
+        $this->column('bottles', 'city', "VARCHAR(80) NOT NULL DEFAULT ''");
+        $this->column('media', 'cover', 'INT NOT NULL DEFAULT 0');
     }
 
     /** Étape 5 : e-mails de nouvelles à l'auteur. */

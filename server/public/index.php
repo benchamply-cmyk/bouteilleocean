@@ -69,6 +69,8 @@ if (isset($out['__file'])) {
 if (isset($out['__raw'])) {
     header('Content-Type: ' . $out['__type']);
     header('Cache-Control: public, max-age=300');
+    // Le site n'ajoute pas ses en-têtes aux réponses relayées. Ces pages n'exécutent aucun script.
+    header("Content-Security-Policy: default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; base-uri 'none'; frame-ancestors 'none'");
     echo $out['__raw'];
     exit;
 }

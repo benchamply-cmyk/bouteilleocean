@@ -89,6 +89,21 @@ export const googleEarthUrl = ({ lat, lon }: Point, km = 1): string =>
 export const googleMapsUrl = ({ lat, lon }: Point): string =>
   `https://www.google.com/maps/search/?api=1&query=${lat.toFixed(4)},${lon.toFixed(4)}`;
 
+/** Itinéraire dans Google Maps, depuis l'endroit où se trouve la personne. Sans clé ni facturation. */
+export const googleDirectionsUrl = ({ lat, lon }: Point): string =>
+  `https://www.google.com/maps/dir/?api=1&destination=${lat.toFixed(4)},${lon.toFixed(4)}`;
+
+/** Code plus complet (Open Location Code), précis à 14 m : Google Maps le comprend partout dans le monde. Calculé ici, sans réseau. */
+export function plusCode({ lat, lon }: Point): string {
+  const digits = '23456789CFGHJMPQRVWX', steps = (v: number) => Math.floor(Number((v * 8000).toFixed(3)));
+  let y = Math.min(steps(lat + 90), 180 * 8000 - 1), x = steps(wrapLon(lon) + 180), code = '';
+  for (let i = 0; i < 5; i++) {
+    code = digits[y % 20] + digits[x % 20] + code;
+    y = Math.floor(y / 20); x = Math.floor(x / 20);
+  }
+  return `${code.slice(0, 8)}+${code.slice(8)}`;
+}
+
 /** Cadre qui montre tous ces points : son centre et sa hauteur en km, avec une marge. */
 export function frame(points: Point[]): { p: Point; km: number } {
   const lats = points.map((q) => q.lat), lons = points.map((q) => points[0].lon + wrapLon(q.lon - points[0].lon));

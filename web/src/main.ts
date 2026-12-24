@@ -54,7 +54,7 @@ startOffline();
 addEventListener('popstate', render);
 document.addEventListener('click', (e) => {
   const a = (e.target as Element).closest?.('a');
-  if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || a.target || a.origin !== location.origin || a.pathname === '/' || a.pathname.startsWith('/api')) return;
+  if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || a.target || a.origin !== location.origin || a.pathname === '/' || /^\/(api|bouteille)\//.test(a.pathname)) return;
   e.preventDefault();
   history.pushState(null, '', a.href);
   render();
