@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches: ['claude/project-thread-oabas9']
-    paths: ['mobile/essai/captures*', '.github/workflows/captures.yml']
+    paths: ['mobile/essai/captures*', 'mobile/essai/simulateur.sh', '.github/workflows/captures.yml']
 permissions:
   contents: read
 concurrency: { group: captures, cancel-in-progress: true }
