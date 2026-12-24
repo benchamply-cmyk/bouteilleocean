@@ -65,10 +65,10 @@ EXPO_PUBLIC_SITE=http://localhost:8080 npx expo run:ios
 
 Ajouter une étape à la fin de `Store::migrate()` et augmenter `Store::VERSION`. Une étape doit pouvoir être rejouée, et chaque nouvelle colonne être facultative ou avoir une valeur par défaut. Ne jamais modifier une étape déjà en ligne.
 
-## Surveiller et sauvegarder
+## Surveiller et restaurer
 
 - « Surveiller le site » vérifie toutes les heures le site, le serveur, la base et l'envoi des e-mails. En cas de panne, il ouvre une issue assignée au propriétaire du dépôt, puis la ferme au retour. GitHub arrête ce contrôle après 60 jours sans activité dans un dépôt public.
-- `deploy/sauvegarde.yml` est à placer dans un dépôt **privé**. Chaque nuit, il copie la base, les fichiers et la clé du serveur dans une archive chiffrée, et essaie de la restaurer.
+- OVH sauvegarde seul la base et les fichiers de l'hébergement. La restauration se fait dans l'espace client OVH.
 
 ## Mettre en ligne
 
