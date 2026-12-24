@@ -1,7 +1,7 @@
 <?php
 // Serveur local : php -S localhost:8080 scripts/serveur.php (après npm run build). Les e-mails sont écrits dans la console.
 $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
-if (str_starts_with($path, '/api')) {
+if (str_starts_with($path, '/api') || str_starts_with($path, '/bouteille/') || $path === '/sitemap.xml') {
     putenv('BO_PRIVATE=' . __DIR__ . '/local');
     require __DIR__ . '/../server/public/index.php';
     return true;

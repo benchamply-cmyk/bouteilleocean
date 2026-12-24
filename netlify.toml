@@ -13,6 +13,21 @@
   # Signature vérifiée par l'API : seul ce site peut lui parler.
   signed = "BO_PROXY_KEY"
 
+# Pages publiques des bouteilles et plan du site, écrits par l'API pour les moteurs de recherche.
+[[redirects]]
+  from = "/bouteille/*"
+  to = "https://api.bouteilleocean.com/bouteille/:splat"
+  status = 200
+  force = true
+  signed = "BO_PROXY_KEY"
+
+[[redirects]]
+  from = "/sitemap.xml"
+  to = "https://api.bouteilleocean.com/sitemap.xml"
+  status = 200
+  force = true
+  signed = "BO_PROXY_KEY"
+
 # iOS vient y lire que les liens du site s'ouvrent dans l'app. Le serveur connaît l'identifiant de l'équipe Apple.
 [[redirects]]
   from = "/.well-known/apple-app-site-association"

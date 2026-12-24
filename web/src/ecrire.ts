@@ -212,7 +212,7 @@ function editor(page: HTMLElement, start: Draft) {
     fill(where, ...(p ? [`${formatPos(p)}. Code plus : ${plusCode(p)}. `, h('a', { href: googleMapsUrl(p), target: '_blank', rel: 'noopener' }, 'Vérifier dans Google Maps')] : ['Touche la carte, ou colle des coordonnées copiées depuis Google Maps.']));
     map.setMarkers(p ? [{ id: d.id, ...p, label: d.title || 'Ta bouteille', radius: RADIUS[d.place]}] : []);
     sheetNote.textContent = !pub ? 'La personne qui reçoit le lien les verra en ouvrant la bouteille.'
-      : d.place === 'exacte' ? 'Visibles de tous sur la carte.'
+      : d.place === 'exacte' ? 'Visibles de tous sur la carte. Google peut aussi les montrer dans ses résultats.'
       : d.place === 'quartier' ? 'La carte montre une zone : seule la ville est visible de tous. Le nom et la photo se découvrent à l\'ouverture.'
       : 'La carte montre une grande zone : le nom, la ville et la photo se découvrent à l\'ouverture.';
     placeNote.textContent = pub

@@ -48,6 +48,7 @@ const CONFIDENTIALITE: Doc = { title: 'Confidentialité', path: '/confidentialit
     'Une bouteille publique montre à tous l\'aperçu et les éléments que tu as choisis, sa position avec la précision choisie, et sa date.',
     'Le nom, la ville et la photo du lieu sont publics si la position est exacte. Avec une zone de 1 km, seule la ville l\'est. Avec une zone de 10 km, rien ne l\'est avant l\'ouverture.',
     'Sa partie cachée est donnée aux personnes dont l\'appareil indique qu\'elles sont sur place. Un appareil peut mentir sur sa position : n\'y mets rien de confidentiel.',
+    'Une bouteille publique a une page que les moteurs de recherche comme Google peuvent montrer, avec ce que la carte montre à tous, sauf ta signature. Après une suppression, un moteur peut la citer encore quelque temps.',
     'La carte publique peut être téléchargée. Une copie déjà téléchargée ne disparaît pas quand tu supprimes ta bouteille.',
     'Une bouteille privée se lit avec son lien. Toute personne qui a ce lien peut la lire.',
     'Le mot, le prénom et la photo laissés dans une bouteille trouvée sont lus par la personne qui l\'a écrite. Elle peut les retirer.',

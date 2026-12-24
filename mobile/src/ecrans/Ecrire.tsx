@@ -313,7 +313,7 @@ function Editor({ start, fresh, reset }: { start: Draft & { files?: FileView[]; 
         <Field label="Ville (facultatif)" maxLength={80} placeholder="Brest" value={d.city} onChangeText={(city) => put({ city })} />
         <Cover bottle={d.id} media={d.media} setMedia={(media) => put({ media })} sent={cover} setSent={setCover} />
         <Text style={T.doux}>{!pub ? 'La personne qui reçoit le lien les verra en ouvrant la bouteille.'
-          : d.place === 'exacte' ? 'Visibles de tous sur la carte.'
+          : d.place === 'exacte' ? 'Visibles de tous sur la carte. Google peut aussi les montrer dans ses résultats.'
           : d.place === 'quartier' ? 'La carte montre une zone : seule la ville est visible de tous. Le nom et la photo se découvrent à l\'ouverture.'
           : 'La carte montre une grande zone : le nom, la ville et la photo se découvrent à l\'ouverture.'}</Text>
       </View>

@@ -4,6 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/Store.php';
 require_once __DIR__ . '/Media.php';
 require_once __DIR__ . '/Filtre.php';
+require_once __DIR__ . '/Page.php';
 
 final class ApiError extends RuntimeException
 {
@@ -79,6 +80,7 @@ final class Api
         try {
             return [200, $this->route($method, '/' . trim((string)parse_url($path, PHP_URL_PATH), '/'), $headers, $body, $ip)];
         } catch (ApiError $e) {
+            if (str_starts_with($path, '/bouteille/')) return [$e->status, self::page(Page::missing($e->getMessage()))];
             return [$e->status, ['error' => $e->error, 'message' => $e->getMessage()]];
         }
     }
@@ -112,6 +114,9 @@ final class Api
                 'report' => $this->reportPublic($m[1], $in, $ip, $this->userOrNull($headers)),
             };
         }
+        // Pages pour les moteurs de recherche, relayées à la racine du site.
+        if ($method === 'GET' && $path === '/sitemap.xml') return ['__type' => 'application/xml; charset=utf-8', '__raw' => Page::sitemap($this->publicBottles(), $this->site)];
+        if ($method === 'GET' && preg_match('#^/bouteille/([A-Za-z0-9-]{8,64})$#', $path, $m)) return $this->publicPage($m[1]);
         if ($method === 'GET' && $path === '/carte.kml') return self::kml($this->placemarks());
         if ($method === 'GET' && $path === '/google-earth.kml') return self::kml($this->networkLink());
         if ($method === 'POST' && $path === '/auth/code') return $this->sendCode($in, $ip);
@@ -637,6 +642,16 @@ final class Api
                 'thrown_at' => $b['thrown_at'], 'arrives_at' => $b['arrives_at'], 'expires_at' => $b['expires_at'], 'once' => (bool)$b['once'],
                 'google_maps' => sprintf('https://www.google.com/maps/search/?api=1&query=%.4F,%.4F', $p['lat'], $p['lon']), 'hints' => count(json_decode($b['hints'], true)), 'contents' => (object)json_decode($b['contents'], true)] + self::shownPlace($b) + $p;
     }
+
+    /** Page d'une bouteille pour les moteurs de recherche. Une étape de parcours cachée y est introuvable, comme sur la carte. La signature n'y est pas : un nom ne doit pas mener à une bouteille dans Google. */
+    private function publicPage(string $id): array
+    {
+        $b = $this->onMap($id, null);
+        if ($b['after_id'] !== null) throw new ApiError(404, 'introuvable', "Cette bouteille n'est plus sur la carte.");
+        return self::page(Page::bottle($this->card($b), $this->site));
+    }
+
+    private static function page(string $html): array { return ['__type' => 'text/html; charset=utf-8', '__raw' => $html]; }
 
     private function placemarks(): string
     {
