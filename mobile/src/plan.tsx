@@ -109,6 +109,7 @@ export const Plan = forwardRef<MapView, Omit<MapViewProps, 'style'> & { pins: Pi
     <View style={[{ flex: 1 }, style]}>
       <MapView ref={map} provider={GOOGLE ? PROVIDER_GOOGLE : undefined} mapType={vue} style={{ flex: 1 }} rotateEnabled={false} pitchEnabled={false} onRegionChangeComplete={(next) => { last.current = next; setScale(world(next)); setRegion((old) => (!old || moved(old, next) ? next : old)); }} {...more}>
         {off && region && Math.max(region.latitudeDelta, region.longitudeDelta) > NEAR ? <Coasts region={region} /> : null}
+        {process.env.EXPO_PUBLIC_TEMOIN && region ? <Marker coordinate={region} /> : null}
         {grouped(pins, scale).map(({ items: [p, ...others], lat, lon }) => others.length ? <Grappe key={`${p.id} ${others.length}`} at={{ lat, lon }} n={others.length + 1} size={size.group} onPress={() => enter({ lat, lon, items: [p, ...others] })} /> : (
           <Fragment key={`${p.id}${p.done ? ' vue' : ''}`}>
             {RADIUS[p.place] ? <Circle center={{ latitude: p.lat, longitude: p.lon }} radius={RADIUS[p.place]} fillColor="rgba(255,212,71,0.35)" strokeColor={C.nuit} strokeWidth={3} zIndex={3} /> : null}
