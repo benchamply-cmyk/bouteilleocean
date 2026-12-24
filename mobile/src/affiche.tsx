@@ -14,9 +14,9 @@ export const PICTURES = {
 const RATIO = 1.5, FOCUS: Record<Photo, [number, number]> = { houle: [0.5, 0.7], soir: [0.32, 0.5], plage: [0.7, 0.5] };
 
 /** Titre géant, en capitales : son corps suit la place et ses mots restent entiers. */
-export function Titre({ text, max = 62, room, color = C.nuit, label = text, header = true, style }: { text: string; max?: number; /** Largeur disponible, celle de la page par défaut. */ room?: number; color?: string; label?: string; header?: boolean; style?: StyleProp<TextStyle> }) {
-  const { width } = useWindowDimensions(), size = titleSize(text, room ?? width - 40, max);
-  return <Text accessibilityRole={header ? 'header' : undefined} accessibilityLabel={label} maxFontSizeMultiplier={1} style={[big(size), { color }, style]}>{text}</Text>;
+export function Titre({ text, max = 62, min, room, color = C.nuit, label = text, header = true, style }: { text: string; max?: number; min?: number; /** Largeur disponible, celle de la page par défaut. */ room?: number; color?: string; label?: string; header?: boolean; style?: StyleProp<TextStyle> }) {
+  const { width } = useWindowDimensions(), shown = text.replace(/ ([?!:»])/g, '\u00a0$1'), size = titleSize(shown, room ?? width - 40, max, min);
+  return <Text accessibilityRole={header ? 'header' : undefined} accessibilityLabel={label} maxFontSizeMultiplier={1} style={[big(size), { color }, style]}>{shown}</Text>;
 }
 /** Lettres d'affiche. La marge du haut garde les accents des capitales. */
 export const big = (size: number): TextStyle => ({ fontFamily: F.titre, fontSize: size, lineHeight: Math.round(size * 0.94), letterSpacing: -TIGHT * size, textTransform: 'uppercase', paddingTop: Math.round(size * 0.1) });
@@ -46,7 +46,7 @@ export function Affichette({ id, width, name, style }: { id: string; width: numb
   const p = useMemo(() => POSTERS[posterOf(id)], [id]), height = width * 1.25, h = height * 0.78, w = (h * BOTTLE.width) / BOTTLE.height;
   return <View accessible={false} style={[{ width, height, overflow: 'hidden', backgroundColor: p.color }, style]}>
     {p.photo ? <Fond photo={p.photo} width={width} height={height} at={p.at} /> : null}
-    {name ? <View style={E.nom}><Titre text={name} max={width * 0.23} room={width * 0.88} color={p.ink} header={false} /></View> : null}
+    {name ? <View style={E.nom}><Titre text={name} max={width * 0.23} min={10} room={width * 0.88} color={p.ink} header={false} /></View> : null}
     <Image accessible={false} source={PICTURES.droite} fadeDuration={0} style={{ position: 'absolute', width: w, height: h, left: (width - w) / 2, top: height * (name ? 0.6 : 0.53) - h / 2, transform: [{ rotate: `${p.tilt}deg` }] }} />
   </View>;
 }

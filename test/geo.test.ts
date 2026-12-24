@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { clipRing, formatPos, googleMapsUrl, parseCoasts, parsePos, wrapLon } from '../core/geo.ts';
+import { circlePoints, clipRing, distanceKm, formatPos, googleEarthUrl, googleMapsUrl, parseCoasts, parsePos, wrapLon } from '../core/geo.ts';
 
 const rings = parseCoasts(readFileSync(new URL('../web/public/cotes.txt', import.meta.url), 'utf8'));
 
@@ -17,6 +17,15 @@ test('positions lues et écrites', () => {
   assert.equal(parsePos('Brest'), null);
   assert.equal(formatPos({ lat: 48.3846, lon: -4.4952 }), '48,3846° N, 4,4952° O');
   assert.equal(googleMapsUrl({ lat: 1, lon: 2 }), 'https://www.google.com/maps/search/?api=1&query=1.0000,2.0000');
+  assert.equal(googleEarthUrl({ lat: 48.3846, lon: -4.4952 }, 20), 'https://earth.google.com/web/@48.3846,-4.4952,0a,20000d,35y,0h,45t,0r');
+});
+
+test('cercle au sol, au bon rayon partout', () => {
+  for (const c of [{ lat: 48.4, lon: -4.5 }, { lat: -17, lon: 179.99 }, { lat: 78, lon: 15 }]) {
+    const pts = circlePoints(c, 8);
+    assert.equal(pts.length, 48);
+    for (const p of pts) { assert.ok(Math.abs(distanceKm(c, p) - 8) < 0.02); assert.ok(Math.abs(p.lon) <= 180); }
+  }
 });
 
 test('côtes : seule la partie visible est dessinée, sans détail inutile', () => {

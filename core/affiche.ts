@@ -11,15 +11,15 @@ const WIDE: Record<string, number> = { A: 95, B: 93, C: 94, D: 93, E: 86, F: 81,
 export const TIGHT = 0.045;
 const width = (text: string) => [...text.toUpperCase()].reduce((n, c) => n + (WIDE[c] ?? WIDE[c.normalize('NFD')[0]] ?? 101) / 100 - TIGHT, 0);
 
-/** Mesure d'un titre en capitales, pour un corps de 1 : son mot le plus long, et la réduction due à sa longueur. */
+/** Mesure d'un titre en capitales, pour un corps de 1 : son mot le plus long (l'espace insécable ne coupe pas), et la réduction due à sa longueur. */
 export function measure(text: string): { word: number; shrink: number } {
-  const words = text.trim().split(/\s+/);
+  const words = text.trim().split(/[ \n]+/);
   return { word: Math.max(1, ...words.map(width)), shrink: Math.max(0.36, Math.min(1, Math.sqrt(9 / Math.max(1, width(text.trim()))))) };
 }
-/** Corps d'un titre qui tient dans `room` sans couper un mot, au plus `max`. Sous 22, un mot trop long passe à la ligne. */
-export function titleSize(text: string, room: number, max: number): number {
+/** Corps d'un titre qui tient dans `room` sans couper un mot, au plus `max`. Sous `min`, un mot trop long passe à la ligne. */
+export function titleSize(text: string, room: number, max: number, min = 22): number {
   const { word, shrink } = measure(text);
-  return Math.max(22, Math.floor(Math.min(max * shrink, room / word)));
+  return Math.max(min, Math.floor(Math.min(max * shrink, (0.97 * room) / word)));
 }
 
 // ---------- Affichettes ----------
@@ -50,7 +50,7 @@ export const SCROLL_AT = 264;
 /** Posée dans la bouteille, elle penche et s'appuie sur le verre. Pour passer le goulot, elle est droite et au milieu. */
 export const SCROLL_LEAN = 7;
 /** Chute de la feuille, de 0 à 1 : écart avec le milieu de la bouteille, et rotation à donner à l'image. */
-export const slide = (q: number): { side: number; turn: number } => { const p = Math.max(0, (q - 0.6) / 0.4); return { side: 14.6 * p, turn: SCROLL_LEAN * (p - 1) }; };
+export const slide = (q: number): { side: number; turn: number } => { const p = Math.max(0, (q - 0.8) / 0.2); return { side: 14.6 * p, turn: SCROLL_LEAN * (p - 1) }; };
 
 // ---------- Le lancer ----------
 

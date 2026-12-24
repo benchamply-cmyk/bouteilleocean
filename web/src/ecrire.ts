@@ -213,7 +213,7 @@ function editor(page: HTMLElement, start: Draft) {
   const first = h('div.temps', {}, h('div.titre-feuille', {}, h('h1', {}, 'Écris ici')), h('div.plan-travail', {}, sheet, h('div.nuit', {}, extras)),
     h('div.cote', {}, h('p.annonce', {}, 'Une fois jetée, son message ne change plus.'), files));
   const second = h('div.temps', {},
-    h('div.entete', {}, small, h('div.bloc', {}, h('h1', { tabIndex: -1 }, 'Où la jeter ?'), h('p.doux', {}, 'Ton message est dans la bouteille.'), h('button.lien', { type: 'button', onclick: () => step(false) }, 'Dérouler la feuille'))),
+    h('div.entete', {}, small, h('div.bloc', {}, h('h1', { tabIndex: -1 }, 'Où la jeter\u00a0?'), h('p.doux', {}, 'Ton message est dans la bouteille.'), h('button.lien', { type: 'button', onclick: () => step(false) }, 'Dérouler la feuille'))),
     h('section', {}, h('h2', {}, 'Pour qui ?'), who, toBox, seen),
     h('section', {}, h('h2', {}, 'À quel endroit ?'), h('div.carte-choix', {}, map.el), where,
       h('div.actions', {}, here), h('div.reglages', {}, h('label.champ', {}, 'Coordonnées', coords), h('label.champ', {}, 'Position montrée', precision)), placeNote),

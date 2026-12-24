@@ -4,11 +4,15 @@ import { parseCoasts, wrapLon, type Point, type Ring } from '../../core/geo.ts';
 export type Marker = Point & { id: string; label: string; /** Rayon en km d'une position approximative, 0 si elle est exacte. */ radius: number; };
 /** Image du repère : la bouteille, à trois fois sa taille pour les écrans fins. */
 export const PIN_URL = '/images/repere.png';
+/** Endroit regardé : son centre et la hauteur visible, en km. Il passe d'un affichage à l'autre. */
+export type Sight = { p: Point; km: number };
 export interface MapView {
   el: HTMLElement;
   setMarkers(markers: Marker[], selected?: string): void;
   setUser(p: Point | null): void;
   center(p: Point, zoom?: number): void;
+  sight(): Sight;
+  look(s: Sight): void;
 }
 export type MapEvents = { onSelect?: (id: string) => void; onPick?: (p: Point) => void };
 
@@ -80,6 +84,16 @@ export class CoastMap implements MapView {
   center(p: Point, zoom = 40) {
     this.cx = mercX(p.lon); this.cy = mercY(p.lat);
     this.scale = Math.max(this.scale, this.min() * Math.min(zoom, 150));
+    this.draw();
+  }
+
+  sight(): Sight {
+    const p = unmerc(this.cx, this.cy);
+    return { p, km: ((this.el.clientHeight || 1) / Math.max(this.scale, this.min())) * 40075 * Math.cos((p.lat * Math.PI) / 180) };
+  }
+  look({ p, km }: Sight) {
+    this.cx = mercX(p.lon); this.cy = mercY(p.lat);
+    this.scale = Math.max(this.min(), Math.min(this.min() * 4000, (this.el.clientHeight * 40075 * Math.cos((p.lat * Math.PI) / 180)) / km));
     this.draw();
   }
 

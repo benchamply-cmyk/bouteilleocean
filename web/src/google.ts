@@ -1,20 +1,25 @@
 import type { Point } from '../../core/geo.ts';
 import { PIN } from '../../core/affiche.ts';
-import { PIN_URL, type MapEvents, type MapView, type Marker } from './map.ts';
+import { PIN_URL, type MapEvents, type MapView, type Marker, type Sight } from './map.ts';
 
 /** Le strict nécessaire de l'API Google Maps, chargée seulement si la personne l'a acceptée. */
-type GMap = { setCenter(p: GPoint): void; setZoom(z: number): void; getZoom(): number; addListener(e: string, f: (e: { latLng: { lat(): number; lng(): number } }) => void): void };
-type GPoint = { lat: number; lng: number };
+type GMap = { setCenter(p: GPoint): void; getCenter(): { lat(): number; lng(): number }; setZoom(z: number): void; getZoom(): number; setMapTypeId(t: Flat): void; addListener(e: string, f: (e: { latLng: { lat(): number; lng(): number } }) => void): void };
+export type GPoint = { lat: number; lng: number };
 type GLayer = { setMap(m: GMap | null): void; addListener(e: string, f: () => void): void };
 type Google = { maps: {
+  importLibrary(name: 'maps3d'): Promise<unknown>;
   Map: new (el: HTMLElement, o: object) => GMap;
   Marker: new (o: object) => GLayer; Circle: new (o: object) => GLayer;
   Size: new (w: number, h: number) => object; Point: new (x: number, y: number) => object;
   SymbolPath: { CIRCLE: number };
 } };
 
+/** Affichages à plat de Google Maps. */
+export type Flat = 'roadmap' | 'satellite' | 'hybrid' | 'terrain';
+export type FlatView = MapView & { setType(t: Flat): void };
+
 let loading: Promise<Google> | null = null;
-function load(key: string): Promise<Google> {
+export function load(key: string): Promise<Google> {
   return (loading ??= new Promise((ok, fail) => {
     const w = window as unknown as { google: Google; carteGooglePrete: () => void };
     w.carteGooglePrete = () => ok(w.google);
@@ -26,15 +31,16 @@ function load(key: string): Promise<Google> {
   }));
 }
 
-const at = (p: Point): GPoint => ({ lat: p.lat, lng: p.lon });
+export const at = (p: Point): GPoint => ({ lat: p.lat, lng: p.lon });
 
-/** `refused` est appelé si Google rejette la clé, ce qu'il n'annonce qu'après avoir affiché la carte. */
-export async function googleMap(key: string, ev: MapEvents, refused: () => void): Promise<MapView> {
-  (window as unknown as { gm_authFailure: () => void }).gm_authFailure = refused;
+/** Largeur au sol, en km, d'un pixel au niveau de zoom 0. */
+const kmPerPixel = (lat: number) => 156.543 * Math.cos((lat * Math.PI) / 180);
+
+export async function googleMap(key: string, ev: MapEvents, type: Flat): Promise<FlatView> {
   const g = (await load(key)).maps;
   const el = document.createElement('div');
   el.className = 'carte';
-  const map = new g.Map(el, { center: { lat: 30, lng: 10 }, zoom: 3, minZoom: 2, mapTypeId: 'hybrid', streetViewControl: false, clickableIcons: false, gestureHandling: 'greedy' });
+  const map = new g.Map(el, { center: { lat: 30, lng: 10 }, zoom: 3, minZoom: 2, mapTypeId: type, mapTypeControl: false, streetViewControl: false, clickableIcons: false, gestureHandling: 'greedy' });
   map.addListener('click', (e) => ev.onPick?.({ lat: e.latLng.lat(), lon: e.latLng.lng() }));
   let layers: GLayer[] = [], me: GLayer | null = null;
   return {
@@ -54,6 +60,9 @@ export async function googleMap(key: string, ev: MapEvents, refused: () => void)
       me?.setMap(null);
       me = p ? new g.Marker({ map, position: at(p), title: 'Toi', icon: { path: g.SymbolPath.CIRCLE, scale: 7, fillColor: '#063A4F', fillOpacity: 1, strokeColor: '#fff', strokeWeight: 3 } }) : null;
     },
+    setType(t) { map.setMapTypeId(t); },
+    sight() { const c = map.getCenter(), lat = c.lat(); return { p: { lat, lon: c.lng() }, km: (Math.max(el.clientHeight, 1) * kmPerPixel(lat)) / 2 ** map.getZoom() }; },
+    look({ p, km }: Sight) { map.setCenter(at(p)); map.setZoom(Math.max(2, Math.min(20, Math.round(Math.log2((Math.max(el.clientHeight, 1) * kmPerPixel(p.lat)) / km))))); },
     center(p, zoom = 40) { map.setCenter(at(p)); map.setZoom(Math.max(map.getZoom(), zoom >= 1000 ? 17 : zoom >= 40 ? 9 : 5)); },
   };
 }

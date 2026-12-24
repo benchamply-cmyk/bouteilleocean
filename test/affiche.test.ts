@@ -19,8 +19,8 @@ test('un long titre est plus petit qu\'un titre court', () => assert.ok(titleSiz
 
 test('la feuille passe le goulot droite, puis se pose penchée', () => {
   assert.deepEqual(slide(0), { side: 0, turn: -SCROLL_LEAN });
-  assert.equal(slide(0.6).side, 0);
-  assert.equal(slide(1).turn, 0);
+  assert.equal(slide(0.8).side, 0);
+  assert.ok(Math.abs(slide(1).turn) < 1e-9);
 });
 
 test('la bouteille lancée ne saute pas et finit à flot, au milieu de l\'écran', () => {

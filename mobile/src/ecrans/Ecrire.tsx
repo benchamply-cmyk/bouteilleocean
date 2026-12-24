@@ -221,7 +221,7 @@ function Editor({ start, fresh, reset }: { start: Draft & { files?: FileView[] }
     <View ref={root} collapsable={false} style={{ flex: 1 }}>
     {!rolled ? <Page key="feuille" top={fresh}>
       {light}
-      <Bandeau photo="houle" height={250} under={under}><Titre text="Écris ici" max={100} color={C.jaune} /></Bandeau>
+      <Bandeau photo="houle" height={264} under={under}><Titre text="Écris ici" max={100} color={C.jaune} /></Bandeau>
       <View ref={sheet} collapsable={false} style={{ marginTop: -70 }}><Paper>
         {titled ? <TextInput testID="titre" accessibilityLabel="Titre" autoFocus={!d.title} placeholder="Ton titre" placeholderTextColor="#4C6B77" maxLength={120} multiline scrollEnabled={false} submitBehavior="blurAndSubmit" value={d.title} onChangeText={(title) => put({ title: title.replace(/\n+/g, ' ') })} style={SHEET.titre} /> : null}
         <TextInput testID="message" accessibilityLabel="Message" placeholder="Écris ce que tu veux…" placeholderTextColor="#4C6B77" multiline scrollEnabled={false} maxLength={5000} value={d.body} onChangeText={(body) => put({ body })} style={SHEET.corps} />
