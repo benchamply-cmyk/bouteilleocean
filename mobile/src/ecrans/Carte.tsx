@@ -81,7 +81,7 @@ export function Carte() {
               : partialMap() ? <Text style={T.doux}>La carte montre les bouteilles les plus récentes.</Text> : null}
             <Status say={say} />
           </View>}
-        ListEmptyComponent={loading || all.length ? undefined : <View style={[S.bloc, { alignItems: 'center', paddingVertical: 24 }]}><Text style={T.p}>Aucune bouteille sur la carte pour l'instant.</Text><Button label="Cacher la première" onPress={() => navigate('onglets', { screen: 'ecrire' })} /></View>}
+        ListEmptyComponent={loading || all.length ? undefined : <View style={[S.bloc, { alignItems: 'center', paddingVertical: 24 }]}><Text style={T.p}>Aucune bouteille sur la carte pour l'instant.</Text><Button label="Jeter la première" onPress={() => navigate('onglets', { screen: 'ecrire' })} /></View>}
         renderItem={({ item: b }) => (
           <Pressable accessibilityRole="button" onPress={() => navigate('bouteille', { id: b.id })} style={({ pressed }) => [S.rangee, S.ligne, pressed && { opacity: 0.6 }]}>
             <View style={{ flex: 1, gap: 3 }}>

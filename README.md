@@ -1,6 +1,6 @@
 # Bouteille Ocean
 
-Cache un message quelque part dans le monde. Son aperçu est sur la carte, le reste se lit seulement sur place.
+Écris ici. On te lira là-bas. Des messages en bouteille, partout dans le monde : leur aperçu est sur la carte, le reste se lit seulement sur place.
 Application indépendante, prévue pour [bouteilleocean.com](https://bouteilleocean.com). L'app iPhone (`mobile/`) utilise les mêmes comptes, la même API et la même base.
 
 ## Fonctionnement
@@ -14,8 +14,8 @@ Application indépendante, prévue pour [bouteilleocean.com](https://bouteilleoc
 - **Indices** : jusqu'à cinq, dévoilés à mesure qu'on approche.
 - **Parcours** : une étape n'apparaît qu'après avoir ouvert la précédente. L'auteur voit ses étapes sur une carte et en ajoute.
 - **Dates** : une bouteille peut s'ouvrir plus tard, et disparaître à une date choisie.
-- **Carnet** : qui trouve une bouteille peut laisser un mot, lu par son auteur seulement.
-- **Passeport** : bouteilles trouvées, pays, distance et badges.
+- **Mots laissés** : qui trouve une bouteille peut laisser un mot, lu par son auteur seulement.
+- **Carnet de bord** (`/passeport`) : bouteilles trouvées, pays, distance et badges.
 - **Nouvelles** : une bouteille trouvée ou un nouveau mot sont signalés sur « Mes bouteilles ». L'auteur peut demander un e-mail, au plus un par jour et par bouteille, et une notification dans l'app.
 - **Bouteille privée** : absente de la carte, elle se lit avec un lien secret.
 - **Sans réseau** : la bouteille est gardée sur l'appareil avec le lieu et l'heure du dépôt, puis publiée au retour du réseau, quand le site est ouvert.

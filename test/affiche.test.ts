@@ -8,7 +8,7 @@ test('une bouteille garde toujours la même affichette', () => {
 });
 
 test('un grand titre tient dans sa place sans couper ses mots', () => {
-  for (const text of ['Partie', 'Où la jeter ?', 'Écris ici', 'Mes bouteilles', 'Bouteille n° 12', 'La lettre retrouvée sous le banc du vieux phare de Kermorvan']) for (const room of [280, 350, 800]) {
+  for (const text of ['Partie', 'Des messages en bouteille', 'Mon carnet de bord', 'Où la jeter ?', 'Écris ici', 'Mes bouteilles', 'Bouteille n° 12', 'La lettre retrouvée sous le banc du vieux phare de Kermorvan']) for (const room of [280, 350, 800]) {
     const size = titleSize(text, room, 120);
     assert.ok(size <= 120 && (size === 22 || size * measure(text).word <= room), `${text} dans ${room}`);
   }

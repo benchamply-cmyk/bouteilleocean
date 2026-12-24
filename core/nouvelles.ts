@@ -15,5 +15,5 @@ export function news(list: Known[], seen: Seen | null): Record<string, number> {
 }
 export function newsText(b: Pick<MyBottle, 'title' | 'num' | 'visibility' | 'found'>): string {
   const name = b.title ? `« ${b.title} »` : `La bouteille n° ${b.num}`;
-  return b.visibility === 'privee' ? `${name} a été ouverte avec son lien.` : `${name} a été trouvée ${b.found} fois. Regarde son carnet.`;
+  return b.visibility === 'privee' ? `${name} a été ouverte avec son lien.` : `${name} a été trouvée ${b.found} fois. Va voir qui est passé.`;
 }

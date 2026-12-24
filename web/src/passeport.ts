@@ -7,7 +7,7 @@ import { claimFinds, localFinds, type Found } from './trouvailles.ts';
 type Line = Omit<Found, 'receipt' | 'signed'>;
 
 export function passportPage(): HTMLElement {
-  const page = h('main.page', {}, h('h1', {}, 'Mon passeport'), h('p.doux', {}, 'Chargement…'));
+  const page = h('main.page', {}, h('h1', {}, 'Mon carnet de bord'), h('p.doux', {}, 'Chargement…'));
   const load = async () => {
     let finds: Line[] = localFinds(), note = '';
     if (session.get()) {
@@ -19,7 +19,7 @@ export function passportPage(): HTMLElement {
     const { km, codes, badges } = passport(finds, countries);
     const names = new Intl.DisplayNames('fr', { type: 'region' });
     const n = (v: number, one: string, many: string) => h('div', {}, h('strong', {}, Math.round(v).toLocaleString('fr-FR')), v < 2 ? one : many);
-    fill(page, h('h1', {}, 'Mon passeport'), note ? h('p.erreur', { role: 'alert' }, note) : null,
+    fill(page, h('h1', {}, 'Mon carnet de bord'), note ? h('p.erreur', { role: 'alert' }, note) : null,
       h('div.chiffres', {}, n(finds.length, 'bouteille trouvée', 'bouteilles trouvées'), known ? n(codes.length, 'pays', 'pays') : null, n(km, 'km entre elles', 'km entre elles')),
       codes.length ? h('p', {}, codes.map((c) => names.of(c) ?? c).join(', ')) : null,
       h('section', {}, h('h2', {}, 'Mes trouvailles'), h('ul.album', {},
@@ -27,7 +27,7 @@ export function passportPage(): HTMLElement {
         h('li', {}, h('div.place', {}, finds.length ? 'La place de la prochaine' : 'La place de la première'))),
         h('a.bouton', { href: '/carte' }, finds.length ? 'Chercher la prochaine' : 'Partir chercher la première')),
       h('section', {}, h('h2', {}, 'Badges'), h('ul.badges', {}, ...badges.filter((b) => known || b.done).map((b) => h(b.done ? 'li.gagne' : 'li', {}, h('strong', {}, b.name), h('span', {}, b.done ? `Obtenu : ${b.detail}` : b.detail))))),
-      session.get() ? null : h('p.doux', {}, 'Ce passeport est gardé sur cet appareil. ', h('a', { href: '/connexion?retour=/passeport' }, 'Connecte-toi'), ' pour ne pas le perdre.'));
+      session.get() ? null : h('p.doux', {}, 'Ce carnet de bord est gardé sur cet appareil. ', h('a', { href: '/connexion?retour=/passeport' }, 'Connecte-toi'), ' pour ne pas le perdre.'));
   };
   void load();
   return page;

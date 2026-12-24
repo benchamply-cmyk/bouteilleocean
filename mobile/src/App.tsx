@@ -48,7 +48,7 @@ function Onglets() {
       <Tab.Screen name="carte" component={Carte} options={{ title: 'Carte', tabBarIcon: icon('carte') }} />
       <Tab.Screen name="ecrire" component={Ecrire} options={{ title: 'Écrire', tabBarIcon: icon('ecrire') }} />
       <Tab.Screen name="miennes" component={Miennes} options={{ title: 'Mes bouteilles', tabBarIcon: icon('miennes'), tabBarBadge: left || undefined, tabBarBadgeStyle: { backgroundColor: C.jaune, color: C.nuit } }} />
-      <Tab.Screen name="passeport" component={Passeport} options={{ title: 'Passeport', tabBarIcon: icon('passeport') }} />
+      <Tab.Screen name="passeport" component={Passeport} options={{ title: 'Carnet de bord', tabBarIcon: icon('passeport') }} />
     </Tab.Navigator>
   );
 }

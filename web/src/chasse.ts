@@ -27,7 +27,7 @@ export function opened(title: string, o: { title?: string; body?: string; from: 
 /** Mot laissé à l'auteur après l'ouverture. */
 function logForm(o: Opened): HTMLElement {
   const box = h('section.carnet');
-  if (o.signed) return h('p.doux', {}, 'Tu as laissé un mot dans son carnet.');
+  if (o.signed) return h('p.doux', {}, 'Tu as laissé un mot dans la bouteille.');
   const note = h('textarea', { maxLength: 280, rows: 3 }), who = h('input', { maxLength: 60, autocomplete: 'given-name' });
   const error = h('p.erreur', { role: 'alert' });
   let photo: Attached | null = null;
@@ -40,10 +40,10 @@ function logForm(o: Opened): HTMLElement {
       if (f) await upload(`/carte/${o.id}/media`, (photo ??= await keepFile('photo', await shrinkPhoto(f))), { receipt: o.receipt });
       await api('POST', `/carte/${o.id}/note`, { receipt: o.receipt, note: note.value, name: who.value });
       markSigned(o.id);
-      box.replaceChildren(h('p', { role: 'status' }, 'Ton mot est dans son carnet.'));
+      box.replaceChildren(h('p', { role: 'status' }, 'Ton mot est dans la bouteille.'));
     } catch (e) { send.disabled = false; error.textContent = (e as Error).message; }
   } }, 'Laisser ce mot');
-  box.append(h('h2', {}, 'Laisse un mot dans son carnet'), h('p.doux', {}, 'Seule la personne qui a écrit la bouteille le lira.'),
+  box.append(h('h2', {}, 'Laisse un mot dans la bouteille'), h('p.doux', {}, 'Seule la personne qui a écrit la bouteille le lira.'),
     h('label.champ', {}, 'Ton mot', note), h('label.champ', {}, 'Ton prénom', who), h('label.champ', {}, 'Une photo (facultatif)', pick), error, send);
   return box;
 }
@@ -135,7 +135,7 @@ export function mapPage(wanted?: string): HTMLElement {
       bottles.length > 1 ? h('button.contour', { type: 'button', onclick: (e: Event) => around(e.currentTarget as HTMLButtonElement) }, me ? 'Actualiser ma position' : 'Voir les plus proches de moi') : null,
       bottles.length
         ? h('div', {}, box.el, results)
-        : h('div.vide', {}, h('p', {}, 'Aucune bouteille sur la carte pour l\'instant.'), h('a.bouton', { href: '/ecrire' }, 'Cacher la première')),
+        : h('div.vide', {}, h('p', {}, 'Aucune bouteille sur la carte pour l\'instant.'), h('a.bouton', { href: '/ecrire' }, 'Jeter la première')),
       bottles.length ? h('details.google', {}, h('summary', {}, 'Voir la carte dans Google Earth'),
         h('p', {}, 'Sur ordinateur, ouvre ce fichier dans Google Earth Pro : les nouvelles bouteilles y arrivent toutes seules.'),
         h('a', { href: '/api/google-earth.kml', download: 'bouteille-ocean.kml' }, 'Suivre la carte (Google Earth Pro)'),

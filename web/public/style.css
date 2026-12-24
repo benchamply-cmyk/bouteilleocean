@@ -153,7 +153,7 @@ textarea { resize: vertical; display: block; } input[type=radio], input[type=che
 /* Bouteille partie */
 .page > .depart { height: min(620px, 66dvh); margin-bottom: 1.6rem; } .depart .partie { position: absolute; left: 3cqw; top: 6%; } .depart .devant { left: 52%; top: 54%; height: min(74%, 118cqw); translate: -50% -50%; } .depart h1:not(.partie) { max-width: 60%; --place: 57cqi; }
 
-/* Passeport */
+/* Carnet de bord */
 .chiffres { display: flex; flex-wrap: wrap; gap: 1.2rem 3rem; margin: 1.2rem 0 1.5rem; font-weight: 700; } .chiffres strong { display: block; font: 900 clamp(4rem, 13vw, 7rem)/.82 var(--titre); letter-spacing: -.06em; margin-bottom: .1em; }
 .album { list-style: none; margin: 1rem 0 1.6rem; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(46%, 190px), 1fr)); gap: .7rem; }
 .album a { display: block; color: inherit; text-decoration: none; } .album .affichette { width: 100%; } .album a:hover .affichette img { scale: 1.06; } .album strong { position: absolute; inset: 6cqi 5cqi auto; font: 900 calc(1cqi * var(--corps))/.86 var(--titre); letter-spacing: -.045em; text-transform: uppercase; overflow-wrap: anywhere; } .album .detail { display: block; padding: .4rem 0 .3rem; font-size: .95rem; color: var(--doux); }
@@ -163,10 +163,12 @@ textarea { resize: vertical; display: block; } input[type=radio], input[type=che
 /* Page de présentation */
 .vitrine .haut nav a { white-space: nowrap; }
 .une { position: relative; overflow: hidden; min-height: min(820px, calc(100dvh - var(--haut))); padding: clamp(1.6rem, 4vw, 3.4rem) clamp(1.2rem, 3vw, 2.6rem); display: flex; flex-direction: column; }
-.une h1 { --max: 15rem; color: var(--jaune); line-height: .84; letter-spacing: -.055em; margin: 0; } .une .devant { position: absolute; right: 9%; bottom: -4%; height: min(86%, 700px); } .une .texte { position: relative; margin-top: auto; max-width: 31rem; } .une .texte p:first-child { font-size: 1.3rem; font-weight: 700; line-height: 1.35; }
+.une h1 { --max: 15rem; color: var(--jaune); line-height: .84; letter-spacing: -.055em; margin: 0; } .une .devant { position: absolute; right: 9%; bottom: -4%; height: min(86%, 700px); } .une .texte { position: relative; margin-top: auto; max-width: 31rem; } .une .texte p:first-child { text-wrap: balance; font-size: 1.3rem; font-weight: 700; line-height: 1.35; }
 .faits { display: grid; grid-template-columns: repeat(3, 1fr); } .faits > div { container-type: inline-size; padding: clamp(2rem, 4vw, 3.4rem) clamp(1.2rem, 3vw, 2.6rem); border-right: 4px solid var(--nuit); } .faits > div:last-child { border: 0; } .faits h2 { --max: 3.4rem; } .faits p { font-size: 1.15rem; margin: 0; max-width: 26em; }
 .large-mer { padding: clamp(4rem, 9vw, 8rem) clamp(1.2rem, 3vw, 2.6rem); container-type: inline-size; } .large-mer h2 { --max: 8.5rem; color: var(--jaune); line-height: .86; } .large-mer p { font-size: 1.25rem; max-width: 33rem; font-weight: 700; }
 
+/* Le titre de l'accueil tient sur deux lignes, au-dessus de la bouteille. Sur téléphone, un mot long par ligne. */
+@media (min-width: 600px) { .une h1 { font-size: min(9.2cqi, 9rem); text-wrap: balance; } .une .devant { height: min(74%, 620px); } }
 @media (max-width: 820px) {
   .chasse { grid-template-columns: 1fr; grid-template-rows: 46dvh auto; height: auto; } .panneau { overflow: visible; }
   .visible { grid-template-columns: 1fr; }
@@ -184,6 +186,9 @@ textarea { resize: vertical; display: block; } input[type=radio], input[type=che
   .ligne { grid-template-columns: 1fr auto; } .ligne input { grid-column: 1 / -1; grid-row: 2; }
   .haut nav a { padding-inline: .8rem; } .vitrine .marque { font-size: 1rem; } .vitrine .haut nav a:last-child { background: var(--jaune); color: var(--nuit); }
   .partie { font-size: 35cqw; } .partie span { display: block; }
+}
+@media (max-width: 359px) {
+  #app .haut nav a { padding: 0 .25rem; font-size: .84rem; }
 }
 @media (prefers-reduced-motion: no-preference) { .flotte { animation: flotter 5s ease-in-out infinite alternate; } } @keyframes flotter { from { rotate: -3deg; transform: translateY(-6px); } to { rotate: 4deg; transform: translateY(8px); } }
 @media (prefers-reduced-motion: reduce) { .deplie { animation: none; } .voyage { transition: none; } }

@@ -14,15 +14,15 @@ writeFileSync('dist/index.html', home.replace(/<(h[12])>([^<]+)</g, (_, tag, tex
 
 // Aperçu montré par les messageries quand un lien est partagé. Le même pour toutes les bouteilles : rien de leur contenu ne sort ici.
 const app = readFileSync('dist/app.html', 'utf8');
-const card = (title, text) => `<meta property="og:type" content="website"><meta property="og:site_name" content="Bouteille Ocean"><meta property="og:locale" content="fr_FR">
+const card = (title, text, image) => `<meta property="og:type" content="website"><meta property="og:site_name" content="Bouteille Ocean"><meta property="og:locale" content="fr_FR">
   <meta property="og:title" content="${title}"><meta property="og:description" content="${text}">
-  <meta property="og:image" content="https://bouteilleocean.com/images/partage.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+  <meta property="og:image" content="https://bouteilleocean.com/images/${image}.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">`;
-for (const [file, title, text, more] of [
-  ['app', 'Bouteille Ocean', 'Cache un message quelque part dans le monde. La suite se lit seulement sur place.', ''],
-  ['partage-lettre', 'Une bouteille pour toi', 'Quelqu\'un t\'a envoyé un message dans une bouteille. Ouvre-la.', '\n  <meta name="robots" content="noindex">'],
-  ['partage-carte', 'Une bouteille à trouver', 'Un message est caché quelque part. Va sur place pour le lire en entier.', ''],
-]) writeFileSync(`dist/${file}.html`, app.replace('</head>', `  ${card(title, text)}${more}\n</head>`));
+for (const [file, title, text, image, more] of [
+  ['app', 'Bouteille Ocean', 'Écris ici. On te lira là-bas.', 'partage', ''],
+  ['partage-lettre', 'Une bouteille pour toi', 'Quelqu\'un t\'a envoyé un message dans une bouteille. Ouvre-la.', 'partage-lettre', '\n  <meta name="robots" content="noindex">'],
+  ['partage-carte', 'Une bouteille à trouver', 'Un message est caché quelque part. Va sur place pour le lire en entier.', 'partage', ''],
+]) writeFileSync(`dist/${file}.html`, app.replace('</head>', `  ${card(title, text, image)}${more}\n</head>`));
 
 // La version du cache hors ligne change dès qu'un fichier du site change.
 const hash = createHash('sha256');
