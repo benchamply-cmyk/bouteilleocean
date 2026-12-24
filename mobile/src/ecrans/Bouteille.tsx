@@ -21,6 +21,9 @@ import { load, save, session } from '../stock';
 import { findOf, proof, receiptFor } from '../trouvailles';
 import { Titre } from '../affiche';
 import { away, Button, C, Confirm, day, moment, Field, Link, metres, Page, S, Status, T, useSay, useStock } from '../ui';
+import { atSea } from '../../../core/passeport.ts';
+import { SEA_ADVICE } from '../../../core/textes.ts';
+import { loadCountries } from '../pays';
 import { nameOf, teaser } from './Carte';
 
 /** Indices dévoilés en marchant. Le suivi s'arrête quand on quitte la page. */
@@ -104,6 +107,8 @@ export function Bouteille({ route, navigation }: Props<'bouteille'>) {
     refreshMap().then((list) => { const f = list.find((q) => q.id === id); if (f) setB(f); else setMissing('Cette bouteille n\'est plus sur la carte.'); }).catch((e: Error) => setMissing(e.message));
   }, [b, id]);
 
+  const [sea, setSea] = useState(false);
+  useEffect(() => { if (b) void loadCountries().then((c) => setSea(atSea(c, b))); }, [b]);
   useStock();
   const known = findOf(id), passage = passageOf(id), waited = useRef(false);
   // Passage validé pendant que la fiche est affichée : la bouteille s'ouvre d'elle-même.
@@ -172,6 +177,7 @@ export function Bouteille({ route, navigation }: Props<'bouteille'>) {
       {b.parcours && !known ? <Text style={T.p}>Elle fait partie d'un parcours : en l'ouvrant, tu découvres la suite.</Text> : null}
       {b.once ? <Text style={T.p}>{gone ? 'Bouteille unique : une personne l\'a déjà ouverte.' : 'Bouteille unique : seule la première personne sur place pourra l\'ouvrir.'}</Text> : null}
       {b.expires_at ? <Text style={T.p}>Elle disparaît le {day(b.expires_at)}.</Text> : null}
+      {sea && !known ? <Text style={T.fort}>{SEA_ADVICE}</Text> : null}
       {b.place === 'exacte' ? null : <Text style={T.doux}>Le point est approximatif. La bouteille est quelque part dans la zone entourée.</Text>}
       <Status say={say} />
       {passage ? <View style={S.bloc}>

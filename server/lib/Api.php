@@ -45,6 +45,13 @@ final class Api
     private const KEEP_REPORTS = 365;
     private const KEEP_IDLE = 1095;
     private const WARN_BEFORE = 30;
+    /** Limites par compte : bouteilles jetées en 24 heures, brouillons gardés, et place des fichiers. */
+    private const THROWS_A_DAY = 30;
+    private const DRAFTS = 100;
+    private const ROOM = 200_000_000;
+    /** Deux découvertes d'un même compte : au-delà de cette distance, aller plus vite qu'un avion de ligne n'est pas possible. */
+    private const FAR_KM = 100;
+    private const MAX_KMH = 1000;
     /** Bouteilles données d'un coup : les plus récentes. */
     private const MAP_MAX = 5000;
     private const PLACE = ['exacte' => 4, 'quartier' => 2, 'region' => 1];
@@ -144,6 +151,7 @@ final class Api
             $this->store->run('DELETE FROM blocks WHERE id = ? AND user_id = ?', [$m[1], $user['id']]);
             return ['ok' => true];
         }
+        if ($method === 'GET' && $path === '/me/export') return $this->export($user);
         if ($path === '/me/finds') {
             if ($method === 'GET') return ['finds' => $this->myFinds($user)];
             if ($method === 'POST') return $this->claimFinds($user, $in);
@@ -190,6 +198,7 @@ final class Api
         if (preg_match('#^/bottles/([A-Za-z0-9-]{8,64})(/throw)?$#', $path, $m)) {
             if ($method === 'PUT' && !isset($m[2])) return $this->saveDraft($user, $m[1], $in);
             if ($method === 'POST' && isset($m[2])) return $this->throwBottle($user, $m[1], $in);
+            if ($method === 'PATCH' && !isset($m[2])) return $this->amend($user, $m[1], $in);
             if ($method === 'DELETE' && !isset($m[2])) {
                 // Une bouteille signalée reste en place jusqu'à la décision de la modération.
                 if ($this->store->one('SELECT id FROM bottles WHERE id = ? AND user_id = ? AND suspended = 0', [$m[1], $user['id']]) !== null) $this->eraseBottle($m[1]);
@@ -335,6 +344,7 @@ final class Api
         $cur = $this->store->one('SELECT user_id, thrown_at FROM bottles WHERE id = ?', [$id]);
         if ($cur !== null && $cur['user_id'] !== $user['id']) throw new ApiError(404, 'introuvable', 'Bouteille introuvable.');
         if ($cur === null) {
+            if ((int)$this->store->one('SELECT COUNT(*) AS n FROM bottles WHERE user_id = ? AND thrown_at IS NULL', [$user['id']])['n'] >= self::DRAFTS) throw new ApiError(422, 'brouillons', 'Tu as déjà ' . self::DRAFTS . ' brouillons. Supprimes-en un avant de continuer.');
             $this->store->run('INSERT INTO bottles (title, body, preview, shown, recipient, lat, lon, visibility, place, once, hints, after_id, spot, city, arrives_at, expires_at, id, user_id, created_at, updated_at, contents, found, suspended) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0)', [...$v, $id, $user['id'], $now, $now, '{}']);
         } else {
             if ($cur['thrown_at'] !== null) throw new ApiError(409, 'jetee', 'Cette bouteille est à la mer : son message ne change plus.');
@@ -372,12 +382,51 @@ final class Api
                 // Pendant la bêta, les auteurs sont connus. Une fois l'inscription ouverte, photos, voix et vidéos sont vues avant d'aller sur la carte.
                 $held = $parts !== [] && $this->betaEmails === [] && !$this->isAdmin($user);
             }
+            if (!$this->store->allow('jet:' . $user['id'], self::THROWS_A_DAY, 86400, $now)) throw new ApiError(429, 'trop_de_bouteilles', self::THROWS_A_DAY . ' bouteilles par jour au plus. Celle-ci pourra partir demain.');
             $num = (int)$this->store->one('SELECT next_num FROM users WHERE id = ?', [$user['id']])['next_num'] - 1;
             $this->store->run('UPDATE bottles SET held = ?, contents = ?, num = ?, secret = ?, thrown_at = ?, arrives_at = ?, expires_at = ?, updated_at = ? WHERE id = ?',
                 [(int)$held, json_encode((object)array_count_values(array_column($inside, 'kind'))), $num, self::secret(), self::iso($dropped), self::iso($opens), $expires === null ? null : self::iso($expires), self::iso($now), $id]);
         });
         if ($held) $this->tellModerator('Bouteille à vérifier', 'Une bouteille avec un fichier attend ton accord avant de paraître sur la carte.');
         return $this->mine($this->own($user, $id));
+    }
+
+    /** Change l'aperçu ou la date de fin d'une bouteille déjà jetée. Son message, lui, reste celui que les autres ont trouvé. */
+    private function amend(array $user, string $id, array $in): array
+    {
+        $now = ($this->clock)();
+        $b = $this->own($user, $id);
+        if ($b['thrown_at'] === null) throw new ApiError(409, 'brouillon', 'Cette bouteille est encore un brouillon.');
+        if ($b['suspended']) throw new ApiError(409, 'signalee', 'Cette bouteille est retirée en attendant une vérification.');
+        if ($this->status($b) === 'finie') throw new ApiError(409, 'finie', 'Cette bouteille a disparu : elle ne change plus.');
+        $preview = array_key_exists('preview', $in) ? self::text($in, 'preview', 280) : $b['preview'];
+        if ($b['visibility'] === 'publique') self::refuse($preview);
+        $ends = $b['expires_at'];
+        if (array_key_exists('expires_at', $in)) {
+            $t = self::date($in, 'expires_at', $now);
+            if ($t !== null && $t <= max($now, (int)strtotime($b['arrives_at']))) throw new ApiError(422, 'fin', "La date de fin doit être à venir et suivre la date d'ouverture.");
+            $ends = $t === null ? null : self::iso($t);
+        }
+        // Un aperçu nouveau n'a pas été vu par la modération : il peut de nouveau être retiré après un signalement.
+        $this->store->run('UPDATE bottles SET preview = ?, expires_at = ?, reviewed_at = ?, updated_at = ? WHERE id = ?', [$preview, $ends, $preview === $b['preview'] ? $b['reviewed_at'] : null, self::iso($now), $id]);
+        return $this->mine($this->own($user, $id));
+    }
+
+    /** Copie des données d'une personne, telle qu'elle peut la demander. Les adresses des fichiers marchent quelques heures. */
+    private function export(array $user): array
+    {
+        $files = [];
+        foreach ($this->store->all('SELECT m.id, m.bottle_id, m.find_id, m.kind, m.mime FROM media m LEFT JOIN finds f ON f.id = m.find_id WHERE m.ready = 1 AND ((m.user_id = ? AND m.find_id IS NULL) OR f.user_id = ?) ORDER BY m.rank_no, m.id', [$user['id'], $user['id']]) as $m) {
+            $files[$m['find_id'] ?? $m['bottle_id']][] = ['kind' => $m['kind'], 'mime' => $m['mime'], 'url' => $this->site . $this->url($m['id'])];
+        }
+        $bottles = array_map(fn(array $b): array => $this->mine($b) + ['spot' => $b['spot'], 'city' => $b['city'], 'files' => $files[$b['id']] ?? []], $this->store->all('SELECT * FROM bottles WHERE user_id = ? ORDER BY created_at, id', [$user['id']]));
+        $finds = array_map(fn(array $f): array => ['files' => $files[$f['id']] ?? []] + array_diff_key($f, ['id' => 1]),
+            $this->store->all('SELECT id, bottle_id, name, note, lat, lon, found_at FROM finds WHERE user_id = ? ORDER BY found_at, id', [$user['id']]));
+        return ['made_at' => self::iso(($this->clock)()),
+            'account' => ['email' => $user['email'], 'name' => $user['name'], 'terms' => $user['terms'], 'mail_news' => (bool)$user['mail_news'], 'last_seen' => $user['seen_at']],
+            'bottles' => $bottles, 'finds' => $finds,
+            'blocks' => $this->store->all('SELECT label, created_at FROM blocks WHERE user_id = ? ORDER BY created_at, id', [$user['id']]),
+            'reports' => $this->store->all('SELECT bottle_id, kind, reason, created_at FROM reports WHERE user_id = ? ORDER BY created_at, id', [$user['id']])];
     }
 
     /** Heure réelle du dépôt quand la bouteille a été jetée sans réseau. Une date future ou trop ancienne est ramenée à maintenant. */
@@ -500,6 +549,8 @@ final class Api
                 : "La bouteille n'est pas à cet endroit. Cherche encore dans la zone.");
         }
         if ($user !== null && $user['id'] === $b['user_id']) return $this->opened($b, '', null, $user);
+        $at = $this->passedAt($in, $now);
+        if ($user !== null) $this->checkSpeed($user, $b, $at);
         // Une seule requête compte et réserve : pour une bouteille unique, un seul arrivant peut passer.
         if ($this->store->run('UPDATE bottles SET found = found + 1, opened_at = COALESCE(opened_at, ?), news = COALESCE(news, ?) WHERE id = ? AND (once = 0 OR found = 0)', [self::iso($now), self::iso($now), $id]) !== 1) {
             throw new ApiError(410, 'deja_prise', "Quelqu'un l'a ouverte avant toi. Cette bouteille était unique.");
@@ -507,8 +558,24 @@ final class Api
         // L'appareil propose son reçu : s'il ne reçoit pas la réponse, il rouvre la même découverte en réessayant.
         if (!preg_match('/^[A-Za-z0-9_-]{32,64}$/', $receipt)) $receipt = self::secret();
         $this->store->run('INSERT INTO finds (id, token_hash, bottle_id, user_id, name, note, lat, lon, found_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-            [bin2hex(random_bytes(16)), $this->hash('find', $receipt), $id, $user['id'] ?? null, '', '', $b['lat'], $b['lon'], self::iso($now)]);
+            [bin2hex(random_bytes(16)), $this->hash('find', $receipt), $id, $user['id'] ?? null, '', '', $b['lat'], $b['lon'], self::iso($at)]);
         return $this->opened($b, $receipt, null, $user);
+    }
+
+    /** Heure du passage : l'app la joint quand la bouteille a été ouverte sans réseau, puis validée plus tard. */
+    private function passedAt(array $in, int $now): int
+    {
+        $t = is_string($in['at'] ?? null) ? strtotime($in['at']) : false;
+        return $t !== false && $t <= $now && $t > $now - 180 * 86400 ? $t : $now;
+    }
+
+    /** Refuse une découverte qui demanderait d'aller plus vite qu'un avion depuis une autre du même compte. N'arrête pas quelqu'un de décidé, seulement les applications qui changent la position. */
+    private function checkSpeed(array $user, array $b, int $at): void
+    {
+        foreach ($this->store->all('SELECT lat, lon, found_at FROM finds WHERE user_id = ? AND found_at > ? AND found_at < ?', [$user['id'], self::iso($at - 86400), self::iso($at + 86400)]) as $f) {
+            $km = self::distance((float)$f['lat'], (float)$f['lon'], (float)$b['lat'], (float)$b['lon']) / 1000;
+            if ($km > self::FAR_KM && $km > self::MAX_KMH * abs($at - strtotime($f['found_at'])) / 3600) throw new ApiError(409, 'trop_vite', 'Tu viens d\'ouvrir une bouteille très loin d\'ici. Réessaie plus tard.');
+        }
     }
 
     /** Une étape de parcours ne s'ouvre qu'après la précédente, prouvée par le compte ou par le reçu de l'appareil. */
@@ -958,7 +1025,7 @@ final class Api
             $n = $cover ? 0 : (int)$this->store->one('SELECT COUNT(*) AS n FROM media WHERE bottle_id = ? AND ' . ($find === null ? 'find_id IS NULL AND cover = 0' : 'find_id = ?'), $find === null ? [$b['id']] : [$b['id'], $find])['n'];
             if ($n >= $max) throw new ApiError(422, 'fichier', $max === 1 ? 'Une seule photo par mot.' : "$max fichiers au plus par bouteille.");
             $used = (int)$this->store->one('SELECT COALESCE(SUM(size), 0) AS n FROM media WHERE user_id = ?', [$b['user_id']])['n'];
-            if ($used + $size > 1_000_000_000) throw new ApiError(413, 'place', 'Plus de place : 1 Go par compte. Supprime d\'anciennes bouteilles.');
+            if ($used + $size > self::ROOM) throw new ApiError(413, 'place', 'Plus de place : ' . intdiv(self::ROOM, 1_000_000) . ' Mo par compte. Supprime d\'anciennes bouteilles.');
             $this->store->run('INSERT INTO media (id, bottle_id, find_id, user_id, kind, mime, size, received, ready, rank_no, cover) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?)', [$id, $b['id'], $find, $owner, $kind, '', $size, $n, (int)$cover]);
         }
         return ['key' => substr($this->hash('envoi', $id), 0, 32), 'received' => (int)($cur['received'] ?? 0), 'ready' => (bool)($cur['ready'] ?? 0), 'chunk' => Media::CHUNK];

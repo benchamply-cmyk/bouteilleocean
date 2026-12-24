@@ -106,5 +106,10 @@ export function accountPage(): HTMLElement {
   void loadBlocked().catch(() => {});
   return h('main.page', {}, h('h1', {}, 'Mes bouteilles'), accord, waitingList(), error, list, paths, blocked, h('section.compte', {}, h('h2', {}, 'Mon compte'), who, h('label.coche', {}, mail, 'M\'écrire quand on trouve une de mes bouteilles, au plus une fois par jour et par bouteille'), manage,
     h('button.lien', { type: 'button', onclick: async () => { await api('POST', '/logout').catch(() => {}); session.set(null); localStorage.removeItem('mes-publiques'); forgetNews(); go('/carte'); } }, 'Me déconnecter'),
+    h('button.lien', { type: 'button', onclick: () => void api<object>('GET', '/me/export').then((all) => {
+      const url = URL.createObjectURL(new Blob([JSON.stringify(all, null, 2)], { type: 'application/json' }));
+      h('a', { href: url, download: 'bouteille-ocean-mes-donnees.json' }).click();
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    }).catch(fail) }, 'Télécharger mes données'),
     confirm('Supprimer mon compte', 'Supprimer le compte et toutes ses bouteilles ?', async () => { await api('DELETE', '/me'); session.set(null); go('/carte'); })));
 }

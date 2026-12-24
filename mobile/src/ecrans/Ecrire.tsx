@@ -1,3 +1,4 @@
+import { PLACE_ADVICE } from '../../../core/textes.ts';
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
 import { randomUUID } from 'expo-crypto';
@@ -30,7 +31,7 @@ const DISTANCES = [50_000, 10_000, 5000, 2000, 1000, 500, 200, 100];
 const blank = (): Draft => ({ id: randomUUID(), title: '', body: '', preview: '', shown: ['title', 'from'], recipient: '', lat: null, lon: null, visibility: null, place: 'exacte', once: false, hints: [], after_id: '', media: [], spot: '', city: '', opens_at: null, expires_at: null });
 
 /** Date facultative. L'iPhone montre son sélecteur dans la page, Android ouvre le sien. */
-function Moment({ label, empty, value, onChange }: { label: string; empty: string; value: Date | null; onChange: (d: Date | null) => void }) {
+export function Moment({ label, empty, value, onChange }: { label: string; empty: string; value: Date | null; onChange: (d: Date | null) => void }) {
   const add = () => {
     const start = value ?? new Date(Date.now() + 86_400_000);
     if (Platform.OS !== 'android') return onChange(start);
@@ -307,7 +308,7 @@ function Editor({ start, fresh, reset }: { start: Draft & { files?: FileView[]; 
         <Field label="Coordonnées" placeholder="48.3846, -4.4952" keyboardType="numbers-and-punctuation" autoCorrect={false} value={coords} onChangeText={setCoords} onBlur={typed} onSubmitEditing={typed} />
         <Text style={T.label}>Position montrée</Text>
         <Options<Place> value={d.place} onPick={(place) => put({ place })} list={[['exacte', 'Le point exact'], ['quartier', 'Une zone d\'environ 1 km'], ['region', 'Une zone d\'environ 10 km']]} />
-        <Text style={T.doux}>{pub ? `Elle s'ouvrira à moins de 50 m du vrai point${d.place === 'exacte' ? '' : ', même si la carte montre seulement une zone'}. Choisis un lieu public et sans danger, jamais ton domicile.` : 'La personne qui reçoit le lien verra cet endroit, avec la précision choisie.'}</Text>
+        <Text style={T.doux}>{pub ? `Elle s'ouvrira à moins de 50 m du vrai point${d.place === 'exacte' ? '' : ', même si la carte montre seulement une zone'}. ${PLACE_ADVICE}` : 'La personne qui reçoit le lien verra cet endroit, avec la précision choisie.'}</Text>
         <Text accessibilityRole="header" style={T.nom}>La fiche du lieu</Text>
         <Field label="Nom du lieu (facultatif)" maxLength={80} placeholder="Plage du Moulin Blanc" value={d.spot} onChangeText={(spot) => put({ spot })} />
         <Field label="Ville (facultatif)" maxLength={80} placeholder="Brest" value={d.city} onChangeText={(city) => put({ city })} />

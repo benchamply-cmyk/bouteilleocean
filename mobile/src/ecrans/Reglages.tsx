@@ -1,15 +1,25 @@
 import { useNavigation } from '@react-navigation/native';
 import { useEffect, useState } from 'react';
-import { Linking, Switch, Text, View } from 'react-native';
+import { File, Paths } from 'expo-file-system';
+import { Linking, Platform, Share, Switch, Text, View } from 'react-native';
 import { ALERT_M } from '../../../core/alertes.ts';
 import type { Block } from '../../../core/types.ts';
 import { Accord } from '../accord';
-import { api } from '../api';
+import { api, SITE } from '../api';
 import { refreshMap } from '../carte';
 import { forget, save, session } from '../stock';
 import { newsOn, setNewsOn } from '../nouvelles';
 import { alertsOn, allowNotifications, turnAlerts } from '../taches';
 import { Button, C, Confirm, Link, Page, S, Status, T, useSay, useStock } from '../ui';
+
+/** Copie des données du compte, dans un fichier à garder ou à envoyer. Android ne partage pas un fichier ainsi : le site le donne. */
+async function copyData(): Promise<void> {
+  if (Platform.OS !== 'ios') { await Linking.openURL(`${SITE}/mes-bouteilles`); return; }
+  const all = await api<object>('GET', '/me/export'), file = new File(Paths.cache, 'bouteille-ocean-mes-donnees.json');
+  file.create({ overwrite: true });
+  file.write(JSON.stringify(all, null, 2));
+  try { await Share.share({ url: file.uri }); } finally { file.delete(); }
+}
 
 export function Reglages() {
   const { navigate } = useNavigation();
@@ -53,6 +63,7 @@ export function Reglages() {
           {email ? <Text style={T.doux}>{email}</Text> : null}
           {terms ? null : <Accord done={() => setTerms(true)} />}
           <Link label="Me déconnecter" onPress={async () => { await api('POST', '/logout').catch(() => {}); leave(); }} />
+          <Link label="Télécharger mes données" onPress={() => runMine(copyData)} />
           <Confirm label="Supprimer mon compte" sure="Supprimer le compte et toutes ses bouteilles ?" act={() => runMine(async () => { await api('DELETE', '/me'); leave(); })} />
           <Status say={mine} />
         </> : <Button label="Me connecter" onPress={() => navigate('connexion')} />}

@@ -1,5 +1,5 @@
 import { sawNews } from './nouvelles.ts';
-import { motifLabel } from '../../core/textes.ts';
+import { motifLabel, PLACE_ADVICE } from '../../core/textes.ts';
 import { reportZone } from './textes.ts';
 import { formatPos, googleMapsUrl, parsePos, plusCode, type Point } from '../../core/geo.ts';
 import { api, ApiError, session, type Draft, type Hint, type MyBottle, type Place, type Shown } from './api.ts';
@@ -16,6 +16,13 @@ import { locate } from './position.ts';
 import { rollUp, throwAway } from './voyage.ts';
 
 const LOCAL = 'brouillon';
+/** Date et heure de l'appareil ; vide donne null. */
+function dateField(iso: string | null, changed: (iso: string | null) => void): HTMLInputElement {
+  const at = iso ? new Date(iso) : null;
+  const i = h('input', { type: 'datetime-local', value: at ? new Date(at.getTime() - at.getTimezoneOffset() * 60_000).toISOString().slice(0, 16) : '', onchange: () => changed(i.value ? new Date(i.value).toISOString() : null) });
+  return i;
+}
+
 const blank = (): Draft => ({ id: crypto.randomUUID(), title: '', body: '', preview: '', shown: ['title', 'from'], recipient: '', lat: null, lon: null, visibility: null, place: 'exacte', once: false, hints: [], after_id: '', media: [], spot: '', city: '', opens_at: null, expires_at: null });
 const local = (): Draft | null => { try { return JSON.parse(localStorage.getItem(LOCAL) ?? 'null'); } catch { return null; } };
 
@@ -138,12 +145,7 @@ function editor(page: HTMLElement, start: Draft) {
   const sheetNote = h('p.doux');
   const precision = h('select', { onchange: () => { d.place = precision.value as Place; keep(); } }, ...PLACES.map(([v, t]) => h('option', { value: v, selected: v === d.place }, t)));
   // Dates et heures de l'appareil ; champ vide = tout de suite, ou jamais.
-  const moment = (key: 'opens_at' | 'expires_at') => {
-    const at = d[key] ? new Date(d[key]) : null;
-    const i = h('input', { type: 'datetime-local', value: at ? new Date(at.getTime() - at.getTimezoneOffset() * 60_000).toISOString().slice(0, 16) : '',
-      onchange: () => { d[key] = i.value ? new Date(i.value).toISOString() : null; say(''); keep(); } });
-    return i;
-  };
+  const moment = (key: 'opens_at' | 'expires_at') => dateField(d[key], (at) => { d[key] = at; say(''); keep(); });
   const opens = moment('opens_at'), ends = moment('expires_at');
   const once = h('input', { type: 'checkbox', checked: d.once, onchange: () => { d.once = once.checked; keep(); } });
   const onceBox = h('label.oeil', {}, once, 'Bouteille unique : seule la première personne sur place l\'ouvre');
@@ -216,7 +218,7 @@ function editor(page: HTMLElement, start: Draft) {
       : d.place === 'quartier' ? 'La carte montre une zone : seule la ville est visible de tous. Le nom et la photo se découvrent à l\'ouverture.'
       : 'La carte montre une grande zone : le nom, la ville et la photo se découvrent à l\'ouverture.';
     placeNote.textContent = pub
-      ? `Elle s'ouvrira à moins de 50 m du vrai point${d.place === 'exacte' ? '' : ', même si la carte montre seulement une zone'}. Choisis un lieu public et sans danger, jamais ton domicile.`
+      ? `Elle s'ouvrira à moins de 50 m du vrai point${d.place === 'exacte' ? '' : ', même si la carte montre seulement une zone'}. ${PLACE_ADVICE}`
       : 'La personne qui reçoit le lien verra cet endroit, avec la précision choisie.';
   };
 
@@ -250,6 +252,21 @@ function editor(page: HTMLElement, start: Draft) {
   update();
   step(false);
   requestAnimationFrame(() => { grow(title); grow(body); });
+}
+
+/** Aperçu et date de fin d'une bouteille déjà jetée. */
+function amendBox(page: HTMLElement, b: MyBottle): HTMLElement {
+  let ends = b.expires_at;
+  const status = h('p.erreur', { role: 'alert' }), text = h('textarea', { maxLength: 280, rows: 3, value: b.preview });
+  const save = h('button.contour', { type: 'button', onclick: async () => {
+    save.disabled = true; status.textContent = '';
+    try { thrown(page, { ...b, ...await api<MyBottle>('PATCH', `/bottles/${b.id}`, { ...(b.visibility === 'publique' ? { preview: text.value } : {}), expires_at: ends }) }); }
+    catch (e) { status.textContent = (e as Error).message; save.disabled = false; }
+  } }, 'Enregistrer');
+  return h('details.corriger', {}, h('summary', {}, 'Corriger cette bouteille'),
+    h('p.doux', {}, 'Son message ne change plus.'),
+    b.visibility === 'publique' ? h('label.champ', {}, 'Aperçu sur la carte', text) : null,
+    h('label.champ', {}, 'Disparaît le (vide : jamais)', dateField(ends, (at) => { ends = at; })), status, save);
 }
 
 /** La mer au soir, le titre, et la bouteille qui flotte devant. */
@@ -288,6 +305,7 @@ function thrown(page: HTMLElement, b: MyBottle, justNow = false) {
     b.expires_at ? h('p', {}, `${b.status === 'finie' ? 'Elle a disparu' : 'Elle disparaît'} le ${day(b.expires_at)}.`) : null,
     h('p.doux', {}, `${formatPos({ lat: b.lat!, lon: b.lon! })}. ${pub ? (b.found ? `Trouvée ${b.found} fois.` : 'Pas encore trouvée.') : b.status === 'ouverte' ? 'Déjà lue.' : 'Pas encore lue.'}`),
     pub && b.found ? logBook(b) : null,
+    b.suspended || b.status === 'finie' ? null : amendBox(page, b),
     h('div.actions', {}, h('a.contour', { href: '/mes-bouteilles' }, 'Mes bouteilles'), h('a.contour', { href: '/ecrire' }, 'En écrire une autre')));
   scrollTo(0, 0);
 }

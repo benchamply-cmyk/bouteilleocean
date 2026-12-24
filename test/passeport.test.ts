@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { countryAt, parseCountries, passport } from '../core/passeport.ts';
+import { atSea, countryAt, parseCountries, passport } from '../core/passeport.ts';
 
 const countries = parseCountries(readFileSync(new URL('../web/public/pays.txt', import.meta.url), 'utf8'));
 const p = (lat: number, lon: number) => ({ lat, lon });
@@ -21,4 +21,9 @@ test('passeport : distance, pays et badges', () => {
   assert.deepEqual(r.codes, ['FR', 'GB', 'ES']);
   assert.ok(r.km > 2900 && r.km < 3300, String(r.km));
   assert.deepEqual(r.badges.filter((b) => b.done).map((b) => b.name), ['Première trouvaille', 'Passe-frontière', 'Grand voyage', 'Loin des côtes']);
+});
+
+test('mer : au large et près des côtes, pas à terre', () => {
+  for (const [lat, lon, sea] of [[48.85, 2.35, false], [45, -20, true], [48.3, -5.3, true], [43, 5.3, true], [46.5, 2.5, false]] as [number, number, boolean][]) assert.equal(atSea(countries, p(lat, lon)), sea, `${lat}, ${lon}`);
+  assert.equal(atSea([], p(45, -20)), false, 'contours pas encore chargés : aucun rappel');
 });

@@ -75,7 +75,7 @@ const CONFIDENTIALITE: Doc = { title: 'Confidentialité', path: '/confidentialit
   ] },
   { title: 'Tes droits', items: [
     'Tu peux supprimer une bouteille ou tout ton compte dans « Mes bouteilles » sur le site, ou dans les réglages de l\'app. L\'effacement est immédiat, sauf pour une bouteille signalée : elle reste retirée jusqu\'à la décision, ou jusqu\'à la suppression du compte.',
-    'Tu peux aussi demander une copie de tes données, leur correction, leur effacement ou la limitation de leur usage, ou t\'y opposer. Écris à l\'adresse ci-dessous : la réponse arrive en un mois au plus.',
+    'Tu peux télécharger une copie de tes données au même endroit. Tu peux aussi demander leur correction, leur effacement ou la limitation de leur usage, ou t\'y opposer. Écris à l\'adresse ci-dessous : la réponse arrive en un mois au plus.',
     'Si la réponse ne te convient pas, tu peux saisir la CNIL, sur cnil.fr.',
   ] },
 ] };
@@ -130,6 +130,11 @@ const MENTIONS: Doc = { title: 'Mentions légales', path: '/mentions-legales', p
 
 export const DOCS = { confidentialite: CONFIDENTIALITE, conditions: CONDITIONS, mentions: MENTIONS } as const;
 export type DocId = keyof typeof DOCS;
+
+/** Rappel montré sur une bouteille qui semble en mer. */
+export const SEA_ADVICE = 'Cette bouteille semble en mer. Vérifie la météo et ton équipement, préviens quelqu\'un, et renonce au moindre doute. Cette carte n\'est pas une aide à la navigation.';
+/** Rappel montré avant de jeter une bouteille publique. */
+export const PLACE_ADVICE = 'Choisis un lieu public et sans danger, jamais ton domicile. Pas d\'école, de voie ferrée, de chantier, de zone militaire ni de terrain privé.';
 
 /** Parties d'un texte pour le site ou pour l'app. */
 export const partsFor = (doc: Doc, where: 'site' | 'app'): Part[] => doc.parts.map((p) => ({ title: p.title,

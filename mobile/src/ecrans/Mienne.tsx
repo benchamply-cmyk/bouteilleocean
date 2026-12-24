@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Image, Share, Text, View } from 'react-native';
 import { formatPos } from '../../../core/geo.ts';
 import { motifLabel } from '../../../core/textes.ts';
+import type { MyBottle } from '../../../core/types.ts';
 import { Signaler } from '../accord';
 import { api, fileUrl, SITE } from '../api';
 import { block } from '../blocage';
@@ -11,7 +12,8 @@ import { sawNews } from '../nouvelles';
 import { PhotoLieu, placeText } from '../lieu';
 import type { Props } from '../nav';
 import { Depart, Titre } from '../affiche';
-import { Button, C, Confirm, day, Link, Page, Paper, S, Status, T, useSay } from '../ui';
+import { Moment } from './Ecrire';
+import { Button, C, Confirm, day, Field, Link, Page, Paper, S, Status, T, useSay } from '../ui';
 
 type Entry = { id: string; name: string; note: string; photo: string | null; found_at: string; account: boolean };
 
@@ -37,10 +39,28 @@ function LogBook({ id }: { id: string }) {
   );
 }
 
+/** Aperçu et date de fin d'une bouteille déjà jetée. */
+function Corriger({ b, done }: { b: MyBottle; done: () => Promise<void> }) {
+  const [on, setOn] = useState(false), [preview, setPreview] = useState(b.preview), [ends, setEnds] = useState(b.expires_at), [say, , run] = useSay();
+  if (!on) return <Link label="Corriger cette bouteille" onPress={() => { setPreview(b.preview); setEnds(b.expires_at); setOn(true); }} />;
+  return (
+    <View style={S.bloc}>
+      <Text accessibilityRole="header" style={T.h2}>Corriger cette bouteille</Text>
+      <Text style={T.doux}>Son message ne change plus.</Text>
+      {b.visibility === 'publique' ? <Field label="Aperçu sur la carte" multiline maxLength={280} value={preview} onChangeText={setPreview} /> : null}
+      <Moment label="Disparaît" empty="Jamais. Choisir une date" value={ends ? new Date(ends) : null} onChange={(t) => setEnds(t?.toISOString() ?? null)} />
+      <Status say={say} />
+      <Button kind="contour" label="Enregistrer" onPress={() => run(async () => { await api('PATCH', `/bottles/${b.id}`, { ...(b.visibility === 'publique' ? { preview } : {}), expires_at: ends }); await done(); setOn(false); })} />
+      <Link label="Annuler" onPress={() => setOn(false)} />
+    </View>
+  );
+}
+
 export function Mienne({ route, navigation }: Props<'mienne'>) {
   const { id, just } = route.params;
   const [b, setB] = useState(() => myKnown().find((q) => q.id === id)), [say, , run] = useSay();
-  useEffect(() => { void run(async () => { const next = (await refreshMine()).find((q) => q.id === id); setB(next); if (next) sawNews(next); }); }, [id]);
+  const reload = async () => { const next = (await refreshMine()).find((q) => q.id === id); setB(next); if (next) sawNews(next); };
+  useEffect(() => { void run(reload); }, [id]);
   if (!b) return <Page><Status say={say ?? { text: 'Chargement…' }} /></Page>;
   const pub = b.visibility === 'publique', open = Date.parse(b.arrives_at!) <= Date.now();
   const url = `${SITE}${pub ? `/carte/${b.id}` : `/b/${b.secret}`}`;
@@ -57,6 +77,7 @@ export function Mienne({ route, navigation }: Props<'mienne'>) {
       {b.expires_at ? <Text style={T.p}>{b.status === 'finie' ? 'Elle a disparu' : 'Elle disparaît'} le {day(b.expires_at)}.</Text> : null}
       <Text style={T.doux}>{formatPos({ lat: b.lat!, lon: b.lon! })}. {pub ? (b.found ? `Trouvée ${b.found} fois.` : 'Pas encore trouvée.') : b.status === 'ouverte' ? 'Déjà lue.' : 'Pas encore lue.'}</Text>
       {pub && b.found ? <LogBook id={b.id} /> : null}
+      {b.suspended || b.status === 'finie' ? null : <Corriger b={b} done={reload} />}
       <Button kind="contour" label="En écrire une autre" onPress={() => navigation.navigate('onglets', { screen: 'ecrire' })} />
     </Page>
   );

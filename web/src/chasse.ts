@@ -1,3 +1,6 @@
+import { SEA_ADVICE } from '../../core/textes.ts';
+import { atSea } from '../../core/passeport.ts';
+import { loadCountries } from './recherche.ts';
 import { distanceKm, frame, googleEarthUrl, googleMapsUrl } from '../../core/geo.ts';
 import { api, session, type Attached, type FileView, type Hint, type Opened, type Place, type PublicBottle } from './api.ts';
 import { contents, filesView, keepFile, shrinkPhoto, upload } from './fichiers.ts';
@@ -194,6 +197,8 @@ export function mapPage(wanted?: string): HTMLElement {
         follow?.();
       }
     } }, known ? 'Relire la bouteille' : gone ? 'Déjà trouvée' : ready ? 'Je suis sur place, ouvrir' : `S'ouvre le ${day(b.arrives_at)}`);
+    const sea = h('p.conseil', { hidden: true }, SEA_ADVICE);
+    if (!known) void loadCountries().then((c) => { sea.hidden = !atSea(c, b); });
     const back = h('button.lien', { type: 'button', onclick: () => { history.replaceState(null, '', '/carte'); list(); } }, '← Toutes les bouteilles');
     fill(panel, back,
       h('div', {}, h('h1', { tabIndex: -1 }, name(b)), me ? h('p.distance', {}, away(distanceKm(me, b))) : null),
@@ -204,6 +209,7 @@ export function mapPage(wanted?: string): HTMLElement {
       b.parcours && !known ? h('p', {}, 'Elle fait partie d\'un parcours : en l\'ouvrant, tu découvres la suite.') : null,
       b.once ? h('p', {}, gone ? 'Bouteille unique : une personne l\'a déjà ouverte.' : 'Bouteille unique : seule la première personne sur place pourra l\'ouvrir.') : null,
       b.expires_at ? h('p', {}, `Elle disparaît le ${day(b.expires_at)}.`) : null,
+      sea,
       b.place === 'exacte' ? null : h('p.doux', {}, 'Le point est approximatif. La bouteille est quelque part dans la zone entourée.'),
       b.hints && !known && !gone ? hintBox(b, walked) : null,
       h('div.actions', {}, open, directions(b), shareButton(name(b), `${location.origin}/carte/${id}`), ...googleLinks(b)),

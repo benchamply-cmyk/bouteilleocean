@@ -20,6 +20,9 @@ const inside = (r: Ring, { lat, lon }: Point): boolean => {
 /** Marge en km : le contour des pays est simplifié, une plage ou un port peut tomber juste à côté. */
 const SHORE_KM = 12;
 
+/** Vrai si le point est dans l'eau d'après le contour simplifié des pays : une plage peut compter comme la mer, un lac non. */
+export const atSea = (countries: Country[], p: Point): boolean => countries.length > 0 && !countries.some((c) => c.rings.filter((r) => inside(r, p)).length % 2 === 1);
+
 /** Pays d'un point, ou null en pleine mer. */
 export function countryAt(countries: Country[], p: Point): string | null {
   // Un trou dans un pays (Lesotho, Vatican) est aussi un anneau : un nombre pair d'anneaux veut dire dehors.
