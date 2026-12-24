@@ -46,7 +46,7 @@ flux() {
   echo '-- Textes à l'\''écran'
   { adb exec-out uiautomator dump /dev/tty | grep -oE '(text|content-desc)="[^"]+"' | sort -u | head -60; } || true
   echo "-- Journal de l'app"
-  { adb logcat -d | grep -E 'ReactNativeJS|AndroidRuntime|ANR in|FATAL|Google Maps|Google Android Maps' | tail -40 | cut -c1-300; } || true
+  { adb logcat -d | grep -v ' Maestro ' | grep -E 'ReactNativeJS|AndroidRuntime|ANR in|FATAL|Google Maps|Google Android Maps' | tail -40 | cut -c1-300; } || true
   echo '-- Serveur'
   tail -15 "$LOG" | cut -c1-200
   image "vues/echec-${1%.yaml}.png"
@@ -55,7 +55,10 @@ flux() {
 while true; do adb emu geo fix -4.4952 48.3846 > /dev/null 2>&1 || true; sleep 2; done & GEO=$!
 flux 1-carte.yaml
 flux 2-trouver.yaml
-for v in 1-carte 1b-affichages 4-bouteille 5-trouvee; do image "vues/$v.png"; done
+# Selon sa version, Maestro range les captures ici ou dans son journal.
+for v in 1-carte 1b-affichages 4-bouteille 5-trouvee; do
+  f=$(find . -name "$v.png" | head -1); image "${f:-$v.png}"; [ -n "$f" ] || echo "Capture absente : $v"
+done
 adb logcat -d -b crash > vues/journal/pannes.log || true
 if grep -q com.bouteilleocean.app vues/journal/pannes.log; then ECHECS+=" arret-de-l-app"; head -60 vues/journal/pannes.log; fi
 [ -z "$ECHECS" ] || { echo "::error::Échecs :$ECHECS"; exit 1; }
