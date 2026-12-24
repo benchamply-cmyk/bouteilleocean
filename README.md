@@ -7,7 +7,7 @@ Application indépendante, prévue pour [bouteilleocean.com](https://bouteilleoc
 
 - **Écrire** : un message, un endroit, et ce que les autres verront avant de l'ouvrir.
 - **Fiche du lieu** : nom, ville et photo, facultatifs, avec les coordonnées et le code plus calculés sur l'appareil. Publics si la position est exacte ; avec une zone de 1 km, seule la ville l'est ; avec une zone de 10 km, rien ne l'est avant l'ouverture (`Api::shownPlace`). Aucun service extérieur n'est appelé.
-- **Chercher** : une carte de toutes les bouteilles publiques, aussi disponible pour Google Earth.
+- **Chercher** : une carte de toutes les bouteilles publiques. Chacune s'ouvre aussi dans Google Maps ou Google Earth.
 - **Filtrer** : par mot, pays, bouteilles trouvées ou non, parcours, bouteilles uniques. Les bouteilles trop proches se groupent.
 - **Ouvrir** : le serveur ne donne la partie cachée qu'à moins de 50 m du vrai point (jusqu'à 50 m de plus si le GPS est imprécis).
 - **Bouteille unique** : seule la première personne sur place l'ouvre.
