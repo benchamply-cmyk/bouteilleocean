@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { bottlePinSvg, motifOf, MOTIFS, pinSvg, postmarkSvg, stampSvg } from '../core/timbres.ts';
+import { bottlePinSvg, bottleSvg, foamSvg, openSeaSvg, scrollSvg, skySvg, swellSvg, THROW_MS, throwAt } from '../core/bouteille.ts';
+import { motifOf, MOTIFS, pinSvg, postmarkSvg, stampSvg } from '../core/timbres.ts';
 
 test('une bouteille garde toujours le même motif', () => {
   assert.equal(motifOf('essai-1'), motifOf('essai-1', ''));
@@ -26,6 +27,20 @@ test('chaque timbre découpe sa scène avec son propre identifiant', () => {
   assert.notEqual(id(stampSvg('phare')), id(stampSvg('phare')));
 });
 
-test('la bouteille à poser est un dessin complet', () => assert.doesNotMatch(bottlePinSvg(), /NaN|undefined/));
+test('les dessins de la bouteille et de la mer sont complets', () => {
+  for (const s of [bottlePinSvg(), bottleSvg(), bottleSvg({ cork: false, full: false }), scrollSvg(), foamSvg(), openSeaSvg(390, 700), skySvg(390, 700), swellSvg(390, 700)]) assert.doesNotMatch(s, /NaN|undefined/);
+});
+
+test('la bouteille lancée ne saute pas et finit près de l\'horizon', () => {
+  for (const [w, h] of [[320, 480], [390, 700], [1280, 800]]) {
+    let last = throwAt(0, w, h);
+    for (let t = 10; t <= THROW_MS; t += 10) {
+      const p = throwAt(t, w, h);
+      assert.ok(Math.hypot(p.x - last.x, p.y - last.y) < h / 20 && Math.abs(p.turn - last.turn) < 12, `${w}x${h} à ${t} ms`);
+      last = p;
+    }
+    assert.ok(last.x < w && last.y > h * 0.5 && last.y < h * 0.56);
+  }
+});
 
 test('le cachet porte la date', () => assert.match(postmarkSvg('TROUVÉE', '2026-08-14T12:00:00', 'X'), /14\.08.*2026/));

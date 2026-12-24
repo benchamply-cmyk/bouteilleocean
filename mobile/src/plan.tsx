@@ -6,7 +6,8 @@ import MapView, { Circle, Marker, Polygon, PROVIDER_GOOGLE, type MapViewProps, t
 import { clipRing, parseCoasts, type Point, type Ring } from '../../core/geo.ts';
 import coastsFile from '../../web/public/cotes.txt';
 import type { Place } from '../../core/types.ts';
-import { BOTTLE_PIN, PIN } from '../../core/timbres.ts';
+import { BOTTLE_PIN } from '../../core/bouteille.ts';
+import { PIN } from '../../core/timbres.ts';
 import { useOffline } from './reseau';
 import { BOTTLE, pinOf } from './timbres';
 import { C } from './ui';

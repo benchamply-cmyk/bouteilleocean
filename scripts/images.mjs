@@ -2,7 +2,8 @@
 // À lancer après un changement de dessin, avec Playwright installé sur la machine : node scripts/images.mjs
 import { createRequire } from 'node:module';
 import { mkdirSync, readFileSync } from 'node:fs';
-import { BOTTLE_PIN, bottlePinSvg, MOTIFS, PIN, pinSvg } from '../core/timbres.ts';
+import { BOTTLE_PIN, bottlePinSvg } from '../core/bouteille.ts';
+import { MOTIFS, PIN, pinSvg } from '../core/timbres.ts';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const full = readFileSync('web/public/icone.svg', 'utf8').replace(' rx="224"', '');

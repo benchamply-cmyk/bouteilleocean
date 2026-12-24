@@ -79,13 +79,23 @@ textarea { resize: vertical; display: block; } input[type=radio], input[type=che
 .feuille input, .feuille textarea { border: 0 !important; border-radius: 0 !important; background: transparent !important; padding: 0 !important; color: var(--nuit) !important; font: 500 1.25rem/1.6 var(--main); }
 .feuille textarea { resize: none; overflow: hidden; flex: 1 0 auto; } .feuille ::placeholder { color: #41717F; opacity: 1; } .feuille textarea.titre { flex: none; min-height: 0; font: 800 1.9rem/1.1 var(--titre); } .feuille .signature { margin: 0; }
 .visible .champ { margin-bottom: 1rem; }
+.papier.feuille { box-shadow: 0 14px 0 -6px rgb(6 58 79 / .35); margin-bottom: 1.6rem; }
+.feuille:not(.copie)::after, .bourrelet { content: ""; position: absolute; left: 0; right: 0; background: linear-gradient(#fff 0 42%, #E3F1F4 62%, #A9CDD8 92%, #7FAFBD); }
+.feuille:not(.copie)::after { bottom: -8px; height: 15px; }
+.large { position: fixed; inset: 0; z-index: -1; } .entete > .bouteille-prete { width: 48px; flex: none; } .bouteille-prete svg { display: block; } .entete .lien { text-align: left; }
+
+/* La feuille se roule, la bouteille part */
+.voyage { position: fixed; inset: 0; z-index: 4; overflow: hidden; } .voyage svg { display: block; } .fond-voyage, .air { position: absolute; inset: 0; }
+.copie { position: absolute; margin: 0 !important; box-shadow: none !important; } .copie p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: 500 1.25rem/1.6 var(--main); } .copie p.titre { font: 800 1.9rem/1.1 var(--titre); }
+.piece, .goutte { position: absolute; left: 0; top: 0; } .piece svg { width: 100%; height: 100%; overflow: visible; } .goutte { border-radius: 50%; background: #fff; } .houle { position: absolute; left: 0; top: 0; }
 .ajouts { display: flex; flex-wrap: wrap; gap: 0 1.4rem; }
-.feuille :focus-visible { outline-offset: 5px; }
+/* Le curseur suffit à montrer où on écrit : pas de cadre sur la feuille. */
+.feuille :focus-visible { outline: none; }
 
 /* Pages */
 .page { width: 100%; max-width: 760px; margin: 0 auto; padding: clamp(1.4rem, 4vw, 2.6rem) clamp(1.1rem, 4vw, 1.5rem); flex: 1; }
 .page section { margin: 2.2rem 0; } .grand-texte { font-size: 1.2rem; }
-body:has(.ecrire) { background: var(--pale); }
+body:has(.ecrire) { background: var(--pale); } body:has(.ecrire.sombre) { background: var(--bleu); } .ecrire.sombre { background: none; } body:has(.ecrire.sombre) .bas a { color: #fff; }
 .options { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: .8rem; margin-bottom: 1rem; }
 .option { display: flex; gap: .8rem; padding: 1rem; background: #fff; border: 2.5px solid transparent; border-radius: 6px; cursor: pointer; } .option:has(:checked) { border-color: var(--bleu); } .option:has(:focus-visible) { outline: 3px solid var(--nuit); outline-offset: 2px; } .option small { display: block; }
 .visible { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-top: 1.2rem; } .visible fieldset { border: 0; padding: 0; margin: 0; } .visible legend { padding: 0; font-weight: 700; }
@@ -133,6 +143,7 @@ body:has(.ecrire) { background: var(--pale); }
   #app .haut nav { position: fixed; z-index: 5; inset: auto 0 0; background: var(--nuit); padding-bottom: env(safe-area-inset-bottom); }
   #app .haut nav a { flex: 1 1 auto; justify-content: center; min-height: 60px; padding: 0 .4rem; font-size: .97rem; white-space: nowrap; border-bottom: 0; }
   #app { padding-bottom: calc(60px + env(safe-area-inset-bottom)); }
+  .voyage { bottom: calc(60px + env(safe-area-inset-bottom)); }
   .actions > .bouton, .actions > .contour, .actions > span, .actions > span > button { flex: 1 1 100%; width: 100%; }
   .ligne { grid-template-columns: 1fr auto; } .ligne input { grid-column: 1 / -1; grid-row: 2; }
   .haut nav a { padding-inline: .7rem; }

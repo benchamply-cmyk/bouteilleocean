@@ -1,4 +1,5 @@
-import { BOTTLE_PIN, bottlePinSvg, motifOf, PIN, pinSvg } from '../../core/timbres.ts';
+import { BOTTLE_PIN, bottlePinSvg } from '../../core/bouteille.ts';
+import { motifOf, PIN, pinSvg } from '../../core/timbres.ts';
 import { parseCoasts, wrapLon, type Point, type Ring } from '../../core/geo.ts';
 
 export type Marker = Point & { id: string; label: string; /** Rayon en km d'une position approximative, 0 si elle est exacte. */ radius: number; /** Bouteille qu'on est en train de poser, au lieu d'un timbre. */ laying?: boolean };

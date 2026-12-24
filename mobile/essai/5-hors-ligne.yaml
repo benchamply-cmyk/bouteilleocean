@@ -6,6 +6,10 @@ appId: com.bouteilleocean.app
 - inputText: 'Jetée sans serveur.'
 # Toucher la page ferme le clavier.
 - tapOn: 'Écris ta bouteille'
+- scrollUntilVisible: { element: 'Rouler la feuille', centerElement: true }
+- tapOn: 'Rouler la feuille'
+- extendedWaitUntil: { visible: 'Où la jeter \?', timeout: 60000 }
+- waitForAnimationToEnd
 - scrollUntilVisible: { element: "Pour quelqu'un, par un lien.*", centerElement: true }
 - tapOn: "Pour quelqu'un, par un lien.*"
 - scrollUntilVisible: { element: "Ici, où je suis", centerElement: true }

@@ -1,13 +1,15 @@
 import { formatPos, googleMapsUrl, parsePos, type Point } from '../../core/geo.ts';
 import { api, ApiError, session, type Draft, type Hint, type MyBottle, type Place, type Shown } from './api.ts';
 import { metres, RADIUS } from './chasse.ts';
-import { day, fill, h, stampOf } from './dom.ts';
+import { art, day, fill, h, stampOf } from './dom.ts';
 import { chooseMap } from './fond.ts';
 import { enqueue, publish, type Waiting } from '../../core/outbox.ts';
 import { contents, filesView, picker } from './fichiers.ts';
 import { sendFiles, sendWaiting, waiting } from './horsligne.ts';
 import { go } from './nav.ts';
 import { locate } from './position.ts';
+import { bottleSvg, openSeaSvg } from '../../core/bouteille.ts';
+import { rollUp, throwAway } from './voyage.ts';
 
 const LOCAL = 'brouillon';
 const blank = (): Draft => ({ id: crypto.randomUUID(), title: '', body: '', preview: '', shown: ['title', 'from'], recipient: '', lat: null, lon: null, visibility: null, place: 'exacte', once: false, hints: [], after_id: '', media: [], opens_at: null, expires_at: null });
@@ -170,9 +172,12 @@ function editor(page: HTMLElement, start: Draft) {
       localStorage.removeItem(LOCAL);
       void navigator.storage?.persist?.();
       addEventListener('bouteilles-envoyees', () => { if (page.isConnected) go(`/ecrire/${d.id}`); }, { once: true });
+      await throwAway(page);
       return kept(page, w);
     }
     localStorage.removeItem(LOCAL);
+    await throwAway(page);
+    if (!page.isConnected) return;
     history.replaceState(null, '', `/ecrire/${b.id}`);
     thrown(page, { ...b, media: d.media }, true);
   }) }, 'Jeter la bouteille');
@@ -199,18 +204,35 @@ function editor(page: HTMLElement, start: Draft) {
       : 'La personne qui reçoit le lien verra cet endroit, avec la précision choisie.';
   };
 
-  fill(page, h('h1', {}, 'Écris ta bouteille'), h('p.doux', {}, 'Une fois jetée, son message ne change plus.'),
-    h('div.papier.feuille', { onclick: (e: Event) => { if (e.target === e.currentTarget) body.focus(); } }, title, body, signature),
-    extras,
-    files,
+  // ---------- Deux temps : la feuille, puis le voyage ----------
+  const sheet = h('div.papier.feuille', { onclick: (e: Event) => { if (e.target === e.currentTarget) body.focus(); } }, title, body, signature);
+  const small = art('div.bouteille-prete', bottleSvg());
+  const roll = h('button.bouton.grand', { type: 'button', onclick: () => run(roll, async () => {
+    if (!d.body.trim() && !d.media.length && !sent.length) return say('Écris un mot, ou ajoute un fichier, avant de rouler la feuille.', true);
+    await rollUp(page, sheet, () => { step(true); return small; });
+  }) }, 'Rouler la feuille');
+  const first = h('div.temps', {}, h('h1', {}, 'Écris ta bouteille'), h('p.doux', {}, 'Une fois jetée, son message ne change plus.'), sheet, extras, files);
+  const second = h('div.temps', {},
+    h('div.entete', {}, small, h('div', {}, h('h1', { tabIndex: -1 }, 'Où la jeter ?'), h('p.doux', {}, 'Ton message est dans la bouteille.'), h('button.lien', { type: 'button', onclick: () => step(false) }, 'Dérouler la feuille'))),
     h('section', {}, h('h2', {}, 'Pour qui ?'), who, toBox, seen),
     h('section', {}, h('h2', {}, 'À quel endroit ?'), h('div.carte-choix', {}, map.el), where,
       h('div.actions', {}, here), h('div.reglages', {}, h('label.champ', {}, 'Coordonnées', coords), h('label.champ', {}, 'Position montrée', precision)), placeNote),
-    h('section', {}, h('h2', {}, 'Quand ?'), h('div.reglages', {}, h('label.champ', {}, 'S\'ouvre à partir du (vide : tout de suite)', opens), h('label.champ', {}, 'Disparaît le (vide : jamais)', ends))), game,
-    h('section.fin', {}, status, h('div.actions', {}, cast, later)));
-  if (d.lat !== null && d.lon !== null) { coords.value = `${d.lat}, ${d.lon}`; map.center({ lat: d.lat, lon: d.lon }, 40); }
+    h('section', {}, h('h2', {}, 'Quand ?'), h('div.reglages', {}, h('label.champ', {}, 'S\'ouvre à partir du (vide : tout de suite)', opens), h('label.champ', {}, 'Disparaît le (vide : jamais)', ends))), game);
+  const sea = h('div.large', { 'aria-hidden': 'true' });
+  const step = (rolled: boolean) => {
+    first.hidden = roll.hidden = sea.hidden = rolled; second.hidden = cast.hidden = !rolled;
+    page.classList.toggle('sombre', !rolled);
+    say('');
+    scrollTo(0, 0);
+    if (rolled) { grow(preview); second.querySelector('h1')!.focus({ preventScroll: true }); if (d.lat !== null && d.lon !== null) map.center({ lat: d.lat, lon: d.lon }, 40); }
+    else for (const t of [title, body]) grow(t);
+  };
+  new ResizeObserver(() => { if (sea.clientWidth) sea.innerHTML = openSeaSvg(sea.clientWidth, sea.clientHeight); }).observe(sea);
+  fill(page, sea, first, second, h('section.fin', {}, status, h('div.actions', {}, roll, cast, later)));
+  if (d.lat !== null && d.lon !== null) coords.value = `${d.lat}, ${d.lon}`;
   update();
-  requestAnimationFrame(() => { grow(title); grow(body); grow(preview); });
+  step(false);
+  requestAnimationFrame(() => { grow(title); grow(body); });
 }
 
 /** Bouteille jetée sans réseau : elle est en sûreté sur l'appareil et partira plus tard. */

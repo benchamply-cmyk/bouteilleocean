@@ -42,13 +42,13 @@ export const S = StyleSheet.create({
 });
 
 /** Page défilante, dégagée de l'encoche et du clavier. */
-export function Page({ children, top = false, fond = C.brume }: { children: ReactNode; top?: boolean; fond?: string }) {
+export function Page({ children, top = false, fond = C.brume, decor }: { children: ReactNode; top?: boolean; fond?: string; /** Dessin fixe derrière la page. */ decor?: ReactNode }) {
   const inset = useSafeAreaInsets();
   return (
-    <SurBleu.Provider value={fond === C.bleu}><ScrollView style={{ flex: 1, backgroundColor: fond }} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive"
+    <SurBleu.Provider value={fond === C.bleu}><View style={{ flex: 1, backgroundColor: fond }}>{decor}<ScrollView style={{ flex: 1 }} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive"
       contentContainerStyle={[S.page, { paddingTop: top ? inset.top + 16 : 20, paddingBottom: inset.bottom + 40 }]}>
       {children}
-    </ScrollView></SurBleu.Provider>
+    </ScrollView></View></SurBleu.Provider>
   );
 }
 

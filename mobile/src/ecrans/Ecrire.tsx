@@ -3,9 +3,10 @@ import { useNavigation } from '@react-navigation/native';
 import { randomUUID } from 'expo-crypto';
 import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
 import * as ImagePicker from 'expo-image-picker';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
 import { ActionSheetIOS, Linking, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import type MapView from 'react-native-maps';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatPos, googleMapsUrl, parsePos, type Point } from '../../../core/geo.ts';
 import { enqueue, publish, type Waiting } from '../../../core/outbox.ts';
 import type { Attached, Draft, FileView, Kind, MyBottle, Place, Shown } from '../../../core/types.ts';
@@ -19,7 +20,8 @@ import { around, Plan, span } from '../plan';
 import { locate } from '../position';
 import { changed, forget, load, save, session, store } from '../stock';
 import { Timbre } from '../timbres';
-import { Button, C, Check, day, Field, Link, metres, Options, Page, Paper, S, Status, T, T_BLEU, useSay } from '../ui';
+import { Button, C, Check, day, Field, Link, metres, Options, Page, Paper, S, Status, T, T_BLEU, useSay, useT } from '../ui';
+import { Curl, OpenSea, RollUp, SHEET, SMALL_BOTTLE, SmallBottle, ThrowAway, useCalm, type Box } from '../voyage';
 
 const LOCAL = 'brouillon', SIGN = 'signature', VOICE_MAX = 180;
 const DISTANCES = [50_000, 10_000, 5000, 2000, 1000, 500, 200, 100];
@@ -72,7 +74,7 @@ function Recorder({ done, say }: { done: (uri: string) => Promise<void>; say: (t
 }
 
 function Picker({ bottle, media, setMedia, sent, setSent }: { bottle: string; media: Attached[]; setMedia: (m: Attached[]) => void; sent: FileView[]; setSent: (s: FileView[]) => void }) {
-  const [say, setSay, run] = useSay();
+  const [say, setSay, run] = useSay(), T = useT();
   const latest = useRef(media);
   latest.current = media;
   const add = useCallback((kind: Kind, uri: string) => run(async () => { setMedia([...latest.current, await keepFile(kind, uri)]); }), [run, setMedia]);
@@ -150,6 +152,17 @@ function Editor({ start, fresh, reset }: { start: Draft & { files?: FileView[] }
     ...myKnown().filter((b) => b.visibility === 'publique' && b.thrown_at && b.status !== 'finie').map((b): [string, string] => [b.id, b.title || `Bouteille n° ${b.num}`]),
     ...waiting().filter((w) => w.draft.visibility === 'publique').map((w): [string, string] => [w.draft.id, w.draft.title || 'Sans titre'])].filter(([id]) => id !== d.id);
 
+  // Deux temps : la feuille, puis le voyage. `rolling` est la place de la feuille pendant qu'elle se roule.
+  const [rolled, setRolled] = useState(false), [rolling, setRolling] = useState<Box | null>(null), [landed, setLanded] = useState<(() => void) | null>(null);
+  const calm = useCalm(), inset = useSafeAreaInsets(), root = useRef<ComponentRef<typeof View>>(null), sheet = useRef<ComponentRef<typeof View>>(null), head = fresh ? inset.top + 16 : 20;
+  const turn = (on: boolean) => { setSay(null); setRolled(on); };
+  const roll = () => {
+    if (!d.body.trim() && !d.media.length && !sent.length) return setSay({ text: 'Écris un mot, ou ajoute un fichier, avant de rouler la feuille.', bad: true });
+    if (calm) return turn(true);
+    root.current?.measureInWindow((x0, y0) => sheet.current?.measureInWindow((x, y, width, height) => setRolling({ x: x - x0, y: y - y0, width, height })));
+  };
+  const launch = () => (calm ? Promise.resolve() : new Promise<void>((ok) => setLanded(() => ok)));
+
   const finish = () => { done.current = true; if (fresh) forget(LOCAL); };
   const cast = () => run(async () => {
     if (!d.body.trim() && !d.media.length && !sent.length) throw new Error('Mets un message ou un fichier dans ta bouteille.');
@@ -165,6 +178,7 @@ function Editor({ start, fresh, reset }: { start: Draft & { files?: FileView[] }
       finish();
       dropFiles(d);
       setSay(null);
+      await launch();
       void refreshMine().catch(() => {});
       reset();
       navigate('mienne', { id: b.id, just: true });
@@ -173,6 +187,7 @@ function Editor({ start, fresh, reset }: { start: Draft & { files?: FileView[] }
       enqueue(store, w);
       finish();
       changed();
+      await launch();
       setKept(w);
     }
   });
@@ -200,20 +215,30 @@ function Editor({ start, fresh, reset }: { start: Draft & { files?: FileView[] }
   );
 
   return (
-    <Page top={fresh} fond={C.pale}>
-      <View><Text accessibilityRole="header" style={T.h1}>Écris ta bouteille</Text><Text style={T.doux}>Une fois jetée, son message ne change plus.</Text></View>
+    <View ref={root} collapsable={false} style={{ flex: 1 }}>
+    {!rolled ? <Page key="feuille" top={fresh} fond={C.bleu} decor={<OpenSea />}>
+      <View><Text accessibilityRole="header" style={T_BLEU.h1}>Écris ta bouteille</Text><Text style={T_BLEU.doux}>Une fois jetée, son message ne change plus.</Text></View>
 
-      <Paper>
-        {titled ? <TextInput testID="titre" accessibilityLabel="Titre" autoFocus={!d.title} placeholder="Ton titre" placeholderTextColor="#41717F" maxLength={120} multiline scrollEnabled={false} submitBehavior="blurAndSubmit" value={d.title} onChangeText={(title) => put({ title: title.replace(/\n+/g, ' ') })} style={E.titre} /> : null}
-        <TextInput testID="message" accessibilityLabel="Message" placeholder="Écris ce que tu veux…" placeholderTextColor="#41717F" multiline scrollEnabled={false} maxLength={5000} value={d.body} onChangeText={(body) => put({ body })} style={E.corps} />
-        {signed ? <TextInput accessibilityLabel="Signature, la même pour toutes tes bouteilles" autoFocus={!name} placeholder="Ta signature" placeholderTextColor="#41717F" maxLength={60} value={name} onChangeText={setName} style={[T.signature, { padding: 0 }]} /> : null}
-      </Paper>
+      <View ref={sheet} collapsable={false}><Paper style={{ shadowOffset: { width: 0, height: 8 } }}>
+        {titled ? <TextInput testID="titre" accessibilityLabel="Titre" autoFocus={!d.title} placeholder="Ton titre" placeholderTextColor="#41717F" maxLength={120} multiline scrollEnabled={false} submitBehavior="blurAndSubmit" value={d.title} onChangeText={(title) => put({ title: title.replace(/\n+/g, ' ') })} style={SHEET.titre} /> : null}
+        <TextInput testID="message" accessibilityLabel="Message" placeholder="Écris ce que tu veux…" placeholderTextColor="#41717F" multiline scrollEnabled={false} maxLength={5000} value={d.body} onChangeText={(body) => put({ body })} style={SHEET.corps} />
+        {signed ? <TextInput accessibilityLabel="Signature, la même pour toutes tes bouteilles" autoFocus={!name} placeholder="Ta signature" placeholderTextColor="#41717F" maxLength={60} value={name} onChangeText={setName} style={[T.signature, { color: C.nuit, padding: 0 }]} /> : null}
+      </Paper><View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: -8 }}><Curl width="100%" height={15} /></View></View>
       {titled && signed ? null : <View style={[S.ligne, { flexWrap: 'wrap', gap: 22 }]}>
         {titled ? null : <Link label="Ajouter un titre" onPress={() => setTitled(true)} />}
         {signed ? null : <Link label="Signer" onPress={() => setSigned(true)} />}
       </View>}
 
       <Picker bottle={d.id} media={d.media} setMedia={(media) => put({ media })} sent={sent} setSent={setSent} />
+
+      <Status say={say} />
+      <Button big label="Rouler la feuille" onPress={roll} />
+      <Button kind="contour" label="Garder en brouillon" onPress={later} />
+    </Page> : <Page key="voyage" top={fresh} fond={C.pale}>
+      <View style={[S.ligne, { alignItems: 'flex-start', gap: 16 }]}>
+        <SmallBottle hidden={!!rolling} />
+        <View style={{ flex: 1 }}><Text accessibilityRole="header" style={T.h1}>Où la jeter ?</Text><Text style={T.doux}>Ton message est dans la bouteille.</Text><Link label="Dérouler la feuille" onPress={() => turn(false)} /></View>
+      </View>
 
       <View style={S.bloc}>
         <Text accessibilityRole="header" style={T.h2}>Pour qui ?</Text>
@@ -282,12 +307,13 @@ function Editor({ start, fresh, reset }: { start: Draft & { files?: FileView[] }
       <Status say={say} />
       <Button big label={opens ? `Jeter, ouverture le ${day(opens.toISOString())}` : 'Jeter la bouteille'} onPress={cast} />
       <Button kind="contour" label="Garder en brouillon" onPress={later} />
-    </Page>
+    </Page>}
+    {rolling ? <RollUp sheet={rolling} title={d.title} body={d.body} name={name} to={{ x: 20 + SMALL_BOTTLE.width / 2, y: head + SMALL_BOTTLE.height / 2 }} onRolled={() => turn(true)} onDone={() => setRolling(null)} /> : null}
+    {landed ? <ThrowAway onDone={() => { setLanded(null); landed(); }} /> : null}
+    </View>
   );
 }
 const E = StyleSheet.create({
-  titre: { fontFamily: T.h1.fontFamily, fontSize: 28, lineHeight: 30, color: C.nuit, padding: 0 },
-  corps: { ...T.lettre, color: C.nuit, minHeight: 300, padding: 0, textAlignVertical: 'top' },
   apercu: { backgroundColor: C.blanc, borderRadius: 6, padding: 16, gap: 4 },
   rond: { width: 44, height: 44, borderRadius: 22, borderWidth: 1.5, borderColor: C.champ, alignItems: 'center', justifyContent: 'center' },
 });
