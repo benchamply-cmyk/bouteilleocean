@@ -1,7 +1,7 @@
 import { Asset } from 'expo-asset';
 import { File } from 'expo-file-system';
-import { Fragment, forwardRef, useEffect, useMemo, useState } from 'react';
-import { Image, Platform, type StyleProp, type ViewStyle } from 'react-native';
+import { Fragment, forwardRef, useEffect, useMemo, useRef, useState } from 'react';
+import { Image, Platform, View, type StyleProp, type ViewStyle } from 'react-native';
 import MapView, { Circle, Marker, Polygon, PROVIDER_GOOGLE, type MapViewProps, type Region } from 'react-native-maps';
 import { clipRing, parseCoasts, type Point, type Ring } from '../../core/geo.ts';
 import coastsFile from '../../web/public/cotes.txt';
@@ -10,6 +10,7 @@ import { PIN } from '../../core/timbres.ts';
 import { useOffline } from './reseau';
 import { pinOf } from './timbres';
 import { C } from './ui';
+import { ChoixVue, useVue } from './vues';
 
 /** Rayon affiché, en mètres, autour d'une position approximative. */
 const RADIUS: Record<Place, number> = { exacte: 0, quartier: 800, region: 8000 };
@@ -66,15 +67,19 @@ function Repere({ p, onPress }: { p: Pin; onPress?: () => void }) {
 
 export const Plan = forwardRef<MapView, Omit<MapViewProps, 'style'> & { pins: Pin[]; onPin?: (id: string) => void; style?: StyleProp<ViewStyle> }>(function Plan({ pins, onPin, style, ...more }, ref) {
   const off = useOffline(), [region, setRegion] = useState(more.initialRegion);
+  const [vue, vues] = useVue(GOOGLE), last = useRef(more.initialRegion);
   return (
-    <MapView ref={ref} provider={GOOGLE ? PROVIDER_GOOGLE : undefined} style={[{ flex: 1 }, style]} rotateEnabled={false} pitchEnabled={false} onRegionChangeComplete={(next) => setRegion((old) => (!old || moved(old, next) ? next : old))} {...more}>
-      {off && region && Math.max(region.latitudeDelta, region.longitudeDelta) > NEAR ? <Coasts region={region} /> : null}
-      {pins.map((p) => (
-        <Fragment key={p.id}>
-          {RADIUS[p.place] ? <Circle center={{ latitude: p.lat, longitude: p.lon }} radius={RADIUS[p.place]} fillColor="rgba(255,212,71,0.3)" strokeColor={C.jaune} strokeWidth={3} zIndex={3} /> : null}
-          <Repere p={p} onPress={onPin && (() => onPin(p.id))} />
-        </Fragment>
-      ))}
-    </MapView>
+    <View style={[{ flex: 1 }, style]}>
+      <MapView ref={ref} provider={GOOGLE ? PROVIDER_GOOGLE : undefined} mapType={vue} style={{ flex: 1 }} rotateEnabled={false} pitchEnabled={false} onRegionChangeComplete={(next) => { last.current = next; setRegion((old) => (!old || moved(old, next) ? next : old)); }} {...more}>
+        {off && region && Math.max(region.latitudeDelta, region.longitudeDelta) > NEAR ? <Coasts region={region} /> : null}
+        {pins.map((p) => (
+          <Fragment key={p.id}>
+            {RADIUS[p.place] ? <Circle center={{ latitude: p.lat, longitude: p.lon }} radius={RADIUS[p.place]} fillColor="rgba(255,212,71,0.3)" strokeColor={C.jaune} strokeWidth={3} zIndex={3} /> : null}
+            <Repere p={p} onPress={onPin && (() => onPin(p.id))} />
+          </Fragment>
+        ))}
+      </MapView>
+      <ChoixVue vue={vue} list={vues} top={more.mapPadding?.top ?? 0} sight={() => { const r = last.current; return r ? { p: { lat: r.latitude, lon: r.longitude }, km: r.latitudeDelta * 111 } : null; }} />
+    </View>
   );
 });

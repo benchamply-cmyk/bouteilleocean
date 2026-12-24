@@ -73,5 +73,18 @@ export function parsePos(text: string): Point | null {
   return Math.abs(p.lat) <= 90 && Math.abs(p.lon) <= 180 ? p : null;
 }
 
+/** Points d'un cercle au sol, pour les cartes qui ne savent dessiner que des polygones. */
+export function circlePoints({ lat, lon }: Point, km: number, n = 48): Point[] {
+  const r = Math.PI / 180, d = km / 6371, a = lat * r;
+  return Array.from({ length: n }, (_, i) => {
+    const t = (2 * Math.PI * i) / n, b = Math.asin(Math.sin(a) * Math.cos(d) + Math.cos(a) * Math.sin(d) * Math.cos(t));
+    return { lat: b / r, lon: wrapLon(lon + Math.atan2(Math.sin(t) * Math.sin(d) * Math.cos(a), Math.cos(d) - Math.sin(a) * Math.sin(b)) / r) };
+  });
+}
+
+/** Ouvre Google Earth sur le lieu, vu de biais depuis `km` kilomètres. Sans clé ni facturation. */
+export const googleEarthUrl = ({ lat, lon }: Point, km = 1): string =>
+  `https://earth.google.com/web/@${lat.toFixed(4)},${lon.toFixed(4)},0a,${Math.round(km * 1000)}d,35y,0h,45t,0r`;
+
 export const googleMapsUrl = ({ lat, lon }: Point): string =>
   `https://www.google.com/maps/search/?api=1&query=${lat.toFixed(4)},${lon.toFixed(4)}`;

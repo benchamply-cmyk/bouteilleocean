@@ -1,54 +1,107 @@
 import { getConfig } from './api.ts';
 import { h } from './dom.ts';
-import { googleMap } from './google.ts';
+import { globe } from './globe.ts';
+import { googleMap, type Flat, type FlatView } from './google.ts';
 import { CoastMap, type MapEvents, type MapView, type Marker } from './map.ts';
 import type { Point } from '../../core/geo.ts';
 
-const CONSENT = 'carte-google';
+const CONSENT = 'carte-google', CHOICE = 'carte-vue';
+type Kind = Flat | '3d' | 'simple';
+const KINDS: [Kind, string][] = [['roadmap', 'Plan'], ['satellite', 'Satellite'], ['hybrid', 'Satellite et noms'], ['terrain', 'Relief'], ['3d', 'Vue 3D'], ['simple', 'Carte simple']];
+/** Dernier affichage à plat choisi. La vue 3D n'est pas retenue : facturée à part, elle ne s'ouvre qu'à la demande. */
+const lastFlat = (): Flat => { const k = localStorage.getItem(CHOICE); return k === 'roadmap' || k === 'satellite' || k === 'terrain' ? k : 'hybrid'; };
 
-/** Carte du site, remplacée par Google Maps (vue satellite) si la personne l'accepte. Le choix est retenu. */
+/** Carte du site, remplacée par Google Maps si la personne l'accepte. L'affichage choisi est retenu. */
 export function chooseMap(ev: MapEvents): MapView {
   const el = h('div.fond');
-  let view: MapView = new CoastMap(ev);
-  const state = { markers: [] as Marker[], selected: undefined as string | undefined, user: null as Point | null, center: null as [Point, number?] | null };
+  const coast = new CoastMap(ev);
+  let view: MapView = coast, flat: FlatView | null = null, relief: Promise<MapView> | null = null, shown: Kind = 'simple', asked = 0;
+  const state = { markers: [] as Marker[], selected: undefined as string | undefined, user: null as Point | null };
   const note = h('p.avis', { role: 'status', hidden: true });
   const bar = h('div.choix-carte', { hidden: true });
   el.append(view.el, bar, note);
 
+  const say = (text: string) => { note.textContent = text; note.hidden = !text; };
   const swap = (next: MapView) => {
+    if (next === view) return;
+    const sight = view.sight();
+    // Une carte quittée reste cachée dans la page : la recréer compterait un affichage de plus chez Google.
+    view.el.hidden = true;
+    next.el.hidden = false;
+    if (!next.el.isConnected) bar.before(next.el);
     view = next;
-    el.replaceChildren(view.el, bar, note);
+    view.look(sight);
     view.setMarkers(state.markers, state.selected);
     view.setUser(state.user);
-    if (state.center) view.center(...state.center);
   };
-  const useGoogle = async (key: string) => {
-    try {
-      swap(await googleMap(key, ev, () => {
-        localStorage.removeItem(CONSENT);
-        swap(new CoastMap(ev));
-        bar.hidden = true;
-        note.textContent = 'Google Maps est indisponible. Voici la carte simple.';
-        note.hidden = false;
-      }));
-      bar.classList.add('fait');
-      bar.replaceChildren(h('button', { type: 'button', onclick: () => { localStorage.removeItem(CONSENT); location.reload(); } }, 'Carte simple'));
-    } catch (e) {
-      note.textContent = (e as Error).message;
-      note.hidden = false;
+  const offer = (key: string) => {
+    bar.classList.remove('fait');
+    bar.replaceChildren(h('p', {}, 'Voir les bouteilles sur Google Maps ? Google recevra ton adresse IP et tes déplacements sur la carte.'),
+      h('button', { type: 'button', onclick: () => { localStorage.setItem(CONSENT, '1'); void show(key, lastFlat()); } }, 'Ouvrir Google Maps'));
+  };
+  const picker = (key: string) => {
+    const select = h('select', { 'aria-label': 'Affichage de la carte', onchange: () => void show(key, select.value as Kind) }, ...KINDS.map(([k, text]) => h('option', { value: k }, text)));
+    select.value = shown;
+    bar.classList.add('fait');
+    bar.replaceChildren(select);
+  };
+
+  const show = async (key: string, kind: Kind): Promise<void> => {
+    const mine = ++asked;
+    say(kind === '3d' && !relief ? 'La vue 3D se charge…' : '');
+    if (kind === 'simple') {
+      localStorage.removeItem(CONSENT);
+      shown = kind;
+      swap(coast);
+      return offer(key);
     }
+    try {
+      // Google n'annonce une clé refusée qu'après avoir affiché la carte.
+      (window as unknown as { gm_authFailure: () => void }).gm_authFailure = () => {
+        asked++; flat = relief = null; shown = 'simple';
+        localStorage.removeItem(CONSENT);
+        swap(coast);
+        bar.hidden = true;
+        say('Google Maps est indisponible. Voici la carte simple.');
+      };
+      if (kind === '3d') {
+        const made = await (relief ??= globe(key, ev, view.sight(), () => {
+          void relief?.then((r) => r.el.remove());
+          relief = null;
+          if (shown === '3d') void show(key, lastFlat()).then(() => say('La vue 3D n\'est pas disponible sur cet appareil.'));
+        }));
+        if (mine !== asked) return;
+        swap(made);
+      } else {
+        const made = (flat ??= await googleMap(key, ev, kind));
+        if (mine !== asked) return;
+        made.setType(kind);
+        swap(made);
+        localStorage.setItem(CHOICE, kind);
+      }
+      shown = kind;
+      say('');
+    } catch (e) {
+      if (mine !== asked) return;
+      if (kind === '3d') relief = null;
+      say(kind === '3d' ? 'La vue 3D ne se charge pas. Réessaie plus tard.' : (e as Error).message);
+      if (shown === 'simple') return;
+    }
+    picker(key);
   };
   void getConfig().then(({ google_maps_key: key }) => {
     if (!key) return;
     bar.hidden = false;
-    if (localStorage.getItem(CONSENT)) return useGoogle(key);
-    bar.append(h('p', {}, 'Voir les bouteilles sur Google Maps ? Google recevra ton adresse IP et tes déplacements sur la carte.'), h('button', { type: 'button', onclick: () => { localStorage.setItem(CONSENT, '1'); void useGoogle(key); } }, 'Ouvrir Google Maps'));
+    offer(key);
+    if (localStorage.getItem(CONSENT)) return show(key, lastFlat());
   }).catch(() => {});
 
   return {
     el,
     setMarkers(m, s) { state.markers = m; state.selected = s; view.setMarkers(m, s); },
     setUser(p) { state.user = p; view.setUser(p); },
-    center(p, z) { state.center = [p, z]; view.center(p, z); },
+    center(p, z) { view.center(p, z); },
+    sight: () => view.sight(),
+    look(s) { view.look(s); },
   };
 }
