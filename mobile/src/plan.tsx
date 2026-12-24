@@ -6,14 +6,14 @@ import MapView, { Circle, Marker, Polygon, PROVIDER_GOOGLE, type MapViewProps, t
 import { clipRing, parseCoasts, type Point, type Ring } from '../../core/geo.ts';
 import coastsFile from '../../web/public/cotes.txt';
 import type { Place } from '../../core/types.ts';
-import { PIN } from '../../core/timbres.ts';
+import { BOTTLE_PIN, PIN } from '../../core/timbres.ts';
 import { useOffline } from './reseau';
-import { pinOf } from './timbres';
+import { BOTTLE, pinOf } from './timbres';
 import { C } from './ui';
 
 /** Rayon affiché, en mètres, autour d'une position approximative. */
 const RADIUS: Record<Place, number> = { exacte: 0, quartier: 800, region: 8000 };
-export type Pin = Point & { id: string; label: string; place: Place };
+export type Pin = Point & { id: string; label: string; place: Place; /** Bouteille qu'on est en train de poser, au lieu d'un timbre. */ laying?: boolean };
 
 /** Zone de carte autour d'un point, large de `km` kilomètres. */
 export const around = (p: Point, km: number) => ({ latitude: p.lat, longitude: p.lon, latitudeDelta: km / 111, longitudeDelta: km / (111 * Math.max(0.1, Math.cos((p.lat * Math.PI) / 180))) });
@@ -53,13 +53,13 @@ const moved = (a: Region, b: Region): boolean => Math.abs(a.latitude - b.latitud
  * par RCTBridge.currentBridge, toujours vide avec React Native 0.88, et le repère reste invisible.
  */
 function Repere({ p, onPress }: { p: Pin; onPress?: () => void }) {
-  const [drawn, setDrawn] = useState(false), ios = Platform.OS === 'ios', image = pinOf({ id: p.id, title: p.label });
+  const [drawn, setDrawn] = useState(false), ios = Platform.OS === 'ios', image = p.laying ? BOTTLE : pinOf({ id: p.id, title: p.label }), { width, height } = p.laying ? BOTTLE_PIN : PIN;
   // La carte ne redessine le repère que le temps d'afficher son image : la suivre toujours userait la batterie.
   const ready = () => setTimeout(() => setDrawn(true), 500);
   return (
     <Marker identifier={p.id} coordinate={{ latitude: p.lat, longitude: p.lon }} image={ios ? undefined : image} tracksViewChanges={ios && !drawn}
-      anchor={{ x: 0.5, y: 1 }} centerOffset={{ x: 0, y: -PIN.height / 2 }} accessibilityLabel={p.label} onPress={onPress}>
-      {ios ? <Image source={image} fadeDuration={0} onLoad={ready} style={{ width: PIN.width, height: PIN.height }} /> : null}
+      anchor={{ x: 0.5, y: 1 }} centerOffset={{ x: 0, y: -height / 2 }} accessibilityLabel={p.label} onPress={onPress}>
+      {ios ? <Image source={image} fadeDuration={0} onLoad={ready} style={{ width, height }} /> : null}
     </Marker>
   );
 }

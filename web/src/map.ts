@@ -1,7 +1,8 @@
-import { motifOf, PIN, pinSvg, type Motif } from '../../core/timbres.ts';
+import { BOTTLE_PIN, bottlePinSvg, motifOf, PIN, pinSvg } from '../../core/timbres.ts';
 import { parseCoasts, wrapLon, type Point, type Ring } from '../../core/geo.ts';
 
-export type Marker = Point & { id: string; label: string; /** Rayon en km d'une position approximative, 0 si elle est exacte. */ radius: number };
+export type Marker = Point & { id: string; label: string; /** Rayon en km d'une position approximative, 0 si elle est exacte. */ radius: number; /** Bouteille qu'on est en train de poser, au lieu d'un timbre. */ laying?: boolean };
+export const pinOf = (m: Marker) => (m.laying ? { ...BOTTLE_PIN, svg: bottlePinSvg() } : { ...PIN, svg: pinSvg(motifOf(m.id, m.label)) });
 export interface MapView {
   el: HTMLElement;
   setMarkers(markers: Marker[], selected?: string): void;
@@ -14,13 +15,14 @@ let coasts: Promise<Ring[]> | null = null;
 const loadCoasts = (): Promise<Ring[]> => (coasts ??= fetch('/cotes.txt').then((r) => r.text()).then(parseCoasts));
 
 /** Image de chaque repère, préparée une seule fois. */
-const pins = new Map<Motif, HTMLImageElement>();
-function pinImage(motif: Motif, ready: () => void): HTMLImageElement {
-  let img = pins.get(motif);
+const pins = new Map<string, HTMLImageElement>();
+function pinImage(m: Marker, ready: () => void): HTMLImageElement {
+  const key = m.laying ? 'bouteille' : motifOf(m.id, m.label);
+  let img = pins.get(key);
   if (!img) {
     img = new Image();
-    img.src = `data:image/svg+xml,${encodeURIComponent(pinSvg(motif))}`;
-    pins.set(motif, img);
+    img.src = `data:image/svg+xml,${encodeURIComponent(pinOf(m).svg)}`;
+    pins.set(key, img);
   }
   if (!img.complete) img.addEventListener('load', ready, { once: true });
   return img;
@@ -187,8 +189,8 @@ export class CoastMap implements MapView {
         const r = (m.radius / (40075 * Math.cos((m.lat * Math.PI) / 180))) * this.scale;
         g.beginPath(); g.arc(s.x, s.y, r, 0, 7); g.fillStyle = 'rgba(255,212,71,.4)'; g.fill(); g.strokeStyle = '#0B6685'; g.lineWidth = 2; g.stroke();
       }
-      const k = on ? 1.4 : 1, img = pinImage(motifOf(m.id, m.label), () => this.draw());
-      if (img.complete && img.naturalWidth) g.drawImage(img, s.x - (PIN.width * k) / 2, s.y - PIN.height * k, PIN.width * k, PIN.height * k);
+      const k = on ? 1.4 : 1, { width, height } = m.laying ? BOTTLE_PIN : PIN, img = pinImage(m, () => this.draw());
+      if (img.complete && img.naturalWidth) g.drawImage(img, s.x - (width * k) / 2, s.y - height * k, width * k, height * k);
     }
     if (this.user) {
       const s = this.toScreen(this.user);

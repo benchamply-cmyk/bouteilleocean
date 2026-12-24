@@ -5,6 +5,7 @@ appId: com.bouteilleocean.app
 - tapOn: 'Continuer'
 - extendedWaitUntil: { visible: 'Écrire la première', timeout: 20000 }
 - tapOn: 'Écrire la première'
+- tapOn: 'Ajouter un titre'
 - tapOn: { id: 'titre' }
 - inputText: 'Depuis le simulateur'
 - tapOn: { id: 'message' }

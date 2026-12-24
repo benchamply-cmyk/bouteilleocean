@@ -107,10 +107,22 @@ export const pinSvg = (motif: Motif): string =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="${PIN.width}" height="${PIN.height}" viewBox="0 0 ${LARGE + 6} ${((LARGE + 6) * PIN.height) / PIN.width}">`
   + `<path d="M${LARGE / 2 - 40} ${HAUT - 6}h80l-40 ${((LARGE + 6) * PIN.height) / PIN.width - HAUT + 4}z" fill="${NUIT}"/>${stamp(motif, true)}</svg>`;
 
+/** La bouteille qu'on pose sur la carte pour choisir un lieu : son pied touche le point. Le liseré blanc la détache d'une vue satellite. */
+export const BOTTLE_PIN = { width: 33, height: 91 };
+const GLASS = 'M-17-150V-94C-17-58-50-50-50-6V140A20 20 0 0 0-30 160H30A20 20 0 0 0 50 140V-6C50-50 17-58 17-94V-150Z';
+const CORK = 'M-13-157L-15-184H15L13-157Z';
+export const bottlePinSvg = (): string =>
+  `<svg xmlns="http://www.w3.org/2000/svg" width="${BOTTLE_PIN.width}" height="${BOTTLE_PIN.height}" viewBox="-66 -196 132 364">`
+  + `<path d="${GLASS}${CORK}M-23-156H23V-141H-23Z" fill="${BLANC}" stroke="${BLANC}" stroke-width="22" stroke-linejoin="round"/>`
+  + shape(GLASS, '#DDF3F6') + shape('M28-30C46-22 47-14 47-6V140A17 17 0 0 1 30 157H20C34 120 34 20 28-30Z', '#B9E2EA')
+  + `<rect x="-14" y="10" width="28" height="136" rx="3" fill="${BLANC}" stroke="${NUIT}" stroke-width="5"/><rect x="-15" y="70" width="30" height="13" fill="${JAUNE}" stroke="${NUIT}" stroke-width="4"/>`
+  + line('M-35 6V96', BLANC, 8)
+  + `<g stroke="${NUIT}" stroke-width="9" stroke-linejoin="round"><path d="${GLASS}" fill="none"/><path d="${CORK}" fill="${JAUNE}"/><rect x="-23" y="-156" width="46" height="15" rx="6" fill="#DDF3F6"/></g></svg>`;
+
 /** Cachet de la poste : un mot et la date du jour affiché. */
-export function postmarkSvg(word: string, iso: string, font: string, waves = false): string {
+export function postmarkSvg(word: string, iso: string, font: string): string {
   const d = new Date(iso), two = (n: number) => String(n).padStart(2, '0');
   const text = (y: number, size: number, t: string) => `<text y="${y}" font-size="${size}">${t}</text>`;
-  return svg(waves ? 124 : 88, 88, `<g transform="translate(44 44) rotate(-12)"><g fill="none" stroke="${BLEU}" stroke-width="3"><circle r="38"/><circle r="31" stroke-width="1.5"/>${waves ? [-21, -7, 7, 21].map((y) => `<path d="M42 ${y}q8-6 16 0t16 0"/>`).join('') : ''}</g>`
+  return svg(88, 88, `<g transform="translate(44 44) rotate(-12)"><g fill="none" stroke="${BLEU}" stroke-width="3"><circle r="38"/><circle r="31" stroke-width="1.5"/></g>`
     + `<g fill="${BLEU}" text-anchor="middle" font-family="${font}" font-weight="800">${text(-13, 12, word)}${text(8, 21, `${two(d.getDate())}.${two(d.getMonth() + 1)}`)}${text(23, 13, String(d.getFullYear()))}</g></g>`);
 }

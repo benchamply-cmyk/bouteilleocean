@@ -29,4 +29,6 @@ const PINS: Record<Motif, ImageRequireSource> = {
   phare: require('../assets/reperes/phare.png'), pont: require('../assets/reperes/pont.png'), baleine: require('../assets/reperes/baleine.png'),
   ile: require('../assets/reperes/ile.png'), voilier: require('../assets/reperes/voilier.png'), cabines: require('../assets/reperes/cabines.png'),
 };
+/** Bouteille qu'on est en train de poser sur la carte. */
+export const BOTTLE: ImageRequireSource = require('../assets/reperes/bouteille.png');
 export const pinOf = (b: Shown): ImageRequireSource => PINS[motifOf(b.id, b.title)];

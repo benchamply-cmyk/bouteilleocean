@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { motifOf, MOTIFS, pinSvg, postmarkSvg, stampSvg } from '../core/timbres.ts';
+import { bottlePinSvg, motifOf, MOTIFS, pinSvg, postmarkSvg, stampSvg } from '../core/timbres.ts';
 
 test('une bouteille garde toujours le même motif', () => {
   assert.equal(motifOf('essai-1'), motifOf('essai-1', ''));
@@ -25,5 +25,7 @@ test('chaque timbre découpe sa scène avec son propre identifiant', () => {
   const id = (s: string) => /clipPath id="(\w+)"/.exec(s)![1];
   assert.notEqual(id(stampSvg('phare')), id(stampSvg('phare')));
 });
+
+test('la bouteille à poser est un dessin complet', () => assert.doesNotMatch(bottlePinSvg(), /NaN|undefined/));
 
 test('le cachet porte la date', () => assert.match(postmarkSvg('TROUVÉE', '2026-08-14T12:00:00', 'X'), /14\.08.*2026/));
