@@ -6,7 +6,7 @@ import { filesView } from './fichiers.ts';
 
 type Report = { reason: string; kind: string; created_at: string };
 type Item = { id: string; account: string | null; blocked: boolean; reports: Report[] };
-type Bottle = Item & { num: number; title: string; body: string; preview: string; hints: string[]; from: string; lat: number; lon: number; thrown_at: string; visibility: string; suspended: boolean; held: boolean; files: FileView[] };
+type Bottle = Item & { num: number; title: string; body: string; preview: string; spot: string; city: string; cover: string | null; hints: string[]; from: string; lat: number; lon: number; thrown_at: string; visibility: string; suspended: boolean; held: boolean; files: FileView[] };
 type Note = Item & { name: string; note: string; photo: string | null; found_at: string; bottle: string };
 type Queue = { stats: { label: string; week: number; total: number | null }[]; bottles: Bottle[]; notes: Note[]; blocked: { id: string; name: string; email: string }[] };
 
@@ -36,6 +36,7 @@ export function moderationPage(): HTMLElement {
   const bottle = (b: Bottle) => h('li', {}, h('h3', {}, b.title || `Bouteille n° ${b.num}`),
     h('p.doux', {}, `${b.held ? 'Attend ton accord avant de paraître' : b.suspended ? 'Signalée et retirée' : 'Signalée, toujours visible'}. ${b.visibility === 'publique' ? 'Publique' : 'Privée'}, par ${b.from || 'personne sans signature'}, le ${day(b.thrown_at)}.`),
     reasons(b.reports), b.body ? h('p.mot', {}, b.body) : null, b.preview ? h('p', {}, `Aperçu : ${b.preview}`) : null, b.hints.length ? h('p', {}, `Indices : ${b.hints.join(' / ')}`) : null,
+    b.spot || b.city ? h('p', {}, `Lieu : ${[b.spot, b.city].filter(Boolean).join(', ')}`) : null, b.cover ? h('img.souvenir', { src: b.cover, alt: 'Photo du lieu' }) : null,
     filesView(b.files), h('a', { href: googleMapsUrl(b), target: '_blank', rel: 'noopener' }, 'Voir le lieu'), decide('bouteilles', b, b.held ? 'Accepter' : 'Garder en ligne'));
   const note = (n: Note) => h('li', {}, h('h3', {}, `Mot de ${n.name || 'quelqu\'un'}`), h('p.doux', {}, `Laissé dans « ${n.bottle} », le ${day(n.found_at)}.`),
     reasons(n.reports), n.note ? h('p.mot', {}, n.note) : null, n.photo ? h('img.souvenir', { src: n.photo, alt: 'Photo signalée' }) : null, decide('mots', n, 'Remettre'));

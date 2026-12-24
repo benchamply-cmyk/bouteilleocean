@@ -5,27 +5,31 @@ export type Place = 'exacte' | 'quartier' | 'region';
 export type Shown = 'title' | 'from' | 'body';
 export type Kind = 'photo' | 'voix' | 'video';
 /** Fichier choisi sur l'appareil, envoyé plus tard. */
-export type Attached = { id: string; kind: Kind; size: number };
+export type Attached = { id: string; kind: Kind; size: number; /** Photo du lieu, montrée sur la carte. */ cover?: boolean };
+/** Fiche du lieu, telle que cette personne peut la voir. Absente des copies gardées par une version plus ancienne. */
+export type Spot = { spot?: string; city?: string; cover?: string | null };
 export type FileView = { id: string; kind: Kind; mime: string; url: string };
-export type PublicBottle = Point & {
+export type PublicBottle = Point & Spot & {
   once: boolean; expires_at: string | null; hints: number; contents: Partial<Record<Kind, number>>;
   id: string; num: number; title: string; from: string; preview: string; body: string; found: number;
   place: Place; thrown_at: string; arrives_at: string; /** Départ ou étape d'un parcours. */ parcours?: boolean;
 };
-export type Opened = Point & { id: string; signed: boolean; next: PublicBottle[]; files: FileView[]; num: number; title: string; body: string; from: string; thrown_at: string; receipt: string };
+export type Opened = Point & Spot & { id: string; signed: boolean; next: PublicBottle[]; files: FileView[]; num: number; title: string; body: string; from: string; thrown_at: string; receipt: string };
 export type Hint = { m: number; text: string };
 export type Draft = {
   id: string; title: string; body: string; preview: string; shown: Shown[]; recipient: string;
   lat: number | null; lon: number | null; visibility: 'publique' | 'privee' | null; place: Place; once: boolean; hints: Hint[]; after_id: string; media: Attached[];
+  /** Nom du lieu et ville, écrits par l'auteur. */
+  spot: string; city: string;
   /** Dates choisies par l'auteur ; null : tout de suite, ou jamais. */
   opens_at: string | null; expires_at: string | null;
 };
 export type MyBottle = Draft & {
-  files?: FileView[];
+  files?: FileView[]; cover?: FileView | null;
   num: number | null; found: number; /** Mots laissés par ceux qui l'ont trouvée. */ words?: number; opened_at?: string | null; secret: string | null; suspended: boolean; motif?: string; held?: boolean;
   status: 'brouillon' | 'en_mer' | 'arrivee' | 'ouverte' | 'finie'; created_at: string; thrown_at: string | null; arrives_at: string | null;
 };
-export type Letter = Point & {
+export type Letter = Point & Spot & {
   status: 'en_mer' | 'ouverte'; num: number; from: string; to: string; place: Place;
   thrown_at: string; arrives_at: string; title?: string; body?: string; files?: FileView[];
 };

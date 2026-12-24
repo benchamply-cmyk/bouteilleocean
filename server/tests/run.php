@@ -298,6 +298,42 @@ $now += 13 * 3600;
 check($api->handle('GET', $url, [], '')[0] === 404, 'adresse de fichier périmée après quelques heures');
 check($call('POST', '/bottles/avec-fichiers/media', $auteur, ['id' => 'fichier-tard', 'kind' => 'photo', 'size' => 100])[0] === 409, 'après le jet, rien ne s\'ajoute');
 check($call('POST', '/carte/avec-fichiers/media', null, ['id' => 'fichier-inconnu', 'kind' => 'photo', 'size' => 100])[0] === 403, 'carnet : photo réservée à qui a trouvé');
+
+// ---------- Fiche du lieu ----------
+$api = $make(['proche@exemple.fr']);
+$sheet = ['visibility' => 'publique', 'spot' => 'Plage <du> Moulin', 'city' => 'Brest'];
+foreach (['exacte', 'quartier', 'region'] as $place) {
+    $put("lieu-$place", ['place' => $place, 'body' => 'Secret du lieu'] + $sheet);
+    [$c, , $view] = $send("/bottles/lieu-$place/media", 'photo', $jpeg, ['cover' => true], $auteur);
+    check($c === 200, "photo du lieu reçue ($place)");
+    $call('POST', "/bottles/lieu-$place/throw", $auteur, []);
+}
+$x = $card('lieu-exacte');
+check([$x['spot'], $x['city'], $x['cover'], (array)$x['contents']] === ['Plage <du> Moulin', 'Brest', '/api/carte/lieu-exacte/photo', []], 'fiche du lieu : nom, ville et photo sur la carte, photo non comptée dans la bouteille');
+$x = $card('lieu-quartier');
+check([$x['spot'], $x['city'], $x['cover']] === ['', 'Brest', null], 'zone de 1 km : la ville seulement');
+$x = $card('lieu-region');
+check([$x['spot'], $x['city'], $x['cover']] === ['', '', null], 'zone de 10 km : rien du lieu');
+check($api->handle('GET', '/carte/lieu-exacte/photo', [], '')[1]['__type'] === 'image/jpeg' && $api->handle('GET', '/carte/lieu-quartier/photo', [], '')[0] === 404 && $api->handle('GET', '/carte/lieu-region/photo', [], '')[0] === 404, 'photo du lieu : à une adresse fixe, sauf pour une zone');
+[$c, $region] = $call('POST', '/carte/lieu-region/open', null, $at);
+check($c === 200 && $region['spot'] === 'Plage <du> Moulin' && $region['files'] === [] && $api->handle('GET', substr((string)$region['cover'], 4), [], '')[0] === 200, 'zone : fiche complète une fois ouverte');
+$bubbles = [];
+foreach (simplexml_load_string($call('GET', '/carte.kml')[1]['__raw'])->Document->Placemark as $p) if (preg_match('#/carte/(lieu-\w+)"#', (string)$p->description, $m)) $bubbles[$m[1]] = (string)$p->description;
+check(str_contains($bubbles['lieu-exacte'], 'https://bouteilleocean.com/api/carte/lieu-exacte/photo') && str_contains($bubbles['lieu-exacte'], 'Plage &lt;du&gt; Moulin, Brest') && str_contains($bubbles['lieu-exacte'], 'destination=48.3846,-4.4952'), 'Google Earth : photo, lieu et itinéraire, texte échappé');
+check(!str_contains($bubbles['lieu-quartier'], 'Moulin') && !str_contains($bubbles['lieu-quartier'], '<img') && str_contains($bubbles['lieu-quartier'], 'destination=48.3800,-4.5000') && !str_contains($bubbles['lieu-region'], 'Brest'), 'Google Earth : une zone ne trahit rien');
+$put('lieu-seul', ['body' => ''] + $sheet);
+[, , $old] = $send('/bottles/lieu-seul/media', 'photo', $jpeg, ['cover' => true], $auteur);
+[, , $new] = $send('/bottles/lieu-seul/media', 'photo', $jpeg, ['cover' => true], $auteur);
+$mine = array_column($call('GET', '/bottles', $auteur)[1]['bottles'], null, 'id')['lieu-seul'];
+check($mine['cover']['id'] === $new && $mine['files'] === [] && !is_file("$dir/$old"), 'photo du lieu : la nouvelle remplace l\'ancienne');
+check($call('POST', '/bottles/lieu-seul/throw', $auteur, [])[0] === 422, 'une photo du lieu ne remplit pas la bouteille');
+check($call('POST', '/bottles/lieu-seul/media', $auteur, ['id' => 'lieu-video', 'kind' => 'video', 'size' => 100, 'cover' => true])[0] === 422, 'photo du lieu : une photo seulement');
+$put('lieu-lien', ['spot' => 'www.exemple.fr'] + $sheet);
+check($call('POST', '/bottles/lieu-lien/throw', $auteur, [])[1]['error'] === 'refuse', 'nom du lieu : filtré comme les textes publics');
+$call('DELETE', '/bottles/lieu-exacte', $auteur);
+check($api->handle('GET', '/carte/lieu-exacte/photo', [], '')[0] === 404, 'bouteille supprimée : photo du lieu coupée');
+foreach (['lieu-quartier', 'lieu-region', 'lieu-seul', 'lieu-lien'] as $id) $call('DELETE', "/bottles/$id", $auteur);
+$api = $make();
 check($send('/carte/avec-fichiers/media', 'photo', $jpeg, ['receipt' => $o['receipt']])[0] === 200 && $send('/carte/avec-fichiers/media', 'photo', $jpeg, ['receipt' => $o['receipt']])[0] === 422, 'carnet : une photo par découverte');
 $log = $call('GET', '/bottles/avec-fichiers/log', $auteur)[1]['log'][0];
 check($log['photo'] !== null && count($call('POST', '/carte/avec-fichiers/open', null, ['receipt' => $o['receipt']])[1]['files']) === 3, 'photo du carnet vue par l\'auteur seulement');

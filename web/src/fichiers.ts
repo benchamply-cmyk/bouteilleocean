@@ -76,18 +76,51 @@ function show(kind: Kind, url: string): HTMLElement {
 }
 export const filesView = (files: FileView[] | undefined): HTMLElement | null => (files?.length ? h('div.fichiers', {}, ...files.map((f) => show(f.kind, f.url))) : null);
 
+/** Photo du lieu, facultative et unique. Elle attend le réseau avec les autres fichiers, dans la même `list`. */
+export function coverPicker(bottle: string, list: Attached[], sent: FileView | null, changed: () => void): HTMLElement {
+  const shown = h('div'), error = h('p.erreur', { role: 'alert' });
+  let url = '';
+  const mine = () => list.find((a) => a.cover);
+  const forget = () => {
+    const a = mine();
+    if (a) { list.splice(list.indexOf(a), 1); void dropFile(a.id); }
+    URL.revokeObjectURL(url); url = '';
+    if (a && session.get()) void api('DELETE', `/bottles/${bottle}/media/${a.id}`).catch(() => {});
+  };
+  const draw = async () => {
+    const a = mine();
+    if (a && !url) { const b = await getFile(a.id).catch(() => undefined); if (b) url = URL.createObjectURL(b); }
+    const src = a ? url : sent?.url;
+    fill(shown, src ? h('img.photo-lieu', { src, alt: 'Photo du lieu' }) : null, src ? h('button.lien', { type: 'button', onclick: async () => {
+      error.textContent = '';
+      try { if (a) forget(); else { await api('DELETE', `/bottles/${bottle}/media/${sent!.id}`); sent = null; } changed(); void draw(); } catch (e) { error.textContent = (e as Error).message; }
+    } }, 'Retirer la photo du lieu') : null);
+    pick.textContent = src ? 'Changer la photo du lieu' : 'Ajouter une photo du lieu';
+  };
+  const input = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: async () => {
+    const f = input.files?.[0];
+    input.value = ''; error.textContent = '';
+    if (!f) return;
+    try { const a = await keepFile('photo', await shrinkPhoto(f)); forget(); list.push({ ...a, cover: true }); changed(); void draw(); } catch (e) { error.textContent = (e as Error).message; }
+  } });
+  const pick = h('button.contour', { type: 'button', onclick: () => input.click() });
+  void draw();
+  return h('div.choix-photo', {}, shown, input, pick, error);
+}
+
 /** Choix des fichiers pendant l'écriture. `list` est modifiée sur place, puis `changed` est appelé. */
 export function picker(bottle: string, list: Attached[], sent: FileView[], changed: () => void): HTMLElement {
   const shown = h('div.fichiers'), status = h('p.etat', { role: 'status' });
   const say = (t: string, bad = false) => { status.className = bad ? 'etat erreur' : 'etat'; status.textContent = t; };
   const urls = new Map<string, string>();
   const item = (kind: Kind, url: string, remove: () => void) => h('figure', {}, show(kind, url), h('button.lien', { type: 'button', onclick: remove }, 'Retirer'));
-  const full = () => list.length + sent.length >= 5;
+  const inside = () => list.filter((a) => !a.cover);
+  const full = () => inside().length + sent.length >= 5;
   const draw = async () => {
-    for (const a of list) if (!urls.has(a.id)) { const b = await getFile(a.id).catch(() => undefined); if (b) urls.set(a.id, URL.createObjectURL(b)); }
+    for (const a of inside()) if (!urls.has(a.id)) { const b = await getFile(a.id).catch(() => undefined); if (b) urls.set(a.id, URL.createObjectURL(b)); }
     fill(shown, ...sent.map((f) => item(f.kind, f.url, async () => {
       try { await api('DELETE', `/bottles/${bottle}/media/${f.id}`); sent.splice(sent.indexOf(f), 1); void draw(); } catch (e) { say((e as Error).message, true); }
-    })), ...list.map((a) => item(a.kind, urls.get(a.id) ?? '', () => {
+    })), ...inside().map((a) => item(a.kind, urls.get(a.id) ?? '', () => {
       URL.revokeObjectURL(urls.get(a.id) ?? '');
       list.splice(list.indexOf(a), 1); void dropFile(a.id); changed(); void draw();
       if (session.get()) void api('DELETE', `/bottles/${bottle}/media/${a.id}`).catch(() => {});

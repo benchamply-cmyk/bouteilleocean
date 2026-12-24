@@ -4,6 +4,7 @@ import { contents, filesView, keepFile, shrinkPhoto, upload } from './fichiers.t
 import { day, fill, h, sureButton } from './dom.ts';
 import { chooseMap } from './fond.ts';
 import { findOf, forgetSteps, foundIds, syncFound, markSigned, proof, receiptFor, remember, steps } from './trouvailles.ts';
+import { directions, placeSheet, shareButton } from './lieu.ts';
 import { reportZone } from './textes.ts';
 import { searchBox } from './recherche.ts';
 import { locate, type Fix } from './position.ts';
@@ -172,7 +173,7 @@ export function mapPage(wanted?: string): HTMLElement {
         remember(o);
         draw();
         const page = opened(o.receipt ? 'Tu l\'as trouvée.' : 'Ta bouteille est bien là.', o, (r) => api('POST', `/carte/${id}/report`, { ...r, receipt: o.receipt }), o.receipt ? findOf(id)?.found_at : undefined);
-        fill(panel, back, page, o.next.length ? h('section.jeu', {}, h('h2', {}, 'Le parcours continue'), h('p.doux', {}, 'Cette étape n\'apparaît que pour toi, sur cet appareil et dans ton compte.'),
+        fill(panel, back, page, placeSheet(o), o.next.length ? h('section.jeu', {}, h('h2', {}, 'Le parcours continue'), h('p.doux', {}, 'Cette étape n\'apparaît que pour toi, sur cet appareil et dans ton compte.'),
           ...o.next.map((n) => h('button.bouton', { type: 'button', onclick: () => { merge(); select(n.id); } }, name(n)))) : null, o.receipt ? logForm(o) : null, o.receipt && session.get() ? blockBox(id) : null);
         panel.scrollTo(0, 0);
         page.querySelector('header')!.focus({ preventScroll: true });
@@ -185,6 +186,7 @@ export function mapPage(wanted?: string): HTMLElement {
     fill(panel, back,
       h('div', {}, h('h1', { tabIndex: -1 }, name(b)), me ? h('p.distance', {}, away(distanceKm(me, b))) : null),
       h('p.doux', {}, [b.from && `Par ${b.from}`, `jetée le ${day(b.thrown_at)}`, b.found ? `trouvée ${b.found} fois` : 'jamais trouvée'].filter(Boolean).join(', ')),
+      placeSheet(b),
       h('p.indice', {}, teaser(b)), b.body ? null : h('p.suite', {}, 'Le reste du message se lit sur place, à moins de 50 m.'),
       Object.keys(b.contents).length ? h('p', {}, `Dedans : ${contents(b.contents)}.`) : null,
       b.parcours && !known ? h('p', {}, 'Elle fait partie d\'un parcours : en l\'ouvrant, tu découvres la suite.') : null,
@@ -192,7 +194,7 @@ export function mapPage(wanted?: string): HTMLElement {
       b.expires_at ? h('p', {}, `Elle disparaît le ${day(b.expires_at)}.`) : null,
       b.place === 'exacte' ? null : h('p.doux', {}, 'Le point est approximatif. La bouteille est quelque part dans la zone entourée.'),
       b.hints && !known && !gone ? hintBox(b, (p) => { me = p; map.setUser(p); }) : null,
-      h('div.actions', {}, open, h('a.contour', { href: googleMapsUrl(b), target: '_blank', rel: 'noopener' }, 'Voir dans Google Maps'),
+      h('div.actions', {}, open, directions(b), shareButton(name(b), `${location.origin}/carte/${id}`), h('a.contour', { href: googleMapsUrl(b), target: '_blank', rel: 'noopener' }, 'Voir dans Google Maps'),
         h('a.contour', { href: googleEarthUrl(b, b.place === 'region' ? 25 : b.place === 'quartier' ? 4 : 1), target: '_blank', rel: 'noopener' }, 'Voir dans Google Earth')),
       status);
     panel.scrollTo(0, 0);

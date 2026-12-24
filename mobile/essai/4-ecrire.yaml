@@ -36,7 +36,7 @@ appId: com.bouteilleocean.app
 - takeScreenshot: vues/8-lieu
 # Le doigt passe à gauche de la carte, qui garde sinon le geste pour elle.
 - repeat:
-    times: 12
+    times: 16
     commands:
       - swipe: { start: '3%,75%', end: '3%,30%' }
 - tapOn: 'Jeter la bouteille'

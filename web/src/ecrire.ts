@@ -1,13 +1,14 @@
 import { sawNews } from './nouvelles.ts';
 import { motifLabel } from '../../core/textes.ts';
 import { reportZone } from './textes.ts';
-import { formatPos, googleMapsUrl, parsePos, type Point } from '../../core/geo.ts';
+import { formatPos, googleMapsUrl, parsePos, plusCode, type Point } from '../../core/geo.ts';
 import { api, ApiError, session, type Draft, type Hint, type MyBottle, type Place, type Shown } from './api.ts';
 import { metres, RADIUS } from './chasse.ts';
+import { placeLine } from './lieu.ts';
 import { bottle, day, fill, h, sureButton } from './dom.ts';
 import { chooseMap } from './fond.ts';
 import { enqueue, publish, type Waiting } from '../../core/outbox.ts';
-import { contents, filesView, picker } from './fichiers.ts';
+import { contents, coverPicker, filesView, picker } from './fichiers.ts';
 import { sendFiles, sendWaiting, waiting } from './horsligne.ts';
 import { go } from './nav.ts';
 import { keepTrail, myTrail } from './parcours.ts';
@@ -15,7 +16,7 @@ import { locate } from './position.ts';
 import { rollUp, throwAway } from './voyage.ts';
 
 const LOCAL = 'brouillon';
-const blank = (): Draft => ({ id: crypto.randomUUID(), title: '', body: '', preview: '', shown: ['title', 'from'], recipient: '', lat: null, lon: null, visibility: null, place: 'exacte', once: false, hints: [], after_id: '', media: [], opens_at: null, expires_at: null });
+const blank = (): Draft => ({ id: crypto.randomUUID(), title: '', body: '', preview: '', shown: ['title', 'from'], recipient: '', lat: null, lon: null, visibility: null, place: 'exacte', once: false, hints: [], after_id: '', media: [], spot: '', city: '', opens_at: null, expires_at: null });
 const local = (): Draft | null => { try { return JSON.parse(localStorage.getItem(LOCAL) ?? 'null'); } catch { return null; } };
 
 const DISTANCES = [50_000, 10_000, 5000, 2000, 1000, 500, 200, 100];
@@ -130,6 +131,11 @@ function editor(page: HTMLElement, start: Draft) {
     try { const f = await locate(); setPoint(f, true); say(`Position trouvée, à ${Math.round(f.accuracy)} m près.`); } catch (e) { say((e as Error).message, true); }
     here.disabled = false;
   } }, 'Ici, où je suis');
+  // Fiche du lieu : tout y est facultatif et s'écrit sans réseau.
+  const spot = h('input', { value: d.spot, maxLength: 80, placeholder: 'Plage du Moulin Blanc', oninput: () => { d.spot = spot.value; keep(); } });
+  const city = h('input', { value: d.city, maxLength: 80, placeholder: 'Brest', autocomplete: 'off', oninput: () => { d.city = city.value; keep(); } });
+  const cover = coverPicker(d.id, d.media, (start as Partial<MyBottle>).cover ?? null, () => keep());
+  const sheetNote = h('p.doux');
   const precision = h('select', { onchange: () => { d.place = precision.value as Place; keep(); } }, ...PLACES.map(([v, t]) => h('option', { value: v, selected: v === d.place }, t)));
   // Dates et heures de l'appareil ; champ vide = tout de suite, ou jamais.
   const moment = (key: 'opens_at' | 'expires_at') => {
@@ -162,7 +168,7 @@ function editor(page: HTMLElement, start: Draft) {
     return true;
   };
   const cast = h('button.bouton.grand', { type: 'button', onclick: () => run(cast, async () => {
-    const missing = !d.body.trim() && !d.media.length && !sent.length ? 'Mets un message ou un fichier dans ta bouteille.' : !d.visibility ? 'Choisis pour qui est cette bouteille.' : d.lat === null ? 'Choisis un endroit sur la carte.'
+    const missing = !d.body.trim() && !d.media.some((m) => !m.cover) && !sent.length ? 'Mets un message ou un fichier dans ta bouteille.' : !d.visibility ? 'Choisis pour qui est cette bouteille.' : d.lat === null ? 'Choisis un endroit sur la carte.'
       : d.expires_at && Date.parse(d.expires_at) <= Math.max(Date.now(), Date.parse(d.opens_at ?? '') || 0) ? 'La date de fin doit suivre la date d\'ouverture.' : '';
     if (missing) return say(missing, true);
     // Le lieu et l'heure sont ceux du dépôt, même si l'envoi attend le réseau.
@@ -199,12 +205,16 @@ function editor(page: HTMLElement, start: Draft) {
     const pub = d.visibility === 'publique';
     seen.hidden = !pub; game.hidden = !pub; toBox.hidden = d.visibility !== 'privee'; zoneNote.hidden = d.place === 'exacte' || !d.hints.length;
     const show = (k: Shown) => d.shown.includes(k);
-    fill(card, h('strong', {}, (show('title') && d.title) || 'Bouteille n° …'), show('from') && myName ? h('small', {}, `Par ${myName}`) : null,
+    fill(card, h('strong', {}, (show('title') && d.title) || 'Bouteille n° …'), placeLine({ spot: d.place === 'exacte' ? d.spot : '', city: d.place === 'region' ? '' : d.city }), show('from') && myName ? h('small', {}, `Par ${myName}`) : null,
       h('p.indice', {}, (show('body') ? d.body : d.preview) || 'Aucun aperçu'), show('body') ? null : h('p.suite', {}, 'La suite se lit sur place.'));
     preview.disabled = show('body');
     const p = d.lat === null || d.lon === null ? null : { lat: d.lat, lon: d.lon };
-    fill(where, ...(p ? [`${formatPos(p)}. `, h('a', { href: googleMapsUrl(p), target: '_blank', rel: 'noopener' }, 'Vérifier dans Google Maps')] : ['Touche la carte, ou colle des coordonnées copiées depuis Google Maps.']));
+    fill(where, ...(p ? [`${formatPos(p)}. Code plus : ${plusCode(p)}. `, h('a', { href: googleMapsUrl(p), target: '_blank', rel: 'noopener' }, 'Vérifier dans Google Maps')] : ['Touche la carte, ou colle des coordonnées copiées depuis Google Maps.']));
     map.setMarkers(p ? [{ id: d.id, ...p, label: d.title || 'Ta bouteille', radius: RADIUS[d.place]}] : []);
+    sheetNote.textContent = !pub ? 'La personne qui reçoit le lien les verra en ouvrant la bouteille.'
+      : d.place === 'exacte' ? 'Visibles de tous sur la carte et dans Google Earth.'
+      : d.place === 'quartier' ? 'La carte montre une zone : seule la ville est visible de tous. Le nom et la photo se découvrent à l\'ouverture.'
+      : 'La carte montre une grande zone : le nom, la ville et la photo se découvrent à l\'ouverture.';
     placeNote.textContent = pub
       ? `Elle s'ouvrira à moins de 50 m du vrai point${d.place === 'exacte' ? '' : ', même si la carte montre seulement une zone'}. Choisis un lieu public et sans danger, jamais ton domicile.`
       : 'La personne qui reçoit le lien verra cet endroit, avec la précision choisie.';
@@ -214,7 +224,7 @@ function editor(page: HTMLElement, start: Draft) {
   const sheet = h('div.papier.feuille', { onclick: (e: Event) => { if (e.target === e.currentTarget) body.focus(); } }, title, body, signature);
   const small = h('div.bouteille-prete', { 'aria-hidden': 'true' }, bottle('droite'));
   const roll = h('button.bouton.grand', { type: 'button', onclick: () => run(roll, async () => {
-    if (!d.body.trim() && !d.media.length && !sent.length) return say('Écris un mot, ou ajoute un fichier, avant de rouler la feuille.', true);
+    if (!d.body.trim() && !d.media.some((m) => !m.cover) && !sent.length) return say('Écris un mot, ou ajoute un fichier, avant de rouler la feuille.', true);
     await rollUp(page, sheet, () => { step(true); return small; });
   }) }, 'Rouler la feuille');
   const first = h('div.temps', {}, h('div.titre-feuille', {}, h('h1', {}, 'Écris ici')), h('div.plan-travail', {}, sheet, h('div.nuit', {}, extras)),
@@ -223,7 +233,8 @@ function editor(page: HTMLElement, start: Draft) {
     h('div.entete', {}, small, h('div.bloc', {}, h('h1', { tabIndex: -1 }, 'Où la jeter\u00a0?'), h('p.doux', {}, 'Ton message est dans la bouteille.'), h('button.lien', { type: 'button', onclick: () => step(false) }, 'Dérouler la feuille'))),
     h('section', {}, h('h2', {}, 'Pour qui ?'), who, toBox, seen),
     h('section', {}, h('h2', {}, 'À quel endroit ?'), h('div.carte-choix', {}, map.el), where,
-      h('div.actions', {}, here), h('div.reglages', {}, h('label.champ', {}, 'Coordonnées', coords), h('label.champ', {}, 'Position montrée', precision)), placeNote),
+      h('div.actions', {}, here), h('div.reglages', {}, h('label.champ', {}, 'Coordonnées', coords), h('label.champ', {}, 'Position montrée', precision)), placeNote,
+      h('h3', {}, 'La fiche du lieu'), h('div.reglages', {}, h('label.champ', {}, 'Nom du lieu (facultatif)', spot), h('label.champ', {}, 'Ville (facultatif)', city)), cover, sheetNote),
     h('section', {}, h('h2', {}, 'Quand ?'), h('div.reglages', {}, h('label.champ', {}, 'S\'ouvre à partir du (vide : tout de suite)', opens), h('label.champ', {}, 'Disparaît le (vide : jamais)', ends))), game);
   const sea = h('div.mer.houle', { 'aria-hidden': 'true' });
   const step = (rolled: boolean) => {
@@ -264,7 +275,7 @@ function thrown(page: HTMLElement, b: MyBottle, justNow = false) {
     try { await navigator.clipboard.writeText(url); copy.textContent = 'Lien copié'; } catch { link.focus(); }
   } }, 'Copier le lien');
   const share = 'share' in navigator ? h('button.contour', { type: 'button', onclick: () => navigator.share({ title: 'Une bouteille à la mer', url }).catch(() => {}) }, 'Partager') : null;
-  const count = Object.fromEntries((['photo', 'voix', 'video'] as const).map((k) => [k, (b.media ?? []).filter((m) => m.kind === k).length]).filter(([, n]) => n));
+  const count = Object.fromEntries((['photo', 'voix', 'video'] as const).map((k) => [k, (b.media ?? []).filter((m) => m.kind === k && !m.cover).length]).filter(([, n]) => n));
   const open = Date.parse(b.arrives_at!) <= Date.now();
   page.classList.remove('temps-feuille');
   fill(page, departure(justNow ? h('h1.partie', { 'aria-label': 'Elle est partie.' }, h('span', {}, 'Par'), h('span', {}, 'tie')) : h('h1', {}, b.title || `Bouteille n° ${b.num}`)),
@@ -273,6 +284,7 @@ function thrown(page: HTMLElement, b: MyBottle, justNow = false) {
     h('div.partage', {}, link, copy, share),
     b.body || justNow && b.title ? h('div.papier', {}, justNow && b.title ? h('h2', {}, b.title) : null, h('p.texte', {}, b.body)) : null,
     filesView(b.files) ?? (Object.keys(count).length ? h('p', {}, `Avec ${contents(count)}.`) : null),
+    placeLine(b), b.cover ? h('img.photo-lieu', { src: b.cover.url, alt: 'Photo du lieu' }) : null,
     b.expires_at ? h('p', {}, `${b.status === 'finie' ? 'Elle a disparu' : 'Elle disparaît'} le ${day(b.expires_at)}.`) : null,
     h('p.doux', {}, `${formatPos({ lat: b.lat!, lon: b.lon! })}. ${pub ? (b.found ? `Trouvée ${b.found} fois.` : 'Pas encore trouvée.') : b.status === 'ouverte' ? 'Déjà lue.' : 'Pas encore lue.'}`),
     pub && b.found ? logBook(b) : null,

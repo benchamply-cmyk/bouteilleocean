@@ -11,6 +11,7 @@ import { copyOf, dropCopy, needsNetwork } from '../copies';
 import { contents, dropFile, keepFile, shrinkPhoto } from '../fichiers';
 import { Guide } from '../guide';
 import { Letter } from '../lettre';
+import { ActionsLieu, FicheLieu } from '../lieu';
 import type { Props } from '../nav';
 import { forgetPassage, keepOpened, keepPassage, keepWord, passageOf, sendWord, words } from '../passages';
 import { around, Plan, span } from '../plan';
@@ -135,6 +136,7 @@ export function Bouteille({ route, navigation }: Props<'bouteille'>) {
   if (o) return (
     <Page>
       <Letter heading={o.receipt ? 'Tu l\'as trouvée.' : 'Ta bouteille est bien là.'} found={o.receipt ? findOf(id)?.found_at : undefined} o={o} report={(r) => api('POST', `/carte/${id}/report`, { ...r, receipt: o.receipt })} />
+      <FicheLieu b={o} />
       {needsNetwork(o.files) ? <Text style={T.doux}>Un fichier de cette bouteille ne se lit qu'avec du réseau.</Text> : null}
       {o.next.length ? <View style={S.bloc}><Text accessibilityRole="header" style={T.h2}>Le parcours continue</Text><Text style={T.doux}>Cette étape n'apparaît que pour toi, sur cet appareil et dans ton compte.</Text>
         {o.next.map((n) => <Button key={n.id} label={nameOf(n)} onPress={() => navigation.push('bouteille', { id: n.id })} />)}</View> : null}
@@ -162,6 +164,7 @@ export function Bouteille({ route, navigation }: Props<'bouteille'>) {
         {me ? <Text style={T.chiffre}>{away(distanceKm(me, b))}</Text> : null}
         <Text style={T.doux}>{[b.from && `Par ${b.from}`, `jetée le ${day(b.thrown_at)}`, b.found ? `trouvée ${b.found} fois` : 'jamais trouvée'].filter(Boolean).join(', ')}</Text>
       </View>
+      <FicheLieu b={b} />
       <Text style={T.lettre}>{teaser(b)}</Text>
       {b.body ? null : <Text style={T.p}>Le reste du message se lit sur place, à moins de 50 m.</Text>}
       {Object.keys(b.contents).length ? <Text style={T.p}>Dedans : {contents(b.contents)}.</Text> : null}
@@ -178,6 +181,7 @@ export function Bouteille({ route, navigation }: Props<'bouteille'>) {
       <Button big disabled={!known && (!ready || gone)} onPress={open} label={known ? 'Relire la bouteille' : gone ? 'Déjà trouvée' : ready ? (passage ? 'Essayer encore ici' : 'Je suis sur place, ouvrir') : `S'ouvre le ${day(b.arrives_at)}`} />
       {known || gone ? null : <Guide b={b} me={me} moved={setMe} />}
       {b.hints && !known && !gone ? <Hints b={b} moved={setMe} /> : null}
+      <ActionsLieu b={b} />
       <Button kind="contour" label="Voir dans Google Maps" onPress={() => Linking.openURL(googleMapsUrl(b))} />
     </Page>
   );

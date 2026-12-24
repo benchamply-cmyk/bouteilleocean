@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { circlePoints, clipRing, distanceKm, formatPos, googleEarthUrl, googleMapsUrl, parseCoasts, parsePos, wrapLon } from '../core/geo.ts';
+import { circlePoints, clipRing, distanceKm, formatPos, googleDirectionsUrl, googleEarthUrl, googleMapsUrl, parseCoasts, parsePos, plusCode, wrapLon } from '../core/geo.ts';
 
 const rings = parseCoasts(readFileSync(new URL('../web/public/cotes.txt', import.meta.url), 'utf8'));
 
@@ -18,6 +18,15 @@ test('positions lues et écrites', () => {
   assert.equal(formatPos({ lat: 48.3846, lon: -4.4952 }), '48,3846° N, 4,4952° O');
   assert.equal(googleMapsUrl({ lat: 1, lon: 2 }), 'https://www.google.com/maps/search/?api=1&query=1.0000,2.0000');
   assert.equal(googleEarthUrl({ lat: 48.3846, lon: -4.4952 }, 20), 'https://earth.google.com/web/@48.3846,-4.4952,0a,20000d,35y,0h,45t,0r');
+});
+
+test('code plus et itinéraire', () => {
+  assert.equal(plusCode({ lat: 43.5348, lon: 5.4469 }), '8FM7GCMW+WQ');
+  // Exemples publiés avec l'algorithme de Google.
+  assert.equal(plusCode({ lat: 47.365590, lon: 8.524997 }), '8FVC9G8F+6X');
+  assert.equal(plusCode({ lat: -41.2730625, lon: 174.7859375 }), '4VCPPQGP+Q9');
+  assert.equal(plusCode({ lat: 90, lon: 1 }), 'CFX3X2X2+X2');
+  assert.equal(googleDirectionsUrl({ lat: 1, lon: 2 }), 'https://www.google.com/maps/dir/?api=1&destination=1.0000,2.0000');
 });
 
 test('cercle au sol, au bon rayon partout', () => {
