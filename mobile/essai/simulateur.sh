@@ -1,6 +1,7 @@
 #!/bin/bash
 # Essaie l'app dans un simulateur iPhone, avec le vrai serveur du dépôt lancé en local.
-# Usage : simulateur.sh <app compilée pour le simulateur> [alertes]. Captures dans mobile/essai/vues.
+# Usage : simulateur.sh <app compilée pour le simulateur> [alertes|cle]. Captures dans mobile/essai/vues.
+# « cle » regarde seulement la carte, pour une app compilée avec la vraie clé Google.
 # « alertes » essaie seulement l'alerte à 300 m, sur iOS 26 : les simulateurs iOS 27 ne savent pas surveiller une zone.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -67,7 +68,7 @@ if [ "${2:-}" = alertes ]; then
   else ECHECS+=" alerte-300-m"; grep -iE "fence|notif" vues/journal/ios.log | cut -c1-260 | tail -80 || true; fi
   # Le texte se lit dans le centre de notifications, qui ne s'ouvre pas à tous les coups.
   flux 1b-notification.yaml
-else
+elif [ "${2:-}" != cle ]; then
   # Sur place, à côté du phare.
   xcrun simctl location "$UDID" set 48.3846,-4.4952
   flux 2-trouver.yaml

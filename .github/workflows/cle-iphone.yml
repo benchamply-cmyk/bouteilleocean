@@ -1,0 +1,44 @@
+name: Essayer la clé Google de l'iPhone
+# Compile l'app avec la vraie clé et regarde si Google Maps s'affiche dans un simulateur, sans passer par TestFlight.
+# L'app compilée contient la clé : elle ne devient jamais un artefact. Les captures sortent dans le journal, où GitHub masque les secrets.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['.github/workflows/cle-iphone.yml']
+permissions:
+  contents: read
+concurrency: { group: 'cle-iphone-${{ github.ref }}', cancel-in-progress: true }
+jobs:
+  carte:
+    # Une PR venue d'un autre dépôt n'a pas accès aux secrets.
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: xcode-27
+    timeout-minutes: 75
+    env:
+      LANG: en_US.UTF-8
+      EXPO_PUBLIC_SITE: 'http://localhost:8080'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: mobile/package-lock.json }
+      - run: npm ci && npm run build
+      - name: Compiler avec la vraie clé
+        working-directory: mobile
+        env: { EXPO_PUBLIC_GOOGLE_MAPS_IOS: '${{ secrets.BO_GOOGLE_MAPS_IOS_KEY }}' }
+        run: |
+          set -o pipefail
+          [ -n "$EXPO_PUBLIC_GOOGLE_MAPS_IOS" ] || { echo "::error::Secret BO_GOOGLE_MAPS_IOS_KEY manquant."; exit 1; }
+          npm ci && npx expo prebuild --platform ios --no-install && (cd ios && pod install)
+          xcodebuild -workspace ios/BouteilleOcean.xcworkspace -scheme BouteilleOcean -configuration Release -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dd" ARCHS=arm64 CODE_SIGN_IDENTITY=- \
+            | grep -E "error|BUILD|\*\*" || (echo "::error::Compilation impossible"; exit 1)
+      - name: Outils d'essai
+        run: |
+          php -v >/dev/null 2>&1 || brew install --quiet php
+          curl -fsSL https://get.maestro.mobile.dev | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+      - name: Regarder la carte
+        run: mobile/essai/simulateur.sh "$RUNNER_TEMP/dd/Build/Products/Release-iphonesimulator/BouteilleOcean.app" cle
+      - name: Ce que dit Google
+        if: always()
+        run: xcrun simctl spawn booted log show --last 10m --style compact --predicate 'process == "BouteilleOcean"' 2>/dev/null | grep -iE "google maps|authoriz|API key" | sed -E 's/AIza[A-Za-z0-9_-]+/(clé)/g' | cut -c1-300 | tail -20 || true
