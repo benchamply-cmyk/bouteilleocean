@@ -132,8 +132,9 @@ export function Bouteille({ route, navigation }: Props<'bouteille'>) {
     }
   });
 
+  // Une clé à part : la page ouverte commence en haut, même si la fiche avait défilé.
   if (o) return (
-    <Page>
+    <Page key="ouverte">
       <Letter heading={o.receipt ? 'Tu l\'as trouvée.' : 'Ta bouteille est bien là.'} found={o.receipt ? findOf(id)?.found_at : undefined} o={o} report={(r) => api('POST', `/carte/${id}/report`, { ...r, receipt: o.receipt })} />
       {needsNetwork(o.files) ? <Text style={T.doux}>Un fichier de cette bouteille ne se lit qu'avec du réseau.</Text> : null}
       {o.next.length ? <View style={S.bloc}><Text accessibilityRole="header" style={T.h2}>Le parcours continue</Text><Text style={T.doux}>Cette étape n'apparaît que pour toi, sur cet appareil et dans ton compte.</Text>
