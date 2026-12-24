@@ -1,10 +1,10 @@
 import { distanceKm, googleMapsUrl } from '../../core/geo.ts';
-import { api, type Attached, type FileView, type Hint, type Opened, type Place, type PublicBottle } from './api.ts';
+import { api, session, type Attached, type FileView, type Hint, type Opened, type Place, type PublicBottle } from './api.ts';
 import { contents, filesView, keepFile, shrinkPhoto, upload } from './fichiers.ts';
 import { motifOf, postmarkSvg, sceneSvg } from '../../core/timbres.ts';
-import { art, day, fill, h, stampOf } from './dom.ts';
+import { art, day, fill, h, stampOf, sureButton } from './dom.ts';
 import { chooseMap } from './fond.ts';
-import { findOf, markSigned, proof, receiptFor, remember, steps } from './trouvailles.ts';
+import { findOf, forgetSteps, markSigned, proof, receiptFor, remember, steps } from './trouvailles.ts';
 import { locate, type Fix } from './position.ts';
 
 /** Rayon affiché, en km, autour d'une position approximative. */
@@ -55,6 +55,16 @@ function logForm(o: Opened): HTMLElement {
   } }, 'Laisser ce mot');
   box.append(h('h2', {}, 'Laisse un mot dans son carnet'), h('p.doux', {}, 'Seule la personne qui a écrit la bouteille le lira.'),
     h('label.champ', {}, 'Ton mot', note), h('label.champ', {}, 'Ton prénom', who), h('label.champ', {}, 'Une photo (facultatif)', pick), error, send);
+  return box;
+}
+
+/** Bloquer l'auteur : ses bouteilles quittent ma carte, et les miennes quittent la sienne. */
+function blockBox(id: string): HTMLElement {
+  const box = h('div.signaler');
+  box.append(sureButton('Bloquer cette personne', 'Ne plus voir ses bouteilles, ni elle les tiennes ?', async () => {
+    try { forgetSteps((await api<{ hidden: string[] }>('POST', '/blocks', { bottle_id: id })).hidden); fill(box, h('p', { role: 'status' }, 'Personne bloquée. Tu peux changer d\'avis dans « Mes bouteilles ».')); }
+    catch (e) { fill(box, h('p.erreur', { role: 'alert' }, (e as Error).message)); }
+  }));
   return box;
 }
 
@@ -148,7 +158,7 @@ export function mapPage(wanted?: string): HTMLElement {
         remember(o);
         const page = opened(id, o.receipt ? 'Tu l\'as trouvée.' : 'Ta bouteille est bien là.', o, (reason) => api('POST', `/carte/${id}/report`, { reason, receipt: o.receipt }), o.receipt ? findOf(id)?.found_at : undefined);
         fill(panel, back, page, o.next.length ? h('section.jeu', {}, h('h2', {}, 'Le parcours continue'), h('p.doux', {}, 'Cette étape n\'apparaît que pour toi, sur cet appareil et dans ton compte.'),
-          ...o.next.map((n) => h('button.bouton', { type: 'button', onclick: () => { merge(); select(n.id); } }, name(n)))) : null, o.receipt ? logForm(o) : null);
+          ...o.next.map((n) => h('button.bouton', { type: 'button', onclick: () => { merge(); select(n.id); } }, name(n)))) : null, o.receipt ? logForm(o) : null, o.receipt && session.get() ? blockBox(id) : null);
         panel.scrollTo(0, 0);
         page.querySelector('article')!.focus({ preventScroll: true });
       } catch (e) {

@@ -10,16 +10,23 @@ $dsn = getenv('BO_TEST_DSN') ?: 'sqlite::memory:';
 $mysql = str_starts_with($dsn, 'mysql:');
 // Même réglage tolérant que la base d'OVH.
 $store = new Store(new PDO($dsn, getenv('BO_TEST_USER') ?: null, getenv('BO_TEST_PASSWORD') ?: null, $mysql ? [PDO::MYSQL_ATTR_INIT_COMMAND => "SET SESSION sql_mode = ''"] : []));
+// Base de la première version, avec une ligne : elle évolue sans rien perdre, et donne la même structure qu'une base neuve.
+(new ReflectionMethod($store, 'tables'))->invoke($store);
+$store->run("INSERT INTO reports (id, bottle_id, reason, created_at) VALUES ('ancien', 'b', 'gardé', 'x')");
+check($store->version() === 0, 'base d\'avant la numérotation reconnue');
+(new ReflectionMethod($store, 'moderation'))->invoke($store);
 $store->migrate();
 $store->migrate();
+check($store->version() === Store::VERSION && $store->one('SELECT reason, find_id FROM reports') === ['reason' => 'gardé', 'find_id' => null], 'base mise à jour sans perte, même après une étape interrompue');
+$store->run('DELETE FROM reports');
 $now = 1_800_000_000;
 $mails = [];
 $dir = sys_get_temp_dir() . '/bo-essais-' . bin2hex(random_bytes(4));
 $media = new Media($dir);
-$make = function (array $beta = []) use ($store, $media, &$mails, &$now): Api {
+$make = function (array $beta = [], array $more = []) use ($store, $media, &$mails, &$now): Api {
     return new Api($store, str_repeat('k', 32),
         function (string $to, string $s, string $b) use (&$mails): bool { $mails[] = [$to, $s, $b]; return true; },
-        function () use (&$now): int { return $now; }, $media, $beta, 'contact@exemple.fr');
+        function () use (&$now): int { return $now; }, $media, $beta, 'contact@exemple.fr', adminEmails: ['modo@exemple.fr'], review: $more);
 };
 $api = $make();
 $call = function (string $m, string $p, ?string $token = null, ?array $in = null, string $ip = '1.1.1.1') use (&$api): array {
@@ -274,7 +281,9 @@ check($call('POST', '/bottles/avec-fichiers/throw', $auteur, [])[0] === 409, 'fi
 check($call('POST', '/bottles/avec-fichiers/media', $auteur, ['id' => 'fichier-coupe', 'kind' => 'photo', 'size' => strlen($jpeg)])[1]['received'] === 1000, 'envoi coupé : reprise au bon endroit');
 check($api->handle('PUT', '/media/fichier-coupe/' . str_repeat('0', 32) . '/1000', [], 'x')[0] === 403, 'envoi sans clé refusé');
 $call('DELETE', '/bottles/avec-fichiers/media/fichier-coupe', $auteur);
+$api = $make(['proche@exemple.fr']);
 check($call('POST', '/bottles/avec-fichiers/throw', $auteur, [])[0] === 200, 'sans texte mais avec fichiers : jetée');
+$api = $make();
 $x = $card('avec-fichiers');
 check((array)$x['contents'] === ['photo' => 1, 'video' => 1, 'voix' => 1] && !str_contains(json_encode($x), $photo), 'la carte dit ce qu\'elle contient, sans adresse de fichier');
 [$c, $o] = $call('POST', '/carte/avec-fichiers/open', null, $at);
@@ -318,6 +327,104 @@ $call('DELETE', '/me', $auteur);
 check($call('GET', '/me', $auteur)[0] === 401 && $call('GET', '/carte')[1]['bottles'] === [], 'compte supprimé : session et bouteilles effacées');
 check($store->all("SELECT * FROM finds WHERE user_id IS NULL") === [], 'compte supprimé : carnets anonymes effacés');
 check($store->all('SELECT * FROM reports') === [], 'compte supprimé : signalements effacés');
+
+// ---------- Code fixe pour l'examinateur ----------
+$api = $make(['proche@exemple.fr'], ['email' => 'examen@exemple.fr', 'code' => '246802']);
+$before = count($mails);
+$call('POST', '/auth/code', null, ['email' => 'examen@exemple.fr'], '7.7.7.1');
+check(count($mails) === $before && $call('POST', '/auth/verify', null, ['email' => 'examen@exemple.fr', 'code' => '246802'])[0] === 200, 'examen : code fixe, sans e-mail, même en bêta');
+check($call('POST', '/auth/verify', null, ['email' => 'examen@exemple.fr', 'code' => '246802'])[0] === 401, 'examen : il faut redemander un code à chaque connexion');
+$api = $make([], ['email' => 'modo@exemple.fr', 'code' => '246802']);
+$call('POST', '/auth/code', null, ['email' => 'modo@exemple.fr'], '7.7.7.2');
+check(count($mails) === $before + 1, 'examen : jamais de code fixe pour un compte de modération');
+$api = $make(['proche@exemple.fr'], ['email' => '', 'code' => '']);
+$call('POST', '/auth/code', null, ['email' => 'examen@exemple.fr'], '7.7.7.3');
+check(count($mails) === $before + 1, 'examen : sans réglage, l\'adresse n\'est pas admise');
+$api = $make();
+
+// ---------- Filtre, modération et blocage ----------
+$ana = $login('ana@exemple.fr'); $bob = $login('bob@exemple.fr'); $modo = $login('modo@exemple.fr');
+$call('PATCH', '/me', $ana, ['name' => 'Ana']);
+$pub = ['visibility' => 'publique'] + $draft; $spot = ['lat' => 48.38456, 'lon' => -4.49521, 'accuracy' => 5];
+$sea = function (string $id, string $who, array $x = []) use ($call, $pub): array { $call('PUT', "/bottles/$id", $who, $x + $pub); return $call('POST', "/bottles/$id/throw", $who, []); };
+$ids = fn(?string $who = null): array => array_column($call('GET', '/carte', $who)[1]['bottles'], 'id');
+foreach (['voir https://exemple.fr', 'écris à moi@exemple.com', 'exemple.com', 't.me/x', 'Porno', 'p.o.r.n.o', 'p0rn0', 'SALE  JUIFS', "e\u{301}crit : pe\u{301}de\u{301}s", "por\u{200B}no"] as $t) check(Filtre::why($t) !== null, 'refusé : ' . json_encode($t));
+foreach (['Arrivé.me voilà !', 'Le phare, à 3.5 km. Au nord-est...', 'La bitte d\'amarrage et le cormoran', 'Rendez-vous à 14h30, quai n°2', 'Un Scunthorpe maritime', 'Vent de N.O., mer agitée', 'C\'est ça.Viens'] as $t) check(Filtre::why($t) === null, "accepté : $t");
+foreach (['title', 'body', 'preview'] as $k) check($sea("filtre-$k", $ana, [$k => 'va sur www.exemple'])[0] === 422, "filtre : $k d'une bouteille publique");
+check($sea('filtre-indice', $ana, ['hints' => [['m' => 500, 'text' => 'porno']]])[0] === 422 && $call('PATCH', '/me', $ana, ['name' => 'Porno'])[0] === 422, 'filtre : indices et signature');
+check($sea('filtre-prive', $ana, ['visibility' => 'privee', 'body' => 'Regarde https://exemple.fr'])[0] === 200, 'une bouteille privée n\'est pas filtrée');
+
+check($sea('modere-a', $ana)[0] === 200 && in_array('modere-a', $ids($bob), true), 'bouteille sur la carte');
+$found = $call('POST', '/carte/modere-a/open', $bob, $spot)[1];
+check($call('POST', '/carte/modere-a/note', $bob, ['receipt' => $found['receipt'], 'note' => 'www.pub.com'])[0] === 422, 'filtre : mot du carnet');
+$send('/carte/modere-a/media', 'photo', $jpeg, ['receipt' => $found['receipt']]);
+$call('POST', '/carte/modere-a/note', $bob, ['receipt' => $found['receipt'], 'note' => 'Mot déplaisant', 'name' => 'Bob']);
+$entry = $call('GET', '/bottles/modere-a/log', $ana)[1]['log'][0];
+check($entry['account'] === true, 'carnet : la personne a un compte, donc peut être bloquée');
+
+check($call('GET', '/moderation', $ana)[0] === 404 && $call('GET', '/moderation')[0] === 401 && $call('POST', '/moderation/bouteilles/modere-a', $bob, ['action' => 'supprimer'])[0] === 404, 'modération fermée aux autres comptes');
+check($call('GET', '/me', $modo)[1]['moderator'] === true && $call('GET', '/me', $ana)[1]['moderator'] === false, 'seul le compte de modération se sait modérateur');
+check($call('POST', "/bottles/modere-a/log/{$entry['id']}/report", $bob, ['reason' => 'x'])[0] === 404, 'seul l\'auteur signale un mot de son carnet');
+$call('POST', "/bottles/modere-a/log/{$entry['id']}/report", $ana, ['reason' => 'Insultant']);
+check(str_contains(end($mails)[2], '/moderation') && $call('GET', '/bottles/modere-a/log', $ana)[1]['log'] === [] && in_array('modere-a', $ids(), true), 'mot signalé : retiré du carnet, la bouteille reste');
+$q = $call('GET', '/moderation', $modo)[1];
+check(count($q['notes']) === 1 && $q['notes'][0]['note'] === 'Mot déplaisant' && $q['notes'][0]['photo'] !== null && $q['notes'][0]['reports'][0]['reason'] === 'Insultant' && $q['bottles'] === [], 'modération : mot, photo et motif');
+$call('POST', "/moderation/mots/{$entry['id']}", $modo, ['action' => 'garder']);
+check($call('GET', '/bottles/modere-a/log', $ana)[1]['log'][0]['note'] === 'Mot déplaisant' && $call('GET', '/moderation', $modo)[1]['notes'] === [], 'mot rétabli');
+$call('POST', "/bottles/modere-a/log/{$entry['id']}/report", $ana, []);
+$call('POST', "/moderation/mots/{$entry['id']}", $modo, ['action' => 'supprimer']);
+$e = $call('GET', '/bottles/modere-a/log', $ana)[1]['log'][0];
+check($e['note'] === '' && $e['photo'] === null && glob("$dir/*") === [], 'mot supprimé avec sa photo, découverte gardée');
+
+$call('POST', '/carte/modere-a/report', $bob, ['receipt' => $found['receipt'], 'reason' => 'Faux']);
+check(!in_array('modere-a', $ids(), true) && $call('GET', '/moderation', $modo)[1]['bottles'][0]['suspended'] === true, 'bouteille signalée : dans la file de modération');
+check($call('POST', '/moderation/bouteilles/modere-a', $modo, ['action' => 'autre'])[0] === 422, 'décision inconnue refusée');
+$call('POST', '/moderation/bouteilles/modere-a', $modo, ['action' => 'garder']);
+check(in_array('modere-a', $ids(), true) && $call('GET', '/moderation', $modo)[1]['bottles'] === [], 'bouteille rétablie');
+
+$call('PUT', '/bottles/mod-photo', $ana, $pub);
+$send('/bottles/mod-photo/media', 'photo', $jpeg, [], $ana);
+$t = $call('POST', '/bottles/mod-photo/throw', $ana, [])[1];
+check($t['held'] === true && !in_array('mod-photo', $ids(), true) && $call('POST', '/carte/mod-photo/open', $bob, $spot)[0] === 404, 'inscription ouverte : une bouteille avec photo attend l\'accord');
+$call('POST', '/moderation/bouteilles/mod-photo', $modo, ['action' => 'garder']);
+check(in_array('mod-photo', $ids(), true), 'accord donné : elle paraît');
+$call('POST', '/moderation/bouteilles/mod-photo', $modo, ['action' => 'supprimer']);
+check(!in_array('mod-photo', array_column($call('GET', '/bottles', $ana)[1]['bottles'], 'id'), true) && glob("$dir/*") === [], 'bouteille supprimée par la modération, fichiers compris');
+
+check($call('POST', '/blocks', $bob, ['bottle_id' => 'modere-a'])[1] === ['ok' => true, 'hidden' => ['modere-a']] && !in_array('modere-a', $ids($bob), true) && in_array('modere-a', $ids(), true), 'auteur bloqué : ses bouteilles disparaissent pour qui le bloque');
+check($call('POST', '/carte/modere-a/open', $bob, ['receipt' => $found['receipt']])[0] === 404, 'auteur bloqué : bouteille déjà ouverte non plus');
+$sea('modere-b', $bob);
+check(!in_array('modere-b', $ids($ana), true), 'blocage dans les deux sens');
+$list = $call('GET', '/blocks', $bob)[1]['blocks'];
+check(count($list) === 1 && $list[0]['label'] === 'Ana' && $call('GET', '/blocks', $ana)[1]['blocks'] === [], 'liste des personnes bloquées, visible de soi seul');
+$call('DELETE', "/blocks/{$list[0]['id']}", $ana);
+check(count($call('GET', '/blocks', $bob)[1]['blocks']) === 1, 'on ne retire que ses propres blocages');
+$call('DELETE', "/blocks/{$list[0]['id']}", $bob);
+check(in_array('modere-a', $ids($bob), true), 'blocage retiré');
+$e = $call('GET', '/bottles/modere-a/log', $ana)[1]['log'][0]['id'];
+check($call('POST', '/blocks', $ana, ['find_id' => $e])[0] === 200 && $call('GET', '/bottles/modere-a/log', $ana)[1]['log'] === [] && !in_array('modere-a', $ids($bob), true), 'bloquer depuis le carnet : ses mots et ses accès disparaissent');
+check($call('POST', '/blocks', $ana, ['bottle_id' => 'modere-a'])[0] === 422, 'on ne se bloque pas soi-même');
+$anon = $call('POST', '/carte/modere-a/open', null, $spot)[1];
+$e = $call('GET', '/bottles/modere-a/log', $ana)[1]['log'][0];
+check($e['account'] === false && $call('POST', '/blocks', $ana, ['find_id' => $e['id']])[0] === 409, 'sans compte : pas de blocage, et c\'est dit');
+
+$uid = $store->one("SELECT id FROM users WHERE email = 'bob@exemple.fr'")['id'];
+$call('POST', "/moderation/comptes/$uid", $modo, ['blocked' => true]);
+check($call('GET', '/me', $bob)[0] === 401 && !in_array('modere-b', $ids(), true) && count($call('GET', '/moderation', $modo)[1]['blocked']) === 1, 'compte bloqué : déconnecté, bouteilles retirées');
+$call('POST', "/moderation/comptes/$uid", $modo, ['blocked' => false]);
+check(in_array('modere-b', $ids(), true), 'compte débloqué');
+$modoId = $store->one("SELECT id FROM users WHERE email = 'modo@exemple.fr'")['id'];
+check($call('POST', "/moderation/comptes/$modoId", $modo, ['blocked' => true])[0] === 409, 'la modération ne se bloque pas elle-même');
+$call('DELETE', '/me', $ana);
+check($store->all('SELECT * FROM blocks') === [], 'compte supprimé : blocages effacés');
+
+// ---------- Surveillance ----------
+$works = false;
+$sick = new Api($store, str_repeat('k', 32), function () use (&$works): bool { return $works; }, function () use (&$now): int { return $now; }, $media);
+$ask = fn(): array => $sick->handle('POST', '/auth/code', [], (string)json_encode(['email' => 'panne' . random_int(1, 99999) . '@exemple.fr']), '6.6.6.6');
+check($ask()[0] === 502 && $sick->handle('GET', '/health', [], '')[1]['mail'] === false, 'e-mail en panne : visible par la surveillance');
+$works = true; $ask();
+check($sick->handle('GET', '/health', [], '')[1] === ['ok' => true, 'service' => 'bouteille-ocean', 'base' => Store::VERSION, 'mail' => true], 'e-mail rétabli');
 
 // ---------- Relais Netlify ----------
 require_once __DIR__ . '/../lib/Relay.php';

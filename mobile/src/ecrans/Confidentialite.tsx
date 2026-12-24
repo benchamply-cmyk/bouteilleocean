@@ -29,6 +29,8 @@ const PARTS: [string, string[]][] = [
   ['Tes droits', [
     'Tu peux supprimer une bouteille ou tout ton compte dans l\'app. L\'effacement est immédiat.',
     'Une bouteille signalée est retirée, puis vérifiée.',
+    'Une personne chargée de la modération peut lire une bouteille ou un mot signalé, et une bouteille publique qui contient un fichier.',
+    'Quand tu bloques quelqu\'un, le service garde ce choix jusqu\'à ce que tu le retires. La personne n\'est pas prévenue.',
     'Le mot, le prénom et la photo laissés dans un carnet sont lus par la personne qui a écrit la bouteille. Elle peut les retirer.']],
 ];
 

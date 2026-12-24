@@ -30,6 +30,16 @@ export const stampOf = (b: { id: string; title?: string }, tag = 'span.timbre', 
 
 export const day = (iso: string): string => new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
 
+/** Bouton qui demande une confirmation dans la page, au second appui. */
+export function sureButton(label: string, sure: string, act: () => Promise<unknown>): HTMLButtonElement {
+  const b = h('button.lien', { type: 'button', onclick: async () => {
+    if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = sure; b.classList.add('danger'); return; }
+    b.disabled = true;
+    await act();
+  } }, label);
+  return b;
+}
+
 /** Remplace le contenu d'un élément en ignorant les morceaux absents. */
 export function fill(el: HTMLElement, ...children: Child[]): void {
   el.replaceChildren(...children.filter((c): c is Node | string => c !== null && c !== false && c !== undefined));

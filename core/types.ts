@@ -22,11 +22,13 @@ export type Draft = {
 };
 export type MyBottle = Draft & {
   files?: FileView[];
-  num: number | null; found: number; secret: string | null; suspended: boolean;
+  num: number | null; found: number; secret: string | null; suspended: boolean; held?: boolean;
   status: 'brouillon' | 'en_mer' | 'arrivee' | 'ouverte' | 'finie'; created_at: string; thrown_at: string | null; arrives_at: string | null;
 };
 export type Letter = Point & {
   status: 'en_mer' | 'ouverte'; num: number; from: string; to: string; place: Place;
   thrown_at: string; arrives_at: string; title?: string; body?: string; files?: FileView[];
 };
+/** Personne bloquée, avec le nom sous lequel on l'a connue. */
+export type Block = { id: string; label: string; created_at: string };
 export type Config = { contact: string; google_maps_key: string; beta: boolean };
