@@ -55,7 +55,9 @@ flux() {
 if [ "${2:-}" = captures ]; then
   xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState discharging --batteryLevel 100 --cellularMode active --cellularBars 4 --wifiBars 3 || true
   # À 1 km du phare inventé : deux indices sur trois sont dévoilés.
-  xcrun simctl location "$UDID" set 48.3380,-4.7630
+  xcrun simctl location "$UDID" set 48.4300,-4.6910
+  # Le clavier du simulateur est anglais : sans cela, il souligne en rouge le français des captures.
+  for c in KeyboardCheckSpelling KeyboardAutocorrection; do xcrun simctl spawn "$UDID" defaults write com.apple.Preferences $c -bool NO || true; done
   DUREE=1200 flux captures-1.yaml
   echo "== Ce que dit Google de la clé"
   limite 180 xcrun simctl spawn "$UDID" log show --last 15m --info --style compact --predicate 'process == "BouteilleOcean" AND (eventMessage CONTAINS[c] "google" OR eventMessage CONTAINS[c] "authoriz" OR eventMessage CONTAINS[c] "gmscore")' 2>/dev/null | sed -E 's/AIza[A-Za-z0-9_-]+/(clé)/g' | cut -c1-300 | sort -u -k3 | tail -30 || true

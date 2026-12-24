@@ -3,9 +3,6 @@ name: Captures App Store
 # L'app compilée contient la clé Google de l'iPhone : elle ne sort jamais de la machine. Les images se lisent dans le journal.
 on:
   workflow_dispatch:
-  push:
-    branches: ['claude/project-thread-oabas9']
-    paths: ['mobile/essai/captures*', 'mobile/essai/simulateur.sh', '.github/workflows/captures.yml']
 permissions:
   contents: read
 concurrency: { group: captures, cancel-in-progress: true }
