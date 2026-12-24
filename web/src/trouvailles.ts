@@ -22,6 +22,8 @@ export function receiptFor(id: string): string {
 /** Étapes de parcours découvertes ici : absentes de la carte publique, elles ne sont montrées qu'à qui a trouvé la précédente. */
 type Step = PublicBottle & { previous: string };
 export const steps = (): Step[] => load<Step[]>(NEXT, []).filter((s) => !s.expires_at || Date.parse(s.expires_at) > Date.now());
+/** Oublie les étapes d'une personne bloquée. */
+export const forgetSteps = (ids: string[]): void => localStorage.setItem(NEXT, JSON.stringify(steps().filter((s) => !ids.includes(s.id) && !ids.includes(s.previous))));
 /** Preuve à joindre pour ouvrir une étape : le reçu de la bouteille précédente. */
 export function proof(id: string): { previous?: string } {
   const before = steps().find((s) => s.id === id)?.previous;

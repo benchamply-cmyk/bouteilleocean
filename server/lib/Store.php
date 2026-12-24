@@ -12,7 +12,83 @@ final class Store
         if ($this->db->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql') $this->db->exec("SET SESSION sql_mode = CONCAT_WS(',', @@sql_mode, 'STRICT_ALL_TABLES')");
     }
 
+    /** Version de la base attendue par ce code. Chaque évolution ajoute une étape à la fin de migrate(), sans toucher aux précédentes. */
+    public const VERSION = 2;
+
+    /**
+     * Amène la base à la version du code, sans perdre de ligne. Appelé à chaque demande : une seule lecture quand il n'y a rien à faire.
+     * MySQL valide chaque changement de table aussitôt : une étape interrompue doit donc pouvoir être rejouée, et rien ne se lance dans une transaction.
+     * Une colonne ajoutée est facultative ou a une valeur par défaut, pour que la version précédente du serveur marche encore.
+     */
     public function migrate(): void
+    {
+        if ($this->version() >= self::VERSION) return;
+        $mysql = $this->db->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql';
+        // Deux demandes simultanées après une mise en ligne : la seconde attend la première.
+        if ($mysql && (int)$this->one("SELECT GET_LOCK(CONCAT(DATABASE(), '-evolution'), 30) AS n")['n'] !== 1) throw new RuntimeException('Base occupée par une évolution');
+        try {
+            $from = $this->version();
+            if ($from < 1) $this->tables();
+            if ($from < 2) $this->moderation();
+            if ($from < self::VERSION) $this->remember('version', (string)self::VERSION);
+        } finally {
+            if ($mysql) $this->one("SELECT RELEASE_LOCK(CONCAT(DATABASE(), '-evolution')) AS n");
+        }
+    }
+
+    /** 0 : base vide, ou créée avant la numérotation. */
+    public function version(): int
+    {
+        try {
+            return (int)$this->recall('version');
+        } catch (PDOException $e) {
+            // Seule l'absence de la table compte comme une version 0 : une panne ne doit pas lancer d'évolution.
+            if ($e->getCode() === '42S02' || str_contains($e->getMessage(), 'no such table')) return 0;
+            throw $e;
+        }
+    }
+
+    /** Petite valeur gardée par le serveur, ou null. */
+    public function recall(string $k): ?string { return $this->one('SELECT v FROM etat WHERE k = ?', [$k])['v'] ?? null; }
+
+    public function remember(string $k, string $v): void
+    {
+        if ($this->recall($k) !== null) { $this->run('UPDATE etat SET v = ? WHERE k = ?', [$v, $k]); return; }
+        try { $this->run('INSERT INTO etat (k, v) VALUES (?, ?)', [$k, $v]); }
+        catch (PDOException) { $this->run('UPDATE etat SET v = ? WHERE k = ?', [$v, $k]); }
+    }
+
+    /** Ajoute une colonne si elle manque. Les noms viennent du code, jamais d'une demande. */
+    private function column(string $table, string $name, string $type): void
+    {
+        $there = $this->db->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql'
+            ? $this->all('SELECT COLUMN_NAME AS name FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?', [$table])
+            : $this->all("PRAGMA table_info($table)");
+        if (!in_array($name, array_column($there, 'name'), true)) $this->db->exec("ALTER TABLE $table ADD COLUMN $name $type");
+    }
+
+    /** Étape 2 : modération et blocage. */
+    private function moderation(): void
+    {
+        $this->db->exec('CREATE TABLE IF NOT EXISTS etat (k VARCHAR(40) PRIMARY KEY, v VARCHAR(200) NOT NULL)');
+        // held : bouteille avec fichiers, pas encore vérifiée. closed_at : signalement traité.
+        $this->column('bottles', 'held', 'INT NOT NULL DEFAULT 0');
+        $this->column('finds', 'suspended', 'INT NOT NULL DEFAULT 0');
+        $this->column('reports', 'find_id', 'VARCHAR(32) NULL');
+        $this->column('reports', 'closed_at', 'VARCHAR(20) NULL');
+        // label : ce que la personne qui bloque voyait déjà. Rien de plus n'est révélé.
+        $this->db->exec('CREATE TABLE IF NOT EXISTS blocks (
+            id VARCHAR(32) PRIMARY KEY,
+            user_id VARCHAR(32) NOT NULL,
+            blocked_id VARCHAR(32) NOT NULL,
+            label VARCHAR(120) NOT NULL,
+            created_at VARCHAR(20) NOT NULL,
+            UNIQUE (user_id, blocked_id)
+        )');
+    }
+
+    /** Étape 1 : la base de décembre 2026. Ne plus modifier. */
+    private function tables(): void
     {
         $this->db->exec('CREATE TABLE IF NOT EXISTS users (
             id VARCHAR(32) PRIMARY KEY,

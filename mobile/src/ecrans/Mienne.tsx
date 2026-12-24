@@ -2,13 +2,14 @@ import { useEffect, useState } from 'react';
 import { Image, Share, Text, View } from 'react-native';
 import { formatPos } from '../../../core/geo.ts';
 import { api, fileUrl, SITE } from '../api';
+import { block } from '../blocage';
 import { myKnown, refreshMine } from '../carte';
 import { Files } from '../lettre';
 import type { Props } from '../nav';
 import { Timbre } from '../timbres';
-import { Button, C, day, Link, Page, Paper, S, Status, T, useSay } from '../ui';
+import { Button, C, Confirm, day, Link, Page, Paper, S, Status, T, useSay } from '../ui';
 
-type Entry = { id: string; name: string; note: string; photo: string | null; found_at: string };
+type Entry = { id: string; name: string; note: string; photo: string | null; found_at: string; account: boolean };
 
 /** Carnet de découvertes, lu par l'auteur seulement. */
 function LogBook({ id }: { id: string }) {
@@ -22,7 +23,11 @@ function LogBook({ id }: { id: string }) {
         <Text style={T.nom}>{e.name || 'Quelqu\'un'}</Text>{e.note ? <Text style={T.lettre}>{e.note}</Text> : null}
         {e.photo ? <Image source={{ uri: fileUrl(e.photo) }} accessibilityLabel="Photo laissée dans le carnet" resizeMode="cover" style={{ width: 220, height: 165, borderRadius: 6, backgroundColor: C.trait }} /> : null}
         <Text style={T.doux}>Le {day(e.found_at)}</Text>
-        {e.name || e.note || e.photo ? <Link label="Retirer ce mot" onPress={() => run(async () => { await api('DELETE', `/bottles/${id}/log/${e.id}`); await load(); })} /> : null}
+        {e.name || e.note || e.photo ? <View style={[S.ligne, { flexWrap: 'wrap' }]}>
+          <Link label="Retirer ce mot" onPress={() => run(async () => { await api('DELETE', `/bottles/${id}/log/${e.id}`); await load(); })} />
+          <Confirm label="Signaler" sure="Signaler ce mot ?" act={() => run(async () => { await api('POST', `/bottles/${id}/log/${e.id}/report`, {}); await load(); })} />
+          {e.account ? <Confirm label="Bloquer" sure="Bloquer cette personne ?" act={() => run(async () => { await block({ find_id: e.id }); await load(); })} /> : null}
+        </View> : null}
       </View>)}
     </View>
   );
@@ -40,7 +45,7 @@ export function Mienne({ route, navigation }: Props<'mienne'>) {
       <Timbre b={b} width={130} tilt={-3} />
       <Text accessibilityRole="header" style={T.h1}>{just ? 'Elle est partie.' : `Bouteille n° ${b.num}`}</Text>
       {b.suspended ? <Text style={T.erreur}>Cette bouteille a été signalée. Elle est retirée en attendant une vérification.</Text> : null}
-      <Text style={T.p}>{pub ? 'Elle est sur la carte' : `Envoie ce lien ${b.recipient ? `à ${b.recipient}` : 'à la personne de ton choix'}`}. {open ? 'Elle peut déjà être ouverte.' : `Elle s'ouvrira le ${day(b.arrives_at!)}.`}</Text>
+      <Text style={T.p}>{b.held ? 'Elle est bien arrivée' : pub ? 'Elle est sur la carte' : `Envoie ce lien ${b.recipient ? `à ${b.recipient}` : 'à la personne de ton choix'}`}. {b.held ? 'Elle contient un fichier : elle paraîtra sur la carte après une vérification.' : open ? 'Elle peut déjà être ouverte.' : `Elle s'ouvrira le ${day(b.arrives_at!)}.`}</Text>
       <Button big label="Partager le lien" onPress={() => Share.share({ message: url }).catch(() => {})} />
       <Text selectable numberOfLines={1} style={T.doux}>{url}</Text>
       <Paper>{b.title ? <Text style={T.h2}>{b.title}</Text> : null}{b.body ? <Text style={T.lettre}>{b.body}</Text> : null}<Files files={b.files} /></Paper>
