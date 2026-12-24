@@ -242,7 +242,7 @@ function Editor({ start, fresh, reset }: { start: Draft & { files?: FileView[]; 
       {light}
       <Depart text={session.get() ? tr('Elle attend le réseau') : tr('Elle attend ta connexion')} max={70} under={under} />
       <Text style={T.p}>{tr`Ta bouteille est gardée sur ce téléphone, avec l'endroit et l'heure où tu l'as jetée. ${session.get() ? tr('Elle partira toute seule au retour du réseau.') : tr('Elle partira dès que tu seras connecté à ton compte.')}`}</Text>
-      <Text style={T.doux}>{formatPos({ lat: kept.draft.lat!, lon: kept.draft.lon! })}. App fermée, c'est l'iPhone qui choisit le moment de l'envoi. Ouvre l'app pour l'envoyer tout de suite.</Text>
+      <Text style={T.doux}>{tr`${formatPos({ lat: kept.draft.lat!, lon: kept.draft.lon! })}. App fermée, c'est le téléphone qui choisit le moment de l'envoi. Ouvre l'app pour l'envoyer tout de suite.`}</Text>
       {session.get() ? null : <Button label={tr("Me connecter")} onPress={() => navigate('connexion')} />}
       <Button kind="contour" label={tr("En écrire une autre")} onPress={reset} />
       <Button kind="contour" label={tr("Mes bouteilles")} onPress={() => { reset(); navigate('onglets', { screen: 'miennes' }); }} />
@@ -304,7 +304,7 @@ function Editor({ start, fresh, reset }: { start: Draft & { files?: FileView[]; 
             initialRegion={point ? around(point, span(d.place)) : { latitude: 40, longitude: -5, latitudeDelta: 60, longitudeDelta: 60 }} />
         </View>
         <Status say={where} />
-        {point ? <View style={[S.ligne, { flexWrap: 'wrap' }]}><Text style={T.doux}>{formatPos(point)}. Code plus : {plusCode(point)}</Text><Link label={tr("Vérifier dans Google Maps")} onPress={() => Linking.openURL(googleMapsUrl(point))} /></View>
+        {point ? <View style={[S.ligne, { flexWrap: 'wrap' }]}><Text style={T.doux}>{tr`${formatPos(point)}. Code plus : ${plusCode(point)}. `.trim()}</Text><Link label={tr("Vérifier dans Google Maps")} onPress={() => Linking.openURL(googleMapsUrl(point))} /></View>
           : <Text style={T.doux}>{tr('Touche la carte, ou colle des coordonnées copiées depuis Google Maps.')}</Text>}
         <Field label={tr("Coordonnées")} placeholder="48.3846, -4.4952" keyboardType="numbers-and-punctuation" autoCorrect={false} value={coords} onChangeText={setCoords} onBlur={typed} onSubmitEditing={typed} />
         <Text style={T.label}>{tr('Position montrée')}</Text>
@@ -322,7 +322,7 @@ function Editor({ start, fresh, reset }: { start: Draft & { files?: FileView[]; 
 
       <View style={S.bloc}>
         <Text accessibilityRole="header" style={T.h2}>{tr('Quand ?')}</Text>
-        <Moment label="S'ouvre" empty={tr("Tout de suite. Choisir une date")} value={opens} onChange={(t) => put({ opens_at: t?.toISOString() ?? null })} />
+        <Moment label={tr("S'ouvre")} empty={tr("Tout de suite. Choisir une date")} value={opens} onChange={(t) => put({ opens_at: t?.toISOString() ?? null })} />
         <Moment label={tr("Disparaît")} empty={tr("Jamais. Choisir une date")} value={ends} onChange={(t) => put({ expires_at: t?.toISOString() ?? null })} />
       </View>
 

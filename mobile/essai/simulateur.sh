@@ -1,7 +1,8 @@
 #!/bin/bash
 # Essaie l'app dans un simulateur iPhone, avec le vrai serveur du dépôt lancé en local.
-# Usage : simulateur.sh <app compilée pour le simulateur> [alertes]. Captures dans mobile/essai/vues.
+# Usage : simulateur.sh <app compilée pour le simulateur> [alertes | captures]. Captures dans mobile/essai/vues.
 # « alertes » essaie seulement l'alerte à 300 m, sur iOS 26 : les simulateurs iOS 27 ne savent pas surveiller une zone.
+# « captures » prend les écrans de la fiche App Store, sur le plus grand iPhone.
 set -euo pipefail
 cd "$(dirname "$0")"
 export MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_DRIVER_STARTUP_TIMEOUT=300000
@@ -14,8 +15,11 @@ node -e 'require("http").createServer((q, r) => setTimeout(() => r.end("ok"), 80
 trap 'arret; kill $PAUSE' EXIT
 
 serveur
-node preparer.mjs "$LOG"
-UDID=$(xcrun simctl list devices available -j | node -e 'const d=JSON.parse(require("fs").readFileSync(0)).devices;const l=Object.entries(d).filter(([k])=>k.includes("iOS")).flatMap(([,v])=>v).filter((x)=>/^iPhone \d+/.test(x.name));console.log(l.at(-1).udid)')
+MODELE='^iPhone \d+' DONNEES=preparer.mjs
+[ "${2:-}" != captures ] || { MODELE='^iPhone \d+ Pro Max$' DONNEES=captures-donnees.mjs; }
+export MODELE
+node "$DONNEES" "$LOG"
+UDID=$(xcrun simctl list devices available -j | node -e 'const d=JSON.parse(require("fs").readFileSync(0)).devices;const l=Object.entries(d).filter(([k])=>k.includes("iOS")).flatMap(([,v])=>v).filter((x)=>new RegExp(process.env.MODELE).test(x.name));console.log(l.at(-1).udid)')
 # Le simulateur se fige parfois au démarrage : chaque commande longue a une limite, et le démarrage trois essais.
 limite() { perl -e 'alarm shift; exec @ARGV or exit 127' "$@"; }
 demarrer() {
@@ -48,6 +52,23 @@ flux() {
   echo "-- Écran au moment de l'échec"; node ecran.mjs "vues/journal/${f%.yaml}-ecran.json" || true
 }
 
+if [ "${2:-}" = captures ]; then
+  xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState discharging --batteryLevel 100 --cellularMode active --cellularBars 4 --wifiBars 3 || true
+  # À 1 km du phare inventé : deux indices sur trois sont dévoilés.
+  xcrun simctl location "$UDID" set 48.3380,-4.7630
+  flux captures-1.yaml
+  flux captures-2.yaml -e CODE="$(node preparer.mjs "$LOG" code)"
+  arret
+  flux captures-3.yaml
+  # Taille réelle, sans transparence : App Store Connect les accepte telles quelles.
+  for f in $(find vues -name 'store-*.png' | sort); do
+    sips -s format jpeg -s formatOptions 92 "$f" --out reduite.jpg > /dev/null; sips -g pixelWidth -g pixelHeight reduite.jpg
+    echo "::group::Capture $(basename "$f" .png)"; base64 -i reduite.jpg | fold -w 1000; echo; echo "::endgroup::"
+  done
+  for f in $ECHECS; do sips -s format jpeg -s formatOptions 55 -Z 900 "vues/echec-${f%.yaml}.png" --out reduite.jpg > /dev/null || continue; echo "::group::Capture echec-${f%.yaml}"; base64 -i reduite.jpg | fold -w 1000; echo; echo "::endgroup::"; done
+  [ -z "$ECHECS" ] || { echo "::error::Captures en échec :$ECHECS"; exit 1; }
+  exit 0
+fi
 xcrun simctl location "$UDID" set 48.45,-4.60
 flux 1-carte.yaml
 if [ "${2:-}" = alertes ]; then

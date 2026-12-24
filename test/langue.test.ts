@@ -31,6 +31,11 @@ test('chaque texte du site et de l\'app existe en anglais', () => {
   assert.deepEqual([...new Set(all.filter((k) => !(k in EN)))], []);
 });
 
+test('aucun texte de l\'app n\'oublie la traduction', () => {
+  const left = files.filter((f) => f.endsWith('.tsx')).flatMap((f) => [...readFileSync(f, 'utf8').matchAll(/\b(?:label|empty|title|text|placeholder|sure|accessibilityLabel)="([^"]*[a-zà-ÿ]{2}[^"]*)"|<Text[^>]*>(?:\{[^{}]*\})?([^<>{}`]*[a-zà-ÿ]{3}[^<>{}`]*)</g)].map((m) => `${f} : ${m[1] ?? m[2]}`)).filter((t) => !t.includes('https:'));
+  assert.deepEqual(left, []);
+});
+
 test('l\'anglais n\'invente aucune valeur et garde les espaces du bord', () => {
   for (const [fr, en] of Object.entries(EN)) {
     for (const hole of en.match(/\{\d\}/g) ?? []) assert.ok(fr.includes(hole), fr);

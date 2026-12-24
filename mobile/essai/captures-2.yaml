@@ -1,0 +1,17 @@
+appId: com.bouteilleocean.app
+---
+- tapOn: { id: 'code' }
+- inputText: ${CODE}
+- tapOn: 'Continuer'
+- extendedWaitUntil: { notVisible: 'Ton code', timeout: 60000 }
+- tapOn: 'Carnet de bord.*'
+- extendedWaitUntil: { visible: 'La crique aux galets.*', timeout: 60000 }
+- runScript: { file: pause.js, env: { SECONDES: '8' } }
+- takeScreenshot: vues/store-5-carnet
+- tapOn: 'La crique aux galets.*'
+- extendedWaitUntil: { visible: 'Relire la bouteille', timeout: 60000 }
+- scrollUntilVisible: { element: 'Relire la bouteille', centerElement: true, timeout: 120000 }
+- tapOn: 'Relire la bouteille'
+- extendedWaitUntil: { visible: "Tu l'as trouvée.", timeout: 60000 }
+- runScript: { file: pause.js, env: { SECONDES: '8' } }
+- takeScreenshot: vues/store-3-ouverte
