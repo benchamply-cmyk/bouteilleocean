@@ -29,7 +29,9 @@ appId: com.bouteilleocean.app
 - runFlow:
     when: { visible: 'Dictate' }
     commands:
-      - tapOn: 'Cinq fichiers au plus.*'
+      # Selon la hauteur atteinte, un seul des deux textes est à l'écran au-dessus du clavier.
+      - tapOn: { text: 'Cinq fichiers au plus.*', optional: true }
+      - tapOn: { text: 'Une fois jetée.*', optional: true }
       - scrollUntilVisible: { element: 'Rouler la feuille', centerElement: true, timeout: 120000 }
 - tapOn: 'Rouler la feuille'
 - extendedWaitUntil: { visible: 'Où la jeter \?', timeout: 60000 }
