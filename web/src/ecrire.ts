@@ -1,14 +1,14 @@
 import { formatPos, googleMapsUrl, parsePos, type Point } from '../../core/geo.ts';
 import { api, ApiError, session, type Draft, type Hint, type MyBottle, type Place, type Shown } from './api.ts';
 import { metres, RADIUS } from './chasse.ts';
-import { postmarkSvg } from '../../core/timbres.ts';
-import { art, day, fill, h, stampOf, sureButton } from './dom.ts';
+import { bottle, day, fill, h, sureButton } from './dom.ts';
 import { chooseMap } from './fond.ts';
 import { enqueue, publish, type Waiting } from '../../core/outbox.ts';
 import { contents, filesView, picker } from './fichiers.ts';
 import { sendFiles, sendWaiting, waiting } from './horsligne.ts';
 import { go } from './nav.ts';
 import { locate } from './position.ts';
+import { rollUp, throwAway } from './voyage.ts';
 
 const LOCAL = 'brouillon';
 const blank = (): Draft => ({ id: crypto.randomUUID(), title: '', body: '', preview: '', shown: ['title', 'from'], recipient: '', lat: null, lon: null, visibility: null, place: 'exacte', once: false, hints: [], after_id: '', media: [], opens_at: null, expires_at: null });
@@ -41,14 +41,21 @@ function editor(page: HTMLElement, start: Draft) {
 
   // ---------- 1. La lettre ----------
   const grow = (t: HTMLTextAreaElement) => { t.style.height = 'auto'; t.style.height = `${t.scrollHeight}px`; };
-  const title = h('textarea.titre', { value: d.title, rows: 1, maxLength: 120, placeholder: 'Un titre', 'aria-label': 'Titre', oninput: () => { if (/\n/.test(title.value)) title.value = title.value.replace(/\n+/g, ' '); d.title = title.value; grow(title); drawStamp(); keep(); } });
-  const body = h('textarea', { value: d.body, maxLength: 5000, rows: 6, placeholder: 'Écris ici ce que la personne lira en ouvrant la bouteille…', 'aria-label': 'Message', oninput: () => { d.body = body.value; grow(body); keep(); } });
-  const position = h('p.doux'), bodyLabel = h('span'), stampBox = h('span');
-  const drawStamp = () => fill(stampBox, stampOf(d, 'span.timbre', false));
+  const title = h('textarea.titre', { value: d.title, rows: 1, maxLength: 120, placeholder: 'Ton titre', 'aria-label': 'Titre', oninput: () => { if (/\n/.test(title.value)) title.value = title.value.replace(/\n+/g, ' '); d.title = title.value; grow(title); keep(); } });
+  const body = h('textarea', { value: d.body, maxLength: 5000, rows: 6, placeholder: 'Écris ce que tu veux…', 'aria-label': 'Message', oninput: () => { d.body = body.value; grow(body); keep(); } });
   let myName = '';
   const signature = h('input.signature', { maxLength: 60, placeholder: 'Ta signature', 'aria-label': 'Signature, la même pour toutes tes bouteilles', oninput: () => { myName = signature.value; sessionStorage.setItem('signature', myName); update(); } });
   signature.value = myName = sessionStorage.getItem('signature') ?? '';
-  if (session.get() && !myName) api<{ name: string }>('GET', '/me').then((m) => { if (!myName) { signature.value = myName = m.name; update(); } }).catch(() => {});
+  if (session.get() && !myName) api<{ name: string }>('GET', '/me').then((m) => { if (!myName && m.name) { signature.value = myName = m.name; reveal(signature); update(); } }).catch(() => {});
+  /** Titre et signature sont facultatifs : chacun arrive sur la feuille quand on le demande. */
+  const extras = h('div.ajouts');
+  const reveal = (field: HTMLElement, focus = false) => { field.hidden = false; drawExtras(); if (field === title) grow(title); if (focus) field.focus(); };
+  const drawExtras = () => {
+    extras.hidden = !title.hidden && !signature.hidden;
+    fill(extras, ...([[title, 'Ajouter un titre'], [signature, 'Signer']] as const).filter(([f]) => f.hidden).map(([f, label]) => h('button.lien', { type: 'button', onclick: () => reveal(f, true) }, label)));
+  };
+  title.hidden = !d.title; signature.hidden = !myName;
+  drawExtras();
 
   // ---------- 2. Pour qui, et ce qui se voit ----------
   const radio = (group: string, checked: boolean, label: string, hint: string, pick: () => void) =>
@@ -59,13 +66,14 @@ function editor(page: HTMLElement, start: Draft) {
   const to = h('input', { value: d.recipient, maxLength: 60, oninput: () => { d.recipient = to.value; keep(); } });
   const toBox = h('label.champ', {}, 'Son prénom', to);
   const preview = h('textarea', { value: d.preview, maxLength: 280, rows: 2, placeholder: 'Un indice, le début de l\'histoire…', oninput: () => { d.preview = preview.value; grow(preview); keep(); } });
-  const previewBox = h('label.partie', {}, 'Visible sur la carte', preview);
+  const previewBox = h('label.champ', {}, 'Un aperçu à lire sur la carte (facultatif)', preview);
   const eye = (k: Shown, label: string) => h('label.oeil', {}, h('input', { type: 'checkbox', checked: d.shown.includes(k), onchange: (e: Event) => {
     d.shown = (e.target as HTMLInputElement).checked ? [...d.shown, k] : d.shown.filter((x) => x !== k); keep();
   } }), label);
-  const card = h('div.apercu-carte.sombre', { 'aria-live': 'off' });
-  const seen = h('div.visible', {}, h('div', {},
-    h('fieldset', {}, h('legend', {}, 'Montrer aussi sur la carte'), eye('title', 'Le titre'), eye('from', 'Ma signature'), eye('body', 'Tout le message'))),
+  const eyeTitle = eye('title', 'Le titre'), eyeFrom = eye('from', 'Ma signature');
+  const card = h('div.apercu-carte.nuit', { 'aria-live': 'off' });
+  const seen = h('div.visible', {}, h('div', {}, previewBox,
+    h('fieldset', {}, h('legend', {}, 'Montrer aussi sur la carte'), eyeTitle, eyeFrom, eye('body', 'Tout le message'))),
     h('div', {}, h('p.legende', {}, 'Ce que verront les chasseurs'), card));
 
   // ---------- Le jeu : indices, parcours, bouteille unique ----------
@@ -163,9 +171,12 @@ function editor(page: HTMLElement, start: Draft) {
       localStorage.removeItem(LOCAL);
       void navigator.storage?.persist?.();
       addEventListener('bouteilles-envoyees', () => { if (page.isConnected) go(`/ecrire/${d.id}`); }, { once: true });
+      await throwAway(page);
       return kept(page, w);
     }
     localStorage.removeItem(LOCAL);
+    await throwAway(page);
+    if (!page.isConnected) return;
     history.replaceState(null, '', `/ecrire/${b.id}`);
     thrown(page, { ...b, media: d.media }, true);
   }) }, 'Jeter la bouteille');
@@ -177,42 +188,59 @@ function editor(page: HTMLElement, start: Draft) {
   }) }, 'Garder en brouillon');
 
   const update = () => {
-    const hidden = d.visibility === 'privee' ? 'Le message, à lire avec le lien' : d.shown.includes('body') ? 'Le message, visible sur la carte' : 'Caché, à lire sur place';
-    bodyLabel.textContent = hidden; previewBox.hidden = d.visibility === 'privee';
+    eyeTitle.hidden = !d.title.trim(); eyeFrom.hidden = !myName.trim();
     const pub = d.visibility === 'publique';
     seen.hidden = !pub; game.hidden = !pub; toBox.hidden = d.visibility !== 'privee'; zoneNote.hidden = d.place === 'exacte' || !d.hints.length;
     const show = (k: Shown) => d.shown.includes(k);
-    position.textContent = d.lat === null || d.lon === null ? 'Choisis son lieu plus bas.' : formatPos({ lat: d.lat, lon: d.lon });
     fill(card, h('strong', {}, (show('title') && d.title) || 'Bouteille n° …'), show('from') && myName ? h('small', {}, `Par ${myName}`) : null,
-      h('p.indice', {}, (show('body') ? d.body : d.preview) || 'Aucun indice'), show('body') ? null : h('p.suite', {}, 'La suite se lit sur place.'));
+      h('p.indice', {}, (show('body') ? d.body : d.preview) || 'Aucun aperçu'), show('body') ? null : h('p.suite', {}, 'La suite se lit sur place.'));
     preview.disabled = show('body');
     const p = d.lat === null || d.lon === null ? null : { lat: d.lat, lon: d.lon };
     fill(where, ...(p ? [`${formatPos(p)}. `, h('a', { href: googleMapsUrl(p), target: '_blank', rel: 'noopener' }, 'Vérifier dans Google Maps')] : ['Touche la carte, ou colle des coordonnées copiées depuis Google Maps.']));
-    map.setMarkers(p ? [{ id: d.id, ...p, label: d.title || 'Ta bouteille', radius: RADIUS[d.place] }] : []);
+    map.setMarkers(p ? [{ id: d.id, ...p, label: d.title || 'Ta bouteille', radius: RADIUS[d.place]}] : []);
     placeNote.textContent = pub
       ? `Elle s'ouvrira à moins de 50 m du vrai point${d.place === 'exacte' ? '' : ', même si la carte montre seulement une zone'}. Choisis un lieu public et sans danger, jamais ton domicile.`
       : 'La personne qui reçoit le lien verra cet endroit, avec la précision choisie.';
   };
 
-  fill(page, h('h1', {}, 'Écris ta bouteille'), h('p.doux', {}, 'Une fois jetée, son message ne change plus.'),
-    h('div.papier.feuille', {},
-      h('div.recto', {}, h('div', {}, title, position), h('div.affranchi', {}, art('span.cachet-poste', postmarkSvg('OCEAN', new Date().toISOString(), 'Barlow Condensed', true)), stampBox)),
-      previewBox, h('div.partie', {}, bodyLabel, body), h('div.partie', {}, signature)),
-    files,
+  // ---------- Deux temps : la feuille, puis le voyage ----------
+  const sheet = h('div.papier.feuille', { onclick: (e: Event) => { if (e.target === e.currentTarget) body.focus(); } }, title, body, signature);
+  const small = h('div.bouteille-prete', { 'aria-hidden': 'true' }, bottle('droite'));
+  const roll = h('button.bouton.grand', { type: 'button', onclick: () => run(roll, async () => {
+    if (!d.body.trim() && !d.media.length && !sent.length) return say('Écris un mot, ou ajoute un fichier, avant de rouler la feuille.', true);
+    await rollUp(page, sheet, () => { step(true); return small; });
+  }) }, 'Rouler la feuille');
+  const first = h('div.temps', {}, h('div.titre-feuille', {}, h('h1', {}, 'Écris ici')), h('div.plan-travail', {}, sheet, h('div.nuit', {}, extras)),
+    h('div.cote', {}, h('p.annonce', {}, 'Une fois jetée, son message ne change plus.'), files));
+  const second = h('div.temps', {},
+    h('div.entete', {}, small, h('div.bloc', {}, h('h1', { tabIndex: -1 }, 'Où la jeter\u00a0?'), h('p.doux', {}, 'Ton message est dans la bouteille.'), h('button.lien', { type: 'button', onclick: () => step(false) }, 'Dérouler la feuille'))),
     h('section', {}, h('h2', {}, 'Pour qui ?'), who, toBox, seen),
     h('section', {}, h('h2', {}, 'À quel endroit ?'), h('div.carte-choix', {}, map.el), where,
       h('div.actions', {}, here), h('div.reglages', {}, h('label.champ', {}, 'Coordonnées', coords), h('label.champ', {}, 'Position montrée', precision)), placeNote),
-    h('section', {}, h('h2', {}, 'Quand ?'), h('div.reglages', {}, h('label.champ', {}, 'S\'ouvre à partir du (vide : tout de suite)', opens), h('label.champ', {}, 'Disparaît le (vide : jamais)', ends))), game,
-    h('section.fin', {}, status, h('div.actions', {}, cast, later)));
-  if (d.lat !== null && d.lon !== null) { coords.value = `${d.lat}, ${d.lon}`; map.center({ lat: d.lat, lon: d.lon }, 40); }
-  drawStamp();
+    h('section', {}, h('h2', {}, 'Quand ?'), h('div.reglages', {}, h('label.champ', {}, 'S\'ouvre à partir du (vide : tout de suite)', opens), h('label.champ', {}, 'Disparaît le (vide : jamais)', ends))), game);
+  const sea = h('div.mer.houle', { 'aria-hidden': 'true' });
+  const step = (rolled: boolean) => {
+    first.hidden = roll.hidden = sea.hidden = rolled; second.hidden = cast.hidden = !rolled;
+    page.classList.toggle('temps-feuille', !rolled);
+    say('');
+    scrollTo(0, 0);
+    if (rolled) { grow(preview); second.querySelector('h1')!.focus({ preventScroll: true }); if (d.lat !== null && d.lon !== null) map.center({ lat: d.lat, lon: d.lon }, 40); }
+    else for (const t of [title, body]) grow(t);
+  };
+  fill(page, sea, first, second, h('section.fin', {}, status, h('div.actions', {}, roll, cast, later)));
+  if (d.lat !== null && d.lon !== null) coords.value = `${d.lat}, ${d.lon}`;
   update();
-  requestAnimationFrame(() => { grow(title); grow(body); grow(preview); });
+  step(false);
+  requestAnimationFrame(() => { grow(title); grow(body); });
 }
+
+/** La mer au soir, le titre, et la bouteille qui flotte devant. */
+const departure = (heading: HTMLElement) => h('header.affiche.depart.soir.nuit', {}, heading, bottle('pose', '.devant.pied-noye.flotte'));
 
 /** Bouteille jetée sans réseau : elle est en sûreté sur l'appareil et partira plus tard. */
 function kept(page: HTMLElement, w: Waiting<Draft>) {
-  fill(page, stampOf(w.draft, 'div.timbre.seul'), h('h1', {}, 'Elle attend le réseau'),
+  page.classList.remove('temps-feuille');
+  fill(page, departure(h('h1', {}, 'Elle attend le réseau')),
     h('p.grand-texte', { role: 'status' }, 'Ta bouteille est gardée sur cet appareil, avec l\'endroit et l\'heure où tu l\'as jetée. Elle sera publiée au retour du réseau, quand le site sera ouvert.'),
     session.get() ? null : h('p.erreur', {}, 'Tu devras aussi te connecter pour qu\'elle parte.'),
     h('p.doux', {}, `${formatPos({ lat: w.draft.lat!, lon: w.draft.lon! })}. N'efface pas les données du navigateur d'ici là.`),
@@ -230,11 +258,12 @@ function thrown(page: HTMLElement, b: MyBottle, justNow = false) {
   const share = 'share' in navigator ? h('button.contour', { type: 'button', onclick: () => navigator.share({ title: 'Une bouteille à la mer', url }).catch(() => {}) }, 'Partager') : null;
   const count = Object.fromEntries((['photo', 'voix', 'video'] as const).map((k) => [k, (b.media ?? []).filter((m) => m.kind === k).length]).filter(([, n]) => n));
   const open = Date.parse(b.arrives_at!) <= Date.now();
-  fill(page, stampOf(b, 'div.timbre.seul'), h('h1', {}, justNow ? 'Elle est partie.' : `Bouteille n° ${b.num}`),
+  page.classList.remove('temps-feuille');
+  fill(page, departure(justNow ? h('h1.partie', { 'aria-label': 'Elle est partie.' }, h('span', {}, 'Par'), h('span', {}, 'tie')) : h('h1', {}, b.title || `Bouteille n° ${b.num}`)),
     b.suspended ? h('p.erreur', {}, 'Cette bouteille a été signalée. Elle est retirée en attendant une vérification.') : null,
     h('p.grand-texte', {}, `${b.held ? 'Elle est bien arrivée' : pub ? 'Elle est sur la carte' : `Envoie ce lien ${b.recipient ? `à ${b.recipient}` : 'à la personne de ton choix'}`}. ${b.held ? 'Elle contient un fichier : elle paraîtra sur la carte après une vérification.' : open ? 'Elle peut déjà être ouverte.' : `Elle s'ouvrira le ${day(b.arrives_at!)}.`}`),
     h('div.partage', {}, link, copy, share),
-    h('div.papier', {}, b.title ? h('h2', {}, b.title) : null, h('p.texte', {}, b.body)),
+    b.body || justNow && b.title ? h('div.papier', {}, justNow && b.title ? h('h2', {}, b.title) : null, h('p.texte', {}, b.body)) : null,
     filesView(b.files) ?? (Object.keys(count).length ? h('p', {}, `Avec ${contents(count)}.`) : null),
     b.expires_at ? h('p', {}, `${b.status === 'finie' ? 'Elle a disparu' : 'Elle disparaît'} le ${day(b.expires_at)}.`) : null,
     h('p.doux', {}, `${formatPos({ lat: b.lat!, lon: b.lon! })}. ${pub ? (b.found ? `Trouvée ${b.found} fois.` : 'Pas encore trouvée.') : b.status === 'ouverte' ? 'Déjà lue.' : 'Pas encore lue.'}`),

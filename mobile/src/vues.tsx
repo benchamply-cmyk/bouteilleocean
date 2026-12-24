@@ -4,7 +4,7 @@ import type { MapType } from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { googleEarthUrl, type Point } from '../../core/geo.ts';
 import { changed, load, save } from './stock';
-import { Button, C, F, Link, Options, S, SurBleu, T, useStock } from './ui';
+import { Button, C, F, Link, Options, S, SurNuit, T, useStock } from './ui';
 
 export type Vue = Extract<MapType, 'standard' | 'satellite' | 'hybrid' | 'terrain'>;
 const VUES: [Vue, string][] = [['standard', 'Plan'], ['satellite', 'Satellite'], ['hybrid', 'Satellite et noms'], ['terrain', 'Relief']];
@@ -22,13 +22,13 @@ export function ChoixVue({ vue, list, top, sight }: { vue: Vue; list: [Vue, stri
   const earth = () => { const s = sight(); close(); if (s) return Linking.openURL(googleEarthUrl(s.p, Math.min(20_000, Math.max(0.5, s.km * 1.6)))); };
   return <>
     <Pressable accessibilityRole="button" accessibilityLabel="Affichage de la carte" accessibilityValue={{ text: list.find(([v]) => v === vue)![1] }} onPress={() => setOpen(true)}
-      style={({ pressed }) => ({ position: 'absolute', top: top + 10, right: 10, minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 6, backgroundColor: C.blanc, borderWidth: 2, borderColor: C.nuit, opacity: pressed ? 0.75 : 1 })}>
-      <Text style={{ fontFamily: F.gras, fontSize: 16, color: C.nuit }}>Affichage</Text>
+      style={({ pressed }) => ({ position: 'absolute', top: top + 10, right: 10, minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, backgroundColor: C.nuit, opacity: pressed ? 0.75 : 1 })}>
+      <Text style={{ fontFamily: F.gras, fontSize: 16, color: C.jaune }}>Affichage</Text>
     </Pressable>
     <Modal visible={open} transparent animationType="slide" onRequestClose={close}>
-      <SurBleu.Provider value={false}>
+      <SurNuit.Provider value={false}>
         <Pressable accessible={false} style={{ flex: 1, backgroundColor: 'rgba(6,58,79,0.35)' }} onPress={close} />
-        <ScrollView style={{ flexGrow: 0, maxHeight: '80%', backgroundColor: C.brume }} contentContainerStyle={[S.page, { paddingBottom: inset.bottom + 20 }]}>
+        <ScrollView style={{ flexGrow: 0, maxHeight: '80%', backgroundColor: C.jaune }} contentContainerStyle={[S.page, { paddingBottom: inset.bottom + 20 }]}>
           <Text accessibilityRole="header" style={T.h2}>Affichage de la carte</Text>
           <Options value={vue} list={list} onPick={(v) => { save('carte-vue', v); changed(); close(); }} />
           <View style={S.bloc}>
@@ -37,7 +37,7 @@ export function ChoixVue({ vue, list, top, sight }: { vue: Vue; list: [Vue, stri
           </View>
           <Link label="Fermer" onPress={close} />
         </ScrollView>
-      </SurBleu.Provider>
+      </SurNuit.Provider>
     </Modal>
   </>;
 }

@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import { Text, View } from 'react-native';
+import { Text } from 'react-native';
 import { api } from '../api';
 import { sendWaiting } from '../envoi';
 import type { Props } from '../nav';
 import { session } from '../stock';
 import { claimFinds } from '../trouvailles';
-import { Timbre } from '../timbres';
-import { Button, Field, Link, Page, S, Status, T, useSay } from '../ui';
+import { Bandeau, Titre } from '../affiche';
+import { Button, C, Field, Link, Page, Status, T, useSay } from '../ui';
 
 export function Connexion({ navigation }: Props<'connexion'>) {
   const [email, setEmail] = useState(''), [code, setCode] = useState(''), [sent, setSent] = useState(false);
@@ -21,7 +21,7 @@ export function Connexion({ navigation }: Props<'connexion'>) {
   });
   return sent ? (
     <Page>
-      <Text accessibilityRole="header" style={T.h1}>Ton code</Text>
+      <Titre text="Ton code" />
       <Text style={T.doux}>Si {email.trim()} fait partie des testeurs, un code à 6 chiffres vient d'arriver. Regarde aussi dans les indésirables.</Text>
       <Field key="code" testID="code" label="Code à 6 chiffres" value={code} onChangeText={setCode} keyboardType="number-pad" textContentType="oneTimeCode" autoComplete="one-time-code" maxLength={7} autoFocus style={{ fontSize: 24, letterSpacing: 6 }} />
       <Status say={say} />
@@ -30,10 +30,7 @@ export function Connexion({ navigation }: Props<'connexion'>) {
     </Page>
   ) : (
     <Page>
-      <View style={S.ligne}>
-        <Text accessibilityRole="header" style={[T.h1, { flex: 1 }]}>Connexion</Text>
-        <Timbre b={{ id: '', title: 'phare' }} width={64} tilt={3} />
-      </View>
+      <Bandeau photo="houle" height={150}><Titre text="Connexion" color={C.jaune} /></Bandeau>
       <Text style={T.doux}>On t'envoie un code par e-mail. Pas de mot de passe à retenir. Ton compte est le même que sur bouteilleocean.com.</Text>
       <Field key="email" testID="email" label="Ton adresse e-mail" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" textContentType="emailAddress" onSubmitEditing={ask} />
       <Status say={say} />

@@ -10,8 +10,8 @@ import { around, Plan } from '../plan';
 import { locate, type Fix } from '../position';
 import { unreachable } from '../reseau';
 import { alertsOn } from '../taches';
-import { Timbre } from '../timbres';
-import { away, Button, C, Link, moment, S, Status, SurBleu, T_BLEU as T, useSay, useStock } from '../ui';
+import { Titre } from '../affiche';
+import { away, Button, C, Link, moment, S, Status, T, useSay, useStock } from '../ui';
 
 export const nameOf = (b: { title: string; num: number }): string => b.title || `Bouteille n° ${b.num}`;
 export const teaser = (b: PublicBottle): string => b.body || b.preview || (b.hints ? `${b.hints} indice${b.hints > 1 ? 's' : ''} à découvrir en approchant` : 'Aucun indice');
@@ -48,31 +48,30 @@ export function Carte() {
   });
 
   return (
-    <SurBleu.Provider value><View style={{ flex: 1, backgroundColor: C.bleu }}>
+    <View style={{ flex: 1, backgroundColor: C.jaune }}>
       <Plan ref={map} pins={pins} onPin={(id) => navigate('bouteille', { id })} showsUserLocation={me !== null}
         mapPadding={{ top: inset.top, left: 0, right: 0, bottom: 0 }} initialRegion={{ latitude: 30, longitude: -10, latitudeDelta: 110, longitudeDelta: 110 }} />
       <FlatList style={{ flex: 1 }} contentContainerStyle={{ padding: 20, paddingBottom: 30 }} data={near} keyExtractor={(b) => b.id} refreshing={loading} onRefresh={refresh}
         ListHeaderComponent={
           <View style={S.bloc}>
-            <Text accessibilityRole="header" style={me ? T.h2 : T.h1}>{me ? 'Les plus proches de toi' : 'Des messages cachés dans le monde'}</Text>
-            {me ? null : <Text style={T.doux}>Chaque timbre est une bouteille. Son aperçu se lit ici, le reste seulement sur place.</Text>}
+            {me ? <Text accessibilityRole="header" style={T.h2}>Les plus proches de toi</Text> : <Titre text="Va les chercher" />}
+            {me ? null : <Text style={T.doux}>Des messages sont cachés dans le monde. Leur aperçu se lit ici, le reste seulement sur place.</Text>}
             <View style={S.actions}><Button kind="contour" label={me ? 'Actualiser ma position' : 'Près de moi'} onPress={find} /></View>
             {alertsOn() ? null : <Link label="Me prévenir quand je passe près d'une bouteille" onPress={() => navigate('reglages')} />}
             <Status say={say} />
           </View>}
         ListEmptyComponent={loading ? undefined : <View style={[S.bloc, { alignItems: 'center', paddingVertical: 24 }]}><Text style={T.p}>Aucune bouteille sur la carte pour l'instant.</Text><Button label="Cacher la première" onPress={() => navigate('onglets', { screen: 'ecrire' })} /></View>}
         renderItem={({ item: b }) => (
-          <Pressable accessibilityRole="button" onPress={() => navigate('bouteille', { id: b.id })} style={({ pressed }) => [S.rangee, S.ligne, { alignItems: 'flex-start', borderBottomColor: '#3C86A0' }, pressed && { opacity: 0.6 }]}>
-            <Timbre b={b} width={56} />
+          <Pressable accessibilityRole="button" onPress={() => navigate('bouteille', { id: b.id })} style={({ pressed }) => [S.rangee, S.ligne, pressed && { opacity: 0.6 }]}>
             <View style={{ flex: 1, gap: 3 }}>
               <View style={[S.ligne, { justifyContent: 'space-between' }]}>
                 <Text style={[T.nom, { flex: 1 }]}>{nameOf(b)}</Text>
-                {me ? <Text style={[T.nom, { color: C.jaune }]}>{away(distanceKm(me, b))}</Text> : null}
+                {me ? <Text style={T.nom}>{away(distanceKm(me, b))}</Text> : null}
               </View>
               <Text numberOfLines={2} style={T.doux}>{teaser(b)}</Text>
             </View>
           </Pressable>
         )} />
-    </View></SurBleu.Provider>
+    </View>
   );
 }

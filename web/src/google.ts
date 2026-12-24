@@ -1,6 +1,6 @@
 import type { Point } from '../../core/geo.ts';
-import { motifOf, PIN, pinSvg } from '../../core/timbres.ts';
-import type { MapEvents, MapView, Marker, Sight } from './map.ts';
+import { PIN } from '../../core/affiche.ts';
+import { PIN_URL, type MapEvents, type MapView, type Marker, type Sight } from './map.ts';
 
 /** Le strict nécessaire de l'API Google Maps, chargée seulement si la personne l'a acceptée. */
 type GMap = { setCenter(p: GPoint): void; getCenter(): { lat(): number; lng(): number }; setZoom(z: number): void; getZoom(): number; setMapTypeId(t: Flat): void; addListener(e: string, f: (e: { latLng: { lat(): number; lng(): number } }) => void): void };
@@ -33,7 +33,6 @@ export function load(key: string): Promise<Google> {
 
 export const at = (p: Point): GPoint => ({ lat: p.lat, lng: p.lon });
 
-export const pinUrl = (m: Marker): string => `data:image/svg+xml,${encodeURIComponent(pinSvg(motifOf(m.id, m.label)))}`;
 /** Largeur au sol, en km, d'un pixel au niveau de zoom 0. */
 const kmPerPixel = (lat: number) => 156.543 * Math.cos((lat * Math.PI) / 180);
 
@@ -51,7 +50,7 @@ export async function googleMap(key: string, ev: MapEvents, type: Flat): Promise
       layers = markers.flatMap((m) => {
         const k = m.id === selected ? 1.4 : 1, width = PIN.width * k, height = PIN.height * k;
         const pin = new g.Marker({ map, position: at(m), title: m.label, zIndex: m.id === selected ? 2 : 1,
-          icon: { url: pinUrl(m), scaledSize: new g.Size(width, height), anchor: new g.Point(width / 2, height) } });
+          icon: { url: PIN_URL, scaledSize: new g.Size(width, height), anchor: new g.Point(width / 2, height) } });
         pin.addListener('click', () => ev.onSelect?.(m.id));
         if (!m.radius) return [pin];
         return [pin, new g.Circle({ map, center: at(m), radius: m.radius * 1000, clickable: false, fillColor: '#FFD447', fillOpacity: 0.3, strokeColor: '#FFD447', strokeWeight: 3 })];

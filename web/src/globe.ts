@@ -1,8 +1,8 @@
 import { circlePoints, type Point } from '../../core/geo.ts';
-import { PIN } from '../../core/timbres.ts';
+import { PIN } from '../../core/affiche.ts';
 import { h } from './dom.ts';
-import { at, load, pinUrl, type GPoint } from './google.ts';
-import type { MapEvents, MapView, Marker, Sight } from './map.ts';
+import { at, load, type GPoint } from './google.ts';
+import { PIN_URL, type MapEvents, type MapView, type Marker, type Sight } from './map.ts';
 
 type Camera = { center: GPoint & { altitude: number }; range: number; tilt: number; heading: number };
 type Map3D = HTMLElement & Camera & { flyCameraTo(o: { endCamera: Camera; durationMillis: number }): void };
@@ -39,7 +39,7 @@ export async function globe(key: string, ev: MapEvents, start: Sight, failed: ()
       layers = markers.flatMap((m) => {
         const k = m.id === selected ? 1.4 : 1;
         const pin = new lib.MarkerInteractiveElement({ position: at(m), title: m.label });
-        pin.append(h('img.repere', { src: pinUrl(m), alt: m.label, width: PIN.width * k, height: PIN.height * k }));
+        pin.append(h('img.repere', { src: PIN_URL, alt: m.label, width: PIN.width * k, height: PIN.height * k }));
         pin.addEventListener('gmp-click', (e) => { e.stopPropagation(); ev.onSelect?.(m.id); });
         if (!m.radius) return [pin];
         return [new lib.Polygon3DElement({ path: circlePoints(m, m.radius).map(at), altitudeMode: 'CLAMP_TO_GROUND', fillColor: 'rgba(255, 212, 71, 0.3)', strokeColor: '#FFD447', strokeWidth: 3 }), pin];
