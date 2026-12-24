@@ -37,6 +37,7 @@ final class Api
     public const TERMS = '2026-12-24';
     /** Motifs de signalement, les mêmes que dans core/textes.ts. */
     public const MOTIFS = ['illegal' => 'Contenu illégal, haineux, violent ou sexuel', 'personne' => 'Vie privée ou harcèlement d\'une personne', 'danger' => 'Lieu dangereux, interdit ou privé', 'pub' => 'Publicité ou arnaque', 'autre' => 'Autre raison'];
+    private const MOTIFS_EN = ['illegal' => 'Illegal, hateful, violent or sexual content', 'personne' => 'Privacy or harassment of a person', 'danger' => 'Dangerous, forbidden or private place', 'pub' => 'Advertising or scam', 'autre' => 'Other reason'];
     private const GRAVES = ['illegal', 'personne', 'danger'];
     /** Sans motif grave, nombre de personnes venues sur place qui doivent signaler avant un retrait. */
     private const ENOUGH = 3;
@@ -225,7 +226,9 @@ final class Api
         $this->store->run('INSERT INTO login_codes (email, code_hash, expires_at, attempts) VALUES (?, ?, ?, 0)',
             [$email, $this->hash('code', $email . $code), self::iso($now + self::CODE_TTL)]);
         if ($fixed !== null) return ['ok' => true];
-        $sent = ($this->mail)($email, 'Ton code Bouteille Ocean', "Ton code de connexion : $code\n\nIl est valable 10 minutes. Si tu n'as rien demandé, ignore ce message.\n");
+        $sent = self::lang($in) === 'en'
+            ? ($this->mail)($email, 'Your Bouteille Ocean code', "Your sign-in code: $code\n\nIt is valid for 10 minutes. If you didn't ask for it, ignore this message.\n")
+            : ($this->mail)($email, 'Ton code Bouteille Ocean', "Ton code de connexion : $code\n\nIl est valable 10 minutes. Si tu n'as rien demandé, ignore ce message.\n");
         $this->store->remember('mail', $sent ? '' : self::iso($now));
         if (!$sent) throw new ApiError(502, 'mail', "L'e-mail n'est pas parti. Réessaie.");
         return ['ok' => true];
@@ -261,11 +264,16 @@ final class Api
             $this->store->run('INSERT INTO users (id, email, name, next_num, blocked, created_at) VALUES (?, ?, ?, 1, 0, ?)', [$user['id'], $email, '', self::iso($now)]);
         }
         if ($user['blocked']) throw new ApiError(403, 'bloque', 'Ce compte est bloqué.');
+        // Langue des prochains e-mails : celle de l'écran où la personne vient de se connecter.
+        $this->store->run('UPDATE users SET lang = ? WHERE id = ?', [self::lang($in), $user['id']]);
         $this->store->run('DELETE FROM sessions WHERE expires_at < ?', [self::iso($now)]);
         $token = self::secret();
         $this->store->run('INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)', [$this->hash('session', $token), $user['id'], self::iso($now + self::SESSION_TTL)]);
         return ['token' => $token, 'email' => $email, 'name' => $user['name'], 'terms' => $user['terms'] === self::TERMS];
     }
+
+    /** Langue annoncée par le site ou l'app. Une version ancienne n'en dit rien : français. */
+    private static function lang(array $in): string { return ($in['lang'] ?? '') === 'en' ? 'en' : 'fr'; }
 
     private function userOrNull(array $headers): ?array
     {
@@ -423,7 +431,7 @@ final class Api
         $finds = array_map(fn(array $f): array => ['files' => $files[$f['id']] ?? []] + array_diff_key($f, ['id' => 1]),
             $this->store->all('SELECT id, bottle_id, name, note, lat, lon, found_at FROM finds WHERE user_id = ? ORDER BY found_at, id', [$user['id']]));
         return ['made_at' => self::iso(($this->clock)()),
-            'account' => ['email' => $user['email'], 'name' => $user['name'], 'terms' => $user['terms'], 'mail_news' => (bool)$user['mail_news'], 'last_seen' => $user['seen_at']],
+            'account' => ['email' => $user['email'], 'name' => $user['name'], 'terms' => $user['terms'], 'mail_news' => (bool)$user['mail_news'], 'lang' => $user['lang'], 'last_seen' => $user['seen_at']],
             'bottles' => $bottles, 'finds' => $finds,
             'blocks' => $this->store->all('SELECT label, created_at FROM blocks WHERE user_id = ? ORDER BY created_at, id', [$user['id']]),
             'reports' => $this->store->all('SELECT bottle_id, kind, reason, created_at FROM reports WHERE user_id = ? ORDER BY created_at, id', [$user['id']])];
@@ -788,7 +796,9 @@ final class Api
                 || (int)$this->store->one('SELECT COUNT(DISTINCT who) AS n FROM reports WHERE bottle_id = ? AND find_id IS NULL AND closed_at IS NULL', [$b['id']])['n'] >= self::ENOUGH;
             // Deux signalements simultanés : l'auteur n'est prévenu qu'une fois.
             if ($removed && $this->store->run('UPDATE bottles SET suspended = 1, motif = ? WHERE id = ? AND suspended = 0', [$kind, $b['id']]) === 1) {
-                $this->tell($b['user_id'], 'Ta bouteille est retirée en attendant une vérification', self::named($b) . " a été signalée. Elle est retirée automatiquement, le temps qu'une personne la vérifie.\n\nMotif du signalement : " . self::MOTIFS[$kind], true);
+                $this->tell($b['user_id'], ['Ta bouteille est retirée en attendant une vérification', 'Your bottle is removed while it is being reviewed'], [
+                    self::named($b)[0] . " a été signalée. Elle est retirée automatiquement, le temps qu'une personne la vérifie.\n\nMotif du signalement : " . self::MOTIFS[$kind],
+                    self::named($b)[1] . " has been reported. It is removed automatically until a person has reviewed it.\n\nReason for the report: " . self::MOTIFS_EN[$kind]], true);
             }
         }
         [$what, $e] = $find === null ? ['Une bouteille', 'e'] : ["Le mot laissé dans une bouteille", ''];
@@ -797,15 +807,26 @@ final class Api
         return ['ok' => true, 'removed' => $removed];
     }
 
-    private static function named(array $b): string { return 'Ta bouteille ' . ($b['title'] !== '' ? "« {$b['title']} »" : "n° {$b['num']}"); }
-
-    /** E-mail à un compte sur une mesure qui le concerne. Avec $appeal, il explique comment la contester. */
-    private function tell(?string $userId, string $subject, string $text, bool $appeal = false): bool
+    /** @return array{string, string} en français, puis en anglais */
+    private static function named(array $b): array
     {
-        $u = $userId === null ? null : $this->store->one('SELECT email FROM users WHERE id = ?', [$userId]);
+        return $b['title'] !== '' ? ["Ta bouteille « {$b['title']} »", "Your bottle “{$b['title']}”"] : ["Ta bouteille n° {$b['num']}", "Your bottle no. {$b['num']}"];
+    }
+
+    /**
+     * E-mail à un compte sur une mesure qui le concerne, dans sa langue. Avec $appeal, il explique comment la contester.
+     * @param array{string, string} $subject en français, puis en anglais
+     * @param array{string, string} $text de même
+     */
+    private function tell(?string $userId, array $subject, array $text, bool $appeal = false): bool
+    {
+        $u = $userId === null ? null : $this->store->one('SELECT email, lang FROM users WHERE id = ?', [$userId]);
         if ($u === null) return false;
-        if ($appeal) $text .= "\n\nTu n'es pas d'accord ? Écris à {$this->contact} en expliquant pourquoi : une personne relira ta demande. Tu peux aussi saisir la justice.\nRègles : {$this->site}/conditions";
-        return ($this->mail)($u['email'], $subject, "$text\n");
+        $i = $u['lang'] === 'en' ? 1 : 0;
+        $more = !$appeal ? '' : [
+            "\n\nTu n'es pas d'accord ? Écris à {$this->contact} en expliquant pourquoi : une personne relira ta demande. Tu peux aussi saisir la justice.\nRègles : {$this->site}/conditions",
+            "\n\nDon't agree? Write to {$this->contact} and explain why: a person will review your request. You can also go to court.\nRules: {$this->site}/conditions"][$i];
+        return ($this->mail)($u['email'], $subject[$i], "{$text[$i]}$more\n");
     }
 
     private function tellModerator(string $subject, string $text): void
@@ -832,8 +853,10 @@ final class Api
             $this->store->run('UPDATE users SET blocked = ? WHERE id = ?', [(int)$in['blocked'], $who['id']]);
             if ($in['blocked']) {
                 $this->store->run('DELETE FROM sessions WHERE user_id = ?', [$who['id']]);
-                $this->tell($who['id'], 'Ton compte est bloqué', "Ton compte Bouteille Ocean est bloqué par décision de la modération : tes bouteilles ne sont plus visibles et tu ne peux plus te connecter.\n\nMotif : " . self::MOTIFS[$this->motif($in)] . "\n\nPour faire effacer ce compte et ses données, écris à la même adresse.", true);
-            } elseif ($who['blocked']) $this->tell($who['id'], 'Ton compte est débloqué', 'Tu peux de nouveau te connecter à Bouteille Ocean, et tes bouteilles sont de retour.');
+                $this->tell($who['id'], ['Ton compte est bloqué', 'Your account is blocked'], [
+                    "Ton compte Bouteille Ocean est bloqué par décision de la modération : tes bouteilles ne sont plus visibles et tu ne peux plus te connecter.\n\nMotif : " . self::MOTIFS[$this->motif($in)] . "\n\nPour faire effacer ce compte et ses données, écris à la même adresse.",
+                    "Your Bouteille Ocean account has been blocked by the moderators: your bottles are no longer visible and you can no longer sign in.\n\nReason: " . self::MOTIFS_EN[$this->motif($in)] . "\n\nTo have this account and its data erased, write to the same address."], true);
+            } elseif ($who['blocked']) $this->tell($who['id'], ['Ton compte est débloqué', 'Your account is unblocked'], ['Tu peux de nouveau te connecter à Bouteille Ocean, et tes bouteilles sont de retour.', 'You can sign in to Bouteille Ocean again, and your bottles are back.']);
             return ['ok' => true];
         }
         throw new ApiError(404, 'introuvable', 'Adresse inconnue.');
@@ -849,24 +872,33 @@ final class Api
         $now = self::iso(($this->clock)());
         $open = 'closed_at IS NULL AND ' . ($note ? 'find_id = ?' : 'bottle_id = ? AND find_id IS NULL');
         $reports = $this->store->all("SELECT kind, user_id FROM reports WHERE $open ORDER BY created_at, id", [$id]);
-        $label = self::MOTIFS[$this->motif($in, ($x['motif'] ?? '') ?: ($reports[0]['kind'] ?? ''))];
+        $motif = $this->motif($in, ($x['motif'] ?? '') ?: ($reports[0]['kind'] ?? ''));
+        [$why, $whyEn] = ["\n\nMotif : " . self::MOTIFS[$motif], "\n\nReason: " . self::MOTIFS_EN[$motif]];
         // La décision est écrite avant les e-mails : un envoi raté ne la défait pas.
         $this->store->transaction(function () use ($note, $keep, $id, $now, $open) {
             if ($keep) $this->store->run($note ? 'UPDATE finds SET suspended = 0 WHERE id = ?' : "UPDATE bottles SET suspended = 0, held = 0, motif = '', reviewed_at = ? WHERE id = ?", $note ? [$id] : [$now, $id]);
             $this->store->run("UPDATE reports SET closed_at = ? WHERE $open", [$now, $id]);
         });
+        [$name, $nameEn] = self::named($x);
         if (!$keep) $note ? $this->eraseNote($id) : $this->eraseBottle($id);
         if ($note) {
-            if (!$keep) $this->tell($x['user_id'], 'Ton mot a été supprimé', "Le mot que tu avais laissé dans une bouteille a été signalé, vérifié par une personne, puis supprimé.\n\nMotif : $label", true);
+            if (!$keep) $this->tell($x['user_id'], ['Ton mot a été supprimé', 'Your note has been deleted'], [
+                "Le mot que tu avais laissé dans une bouteille a été signalé, vérifié par une personne, puis supprimé.$why",
+                "The note you left in a bottle was reported, reviewed by a person, then deleted.$whyEn"], true);
         } elseif (!$keep) {
-            $this->tell($x['user_id'], 'Ta bouteille a été supprimée', self::named($x) . ($x['held'] && !$reports ? " n'a pas été acceptée sur la carte : une personne l'a vérifiée avant sa parution, puis supprimée." : ' a été vérifiée par une personne, puis supprimée.') . "\n\nMotif : $label", true);
+            $this->tell($x['user_id'], ['Ta bouteille a été supprimée', 'Your bottle has been deleted'], $x['held'] && !$reports ? [
+                "$name n'a pas été acceptée sur la carte : une personne l'a vérifiée avant sa parution, puis supprimée.$why",
+                "$nameEn was not accepted on the map: a person reviewed it before it appeared, then deleted it.$whyEn"] : [
+                "$name a été vérifiée par une personne, puis supprimée.$why", "$nameEn was reviewed by a person, then deleted.$whyEn"], true);
         } elseif ($x['suspended']) {
-            $this->tell($x['user_id'], 'Ta bouteille est de retour', self::named($x) . ' a été vérifiée. Elle respecte les règles : elle est de nouveau visible.');
+            $this->tell($x['user_id'], ['Ta bouteille est de retour', 'Your bottle is back'], ["$name a été vérifiée. Elle respecte les règles : elle est de nouveau visible.", "$nameEn has been reviewed. It follows the rules: it is visible again."]);
         } elseif ($x['held']) {
-            $this->tell($x['user_id'], 'Ta bouteille est sur la carte', self::named($x) . " a été vérifiée. Elle est maintenant sur la carte.\n\n{$this->site}/carte/$id");
+            $this->tell($x['user_id'], ['Ta bouteille est sur la carte', 'Your bottle is on the map'], ["$name a été vérifiée. Elle est maintenant sur la carte.\n\n{$this->site}/carte/$id", "$nameEn has been reviewed. It is now on the map.\n\n{$this->site}/carte/$id"]);
         }
         foreach (array_unique(array_filter(array_column($reports, 'user_id'))) as $who) {
-            $this->tell($who, 'Ton signalement a été traité', ($note ? 'Le mot' : 'La bouteille') . ' que tu avais signalé' . ($note ? '' : 'e') . ' a été vérifié' . ($note ? '' : 'e') . ' par une personne. ' . ($keep ? 'Le contenu respecte les règles : il reste en ligne.' : 'Le contenu a été supprimé.') . "\n\nMerci de ton aide.", $keep);
+            $this->tell($who, ['Ton signalement a été traité', 'Your report has been handled'], [
+                ($note ? 'Le mot que tu avais signalé a été vérifié' : 'La bouteille que tu avais signalée a été vérifiée') . ' par une personne. ' . ($keep ? 'Le contenu respecte les règles : il reste en ligne.' : 'Le contenu a été supprimé.') . "\n\nMerci de ton aide.",
+                'The ' . ($note ? 'note' : 'bottle') . ' you reported has been reviewed by a person. ' . ($keep ? 'The content follows the rules: it stays online.' : 'The content has been deleted.') . "\n\nThank you for your help."], $keep);
         }
     }
 
@@ -882,8 +914,11 @@ final class Api
             // Noté avant l'envoi : deux demandes simultanées n'écrivent pas deux fois.
             if ($this->store->run('UPDATE bottles SET news = NULL, news_at = ? WHERE id = ? AND news = ?', [self::iso($now), $b['id'], $b['news']]) !== 1) continue;
             $word = $this->store->one("SELECT id FROM finds WHERE bottle_id = ? AND suspended = 0 AND (note <> '' OR name <> '') LIMIT 1", [$b['id']]) !== null;
-            $what = $b['visibility'] === 'privee' ? ' a été ouverte avec son lien.' : ((int)$b['found'] === 1 ? ' a été trouvée.' : " a été trouvée {$b['found']} fois.") . ($word ? "\n\nAu moins une personne y a laissé un mot." : '');
-            $this->tell($b['user_id'], 'Des nouvelles de ta bouteille', self::named($b) . $what . "\n\nLa voir : {$this->site}/ecrire/{$b['id']}\n\nPour ne plus recevoir ces e-mails : {$this->site}/mes-bouteilles");
+            [$what, $whatEn] = $b['visibility'] === 'privee' ? ['a été ouverte avec son lien.', 'was opened with its link.'] : ((int)$b['found'] === 1 ? ['a été trouvée.', 'was found.'] : ["a été trouvée {$b['found']} fois.", "was found {$b['found']} times."]);
+            [$name, $nameEn] = self::named($b);
+            $this->tell($b['user_id'], ['Des nouvelles de ta bouteille', 'News from your bottle'], [
+                "$name $what" . ($word ? "\n\nAu moins une personne y a laissé un mot." : '') . "\n\nLa voir : {$this->site}/ecrire/{$b['id']}\n\nPour ne plus recevoir ces e-mails : {$this->site}/mes-bouteilles",
+                "$nameEn $whatEn" . ($word ? "\n\nAt least one person left a note in it." : '') . "\n\nSee it: {$this->site}/ecrire/{$b['id']}\n\nTo stop these emails: {$this->site}/mes-bouteilles"]);
         }
     }
 
@@ -902,7 +937,9 @@ final class Api
         // Effacé seulement après un e-mail parti depuis un mois. Revenir, même une fois, annule tout.
         foreach ($this->store->all("$idle AND warned_at < ? LIMIT 50", [$before(self::KEEP_IDLE), $before(self::WARN_BEFORE)]) as $u) $this->deleteAccount($u);
         foreach ($this->store->all("$idle AND warned_at IS NULL LIMIT 50", [$before(self::KEEP_IDLE - self::WARN_BEFORE)]) as $u) {
-            if ($this->tell($u['id'], 'Ton compte Bouteille Ocean va être effacé', "Tu n'as pas ouvert Bouteille Ocean depuis presque trois ans. Sans nouvelle de toi, ton compte et tes bouteilles seront effacés dans un mois.\n\nPour les garder, connecte-toi une fois : {$this->site}/connexion")) {
+            if ($this->tell($u['id'], ['Ton compte Bouteille Ocean va être effacé', 'Your Bouteille Ocean account is about to be erased'], [
+                "Tu n'as pas ouvert Bouteille Ocean depuis presque trois ans. Sans nouvelle de toi, ton compte et tes bouteilles seront effacés dans un mois.\n\nPour les garder, connecte-toi une fois : {$this->site}/connexion",
+                "You haven't opened Bouteille Ocean for almost three years. If we don't hear from you, your account and your bottles will be erased in one month.\n\nTo keep them, sign in once: {$this->site}/connexion"])) {
                 $this->store->run('UPDATE users SET warned_at = ? WHERE id = ?', [self::iso($now), $u['id']]);
             }
         }

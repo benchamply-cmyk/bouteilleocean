@@ -24,6 +24,7 @@ import { passages, words } from './passages';
 import { freshNews } from './nouvelles';
 import { registerWake, watchAround } from './taches';
 import { C, F, useStock } from './ui';
+import { tr } from '../../core/langue.ts';
 
 const Tab = createBottomTabNavigator<Tabs>();
 const Stack = createNativeStackNavigator<Pages>();
@@ -45,10 +46,10 @@ function Onglets() {
   const left = waiting().length + passages().length + words().length + Object.keys(freshNews()).length;
   return (
     <Tab.Navigator screenOptions={{ headerShown: false, tabBarActiveTintColor: C.jaune, tabBarInactiveTintColor: C.blanc, tabBarLabelStyle: { fontFamily: F.gras, fontSize: 11 }, tabBarStyle: { backgroundColor: C.nuit, borderTopWidth: 0 } }}>
-      <Tab.Screen name="carte" component={Carte} options={{ title: 'Carte', tabBarIcon: icon('carte') }} />
-      <Tab.Screen name="ecrire" component={Ecrire} options={{ title: 'Écrire', tabBarIcon: icon('ecrire') }} />
-      <Tab.Screen name="miennes" component={Miennes} options={{ title: 'Mes bouteilles', tabBarIcon: icon('miennes'), tabBarBadge: left || undefined, tabBarBadgeStyle: { backgroundColor: C.jaune, color: C.nuit } }} />
-      <Tab.Screen name="passeport" component={Passeport} options={{ title: 'Carnet de bord', tabBarIcon: icon('passeport') }} />
+      <Tab.Screen name="carte" component={Carte} options={{ title: tr('Carte'), tabBarIcon: icon('carte') }} />
+      <Tab.Screen name="ecrire" component={Ecrire} options={{ title: tr('Écrire'), tabBarIcon: icon('ecrire') }} />
+      <Tab.Screen name="miennes" component={Miennes} options={{ title: tr('Mes bouteilles'), tabBarIcon: icon('miennes'), tabBarBadge: left || undefined, tabBarBadgeStyle: { backgroundColor: C.jaune, color: C.nuit } }} />
+      <Tab.Screen name="passeport" component={Passeport} options={{ title: tr('Carnet de bord'), tabBarIcon: icon('passeport') }} />
     </Tab.Navigator>
   );
 }
@@ -85,17 +86,17 @@ export function App() {
       <StatusBar style="dark" />
       <NavigationContainer ref={nav} theme={theme} linking={linking} onReady={() => follow(Notifications.getLastNotificationResponse())}>
         <Stack.Navigator screenOptions={{ headerTintColor: C.nuit, headerStyle: { backgroundColor: C.jaune }, headerShadowVisible: false, headerTitleStyle: { fontFamily: F.gras, fontSize: 17, color: C.nuit }, headerBackButtonDisplayMode: 'minimal' }}>
-          <Stack.Screen name="onglets" component={Onglets} options={{ headerShown: false, title: 'Accueil' }} />
-          <Stack.Screen name="bouteille" component={Bouteille} options={{ title: 'Bouteille' }} />
-          <Stack.Screen name="lettre" component={LettrePrivee} options={{ title: 'Une bouteille pour toi' }} />
-          <Stack.Screen name="mienne" component={Mienne} options={{ title: 'Ma bouteille' }} />
-          <Stack.Screen name="brouillon" component={Brouillon} options={{ title: 'Brouillon' }} />
-          <Stack.Screen name="parcours" component={Parcours} options={{ title: 'Mon parcours' }} />
-          <Stack.Screen name="connexion" component={Connexion} options={{ title: 'Connexion', presentation: 'modal' }} />
-          <Stack.Screen name="reglages" component={Reglages} options={{ title: 'Réglages' }} />
-          <Stack.Screen name="confidentialite" component={Texte} options={{ title: 'Confidentialité' }} />
-          <Stack.Screen name="conditions" component={Texte} options={{ title: 'Conditions' }} />
-          <Stack.Screen name="mentions" component={Texte} options={{ title: 'Mentions légales' }} />
+          <Stack.Screen name="onglets" component={Onglets} options={{ headerShown: false, title: tr('Accueil') }} />
+          <Stack.Screen name="bouteille" component={Bouteille} options={{ title: tr('Bouteille') }} />
+          <Stack.Screen name="lettre" component={LettrePrivee} options={{ title: tr('Une bouteille pour toi') }} />
+          <Stack.Screen name="mienne" component={Mienne} options={{ title: tr('Ma bouteille') }} />
+          <Stack.Screen name="brouillon" component={Brouillon} options={{ title: tr('Brouillon') }} />
+          <Stack.Screen name="parcours" component={Parcours} options={{ title: tr('Mon parcours') }} />
+          <Stack.Screen name="connexion" component={Connexion} options={{ title: tr('Connexion'), presentation: 'modal' }} />
+          <Stack.Screen name="reglages" component={Reglages} options={{ title: tr('Réglages') }} />
+          <Stack.Screen name="confidentialite" component={Texte} options={{ title: tr('Confidentialité') }} />
+          <Stack.Screen name="conditions" component={Texte} options={{ title: tr('Conditions') }} />
+          <Stack.Screen name="mentions" component={Texte} options={{ title: tr('Mentions légales') }} />
         </Stack.Navigator>
       </NavigationContainer>
     </SafeAreaProvider>

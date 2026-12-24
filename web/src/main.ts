@@ -10,40 +10,51 @@ import { trailPage } from './parcours.ts';
 import { writePage } from './ecrire.ts';
 import { markMenu } from './nouvelles.ts';
 import { setRouter } from './nav.ts';
+import { keepLang } from './accueil.ts';
 import { startOffline } from './horsligne.ts';
+import { LANG, tr } from '../../core/langue.ts';
 
+document.documentElement.lang = LANG;
 const app = document.getElementById('app')!;
 const pages: [RegExp, string, (arg?: string) => HTMLElement][] = [
-  [/^\/carte$/, 'La carte', () => mapPage()],
-  [/^\/carte\/([A-Za-z0-9-]{8,64})$/, 'Une bouteille à trouver', mapPage],
-  [/^\/ecrire(?:\/([A-Za-z0-9-]{8,64}))?$/, 'Écrire une bouteille', writePage],
-  [/^\/parcours\/([A-Za-z0-9-]{8,64})$/, 'Mon parcours', trailPage],
-  [/^\/mes-bouteilles$/, 'Mes bouteilles', () => (session.get() ? accountPage() : loginPage('/mes-bouteilles'))],
-  [/^\/passeport$/, 'Mon carnet de bord', () => passportPage()],
-  [/^\/connexion$/, 'Connexion', () => loginPage(new URLSearchParams(location.search).get('retour') ?? '/mes-bouteilles')],
-  [/^\/b\/([A-Za-z0-9_-]{20,64})$/, 'Une bouteille pour toi', letterPage],
-  [/^\/moderation$/, 'Modération', () => (session.get() ? moderationPage() : loginPage('/moderation'))],
-  [/^\/confidentialite$/, 'Confidentialité', () => textPage('confidentialite')],
-  [/^\/conditions$/, 'Conditions d\'utilisation', () => textPage('conditions')],
-  [/^\/mentions-legales$/, 'Mentions légales', () => textPage('mentions')],
+  [/^\/carte$/, tr('La carte'), () => mapPage()],
+  [/^\/carte\/([A-Za-z0-9-]{8,64})$/, tr('Une bouteille à trouver'), mapPage],
+  [/^\/ecrire(?:\/([A-Za-z0-9-]{8,64}))?$/, tr('Écrire une bouteille'), writePage],
+  [/^\/parcours\/([A-Za-z0-9-]{8,64})$/, tr('Mon parcours'), trailPage],
+  [/^\/mes-bouteilles$/, tr('Mes bouteilles'), () => (session.get() ? accountPage() : loginPage('/mes-bouteilles'))],
+  [/^\/passeport$/, tr('Mon carnet de bord'), () => passportPage()],
+  [/^\/connexion$/, tr('Connexion'), () => loginPage(new URLSearchParams(location.search).get('retour') ?? '/mes-bouteilles')],
+  [/^\/b\/([A-Za-z0-9_-]{20,64})$/, tr('Une bouteille pour toi'), letterPage],
+  [/^\/moderation$/, tr('Modération'), () => (session.get() ? moderationPage() : loginPage('/moderation'))],
+  [/^\/confidentialite$/, tr('Confidentialité'), () => textPage('confidentialite')],
+  [/^\/conditions$/, tr('Conditions d\'utilisation'), () => textPage('conditions')],
+  [/^\/mentions-legales$/, tr('Mentions légales'), () => textPage('mentions')],
 ];
+
+/** Change de langue sans quitter la page. Le choix est gardé sur l'appareil. */
+function switchLang(e: Event) {
+  e.preventDefault();
+  keepLang(LANG === 'fr' ? 'en' : 'fr');
+  location.reload();
+}
 
 function render() {
   const path = location.pathname.replace(/(.)\/$/, '$1');
   const hit = pages.map(([re, title, page]) => ({ m: re.exec(path), title, page })).find((p) => p.m);
-  document.title = hit ? `${hit.title} · Bouteille Ocean` : 'Bouteille Ocean';
+  document.title = hit ? tr`${hit.title} · Bouteille Ocean` : tr('Bouteille Ocean');
   const link = (to: string, text: string, cls = 'a') => h(cls, { href: to, 'aria-current': path === to ? 'page' : undefined }, text);
-  const mine = link('/mes-bouteilles', 'Mes bouteilles');
+  const mine = link('/mes-bouteilles', tr('Mes bouteilles'));
   void markMenu(mine).catch(() => {});
   app.replaceChildren(
-    h('header.haut', {}, h('a.marque', { href: '/' }, h('img', { src: '/icone.svg', alt: '', width: 32, height: 32 }), 'Bouteille Ocean'),
-      h('nav', {}, link('/carte', 'Carte'), mine, link('/passeport', 'Carnet de bord'), link('/ecrire', 'Écrire', 'a.bouton'))),
-    hit ? hit.page(hit.m![1]) : h('main.page', {}, h('h1', {}, 'Rien à cet endroit'), h('p', {}, h('a', { href: '/carte' }, 'Revenir à la carte'))),
+    h('header.haut', {}, h('a.marque', { href: LANG === 'fr' ? '/' : '/en/' }, h('img', { src: '/icone.svg', alt: '', width: 32, height: 32 }), tr('Bouteille Ocean')),
+      h('nav', {}, link('/carte', tr('Carte')), mine, link('/passeport', tr('Carnet de bord')), link('/ecrire', tr('Écrire'), 'a.bouton'))),
+    hit ? hit.page(hit.m![1]) : h('main.page', {}, h('h1', {}, tr('Rien à cet endroit')), h('p', {}, h('a', { href: '/carte' }, tr('Revenir à la carte')))),
   );
   if (!path.startsWith('/carte')) {
-    const foot = h('footer.bas', {}, h('a', { href: '/conditions' }, 'Conditions'), h('a', { href: '/confidentialite' }, 'Confidentialité'), h('a', { href: '/mentions-legales' }, 'Mentions légales'));
+    const foot = h('footer.bas', {}, h('a', { href: '/conditions' }, tr('Conditions')), h('a', { href: '/confidentialite' }, tr('Confidentialité')), h('a', { href: '/mentions-legales' }, tr('Mentions légales')),
+      h('a', { href: LANG === 'fr' ? '/en/' : '/', lang: LANG === 'fr' ? 'en' : 'fr', onclick: switchLang }, LANG === 'fr' ? 'English' : 'Français'));
     app.append(foot);
-    void getConfig().then((c) => c.contact && foot.append(h('a', { href: `mailto:${c.contact}` }, 'Nous écrire'))).catch(() => {});
+    void getConfig().then((c) => c.contact && foot.append(h('a', { href: `mailto:${c.contact}` }, tr('Nous écrire')))).catch(() => {});
   }
   scrollTo(0, 0);
 }
@@ -54,7 +65,7 @@ startOffline();
 addEventListener('popstate', render);
 document.addEventListener('click', (e) => {
   const a = (e.target as Element).closest?.('a');
-  if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || a.target || a.origin !== location.origin || a.pathname === '/' || /^\/(api|bouteille)\//.test(a.pathname)) return;
+  if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || a.target || a.origin !== location.origin || a.pathname === '/' || a.pathname === '/en/' || /^\/(api|bouteille)\//.test(a.pathname)) return;
   e.preventDefault();
   history.pushState(null, '', a.href);
   render();

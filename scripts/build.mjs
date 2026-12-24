@@ -1,16 +1,28 @@
 // Construit le site statique dans dist/ : pages, styles, côtes et un seul fichier JavaScript.
 import { build } from 'esbuild';
 import { createHash } from 'node:crypto';
-import { cpSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { measure } from '../core/affiche.ts';
+import { EN } from '../core/anglais.ts';
 
 rmSync('dist', { recursive: true, force: true });
 cpSync('web/public', 'dist', { recursive: true });
 await build({ entryPoints: ['web/src/main.ts'], bundle: true, minify: true, format: 'esm', target: 'es2022', outfile: 'dist/app.js', logLevel: 'info' });
+await build({ entryPoints: ['web/src/accueil.ts'], bundle: true, minify: true, format: 'esm', target: 'es2022', outfile: 'dist/accueil.js' });
 
 // Les grands titres de la page de présentation prennent leur mesure ici, comme dans l'app web.
 const home = readFileSync('dist/index.html', 'utf8');
-writeFileSync('dist/index.html', home.replace(/<(h[12])>([^<]+)</g, (_, tag, text) => { const { word, shrink } = measure(text); return `<${tag} style="--mot:${word.toFixed(2)};--serre:${shrink.toFixed(2)}">${text}<`; }));
+const sized = (page) => page.replace(/<(h[12])>([^<]+)</g, (_, tag, text) => { const { word, shrink } = measure(text); return `<${tag} style="--mot:${word.toFixed(2)};--serre:${shrink.toFixed(2)}">${text}<`; });
+writeFileSync('dist/index.html', sized(home));
+
+// La même page en anglais, à l'adresse /en/. Un texte sans traduction arrête la construction.
+const english = (text) => { if (!/[a-zà-ÿ]{2}/i.test(text) || text.startsWith('Bouteille Ocean') && text.length < 16) return text; if (!EN[text]) throw new Error(`Accueil sans traduction : ${text}`); return EN[text]; };
+const [head, body] = home.split('<body');
+mkdirSync('dist/en');
+writeFileSync('dist/en/index.html', sized([
+  head.replace('lang="fr"', 'lang="en"').replace(/<title>([^<]+)/, (_, t) => `<title>${english(t)}`).replace(/(name="description"|og:description") content="([^"]+)"/g, (_, k, t) => `${k} content="${english(t)}"`),
+  body.replace('<a href="/en/" lang="en" data-langue="en">English</a>', '<a href="/" lang="fr" data-langue="fr">@@</a>').replace(/>([^<>]*[a-zà-ÿ][^<>]*)</gi, (_, t) => `>${english(t)}<`).replace('@@', 'Français').replace('class="marque" href="/"', 'class="marque" href="/en/"'),
+].join('<body')));
 
 // Aperçu montré par les messageries quand un lien est partagé. Le même pour toutes les bouteilles : rien de leur contenu ne sort ici.
 const app = readFileSync('dist/app.html', 'utf8');
@@ -26,6 +38,6 @@ for (const [file, title, text, image, more] of [
 
 // La version du cache hors ligne change dès qu'un fichier du site change.
 const hash = createHash('sha256');
-for (const f of ['app.js', 'style.css', 'cotes.txt', 'pays.txt', 'index.html', 'app.html', 'manifest.webmanifest', 'icone.svg', ...['polices', 'images'].flatMap((d) => readdirSync(`dist/${d}`).map((f) => `${d}/${f}`))]) hash.update(readFileSync(`dist/${f}`));
+for (const f of ['app.js', 'accueil.js', 'en/index.html', 'style.css', 'cotes.txt', 'pays.txt', 'index.html', 'app.html', 'manifest.webmanifest', 'icone.svg', ...['polices', 'images'].flatMap((d) => readdirSync(`dist/${d}`).map((f) => `${d}/${f}`))]) hash.update(readFileSync(`dist/${f}`));
 const sw = readFileSync('web/src/sw.js', 'utf8');
 writeFileSync('dist/sw.js', sw.replace('ocean-VERSION', `ocean-${hash.update(sw).digest('hex').slice(0, 12)}`));

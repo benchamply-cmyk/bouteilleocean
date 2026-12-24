@@ -467,7 +467,7 @@ check($call('GET', '/me', $ana)[1]['terms'] === false && $call('POST', '/me/term
 $call('POST', '/me/terms', $ana, ['terms' => Api::TERMS]);
 check($call('GET', '/me', $ana)[1]['terms'] === true, 'conditions acceptées');
 $shared = (string)file_get_contents(__DIR__ . '/../../core/textes.ts');
-check(str_contains($shared, "TERMS = '" . Api::TERMS . "'") && array_filter(array_keys(Api::MOTIFS), fn(string $k): bool => !str_contains($shared, "id: '$k', label: '" . str_replace("'", "\\'", Api::MOTIFS[$k]) . "'")) === [], 'même version et mêmes motifs que le site et l\'app');
+check(str_contains($shared, "TERMS = '" . Api::TERMS . "'") && array_filter(array_keys(Api::MOTIFS), fn(string $k): bool => !str_contains($shared, "id: '$k', label: tr('" . str_replace("'", "\\'", Api::MOTIFS[$k]) . "')")) === [], 'même version et mêmes motifs que le site et l\'app');
 
 $call('PUT', '/bottles/mod-photo', $ana, $pub);
 $send('/bottles/mod-photo/media', 'photo', $jpeg, [], $ana);
@@ -643,6 +643,18 @@ $now += 29 * 86400; $api->daily();
 $ana2 = $login('ana@exemple.fr'); $call('GET', '/me', $ana2);
 $now += 2 * 86400; $api->daily();
 check($store->one("SELECT id FROM users WHERE email = 'cyd@exemple.fr'") === null && $store->one("SELECT id FROM users WHERE email = 'ana@exemple.fr'") !== null, 'compte inutilisé : effacé après trois ans, gardé si la personne est revenue');
+
+// ---------- Langue des e-mails ----------
+$call('POST', '/auth/code', null, ['email' => 'kim@exemple.fr', 'lang' => 'en']);
+check(str_contains($mail('kim@exemple.fr')[0][2], 'Your sign-in code: '), 'code envoyé en anglais');
+$kim = $call('POST', '/auth/verify', null, ['email' => 'kim@exemple.fr', 'code' => $code(), 'lang' => 'en'])[1]['token'];
+$call('POST', '/me/terms', $kim, ['terms' => Api::TERMS]);
+$call('PUT', '/bottles/bouteille-kim', $kim, ['title' => 'Hello', 'body' => 'Hi', 'visibility' => 'privee', 'place' => 'exacte', 'lat' => 1, 'lon' => 1, 'shown' => [], 'hints' => []]);
+$call('POST', '/bottles/bouteille-kim/throw', $kim);
+$store->run("UPDATE bottles SET suspended = 1, motif = 'pub' WHERE id = 'bouteille-kim'");
+$call('POST', '/moderation/bouteilles/bouteille-kim', $login('modo@exemple.fr'), ['action' => 'supprimer', 'motif' => 'pub']);
+$last = $mail('kim@exemple.fr')[1] ?? ['', '', ''];
+check($last[1] === 'Your bottle has been deleted' && str_contains($last[2], 'Your bottle “Hello” was reviewed') && str_contains($last[2], 'Reason: Advertising or scam') && str_contains($last[2], "Don't agree?"), 'décision écrite dans la langue du compte');
 
 echo "\n$n tests, $fails échec(s)\n";
 exit($fails ? 1 : 0);

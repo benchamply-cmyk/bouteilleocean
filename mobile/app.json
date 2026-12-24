@@ -7,12 +7,14 @@
     "orientation": "portrait",
     "icon": "./assets/icone.png",
     "userInterfaceStyle": "light",
+    "locales": { "en": "./langues/en.json" },
     "ios": {
       "bundleIdentifier": "com.bouteilleocean.app",
       "supportsTablet": false,
       "associatedDomains": ["applinks:bouteilleocean.com"],
       "infoPlist": {
         "CFBundleDevelopmentRegion": "fr",
+        "CFBundleLocalizations": ["fr", "en"],
         "CFBundleAllowMixedLocalizations": true,
         "ITSAppUsesNonExemptEncryption": false,
         "NSAppTransportSecurity": { "NSAllowsArbitraryLoads": false, "NSAllowsLocalNetworking": true }

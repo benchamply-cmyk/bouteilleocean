@@ -11,6 +11,7 @@ import { forget, save, session } from '../stock';
 import { newsOn, setNewsOn } from '../nouvelles';
 import { alertsOn, allowNotifications, turnAlerts } from '../taches';
 import { Button, C, Confirm, Link, Page, S, Status, T, useSay, useStock } from '../ui';
+import { tr } from '../../../core/langue.ts';
 
 /** Copie des données du compte, dans un fichier à garder ou à envoyer. Android ne partage pas un fichier ainsi : le site le donne. */
 async function copyData(): Promise<void> {
@@ -34,53 +35,53 @@ export function Reglages() {
     <Page>
       <View style={S.bloc}>
         <View style={[S.ligne, { justifyContent: 'space-between' }]}>
-          <Text style={[T.h2, { flex: 1 }]}>Alertes de proximité</Text>
-          <Switch testID="alertes" accessibilityLabel="Alertes de proximité" value={alertsOn()} disabled={busy} trackColor={{ true: C.nuit }}
+          <Text style={[T.h2, { flex: 1 }]}>{tr('Alertes de proximité')}</Text>
+          <Switch testID="alertes" accessibilityLabel={tr("Alertes de proximité")} value={alertsOn()} disabled={busy} trackColor={{ true: C.nuit }}
             onValueChange={(v) => { setBusy(true); void run(() => turnAlerts(v)).finally(() => setBusy(false)); }} />
         </View>
-        <Text style={T.doux}>Une notification quand tu passes à moins de {ALERT_M.exacte} m d'une bouteille, même si l'app est fermée. Le calcul se fait sur ton téléphone : ta position n'est envoyée à personne pour ces alertes.</Text>
+        <Text style={T.doux}>{tr`Une notification quand tu passes à moins de ${ALERT_M.exacte} m d'une bouteille, même si l'app est fermée. Le calcul se fait sur ton téléphone : ta position n'est envoyée à personne pour ces alertes.`}</Text>
         <Status say={say} />
-        {say?.bad ? <Button kind="contour" label="Ouvrir les réglages du téléphone" onPress={() => Linking.openSettings()} /> : null}
+        {say?.bad ? <Button kind="contour" label={tr("Ouvrir les réglages du téléphone")} onPress={() => Linking.openSettings()} /> : null}
       </View>
       {token ? <View style={S.bloc}>
-        <Text accessibilityRole="header" style={T.h2}>Nouvelles de mes bouteilles</Text>
+        <Text accessibilityRole="header" style={T.h2}>{tr('Nouvelles de mes bouteilles')}</Text>
         <View style={[S.ligne, { justifyContent: 'space-between' }]}>
-          <Text style={[T.p, { flex: 1 }]}>Une notification quand on en trouve une</Text>
-          <Switch testID="nouvelles" accessibilityLabel="Notification quand on trouve une de mes bouteilles" value={newsOn()} trackColor={{ true: C.nuit }}
+          <Text style={[T.p, { flex: 1 }]}>{tr('Une notification quand on en trouve une')}</Text>
+          <Switch testID="nouvelles" accessibilityLabel={tr("Notification quand on trouve une de mes bouteilles")} value={newsOn()} trackColor={{ true: C.nuit }}
             onValueChange={(v) => void runTold(async () => { if (v) await allowNotifications(); setNewsOn(v); })} />
         </View>
         <View style={[S.ligne, { justifyContent: 'space-between' }]}>
-          <Text style={[T.p, { flex: 1 }]}>Un e-mail, au plus un par jour et par bouteille</Text>
-          <Switch accessibilityLabel="E-mail quand on trouve une de mes bouteilles" value={mail} trackColor={{ true: C.nuit }}
+          <Text style={[T.p, { flex: 1 }]}>{tr('Un e-mail, au plus un par jour et par bouteille')}</Text>
+          <Switch accessibilityLabel={tr("E-mail quand on trouve une de mes bouteilles")} value={mail} trackColor={{ true: C.nuit }}
             onValueChange={(v) => void runTold(async () => { await api('PATCH', '/me', { mail_news: v }); setMail(v); })} />
         </View>
-        <Text style={T.doux}>Le téléphone vérifie de temps en temps, au moment qu'il choisit : la notification peut arriver plusieurs heures après.</Text>
+        <Text style={T.doux}>{tr('Le téléphone vérifie de temps en temps, au moment qu\'il choisit : la notification peut arriver plusieurs heures après.')}</Text>
         <Status say={told} />
       </View> : null}
       <View style={S.bloc}>
-        <Text accessibilityRole="header" style={T.h2}>Mon compte</Text>
+        <Text accessibilityRole="header" style={T.h2}>{tr('Mon compte')}</Text>
         {token ? <>
           {email ? <Text style={T.doux}>{email}</Text> : null}
           {terms ? null : <Accord done={() => setTerms(true)} />}
-          <Link label="Me déconnecter" onPress={async () => { await api('POST', '/logout').catch(() => {}); leave(); }} />
-          <Link label="Télécharger mes données" onPress={() => runMine(copyData)} />
-          <Confirm label="Supprimer mon compte" sure="Supprimer le compte et toutes ses bouteilles ?" act={() => runMine(async () => { await api('DELETE', '/me'); leave(); })} />
+          <Link label={tr("Me déconnecter")} onPress={async () => { await api('POST', '/logout').catch(() => {}); leave(); }} />
+          <Link label={tr("Télécharger mes données")} onPress={() => runMine(copyData)} />
+          <Confirm label={tr("Supprimer mon compte")} sure={tr("Supprimer le compte et toutes ses bouteilles ?")} act={() => runMine(async () => { await api('DELETE', '/me'); leave(); })} />
           <Status say={mine} />
-        </> : <Button label="Me connecter" onPress={() => navigate('connexion')} />}
+        </> : <Button label={tr("Me connecter")} onPress={() => navigate('connexion')} />}
       </View>
       {blocks.length ? <View style={S.bloc}>
-        <Text accessibilityRole="header" style={T.h2}>Personnes bloquées</Text>
+        <Text accessibilityRole="header" style={T.h2}>{tr('Personnes bloquées')}</Text>
         {blocks.map((k) => <View key={k.id} style={[S.ligne, { justifyContent: 'space-between' }]}>
           <Text style={[T.p, { flex: 1 }]}>{k.label}</Text>
-          <Link label="Débloquer" onPress={() => runMine(async () => { await api('DELETE', `/blocks/${k.id}`); await loadBlocks(); void refreshMap().catch(() => {}); })} />
+          <Link label={tr("Débloquer")} onPress={() => runMine(async () => { await api('DELETE', `/blocks/${k.id}`); await loadBlocks(); void refreshMap().catch(() => {}); })} />
         </View>)}
       </View> : null}
       <View style={S.bloc}>
-        <Text accessibilityRole="header" style={T.h2}>À propos</Text>
-        <Link label="Conditions d'utilisation" onPress={() => navigate('conditions')} />
-        <Link label="Confidentialité" onPress={() => navigate('confidentialite')} />
-        <Link label="Mentions légales" onPress={() => navigate('mentions')} />
-        <Link label="Le site bouteilleocean.com" onPress={() => Linking.openURL('https://bouteilleocean.com')} />
+        <Text accessibilityRole="header" style={T.h2}>{tr('À propos')}</Text>
+        <Link label={tr("Conditions d'utilisation")} onPress={() => navigate('conditions')} />
+        <Link label={tr("Confidentialité")} onPress={() => navigate('confidentialite')} />
+        <Link label={tr("Mentions légales")} onPress={() => navigate('mentions')} />
+        <Link label={tr("Le site bouteilleocean.com")} onPress={() => Linking.openURL('https://bouteilleocean.com')} />
       </View>
     </Page>
   );

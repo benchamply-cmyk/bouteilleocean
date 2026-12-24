@@ -1,4 +1,5 @@
 import { measure, POSTERS, posterOf, titleSize } from '../../core/affiche.ts';
+import { LOCALE } from '../../core/langue.ts';
 
 type Child = Node | string | null | false | undefined;
 type Props = Record<string, unknown>;
@@ -34,7 +35,7 @@ export function poster(b: { id: string }, tag = 'span.affichette', name = ''): H
   return el;
 }
 
-export const day = (iso: string): string => new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+export const day = (iso: string): string => new Date(iso).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long', year: 'numeric' });
 
 /** Bouton qui demande une confirmation dans la page, au second appui. */
 export function sureButton(label: string, sure: string, act: () => Promise<unknown>): HTMLButtonElement {

@@ -1,5 +1,6 @@
 import { distanceKm, type Point } from './geo.ts';
 import type { Place, PublicBottle } from './types.ts';
+import { tr } from './langue.ts';
 
 /** Zone surveillée par le téléphone lui-même : l'app est réveillée en y entrant ou en la quittant. */
 export type Zone = Point & { id: string; radius: number };
@@ -33,7 +34,7 @@ export function planZones(bottles: PublicBottle[], me: Point, skip: Set<string>,
 
 export function alertText(b: PublicBottle): { title: string; body: string } {
   return {
-    title: b.place === 'exacte' ? `Une bouteille à moins de ${ALERT_M.exacte} m` : 'Une bouteille se cache dans le coin',
-    body: [b.title, b.preview].filter(Boolean).join('. ') || 'Va la chercher : elle se lit seulement sur place.',
+    title: b.place === 'exacte' ? tr`Une bouteille à moins de ${ALERT_M.exacte} m` : tr('Une bouteille se cache dans le coin'),
+    body: [b.title, b.preview].filter(Boolean).join('. ') || tr('Va la chercher : elle se lit seulement sur place.'),
   };
 }

@@ -1,5 +1,6 @@
 import { changed, session } from './stock';
 import type { Config } from '../../core/types.ts';
+import { trServer, tr } from '../../core/langue.ts';
 
 /** Seul serveur de l'app. EXPO_PUBLIC_SITE sert aux essais avec un serveur local. */
 export const SITE = process.env.EXPO_PUBLIC_SITE ?? 'https://bouteilleocean.com';
@@ -29,11 +30,11 @@ export async function api<T = { ok: true }>(method: string, path: string, body?:
     out = await r.json().catch(() => null);
   } catch {
     heard(false);
-    throw new ApiError(0, 'Pas de réseau. Réessaie dans un instant.');
+    throw new ApiError(0, tr('Pas de réseau. Réessaie dans un instant.'));
   } finally { clearTimeout(timer); }
   if (status < 200 || status > 299 || out === null) {
     if (status === 401 && token) session.set(null);
-    throw new ApiError(status, (out as { message?: string } | null)?.message ?? 'Le serveur ne répond pas. Réessaie plus tard.');
+    throw new ApiError(status, (out as { message?: string } | null)?.message ? trServer((out as { message: string }).message) : tr('Le serveur ne répond pas. Réessaie plus tard.'));
   }
   return out as T;
 }

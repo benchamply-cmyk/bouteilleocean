@@ -25,6 +25,7 @@ import { atSea } from '../../../core/passeport.ts';
 import { SEA_ADVICE } from '../../../core/textes.ts';
 import { loadCountries } from '../pays';
 import { nameOf, teaser } from './Carte';
+import { tr } from '../../../core/langue.ts';
 
 /** Indices dévoilés en marchant. Le suivi s'arrête quand on quitte la page. */
 function Hints({ b, moved }: { b: PublicBottle; moved: (p: Fix) => void }) {
@@ -44,7 +45,7 @@ function Hints({ b, moved }: { b: PublicBottle; moved: (p: Fix) => void }) {
       setList(r.hints);
       // Un indice dévoilé reste lisible sans réseau.
       save(`indices:${b.id}`, r.hints);
-      setSay({ text: r.next === null ? 'Tu as tous les indices.' : `Prochain indice à moins de ${metres(r.next)}.` });
+      setSay({ text: r.next === null ? tr('Tu as tous les indices.') : tr`Prochain indice à moins de ${metres(r.next)}.` });
     });
   };
   const start = () => run(async () => {
@@ -55,10 +56,10 @@ function Hints({ b, moved }: { b: PublicBottle; moved: (p: Fix) => void }) {
   });
   return (
     <View style={[S.bloc, { paddingVertical: 14, borderTopWidth: 3, borderBottomWidth: 3, borderColor: C.nuit }]}>
-      <Text accessibilityRole="header" style={T.h2}>Indices</Text>
+      <Text accessibilityRole="header" style={T.h2}>{tr('Indices')}</Text>
       {list.map((x, i) => <Text key={x.m} style={T.lettre}>{i + 1}. {x.text}</Text>)}
-      <Status say={say ?? { text: `${b.hints > 1 ? `${b.hints} indices se dévoilent` : 'Un indice se dévoile'} quand tu approches.` }} />
-      {on ? <Text style={T.doux}>Les indices suivent ta marche tant que cette page est ouverte.</Text> : <Button kind="contour" label="Chercher les indices" onPress={start} />}
+      <Status say={say ?? { text: tr`${b.hints > 1 ? tr`${b.hints} indices se dévoilent` : tr('Un indice se dévoile')} quand tu approches.` }} />
+      {on ? <Text style={T.doux}>{tr('Les indices suivent ta marche tant que cette page est ouverte.')}</Text> : <Button kind="contour" label={tr("Chercher les indices")} onPress={start} />}
     </View>
   );
 }
@@ -67,7 +68,7 @@ function Hints({ b, moved }: { b: PublicBottle; moved: (p: Fix) => void }) {
 function LogForm({ o }: { o: Opened }) {
   const [note, setNote] = useState(''), [who, setWho] = useState(''), [photo, setPhoto] = useState<Attached | null>(null), [done, setDone] = useState<'' | 'fait' | 'attente'>(() => (words().some((w) => w.id === o.id) ? 'attente' : o.signed ? 'fait' : ''));
   const [say, , run] = useSay();
-  if (done) return <Text style={T.doux}>{done === 'fait' ? 'Ton mot est dans la bouteille.' : 'Ton mot est gardé sur ce téléphone. Il partira au retour du réseau.'}</Text>;
+  if (done) return <Text style={T.doux}>{done === 'fait' ? tr('Ton mot est dans la bouteille.') : tr('Ton mot est gardé sur ce téléphone. Il partira au retour du réseau.')}</Text>;
   const pick = () => run(async () => {
     const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'] });
     const a = r.assets?.[0];
@@ -77,7 +78,7 @@ function LogForm({ o }: { o: Opened }) {
     setPhoto(kept);
   });
   const send = () => run(async () => {
-    if (!note.trim() && !who.trim()) throw new Error('Écris un mot ou ton prénom.');
+    if (!note.trim() && !who.trim()) throw new Error(tr('Écris un mot ou ton prénom.'));
     const w = { id: o.id, title: o.title, receipt: o.receipt, note, name: who, photo };
     try { await sendWord(w); setDone('fait'); } catch (e) {
       if (!unreachable(e)) throw e;
@@ -87,12 +88,12 @@ function LogForm({ o }: { o: Opened }) {
   });
   return (
     <View style={[S.bloc, { gap: 14, paddingTop: 18, borderTopWidth: 3, borderTopColor: C.nuit }]}>
-      <View><Text accessibilityRole="header" style={T.h2}>Laisse un mot dans la bouteille</Text><Text style={T.doux}>Seule la personne qui a écrit la bouteille le lira.</Text></View>
-      <Field label="Ton mot" multiline maxLength={280} value={note} onChangeText={setNote} />
-      <Field label="Ton prénom" maxLength={60} textContentType="givenName" value={who} onChangeText={setWho} />
+      <View><Text accessibilityRole="header" style={T.h2}>{tr('Laisse un mot dans la bouteille')}</Text><Text style={T.doux}>{tr('Seule la personne qui a écrit la bouteille le lira.')}</Text></View>
+      <Field label={tr("Ton mot")} multiline maxLength={280} value={note} onChangeText={setNote} />
+      <Field label={tr("Ton prénom")} maxLength={60} textContentType="givenName" value={who} onChangeText={setWho} />
       <Status say={say} />
-      <View style={S.actions}><Button kind="contour" label={photo ? 'Changer la photo' : 'Joindre une photo'} onPress={pick} /><Button label="Laisser ce mot" onPress={send} /></View>
-      {photo ? <Text style={T.doux}>Une photo est jointe.</Text> : null}
+      <View style={S.actions}><Button kind="contour" label={photo ? tr('Changer la photo') : tr('Joindre une photo')} onPress={pick} /><Button label={tr("Laisser ce mot")} onPress={send} /></View>
+      {photo ? <Text style={T.doux}>{tr('Une photo est jointe.')}</Text> : null}
     </View>
   );
 }
@@ -104,7 +105,7 @@ export function Bouteille({ route, navigation }: Props<'bouteille'>) {
   const [say, setSay, run] = useSay();
   useEffect(() => {
     if (b) return;
-    refreshMap().then((list) => { const f = list.find((q) => q.id === id); if (f) setB(f); else setMissing('Cette bouteille n\'est plus sur la carte.'); }).catch((e: Error) => setMissing(e.message));
+    refreshMap().then((list) => { const f = list.find((q) => q.id === id); if (f) setB(f); else setMissing(tr('Cette bouteille n\'est plus sur la carte.')); }).catch((e: Error) => setMissing(e.message));
   }, [b, id]);
 
   const [sea, setSea] = useState(false);
@@ -121,7 +122,7 @@ export function Bouteille({ route, navigation }: Props<'bouteille'>) {
     const copy = known ? copyOf<Opened>(id) : null;
     if (copy) setO(copy);
     let p: Fix | null = null;
-    if (!known) { setSay({ text: 'Recherche de ta position…' }); p = await locate(); setMe(p); setSay(null); }
+    if (!known) { setSay({ text: tr('Recherche de ta position…') }); p = await locate(); setMe(p); setSay(null); }
     try {
       const r = await api<Opened>('POST', `/carte/${id}/open`, { ...(p ?? {}), ...proof(id), receipt: receiptFor(id) });
       keepOpened(r);
@@ -133,7 +134,7 @@ export function Bouteille({ route, navigation }: Props<'bouteille'>) {
       if (!p || !unreachable(e)) throw e;
       const km = b?.place === 'exacte' ? distanceKm(p, b) : 0;
       // Même règle que le serveur (50 m, plus l'imprécision du GPS), avec 15 m de marge pour l'arrondi de la carte.
-      if (km * 1000 > 65 + Math.min(p.accuracy, 50)) throw new Error(`Pas de réseau, et tu es encore à ${away(km)} de la bouteille.`);
+      if (km * 1000 > 65 + Math.min(p.accuracy, 50)) throw new Error(tr`Pas de réseau, et tu es encore à ${away(km)} de la bouteille.`);
       keepPassage(id, b ? nameOf(b) : '', p);
     }
   });
@@ -141,22 +142,22 @@ export function Bouteille({ route, navigation }: Props<'bouteille'>) {
   // Une clé à part : la page ouverte commence en haut, même si la fiche avait défilé.
   if (o) return (
     <Page key="ouverte">
-      <Letter heading={o.receipt ? 'Tu l\'as trouvée.' : 'Ta bouteille est bien là.'} found={o.receipt ? findOf(id)?.found_at : undefined} o={o} report={(r) => api('POST', `/carte/${id}/report`, { ...r, receipt: o.receipt })} />
+      <Letter heading={o.receipt ? tr('Tu l\'as trouvée.') : tr('Ta bouteille est bien là.')} found={o.receipt ? findOf(id)?.found_at : undefined} o={o} report={(r) => api('POST', `/carte/${id}/report`, { ...r, receipt: o.receipt })} />
       <FicheLieu b={o} />
-      {needsNetwork(o.files) ? <Text style={T.doux}>Un fichier de cette bouteille ne se lit qu'avec du réseau.</Text> : null}
-      {o.next.length ? <View style={S.bloc}><Text accessibilityRole="header" style={T.h2}>Le parcours continue</Text><Text style={T.doux}>Cette étape n'apparaît que pour toi, sur cet appareil et dans ton compte.</Text>
+      {needsNetwork(o.files) ? <Text style={T.doux}>{tr('Un fichier de cette bouteille ne se lit qu\'avec du réseau.')}</Text> : null}
+      {o.next.length ? <View style={S.bloc}><Text accessibilityRole="header" style={T.h2}>{tr('Le parcours continue')}</Text><Text style={T.doux}>{tr('Cette étape n\'apparaît que pour toi, sur cet appareil et dans ton compte.')}</Text>
         {o.next.map((n) => <Button key={n.id} label={nameOf(n)} onPress={() => navigation.push('bouteille', { id: n.id })} />)}</View> : null}
       {o.receipt ? <LogForm o={o} /> : null}
       {o.receipt && session.get() ? <View style={S.bloc}>
-        <Confirm label="Bloquer cette personne" sure="Ne plus voir ses bouteilles, ni elle les tiennes ?" act={() => run(async () => { await block({ bottle_id: id }); navigation.popToTop(); })} />
+        <Confirm label={tr("Bloquer cette personne")} sure={tr("Ne plus voir ses bouteilles, ni elle les tiennes ?")} act={() => run(async () => { await block({ bottle_id: id }); navigation.popToTop(); })} />
         <Status say={say} />
       </View> : null}
     </Page>
   );
   if (!b) return (
     <Page>
-      {known ? <><Text style={T.p}>{known.title || 'Une bouteille déjà trouvée'}</Text><Status say={say} /><Button label="Relire la bouteille" onPress={open} /></>
-        : <Text style={missing ? T.erreur : T.doux}>{missing || 'Chargement…'}</Text>}
+      {known ? <><Text style={T.p}>{known.title || tr('Une bouteille déjà trouvée')}</Text><Status say={say} /><Button label={tr("Relire la bouteille")} onPress={open} /></>
+        : <Text style={missing ? T.erreur : T.doux}>{missing || tr('Chargement…')}</Text>}
     </Page>
   );
   const ready = Date.parse(b.arrives_at) <= Date.now(), gone = b.once && b.found > 0 && !known;
@@ -168,28 +169,28 @@ export function Bouteille({ route, navigation }: Props<'bouteille'>) {
       <View style={S.bloc}>
         <Titre text={nameOf(b)} />
         {me ? <Text style={T.chiffre}>{away(distanceKm(me, b))}</Text> : null}
-        <Text style={T.doux}>{[b.from && `Par ${b.from}`, `jetée le ${day(b.thrown_at)}`, b.found ? `trouvée ${b.found} fois` : 'jamais trouvée'].filter(Boolean).join(', ')}</Text>
+        <Text style={T.doux}>{[b.from && tr`Par ${b.from}`, tr`jetée le ${day(b.thrown_at)}`, b.found ? tr`trouvée ${b.found} fois` : tr('jamais trouvée')].filter(Boolean).join(', ')}</Text>
       </View>
       <FicheLieu b={b} />
       <Text style={T.lettre}>{teaser(b)}</Text>
-      {b.body ? null : <Text style={T.p}>Le reste du message se lit sur place, à moins de 50 m.</Text>}
-      {Object.keys(b.contents).length ? <Text style={T.p}>Dedans : {contents(b.contents)}.</Text> : null}
-      {b.parcours && !known ? <Text style={T.p}>Elle fait partie d'un parcours : en l'ouvrant, tu découvres la suite.</Text> : null}
-      {b.once ? <Text style={T.p}>{gone ? 'Bouteille unique : une personne l\'a déjà ouverte.' : 'Bouteille unique : seule la première personne sur place pourra l\'ouvrir.'}</Text> : null}
-      {b.expires_at ? <Text style={T.p}>Elle disparaît le {day(b.expires_at)}.</Text> : null}
+      {b.body ? null : <Text style={T.p}>{tr('Le reste du message se lit sur place, à moins de 50 m.')}</Text>}
+      {Object.keys(b.contents).length ? <Text style={T.p}>{tr`Dedans : ${contents(b.contents)}.`}</Text> : null}
+      {b.parcours && !known ? <Text style={T.p}>{tr('Elle fait partie d\'un parcours : en l\'ouvrant, tu découvres la suite.')}</Text> : null}
+      {b.once ? <Text style={T.p}>{gone ? tr('Bouteille unique : une personne l\'a déjà ouverte.') : tr('Bouteille unique : seule la première personne sur place pourra l\'ouvrir.')}</Text> : null}
+      {b.expires_at ? <Text style={T.p}>{tr`Elle disparaît le ${day(b.expires_at)}.`}</Text> : null}
       {sea && !known ? <Text style={T.fort}>{SEA_ADVICE}</Text> : null}
-      {b.place === 'exacte' ? null : <Text style={T.doux}>Le point est approximatif. La bouteille est quelque part dans la zone entourée.</Text>}
+      {b.place === 'exacte' ? null : <Text style={T.doux}>{tr('Le point est approximatif. La bouteille est quelque part dans la zone entourée.')}</Text>}
       <Status say={say} />
       {passage ? <View style={S.bloc}>
-        <Text style={passage.error ? T.erreur : T.label}>{passage.error ? `Le réseau est revenu, mais elle ne s'est pas ouverte : ${passage.error}` : 'Ton passage est gardé.'}</Text>
-        {passage.error ? null : <Text style={T.doux}>Relevé le {moment(passage.spots.at(-1)!.at)}. Elle s'ouvrira au retour du réseau, même si tu es reparti.{b.once ? ' Elle est unique : si quelqu\'un l\'ouvre avant, elle sera prise.' : ''}{b.place === 'exacte' ? '' : ' Tu peux faire d\'autres relevés dans la zone.'}</Text>}
-        <Link label="Oublier ce passage" onPress={() => forgetPassage(id)} />
+        <Text style={passage.error ? T.erreur : T.label}>{passage.error ? tr`Le réseau est revenu, mais elle ne s'est pas ouverte : ${passage.error}` : tr('Ton passage est gardé.')}</Text>
+        {passage.error ? null : <Text style={T.doux}>{tr`Relevé le ${moment(passage.spots.at(-1)!.at)}. Elle s'ouvrira au retour du réseau, même si tu es reparti.${b.once ? tr(' Elle est unique : si quelqu\'un l\'ouvre avant, elle sera prise.') : ''}${b.place === 'exacte' ? '' : tr(' Tu peux faire d\'autres relevés dans la zone.')}`}</Text>}
+        <Link label={tr("Oublier ce passage")} onPress={() => forgetPassage(id)} />
       </View> : null}
-      <Button big disabled={!known && (!ready || gone)} onPress={open} label={known ? 'Relire la bouteille' : gone ? 'Déjà trouvée' : ready ? (passage ? 'Essayer encore ici' : 'Je suis sur place, ouvrir') : `S'ouvre le ${day(b.arrives_at)}`} />
+      <Button big disabled={!known && (!ready || gone)} onPress={open} label={known ? tr('Relire la bouteille') : gone ? tr('Déjà trouvée') : ready ? (passage ? tr('Essayer encore ici') : tr('Je suis sur place, ouvrir')) : tr`S'ouvre le ${day(b.arrives_at)}`} />
       {known || gone ? null : <Guide b={b} me={me} moved={setMe} />}
       {b.hints && !known && !gone ? <Hints b={b} moved={setMe} /> : null}
       <ActionsLieu b={b} />
-      <Button kind="contour" label="Voir dans Google Maps" onPress={() => Linking.openURL(googleMapsUrl(b))} />
+      <Button kind="contour" label={tr("Voir dans Google Maps")} onPress={() => Linking.openURL(googleMapsUrl(b))} />
     </Page>
   );
 }

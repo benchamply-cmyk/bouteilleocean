@@ -5,6 +5,7 @@ import { AccessibilityInfo, Animated, Easing, Image, Pressable, StyleSheet, Text
 import { BOTTLE, POSE_RATIO, poseHeight, SCROLL, SCROLL_AT, SCROLL_LEAN, slide, THROW_MS, throwAt } from '../../core/affiche.ts';
 import { Fond, PICTURES, Titre } from './affiche';
 import { C, Curl, F, Paper, T } from './ui';
+import { tr } from '../../core/langue.ts';
 
 export type Box = { x: number; y: number; width: number; height: number };
 type Size = { width: number; height: number };
@@ -114,7 +115,7 @@ function Throwing({ width: w, height: h, onDone }: Size & { onDone: () => void }
   return (
     <>
       <Fond photo="soir" width={w} height={h} />
-      <View style={{ position: 'absolute', left: 16, top: h * 0.09 }}><Titre text={'Par\ntie'} max={170} room={w - 32} color={C.jaune} /></View>
+      <View style={{ position: 'absolute', left: 16, top: h * 0.09 }}><Titre text={tr('Par\ntie')} max={170} room={w - 32} color={C.jaune} /></View>
       <Piece source={PICTURES.eau} {...size} style={{ opacity: move.wet, transform: move.transform }} />
       <Piece source={PICTURES.pose} {...size} style={{ opacity: move.dry, transform: move.transform }} />
     </>

@@ -6,12 +6,13 @@ import { api } from './api';
 import { dropFile, upload } from './fichiers';
 import { sendPassages } from './passages';
 import { changed, session, store } from './stock';
+import { tr } from '../../core/langue.ts';
 
 export const waiting = (): Waiting<Draft>[] => readOutbox<Draft>(store);
 
 /** Envoie les fichiers d'une bouteille avant de la jeter. Ils restent sur l'appareil jusqu'à ce qu'elle soit partie. */
 export async function sendFiles(d: Pick<Draft, 'id' | 'media'>, tell?: (text: string) => void): Promise<void> {
-  for (const [i, a] of d.media.entries()) await upload(`/bottles/${d.id}/media`, a, {}, (p) => tell?.(`Envoi du fichier ${i + 1} : ${Math.round(p * 100)} %`));
+  for (const [i, a] of d.media.entries()) await upload(`/bottles/${d.id}/media`, a, {}, (p) => tell?.(tr`Envoi du fichier ${i + 1} : ${Math.round(p * 100)} %`));
 }
 export const dropFiles = (d: Pick<Draft, 'media'>): void => d.media.forEach(dropFile);
 
@@ -28,7 +29,7 @@ export function sendWaiting(): Promise<number> {
     const before = waiting();
     try {
       const n = await flush(store, api, async (w) => {
-        show({ id: w.draft.id, text: 'Envoi en cours' });
+        show({ id: w.draft.id, text: tr('Envoi en cours') });
         await sendFiles((w as Waiting<Draft>).draft, (text) => show({ id: w.draft.id, text }));
       });
       const left = new Set(waiting().map((w) => w.draft.id));

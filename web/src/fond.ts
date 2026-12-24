@@ -4,10 +4,11 @@ import { globe } from './globe.ts';
 import { googleMap, type Flat, type FlatView } from './google.ts';
 import { CoastMap, type MapEvents, type MapView, type Marker } from './map.ts';
 import type { Point } from '../../core/geo.ts';
+import { tr } from '../../core/langue.ts';
 
 const CONSENT = 'carte-google', CHOICE = 'carte-vue';
 type Kind = Flat | '3d' | 'simple';
-const KINDS: [Kind, string][] = [['roadmap', 'Plan'], ['satellite', 'Satellite'], ['hybrid', 'Satellite et noms'], ['terrain', 'Relief'], ['3d', 'Vue 3D'], ['simple', 'Carte simple']];
+const KINDS: [Kind, string][] = [['roadmap', tr('Plan')], ['satellite', tr('Satellite')], ['hybrid', tr('Satellite et noms')], ['terrain', tr('Relief')], ['3d', tr('Vue 3D')], ['simple', tr('Carte simple')]];
 /** Dernier affichage à plat choisi. La vue 3D n'est pas retenue : facturée à part, elle ne s'ouvre qu'à la demande. */
 const lastFlat = (): Flat => { const k = localStorage.getItem(CHOICE); return k === 'roadmap' || k === 'satellite' || k === 'terrain' ? k : 'hybrid'; };
 
@@ -36,11 +37,11 @@ export function chooseMap(ev: MapEvents): MapView {
   };
   const offer = (key: string) => {
     bar.classList.remove('fait');
-    bar.replaceChildren(h('p', {}, 'Voir les bouteilles sur Google Maps ? Google recevra ton adresse IP et tes déplacements sur la carte.'),
-      h('button', { type: 'button', onclick: () => { localStorage.setItem(CONSENT, '1'); void show(key, lastFlat()); } }, 'Ouvrir Google Maps'));
+    bar.replaceChildren(h('p', {}, tr('Voir les bouteilles sur Google Maps ? Google recevra ton adresse IP et tes déplacements sur la carte.')),
+      h('button', { type: 'button', onclick: () => { localStorage.setItem(CONSENT, '1'); void show(key, lastFlat()); } }, tr('Ouvrir Google Maps')));
   };
   const picker = (key: string) => {
-    const select = h('select', { 'aria-label': 'Affichage de la carte', onchange: () => void show(key, select.value as Kind) }, ...KINDS.map(([k, text]) => h('option', { value: k }, text)));
+    const select = h('select', { 'aria-label': tr('Affichage de la carte'), onchange: () => void show(key, select.value as Kind) }, ...KINDS.map(([k, text]) => h('option', { value: k }, text)));
     select.value = shown;
     bar.classList.add('fait');
     bar.replaceChildren(select);
@@ -48,7 +49,7 @@ export function chooseMap(ev: MapEvents): MapView {
 
   const show = async (key: string, kind: Kind): Promise<void> => {
     const mine = ++asked;
-    say(kind === '3d' && !relief ? 'La vue 3D se charge…' : '');
+    say(kind === '3d' && !relief ? tr('La vue 3D se charge…') : '');
     if (kind === 'simple') {
       localStorage.removeItem(CONSENT);
       shown = kind;
@@ -62,13 +63,13 @@ export function chooseMap(ev: MapEvents): MapView {
         localStorage.removeItem(CONSENT);
         swap(coast);
         bar.hidden = true;
-        say('Google Maps est indisponible. Voici la carte simple.');
+        say(tr('Google Maps est indisponible. Voici la carte simple.'));
       };
       if (kind === '3d') {
         const made = await (relief ??= globe(key, ev, view.sight(), () => {
           void relief?.then((r) => r.el.remove());
           relief = null;
-          if (shown === '3d') void show(key, lastFlat()).then(() => say('La vue 3D n\'est pas disponible sur cet appareil.'));
+          if (shown === '3d') void show(key, lastFlat()).then(() => say(tr('La vue 3D n\'est pas disponible sur cet appareil.')));
         }));
         if (mine !== asked) return;
         swap(made);
@@ -84,7 +85,7 @@ export function chooseMap(ev: MapEvents): MapView {
     } catch (e) {
       if (mine !== asked) return;
       if (kind === '3d') relief = null;
-      say(kind === '3d' ? 'La vue 3D ne se charge pas. Réessaie plus tard.' : (e as Error).message);
+      say(kind === '3d' ? tr('La vue 3D ne se charge pas. Réessaie plus tard.') : (e as Error).message);
       if (shown === 'simple') return;
     }
     picker(key);

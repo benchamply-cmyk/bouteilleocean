@@ -1,6 +1,6 @@
 // Garde le site sur l'appareil pour écrire et jeter une bouteille sans réseau. VERSION est remplacée à chaque construction.
 const CACHE = 'bouteille-ocean-VERSION';
-const SHELL = ['/', '/app.html', '/app.js', '/style.css', '/cotes.txt', '/pays.txt', '/icone.svg', '/icone-192.png', '/manifest.webmanifest',
+const SHELL = ['/', '/en/', '/app.html', '/app.js', '/accueil.js', '/style.css', '/cotes.txt', '/pays.txt', '/icone.svg', '/icone-192.png', '/manifest.webmanifest',
   '/polices/archivo-500.woff2', '/polices/archivo-700.woff2', '/polices/archivo-large-900.woff2',
   ...['houle.webp', 'soir.webp', 'plage.webp', 'mer.webp', 'droite.webp', 'pose.webp', 'vide.webp', 'ouverte.webp', 'bouchon.webp', 'rouleau.webp', 'repere.png', 'repere-trouve.png'].map((f) => `/images/${f}`)];
 
@@ -16,7 +16,7 @@ self.addEventListener('fetch', (e) => {
       return r;
     }).catch(async () => (await caches.match('/api/carte')) ?? Response.error()));
   } else if (!url.pathname.startsWith('/api/')) {
-    const key = e.request.mode === 'navigate' && url.pathname !== '/' ? '/app.html' : url.pathname;
+    const key = e.request.mode === 'navigate' && url.pathname !== '/' && url.pathname !== '/en/' ? '/app.html' : url.pathname;
     e.respondWith(fetch(e.request).catch(async () => (await caches.match(key)) ?? Response.error()));
   }
 });

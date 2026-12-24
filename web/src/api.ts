@@ -1,5 +1,6 @@
 export type * from '../../core/types.ts';
 import type { Config } from '../../core/types.ts';
+import { trServer, tr } from '../../core/langue.ts';
 
 export class ApiError extends Error {
   status: number;
@@ -21,12 +22,12 @@ export async function api<T = { ok: true }>(method: string, path: string, body?:
   try {
     r = await fetch(`/api${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
   } catch {
-    throw new ApiError(0, 'Pas de réseau. Réessaie dans un instant.');
+    throw new ApiError(0, tr('Pas de réseau. Réessaie dans un instant.'));
   }
   const out = await r.json().catch(() => null);
   if (!r.ok || out === null) {
     if (r.status === 401 && token) session.set(null);
-    throw new ApiError(r.status, out?.message ?? 'Le serveur ne répond pas. Réessaie plus tard.');
+    throw new ApiError(r.status, out?.message ? trServer(out.message) : tr('Le serveur ne répond pas. Réessaie plus tard.'));
   }
   return out as T;
 }
