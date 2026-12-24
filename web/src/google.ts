@@ -1,7 +1,7 @@
 import type { Point } from '../../core/geo.ts';
-import { PIN } from '../../core/affiche.ts';
-import { grouper } from '../../core/grappes.ts';
-import { controls, GROUP, groupName, openGroup, pinUrl, type MapEvents, type MapView, type Marker, type Sight } from './map.ts';
+import { pinSize, TOUCH } from '../../core/affiche.ts';
+import { grouper, step } from '../../core/grappes.ts';
+import { controls, DONE_URL, groupFont, groupName, openGroup, PIN_URL, pinUrl, sideOf, type MapEvents, type MapView, type Marker, type Sight } from './map.ts';
 
 /** Le strict nécessaire de l'API Google Maps, chargée seulement si la personne l'a acceptée. */
 type GMap = { setCenter(p: GPoint): void; getCenter(): { lat(): number; lng(): number }; setZoom(z: number): void; getZoom(): number; setMapTypeId(t: Flat): void; addListener(e: 'click' | 'zoom_changed', f: (e: { latLng: { lat(): number; lng(): number } }) => void): void };
@@ -37,8 +37,21 @@ export const at = (p: Point): GPoint => ({ lat: p.lat, lng: p.lon });
 /** Largeur au sol, en km, d'un pixel au niveau de zoom 0. */
 const kmPerPixel = (lat: number) => 156.543 * Math.cos((lat * Math.PI) / 180);
 
+/** Image chargée, ou null : le repère prend alors l'image telle quelle. */
+const loaded = (src: string) => new Promise<HTMLImageElement | null>((ok) => { const img = new Image(); img.onload = () => ok(img); img.onerror = () => ok(null); img.src = src; });
+/** Google ne laisse toucher que l'image : on ajoute autour de la bouteille une marge transparente, sur les côtés et en haut. */
+function padded(img: HTMLImageElement, width: number, height: number, w: number, h: number): string {
+  const c = document.createElement('canvas'), dpr = Math.min(3, Math.max(2, window.devicePixelRatio || 1)), g = c.getContext('2d')!;
+  c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(img, ((w - width) / 2) * dpr, (h - height) * dpr, width * dpr, height * dpr);
+  return c.toDataURL();
+}
+/** Rond d'un groupe, dans un carré assez grand pour le doigt. */
+const disc = (size: number, box: number) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${box}" height="${box}"><circle cx="${box / 2}" cy="${box / 2}" r="${size / 2 - 1.5}" fill="#063A4F" stroke="#fff" stroke-width="3"/></svg>`)}`;
+
 export async function googleMap(key: string, ev: MapEvents, type: Flat): Promise<FlatView> {
-  const g = (await load(key)).maps;
+  const [google, normal, done] = await Promise.all([load(key), loaded(PIN_URL), loaded(DONE_URL)]), g = google.maps;
   const el = document.createElement('div');
   el.className = 'carte';
   const box = document.createElement('div');
@@ -47,30 +60,39 @@ export async function googleMap(key: string, ev: MapEvents, type: Flat): Promise
   const map = new g.Map(box, { center: { lat: 30, lng: 10 }, zoom: 3, minZoom: 2, mapTypeId: type, disableDefaultUI: true, clickableIcons: false, gestureHandling: 'greedy' });
   map.addListener('click', (e) => ev.onPick?.({ lat: e.latLng.lat(), lon: e.latLng.lng() }));
   let layers: GLayer[] = [], me: GLayer | null = null;
-  let markers: Marker[] = [], selected: string | undefined, drawn: unknown = null;
-  const grouped = grouper<Marker>();
+  let markers: Marker[] = [], selected: string | undefined, drawn: unknown = null, tall = 0;
+  const grouped = grouper<Marker>(), images = new Map<string, string>();
+  const icon = (m: Marker, width: number, height: number) => {
+    const img = m.done ? done : normal, w = Math.max(TOUCH, width), h = Math.max(TOUCH, height), key = `${m.done ? 1 : 0} ${height}`;
+    if (!img) return { url: pinUrl(m), scaledSize: new g.Size(width, height), anchor: new g.Point(width / 2, height) };
+    if (!images.has(key)) images.set(key, padded(img, width, height, w, h));
+    return { url: images.get(key)!, scaledSize: new g.Size(w, h), anchor: new g.Point(w / 2, h) };
+  };
   const draw = () => {
-    const list = grouped(markers, 256 * 2 ** map.getZoom(), selected);
-    if (list === drawn) return;
-    drawn = list;
+    const world = 256 * 2 ** map.getZoom(), list = grouped(markers, world, selected), size = pinSize(step(world), sideOf(el));
+    if (list === drawn && size.height === tall) return;
+    drawn = list; tall = size.height;
     layers.forEach((l) => l.setMap(null));
     layers = list.flatMap((q) => {
       const m = q.items[0], n = q.items.length;
       if (n > 1) {
-        const ring = new g.Marker({ map, position: at(q), title: groupName(n), zIndex: 1, label: { text: String(n), color: '#FFD447', fontWeight: '700', fontSize: n > 999 ? '14px' : '18px' },
-          icon: { path: g.SymbolPath.CIRCLE, scale: GROUP / 2, fillColor: '#063A4F', fillOpacity: 1, strokeColor: '#fff', strokeWeight: 3 } });
+        const box = Math.max(TOUCH, size.group);
+        const ring = new g.Marker({ map, position: at(q), title: groupName(n), zIndex: 1, label: { text: String(n), color: '#FFD447', fontWeight: '700', fontSize: `${groupFont(n, size.group)}px` },
+          icon: { url: disc(size.group, box), scaledSize: new g.Size(box, box), anchor: new g.Point(box / 2, box / 2) } });
         ring.addListener('click', () => openGroup(q, view, ev));
         return [ring];
       }
-      const k = m.id === selected ? 1.4 : 1, width = PIN.width * k, height = PIN.height * k;
+      const k = m.id === selected ? 1.4 : 1, width = Math.round(size.width * k), height = Math.round(size.height * k);
       const pin = new g.Marker({ map, position: at(m), title: m.label, zIndex: m.id === selected ? 2 : 1,
-        icon: { url: pinUrl(m), scaledSize: new g.Size(width, height), anchor: new g.Point(width / 2, height) } });
+        icon: icon(m, width, height) });
       pin.addListener('click', () => ev.onSelect?.(m.id));
       if (!m.radius) return [pin];
       return [pin, new g.Circle({ map, center: at(m), radius: m.radius * 1000, clickable: false, fillColor: '#FFD447', fillOpacity: 0.3, strokeColor: '#063A4F', strokeWeight: 3 })];
     });
   };
   map.addListener('zoom_changed', draw);
+  // Un écran tourné ou une fenêtre agrandie change aussi la taille des repères.
+  new ResizeObserver(() => { if (el.clientWidth) draw(); }).observe(el);
   const view: FlatView = {
     el,
     setMarkers(m, s) { markers = m; selected = s; draw(); },
