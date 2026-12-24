@@ -25,6 +25,12 @@ appId: com.bouteilleocean.app
 - runScript: { file: pause.js, env: { SECONDES: '40' } }
 - extendedWaitUntil: { visible: 'Retirer', timeout: 120000 }
 - scrollUntilVisible: { element: 'Rouler la feuille', centerElement: true, timeout: 120000 }
+# Machine lente : un balayage parti du message y ramène le clavier, qui cache alors le bouton. On le ferme et on redescend.
+- runFlow:
+    when: { visible: 'Dictate' }
+    commands:
+      - tapOn: 'Cinq fichiers au plus.*'
+      - scrollUntilVisible: { element: 'Rouler la feuille', centerElement: true, timeout: 120000 }
 - tapOn: 'Rouler la feuille'
 - extendedWaitUntil: { visible: 'Où la jeter \?', timeout: 60000 }
 - waitForAnimationToEnd
@@ -36,7 +42,7 @@ appId: com.bouteilleocean.app
 - takeScreenshot: vues/8-lieu
 # Le doigt passe à gauche de la carte, qui garde sinon le geste pour elle.
 - repeat:
-    times: 12
+    times: 16
     commands:
       - swipe: { start: '3%,75%', end: '3%,30%' }
 - tapOn: 'Jeter la bouteille'
