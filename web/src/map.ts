@@ -34,6 +34,19 @@ const TOP = mercY(80), BOTTOM = mercY(-58);
 const mercX = (lon: number) => (lon + 180) / 360;
 const unmerc = (x: number, y: number): Point => ({ lon: wrapLon(x * 360 - 180), lat: (360 / Math.PI) * Math.atan(Math.exp((0.5 - y) * 2 * Math.PI)) - 90 });
 
+/** Boutons posés sur une carte, les mêmes dans tous les affichages : signe, nom lu à voix haute, action. */
+export function controls(list: [string, string, () => void][]): HTMLElement {
+  const box = document.createElement('div');
+  box.className = 'zoom';
+  for (const [sign, name, act] of list) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = sign; b.title = name; b.setAttribute('aria-label', name);
+    b.onclick = act;
+    box.append(b);
+  }
+  return box;
+}
+
 /** Carte du monde dessinée par le site, sans aucun service extérieur. Elle suffit pour voir où aller, pas pour suivre une rue. */
 export class CoastMap implements MapView {
   el = document.createElement('div');
@@ -56,15 +69,7 @@ export class CoastMap implements MapView {
     this.canvas.tabIndex = 0;
     this.canvas.setAttribute('role', 'img');
     this.canvas.setAttribute('aria-label', 'Carte du monde. Flèches pour se déplacer, + et - pour zoomer.');
-    const zoom = document.createElement('div');
-    zoom.className = 'zoom';
-    for (const [t, name, k] of [['+', 'Zoomer', 1.8], ['−', 'Dézoomer', 1 / 1.8]] as const) {
-      const b = document.createElement('button');
-      b.type = 'button'; b.textContent = t; b.setAttribute('aria-label', name);
-      b.onclick = () => this.zoom(k);
-      zoom.append(b);
-    }
-    this.el.append(this.canvas, zoom);
+    this.el.append(this.canvas, controls([['+', 'Zoomer', () => this.zoom(1.8)], ['−', 'Dézoomer', () => this.zoom(1 / 1.8)]]));
     new ResizeObserver(() => this.draw()).observe(this.el);
     this.listen();
     void loadCoasts().then((rings) => {

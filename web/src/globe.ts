@@ -2,7 +2,7 @@ import { circlePoints, type Point } from '../../core/geo.ts';
 import { PIN } from '../../core/affiche.ts';
 import { h } from './dom.ts';
 import { at, load, type GPoint } from './google.ts';
-import { PIN_URL, type MapEvents, type MapView, type Marker, type Sight } from './map.ts';
+import { controls, PIN_URL, type MapEvents, type MapView, type Marker, type Sight } from './map.ts';
 
 type Camera = { center: GPoint & { altitude: number }; range: number; tilt: number; heading: number };
 type Map3D = HTMLElement & Camera & { flyCameraTo(o: { endCamera: Camera; durationMillis: number }): void };
@@ -14,8 +14,11 @@ type Maps3D = {
 
 /** La caméra voit 35° de haut en bas : hauteur visible au sol pour une distance de 1. */
 const SEEN = 2 * Math.tan((17.5 * Math.PI) / 180);
+/** Distance d'où l'on voit le globe entier, en mètres. */
+const FAR = 25_000_000;
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** Vue de biais de près, pour le relief et les bâtiments ; d'aplomb de loin, pour le globe. */
-const camera = ({ p, km }: Sight): Camera => ({ center: { ...at(p), altitude: 0 }, range: Math.min(25_000_000, (km * 1000) / SEEN), tilt: km < 200 ? 60 : 0, heading: 0 });
+const camera = ({ p, km }: Sight): Camera => ({ center: { ...at(p), altitude: 0 }, range: Math.min(FAR, (km * 1000) / SEEN), tilt: km < 200 ? 60 : 0, heading: 0 });
 
 /**
  * Vue 3D de Google Maps, l'équivalent de Google Earth pour un site. Google la facture à part (« Immersive Maps ») :
@@ -23,15 +26,17 @@ const camera = ({ p, km }: Sight): Camera => ({ center: { ...at(p), altitude: 0 
  */
 export async function globe(key: string, ev: MapEvents, start: Sight, failed: () => void): Promise<MapView> {
   const lib = (await (await load(key)).maps.importLibrary('maps3d')) as Maps3D;
-  const map = new lib.Map3DElement({ ...camera(start), mode: 'HYBRID', language: 'fr', description: 'Vue 3D des bouteilles' });
-  const el = h('div.carte', {}, map);
+  const map = new lib.Map3DElement({ ...camera(start), mode: 'HYBRID', language: 'fr', description: 'Vue 3D des bouteilles', defaultUIHidden: true });
+  const move = (c: Partial<Camera>) => map.flyCameraTo({ endCamera: { center: { ...map.center }, range: map.range, tilt: map.tilt, heading: map.heading, ...c }, durationMillis: calm() ? 0 : 500 });
+  const el = h('div.carte', {}, map, controls([['+', 'Zoomer', () => move({ range: map.range / 1.8 })], ['−', 'Dézoomer', () => move({ range: Math.min(FAR, map.range * 1.8) })],
+    ['◢', 'Incliner ou remettre à plat', () => move({ tilt: map.tilt > 20 ? 0 : 60 })], ['N', 'Remettre le nord en haut', () => move({ heading: 0 })]]));
   map.addEventListener('gmp-error', failed);
   map.addEventListener('gmp-click', (e) => {
     const p = (e as Event & { position?: GPoint | null }).position;
     if (p) ev.onPick?.({ lat: p.lat, lon: p.lng });
   });
   let layers: HTMLElement[] = [], me: HTMLElement | null = null;
-  const fly = (s: Sight) => map.flyCameraTo({ endCamera: camera(s), durationMillis: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1800 });
+  const fly = (s: Sight) => map.flyCameraTo({ endCamera: camera(s), durationMillis: calm() ? 0 : 1800 });
   return {
     el,
     setMarkers(markers: Marker[], selected?: string) {
@@ -42,7 +47,7 @@ export async function globe(key: string, ev: MapEvents, start: Sight, failed: ()
         pin.append(h('img.repere', { src: PIN_URL, alt: m.label, width: PIN.width * k, height: PIN.height * k }));
         pin.addEventListener('gmp-click', (e) => { e.stopPropagation(); ev.onSelect?.(m.id); });
         if (!m.radius) return [pin];
-        return [new lib.Polygon3DElement({ path: circlePoints(m, m.radius).map(at), altitudeMode: 'CLAMP_TO_GROUND', fillColor: 'rgba(255, 212, 71, 0.3)', strokeColor: '#FFD447', strokeWidth: 3 }), pin];
+        return [new lib.Polygon3DElement({ path: circlePoints(m, m.radius).map(at), altitudeMode: 'CLAMP_TO_GROUND', fillColor: 'rgba(255, 212, 71, 0.3)', strokeColor: '#063A4F', strokeWidth: 3 }), pin];
       });
       map.append(...layers);
     },
