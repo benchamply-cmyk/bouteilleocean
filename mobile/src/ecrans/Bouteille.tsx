@@ -5,6 +5,7 @@ import { Linking, Text, View } from 'react-native';
 import { distanceKm, googleMapsUrl } from '../../../core/geo.ts';
 import type { Attached, Hint, Opened, PublicBottle } from '../../../core/types.ts';
 import { api, ApiError } from '../api';
+import { block } from '../blocage';
 import { knownBottles, refreshMap } from '../carte';
 import { copyOf, dropCopy, needsNetwork } from '../copies';
 import { contents, dropFile, keepFile, shrinkPhoto } from '../fichiers';
@@ -15,10 +16,10 @@ import { forgetPassage, keepOpened, keepPassage, keepWord, passageOf, sendWord, 
 import { around, Plan, span } from '../plan';
 import { locate, toFix, type Fix } from '../position';
 import { unreachable } from '../reseau';
-import { load, save } from '../stock';
+import { load, save, session } from '../stock';
 import { findOf, proof, receiptFor } from '../trouvailles';
 import { Timbre } from '../timbres';
-import { away, Button, C, day, moment, Field, Link, metres, Page, S, Status, T_BLEU as T, useSay, useStock } from '../ui';
+import { away, Button, C, Confirm, day, moment, Field, Link, metres, Page, S, Status, T_BLEU as T, useSay, useStock } from '../ui';
 import { nameOf, teaser } from './Carte';
 
 /** Indices dévoilés en marchant. Le suivi s'arrête quand on quitte la page. */
@@ -138,6 +139,10 @@ export function Bouteille({ route, navigation }: Props<'bouteille'>) {
       {o.next.length ? <View style={S.bloc}><Text accessibilityRole="header" style={T.h2}>Le parcours continue</Text><Text style={T.doux}>Cette étape n'apparaît que pour toi, sur cet appareil et dans ton compte.</Text>
         {o.next.map((n) => <Button key={n.id} label={nameOf(n)} onPress={() => navigation.push('bouteille', { id: n.id })} />)}</View> : null}
       {o.receipt ? <LogForm o={o} /> : null}
+      {o.receipt && session.get() ? <View style={S.bloc}>
+        <Confirm label="Bloquer cette personne" sure="Ne plus voir ses bouteilles, ni elle les tiennes ?" act={() => run(async () => { await block({ bottle_id: id }); navigation.popToTop(); })} />
+        <Status say={say} />
+      </View> : null}
     </Page>
   );
   if (!b) return (

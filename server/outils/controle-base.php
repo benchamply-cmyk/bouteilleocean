@@ -81,7 +81,7 @@ try {
     $mails = [];
     $now = time();
     $api = new Api($store, bin2hex(random_bytes(32)), function (string $to, string $s, string $b) use (&$mails): bool { $mails[] = [$to, $s, $b]; return true; },
-        function () use (&$now): int { return $now; }, new Media($dir), [], 'contact@exemple.invalid');
+        function () use (&$now): int { return $now; }, new Media($dir), [], 'contact@exemple.invalid', adminEmails: ["auteur-$tag@exemple.fr"]);
     $call = fn(string $m, string $p, ?string $t = null, ?array $in = null): array => $api->handle($m, $p, $t ? ['authorization' => "Bearer $t"] : [], $in === null ? '' : (string)json_encode($in), "controle-$tag");
     $login = function (string $who) use ($call, &$mails, $tag): ?string {
         $call('POST', '/auth/code', null, ['email' => "$who-$tag@exemple.fr"]);

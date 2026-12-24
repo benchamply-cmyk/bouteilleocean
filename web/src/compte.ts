@@ -1,4 +1,4 @@
-import { api, session, type MyBottle } from './api.ts';
+import { api, session, type Block, type MyBottle } from './api.ts';
 import { stampSvg } from '../../core/timbres.ts';
 import { art, day, fill, h, stampOf } from './dom.ts';
 import { dequeue } from '../../core/outbox.ts';
@@ -75,6 +75,7 @@ export function accountPage(): HTMLElement {
     fill(list, ...bottles.map((b) => h('li', {}, h('a', { href: `/ecrire/${b.id}` }, stampOf(b, 'span.timbre.mini', b.status !== 'brouillon'), h('span', {}, h('strong', {}, b.title || (b.num ? `Bouteille n° ${b.num}` : 'Sans titre')),
       h('span.detail', {}, b.suspended ? 'Signalée, retirée pour vérification'
         : b.status === 'brouillon' ? STATUS.brouillon
+        : b.held ? 'En vérification avant de paraître sur la carte'
         : b.status === 'finie' ? `${STATUS.finie} le ${day(b.expires_at!)}`
         : `${b.visibility === 'publique' ? (b.found ? `Trouvée ${b.found} fois` : 'Sur la carte') : STATUS[b.status]}, jetée le ${day(b.thrown_at!)}`))),
       b.suspended ? null : confirm('Supprimer', 'Supprimer pour toujours ?', async () => { await api('DELETE', `/bottles/${b.id}`); await load(); }))));
@@ -82,8 +83,15 @@ export function accountPage(): HTMLElement {
   }).catch(fail);
   void load();
   const who = h('p.doux');
-  api<{ email: string }>('GET', '/me').then((m) => { who.textContent = m.email; }).catch(() => {});
-  return h('main.page', {}, h('h1', {}, 'Mes bouteilles'), waitingList(), error, list, h('section.compte', {}, h('h2', {}, 'Mon compte'), who,
+  const manage = h('span');
+  api<{ email: string; moderator: boolean }>('GET', '/me').then((m) => { who.textContent = m.email; if (m.moderator) manage.append(h('a', { href: '/moderation' }, 'Modération')); }).catch(() => {});
+  const blocked = h('section');
+  const loadBlocked = (): Promise<void> => api<{ blocks: Block[] }>('GET', '/blocks').then(({ blocks }) => {
+    fill(blocked, blocks.length ? h('h2', {}, 'Personnes bloquées') : null, blocks.length ? h('ul.miennes', {}, ...blocks.map((k) => h('li', {}, h('span', {}, k.label),
+      h('button.lien', { type: 'button', onclick: () => void api('DELETE', `/blocks/${k.id}`).then(loadBlocked).catch(fail) }, 'Débloquer')))) : null);
+  });
+  void loadBlocked().catch(() => {});
+  return h('main.page', {}, h('h1', {}, 'Mes bouteilles'), waitingList(), error, list, blocked, h('section.compte', {}, h('h2', {}, 'Mon compte'), who, manage,
     h('button.lien', { type: 'button', onclick: async () => { await api('POST', '/logout').catch(() => {}); session.set(null); localStorage.removeItem('mes-publiques'); go('/carte'); } }, 'Me déconnecter'),
     confirm('Supprimer mon compte', 'Supprimer le compte et toutes ses bouteilles ?', async () => { await api('DELETE', '/me'); session.set(null); go('/carte'); })));
 }

@@ -14,6 +14,7 @@ import { Button, Confirm, day, Field, Link, moment, Page, S, Status, T, useSay, 
 const STATUS = { brouillon: 'Brouillon', en_mer: 'En mer', arrivee: 'Arrivée', ouverte: 'Ouverte', finie: 'Terminée' };
 const state = (b: MyBottle) => (b.suspended ? 'Signalée, retirée pour vérification'
   : b.status === 'brouillon' ? STATUS.brouillon
+  : b.held ? 'En vérification avant de paraître sur la carte'
   : b.status === 'finie' ? `${STATUS.finie} le ${day(b.expires_at!)}`
   : `${b.visibility === 'publique' ? (b.found ? `Trouvée ${b.found} fois` : 'Sur la carte') : STATUS[b.status]}, jetée le ${day(b.thrown_at!)}`);
 

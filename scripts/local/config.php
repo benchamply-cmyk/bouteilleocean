@@ -6,6 +6,7 @@ return [
     'site' => 'http://localhost:8080',
     'mail_from' => 'local@localhost',
     'contact' => 'contact@localhost',
+    'admin_emails' => ['moderation@essai.test'],
     'media' => sys_get_temp_dir() . '/bouteille-ocean-fichiers',
     'google_maps_key' => getenv('BO_LOCAL_GOOGLE') ?: '',
     'mail' => static function (string $to, string $subject, string $body): bool { error_log("E-mail pour $to : $body"); return true; },

@@ -2,7 +2,9 @@ import { useNavigation } from '@react-navigation/native';
 import { useEffect, useState } from 'react';
 import { Linking, Switch, Text, View } from 'react-native';
 import { ALERT_M } from '../../../core/alertes.ts';
+import type { Block } from '../../../core/types.ts';
 import { api } from '../api';
+import { refreshMap } from '../carte';
 import { forget, save, session } from '../stock';
 import { alertsOn, turnAlerts } from '../taches';
 import { Button, C, Confirm, Link, Page, S, Status, T, useSay, useStock } from '../ui';
@@ -11,8 +13,9 @@ export function Reglages() {
   const { navigate } = useNavigation();
   useStock();
   const [email, setEmail] = useState(''), [busy, setBusy] = useState(false), [say, , run] = useSay(), [mine, , runMine] = useSay();
-  const token = session.get();
-  useEffect(() => { if (token) api<{ email: string }>('GET', '/me').then((m) => setEmail(m.email)).catch(() => {}); }, [token]);
+  const token = session.get(), [blocks, setBlocks] = useState<Block[]>([]);
+  const loadBlocks = async () => setBlocks((await api<{ blocks: Block[] }>('GET', '/blocks')).blocks);
+  useEffect(() => { if (token) api<{ email: string }>('GET', '/me').then((m) => setEmail(m.email)).catch(() => {}); if (token) void loadBlocks().catch(() => {}); else setBlocks([]); }, [token]);
   const leave = () => { session.set(null); forget('miennes'); forget('passeport'); save('signature', ''); };
   return (
     <Page>
@@ -35,6 +38,13 @@ export function Reglages() {
           <Status say={mine} />
         </> : <Button label="Me connecter" onPress={() => navigate('connexion')} />}
       </View>
+      {blocks.length ? <View style={S.bloc}>
+        <Text accessibilityRole="header" style={T.h2}>Personnes bloquées</Text>
+        {blocks.map((k) => <View key={k.id} style={[S.ligne, { justifyContent: 'space-between' }]}>
+          <Text style={[T.p, { flex: 1 }]}>{k.label}</Text>
+          <Link label="Débloquer" onPress={() => runMine(async () => { await api('DELETE', `/blocks/${k.id}`); await loadBlocks(); void refreshMap().catch(() => {}); })} />
+        </View>)}
+      </View> : null}
       <View style={S.bloc}>
         <Text accessibilityRole="header" style={T.h2}>À propos</Text>
         <Link label="Confidentialité" onPress={() => navigate('confidentialite')} />
