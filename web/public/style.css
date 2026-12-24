@@ -78,10 +78,10 @@ textarea { resize: vertical; display: block; } input[type=radio], input[type=che
 .distance { font: 900 2rem/1 var(--titre); letter-spacing: -.045em; margin: .2em 0; }
 .gestes { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 1rem; } .file { list-style: none; margin: 1rem 0; padding: 0; } .file > li { padding: 1.2rem 0; border-bottom: 3px solid var(--texte); overflow-wrap: anywhere; }
 .liste, .miennes { list-style: none; margin: 1.2rem 0; padding: 0; border-top: 3px solid var(--texte); }
-.liste button { display: grid; grid-template-columns: 1fr auto; gap: .3rem 1rem; align-items: baseline; width: 100%; padding: 1rem 0; text-align: left; background: none; border: 0; border-bottom: 3px solid var(--texte); }
-.liste strong, .miennes strong { font: 900 1.45rem/.95 var(--titre); letter-spacing: -.045em; text-transform: uppercase; overflow-wrap: anywhere; } .liste button:hover { background: var(--nuit); color: var(--jaune); box-shadow: -1rem 0 var(--nuit), 1rem 0 var(--nuit); } .liste button:hover .extrait { color: #fff; } .liste em { font-style: normal; font-weight: 700; font-size: 1.1rem; white-space: nowrap; }
+.liste > li { border-bottom: 3px solid var(--texte); } .liste > li > button { display: grid; grid-template-columns: 1fr auto; gap: .3rem 1rem; align-items: baseline; width: 100%; padding: 1rem 0; text-align: left; background: none; border: 0; }
+.liste strong, .miennes strong { font: 900 1.45rem/.95 var(--titre); letter-spacing: -.045em; text-transform: uppercase; overflow-wrap: anywhere; } .liste > li > button:hover { background: var(--nuit); color: var(--jaune); box-shadow: -1rem 0 var(--nuit), 1rem 0 var(--nuit); } .liste > li > button:hover .extrait { color: #fff; } .liste em { font-style: normal; font-weight: 700; font-size: 1.1rem; white-space: nowrap; }
 .liste .extrait { grid-column: 1 / -1; color: var(--doux); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
-.google { margin-top: 1.2rem; } .google summary { cursor: pointer; padding: .7rem 0; font-weight: 700; } .google p { margin: .6rem 0 .2rem; }
+.gestes { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; padding: .2rem 0 1.1rem; } .gestes .contour { padding-inline: .6rem; font-size: 1rem; line-height: 1.2; text-wrap: balance; } .jeu-court { grid-column: 1 / -1; } .jeu-court .contour { width: 100%; } .jeu-court p, .jeu-court ol { margin: .6rem 0 0; } .jeu-court p:empty { display: none; }
 .vide { padding: 1.5rem 0; }
 .indice { font-size: 1.35rem; line-height: 1.35; font-weight: 700; white-space: pre-wrap; overflow-wrap: anywhere; margin: 0 0 .6rem; } .suite { margin: .6rem 0 0; color: var(--doux); }
 
