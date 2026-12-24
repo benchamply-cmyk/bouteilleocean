@@ -7,3 +7,11 @@ appId: com.bouteilleocean.app
 # Les repères arrivent après la liste.
 - runScript: { file: pause.js, env: { SECONDES: '8' } }
 - takeScreenshot: vues/1-carte
+# Changer d'affichage : le choix est retenu et les timbres restent.
+- tapOn: 'Affichage de la carte'
+- extendedWaitUntil: { visible: 'Voir en 3D dans Google Earth', timeout: 20000 }
+- takeScreenshot: vues/1b-affichages
+- tapOn: 'Satellite'
+- extendedWaitUntil: { notVisible: 'Voir en 3D dans Google Earth', timeout: 20000 }
+- runScript: { file: pause.js, env: { SECONDES: '4' } }
+- takeScreenshot: vues/1c-satellite

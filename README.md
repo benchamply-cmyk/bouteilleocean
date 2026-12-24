@@ -54,6 +54,16 @@ EXPO_PUBLIC_SITE=http://localhost:8080 npx expo run:ios
 - À chaque PR, « App iPhone » compile l'app et l'essaie dans un simulateur avec le serveur du dépôt (`mobile/essai/`). Les captures sont jointes au passage.
 - « TestFlight » se lance à la main. Il lui faut une clé App Store Connect propre à cette app : `BO_ASC_KEY_P8`, `BO_ASC_KEY_ID`, `BO_ASC_ISSUER_ID`, `BO_APPLE_TEAM`, et une clé Google Maps limitée à l'app iPhone : `BO_GOOGLE_MAPS_IOS_KEY`.
 
+## Affichages de la carte
+
+| | Site | App |
+|---|---|---|
+| Plan, satellite, satellite et noms, relief | Google Maps | Google Maps (sans relief avec Apple Plans) |
+| Vue 3D avec les bouteilles | Google Maps 3D, dans la page | non : bouton vers Google Earth |
+| Sans clé ni réseau | contour des côtes | contour des côtes |
+
+La vue 3D du site compte à part chez Google (« Immersive Maps »). Elle ne se charge qu'à la demande et n'est pas retenue d'une visite à l'autre.
+
 ## Mettre en ligne
 
 - **Site et app web** : Netlify construit `dist/` à chaque arrivée sur `main` (`netlify.toml`), et un aperçu pour chaque PR.
@@ -66,7 +76,7 @@ EXPO_PUBLIC_SITE=http://localhost:8080 npx expo run:ios
 | `BO_DB_HOST`, `BO_DB_NAME`, `BO_DB_PASSWORD` | base MySQL (`BO_DB_USER` seulement si l'utilisateur ne porte pas le nom de la base) |
 | `BO_BETA_EMAILS` | adresses admises pendant la bêta |
 | `BO_PROXY_KEY` | longue phrase au hasard, aussi dans les variables Netlify |
-| `BO_GOOGLE_MAPS_KEY` | facultatif, clé limitée au domaine |
+| `BO_GOOGLE_MAPS_KEY` | facultatif, clé Google limitée au domaine et à l'API « Maps JavaScript » ; sans elle, le site garde sa carte simple |
 
 Ce dépôt est public : aucun secret, aucune adresse personnelle et aucune vraie bouteille n'y entrent.
 

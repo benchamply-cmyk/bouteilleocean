@@ -28,7 +28,7 @@ export function privacyPage(): HTMLElement {
       'Ton appareil la demande seulement quand tu touches un bouton qui en a besoin.',
       'Pour ouvrir une bouteille, elle est envoyée au site, comparée, puis oubliée.'),
     part('Google',
-      'La vue Google Maps ne se charge que si tu la choisis. Google reçoit alors ton adresse IP et ce que tu regardes sur la carte.'),
+      'Les vues Google Maps, 3D comprise, ne se chargent que si tu les choisis. Google reçoit alors ton adresse IP et ce que tu regardes sur la carte.'),
     part('Tes droits',
       'Tu peux supprimer une bouteille ou tout ton compte dans « Mes bouteilles ». L\'effacement est immédiat.',
       'Une bouteille signalée est retirée, puis vérifiée. Elle disparaît aussi si tu supprimes ton compte.'),

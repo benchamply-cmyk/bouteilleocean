@@ -1,4 +1,4 @@
-import { distanceKm, googleMapsUrl } from '../../core/geo.ts';
+import { distanceKm, googleEarthUrl, googleMapsUrl } from '../../core/geo.ts';
 import { api, type Attached, type FileView, type Hint, type Opened, type Place, type PublicBottle } from './api.ts';
 import { contents, filesView, keepFile, shrinkPhoto, upload } from './fichiers.ts';
 import { motifOf, postmarkSvg, sceneSvg } from '../../core/timbres.ts';
@@ -166,7 +166,8 @@ export function mapPage(wanted?: string): HTMLElement {
       b.expires_at ? h('p', {}, `Elle disparaît le ${day(b.expires_at)}.`) : null,
       b.place === 'exacte' ? null : h('p.doux', {}, 'Le point est approximatif. La bouteille est quelque part dans la zone jaune.'),
       b.hints && !known && !gone ? hintBox(b, (p) => { me = p; map.setUser(p); }) : null,
-      h('div.actions', {}, open, h('a.contour', { href: googleMapsUrl(b), target: '_blank', rel: 'noopener' }, 'Voir dans Google Maps')),
+      h('div.actions', {}, open, h('a.contour', { href: googleMapsUrl(b), target: '_blank', rel: 'noopener' }, 'Voir dans Google Maps'),
+        h('a.contour', { href: googleEarthUrl(b, b.place === 'region' ? 25 : b.place === 'quartier' ? 4 : 1), target: '_blank', rel: 'noopener' }, 'Voir dans Google Earth')),
       status);
     panel.scrollTo(0, 0);
   };
