@@ -19,6 +19,10 @@ jobs:
       EXPO_PUBLIC_LANGUE: fr
       EXPO_PUBLIC_GOOGLE_MAPS_IOS: ${{ secrets.BO_GOOGLE_MAPS_IOS_KEY }}
     steps:
+      - name: Forme de la clé Google
+        # Dit seulement si la forme est bonne, jamais la valeur.
+        run: |
+          node -e 'const c = process.env.EXPO_PUBLIC_GOOGLE_MAPS_IOS || "", t = c.trim(); console.log("espaces ou retours à la ligne autour :", c !== t, "| forme attendue :", /^AIza[\w-]{35}$/.test(t)); if (!/^AIza[\w-]{35}$/.test(t)) { console.log("::error::BO_GOOGLE_MAPS_IOS_KEY n a pas la forme d une clé Google"); process.exit(1); }'
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm, cache-dependency-path: '**/package-lock.json' }

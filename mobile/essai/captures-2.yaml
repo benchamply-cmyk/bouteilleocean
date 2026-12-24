@@ -9,9 +9,10 @@ appId: com.bouteilleocean.app
 - runScript: { file: pause.js, env: { SECONDES: '8' } }
 - takeScreenshot: vues/store-5-carnet
 - tapOn: 'La crique aux galets.*'
-- extendedWaitUntil: { visible: 'Relire la bouteille', timeout: 60000 }
-- scrollUntilVisible: { element: 'Relire la bouteille', centerElement: true, timeout: 120000 }
-- tapOn: 'Relire la bouteille'
+# Le téléphone est sur place : relire à distance demande de l'avoir ouverte sur cet appareil.
+- extendedWaitUntil: { visible: 'Je suis sur place, ouvrir', timeout: 60000 }
+- scrollUntilVisible: { element: 'Je suis sur place, ouvrir', centerElement: true, timeout: 120000 }
+- tapOn: 'Je suis sur place, ouvrir'
 - extendedWaitUntil: { visible: "Tu l'as trouvée.", timeout: 60000 }
 - runScript: { file: pause.js, env: { SECONDES: '8' } }
 - takeScreenshot: vues/store-3-ouverte
