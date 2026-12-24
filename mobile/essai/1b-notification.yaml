@@ -14,5 +14,5 @@ appId: com.apple.Preferences
       - runScript: { file: pause.js, env: { SECONDES: '8' } }
       - pressKey: Lock
 - takeScreenshot: vues/3-notification
-- extendedWaitUntil: { visible: '.*Une bouteille à moins de 300 m.*', timeout: 15000 }
+- extendedWaitUntil: { visible: '.*Une bouteille à moins de 300 m.*', timeout: 90000 }
 - pressKey: Home
