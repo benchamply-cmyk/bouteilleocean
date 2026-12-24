@@ -11,9 +11,13 @@ export type Pages = {
   /** Une de mes bouteilles, déjà jetée. */
   mienne: { id: string; just?: boolean };
   brouillon: { id: string };
+  /** Un de mes parcours, retrouvé par n'importe laquelle de ses étapes. */
+  parcours: { id: string };
   connexion: undefined;
   reglages: undefined;
   confidentialite: undefined;
+  conditions: undefined;
+  mentions: undefined;
 };
 export type Props<K extends keyof Pages> = NativeStackScreenProps<Pages, K>;
 

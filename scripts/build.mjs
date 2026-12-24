@@ -12,6 +12,18 @@ await build({ entryPoints: ['web/src/main.ts'], bundle: true, minify: true, form
 const home = readFileSync('dist/index.html', 'utf8');
 writeFileSync('dist/index.html', home.replace(/<(h[12])>([^<]+)</g, (_, tag, text) => { const { word, shrink } = measure(text); return `<${tag} style="--mot:${word.toFixed(2)};--serre:${shrink.toFixed(2)}">${text}<`; }));
 
+// Aperçu montré par les messageries quand un lien est partagé. Le même pour toutes les bouteilles : rien de leur contenu ne sort ici.
+const app = readFileSync('dist/app.html', 'utf8');
+const card = (title, text, image) => `<meta property="og:type" content="website"><meta property="og:site_name" content="Bouteille Ocean"><meta property="og:locale" content="fr_FR">
+  <meta property="og:title" content="${title}"><meta property="og:description" content="${text}">
+  <meta property="og:image" content="https://bouteilleocean.com/images/${image}.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">`;
+for (const [file, title, text, image, more] of [
+  ['app', 'Bouteille Ocean', 'Écris ici. On te lira là-bas.', 'partage', ''],
+  ['partage-lettre', 'Une bouteille pour toi', 'Quelqu\'un t\'a envoyé un message dans une bouteille. Ouvre-la.', 'partage-lettre', '\n  <meta name="robots" content="noindex">'],
+  ['partage-carte', 'Une bouteille à trouver', 'Un message est caché quelque part. Va sur place pour le lire en entier.', 'partage', ''],
+]) writeFileSync(`dist/${file}.html`, app.replace('</head>', `  ${card(title, text, image)}${more}\n</head>`));
+
 // La version du cache hors ligne change dès qu'un fichier du site change.
 const hash = createHash('sha256');
 for (const f of ['app.js', 'style.css', 'cotes.txt', 'pays.txt', 'index.html', 'app.html', 'manifest.webmanifest', 'icone.svg', ...['polices', 'images'].flatMap((d) => readdirSync(`dist/${d}`).map((f) => `${d}/${f}`))]) hash.update(readFileSync(`dist/${f}`));

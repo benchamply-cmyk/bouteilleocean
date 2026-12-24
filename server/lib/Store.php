@@ -13,7 +13,7 @@ final class Store
     }
 
     /** Version de la base attendue par ce code. Chaque évolution ajoute une étape à la fin de migrate(), sans toucher aux précédentes. */
-    public const VERSION = 2;
+    public const VERSION = 5;
 
     /**
      * Amène la base à la version du code, sans perdre de ligne. Appelé à chaque demande : une seule lecture quand il n'y a rien à faire.
@@ -30,6 +30,9 @@ final class Store
             $from = $this->version();
             if ($from < 1) $this->tables();
             if ($from < 2) $this->moderation();
+            if ($from < 3) $this->regles();
+            if ($from < 4) $this->index();
+            if ($from < 5) $this->nouvelles();
             if ($from < self::VERSION) $this->remember('version', (string)self::VERSION);
         } finally {
             if ($mysql) $this->one("SELECT RELEASE_LOCK(CONCAT(DATABASE(), '-evolution')) AS n");
@@ -56,6 +59,13 @@ final class Store
         if ($this->recall($k) !== null) { $this->run('UPDATE etat SET v = ? WHERE k = ?', [$v, $k]); return; }
         try { $this->run('INSERT INTO etat (k, v) VALUES (?, ?)', [$k, $v]); }
         catch (PDOException) { $this->run('UPDATE etat SET v = ? WHERE k = ?', [$v, $k]); }
+    }
+
+    /** Vrai une seule fois par valeur, même si deux demandes arrivent ensemble : sert aux tâches du jour et de la semaine. */
+    public function first(string $k, string $v): bool
+    {
+        if ($this->recall($k) === null) $this->remember($k, '');
+        return $this->run('UPDATE etat SET v = ? WHERE k = ? AND v <> ?', [$v, $k, $v]) === 1;
     }
 
     /** Ajoute une colonne si elle manque. Les noms viennent du code, jamais d'une demande. */
@@ -85,6 +95,44 @@ final class Store
             created_at VARCHAR(20) NOT NULL,
             UNIQUE (user_id, blocked_id)
         )');
+    }
+
+    /** Étape 5 : e-mails de nouvelles à l'auteur. */
+    private function nouvelles(): void
+    {
+        // mail_news : l'auteur a demandé ces e-mails. news : première nouvelle pas encore envoyée. news_at : dernier e-mail sur cette bouteille.
+        $this->column('users', 'mail_news', 'INT NOT NULL DEFAULT 0');
+        $this->column('bottles', 'news', 'VARCHAR(20) NULL');
+        $this->column('bottles', 'news_at', 'VARCHAR(20) NULL');
+    }
+
+    /** Étape 4 : recherches rapides quand les bouteilles sont nombreuses. */
+    private function index(): void
+    {
+        $mysql = $this->db->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql';
+        foreach (['bottles' => ['visibility, thrown_at', 'after_id', 'expires_at'], 'finds' => ['bottle_id', 'user_id'], 'media' => ['bottle_id', 'user_id', 'find_id'], 'reports' => ['bottle_id', 'find_id'], 'blocks' => ['blocked_id'], 'sessions' => ['user_id'], 'hits' => ['k, at_ts']] as $table => $list) {
+            foreach ($list as $columns) {
+                $name = "i_{$table}_" . str_replace(', ', '_', $columns);
+                $there = $mysql && $this->one('SELECT 1 AS n FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND INDEX_NAME = ? LIMIT 1', [$table, $name]) !== null;
+                if (!$there) $this->db->exec('CREATE INDEX ' . ($mysql ? '' : 'IF NOT EXISTS ') . "$name ON $table ($columns)");
+            }
+        }
+    }
+
+    /** Étape 3 : conditions, motifs et durées de conservation. */
+    private function regles(): void
+    {
+        // terms : version des conditions acceptée. seen_at : dernier passage, au jour près. warned_at : e-mail envoyé avant l'effacement d'un compte inutilisé.
+        $this->column('users', 'terms', "VARCHAR(10) NOT NULL DEFAULT ''");
+        $this->column('users', 'seen_at', 'VARCHAR(20) NULL');
+        $this->column('users', 'warned_at', 'VARCHAR(20) NULL');
+        // reviewed_at : gardée par la modération, donc plus jamais retirée sans décision. motif : raison du retrait.
+        $this->column('bottles', 'reviewed_at', 'VARCHAR(20) NULL');
+        $this->column('bottles', 'motif', "VARCHAR(10) NOT NULL DEFAULT ''");
+        // user_id : compte à prévenir de la décision. who : découverte de la personne qui signale, pour compter chacun une fois.
+        $this->column('reports', 'kind', "VARCHAR(10) NOT NULL DEFAULT ''");
+        $this->column('reports', 'user_id', 'VARCHAR(32) NULL');
+        $this->column('reports', 'who', 'VARCHAR(32) NULL');
     }
 
     /** Étape 1 : la base de décembre 2026. Ne plus modifier. */

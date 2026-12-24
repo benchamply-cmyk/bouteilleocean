@@ -3,6 +3,10 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      version:
+        description: 'Revenir à une version précédente du serveur : numéro du commit. Vide : la dernière.'
+        default: ''
 permissions:
   contents: read
 concurrency: { group: mise-en-ligne, cancel-in-progress: false }
@@ -21,8 +25,10 @@ jobs:
         run: |
           if [ -n "$SFTP_USER" ] && [ -n "$SFTP_PASSWORD" ]; then echo "pret=oui" >> "$GITHUB_OUTPUT"
           else echo "::notice::Accès OVH absents des secrets du dépôt : rien n'est mis en ligne."; fi
+      # Les évolutions de la base ne font qu'ajouter : une version précédente du serveur marche avec elles.
       - uses: actions/checkout@v4
         if: steps.acces.outputs.pret
+        with: { ref: "${{ inputs.version || github.sha }}" }
       - name: Préparer les fichiers
         if: steps.acces.outputs.pret
         env:
@@ -34,6 +40,8 @@ jobs:
           BO_ADMIN_EMAILS: ${{ secrets.BO_ADMIN_EMAILS }}
           BO_REVIEW_EMAIL: ${{ secrets.BO_REVIEW_EMAIL }}
           BO_REVIEW_CODE: ${{ secrets.BO_REVIEW_CODE }}
+          BO_APPLE_TEAM: ${{ secrets.BO_APPLE_TEAM }}
+          BO_SMTP_PASSWORD: ${{ secrets.BO_SMTP_PASSWORD }}
           BO_PROXY_KEY: ${{ secrets.BO_PROXY_KEY }}
           BO_GOOGLE_MAPS_KEY: ${{ secrets.BO_GOOGLE_MAPS_KEY }}
         run: |

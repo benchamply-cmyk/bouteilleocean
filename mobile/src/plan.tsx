@@ -1,20 +1,22 @@
 import { Asset } from 'expo-asset';
 import { File } from 'expo-file-system';
-import { Fragment, forwardRef, useEffect, useMemo, useRef, useState } from 'react';
-import { Image, Platform, View, type ImageRequireSource, type StyleProp, type ViewStyle } from 'react-native';
+import { Fragment, forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { Image, Platform, Text, useWindowDimensions, View, type ImageRequireSource, type StyleProp, type ViewStyle } from 'react-native';
 import MapView, { Circle, Marker, Polygon, PROVIDER_GOOGLE, type MapViewProps, type Region } from 'react-native-maps';
+import { grouper, opening, stacked } from '../../core/grappes.ts';
 import { clipRing, parseCoasts, type Point, type Ring } from '../../core/geo.ts';
 import coastsFile from '../../web/public/cotes.txt';
 import type { Place } from '../../core/types.ts';
-import { PIN } from '../../core/affiche.ts';
+import { pinSize, TOUCH } from '../../core/affiche.ts';
 import { useOffline } from './reseau';
-import { C } from './ui';
+import { C, F } from './ui';
 import { ChoixVue, useVue } from './vues';
 
 /** Rayon affiché, en mètres, autour d'une position approximative. */
 const RADIUS: Record<Place, number> = { exacte: 0, quartier: 800, region: 8000 };
-export type Pin = Point & { id: string; label: string; place: Place };
-const REPERE = require('../assets/images/repere.png') as ImageRequireSource;
+/** `done` : déjà trouvée par la personne, repère aux couleurs inversées. */
+export type Pin = Point & { id: string; label: string; place: Place; done?: boolean };
+const REPERE = require('../assets/images/repere.png') as ImageRequireSource, TROUVE = require('../assets/images/repere-trouve.png') as ImageRequireSource;
 
 /** Zone de carte autour d'un point, large de `km` kilomètres. */
 export const around = (p: Point, km: number) => ({ latitude: p.lat, longitude: p.lon, latitudeDelta: km / 111, longitudeDelta: km / (111 * Math.max(0.1, Math.cos((p.lat * Math.PI) / 180))) });
@@ -49,33 +51,67 @@ const NEAR = 0.3;
 const moved = (a: Region, b: Region): boolean => Math.abs(a.latitude - b.latitude) > a.latitudeDelta / 2 || Math.abs(a.longitude - b.longitude) > a.longitudeDelta / 2
   || Math.abs(Math.log(b.latitudeDelta / a.latitudeDelta)) > 0.5;
 
+/** La carte ne redessine un repère que le temps d'afficher son image ou sa nouvelle taille : le suivre toujours userait la batterie. */
+function useTracking(shown: string | null): boolean {
+  const [drawn, setDrawn] = useState<string | null>(null);
+  useEffect(() => {
+    if (!shown) return;
+    const t = setTimeout(() => setDrawn(shown), 600);
+    return () => clearTimeout(t);
+  }, [shown]);
+  return !shown || drawn !== shown;
+}
+
 /**
- * Repère d'une bouteille. Sur iPhone, l'image est une vue placée dans le repère : react-native-maps 1.29 charge `image` et `icon`
- * par RCTBridge.currentBridge, toujours vide avec React Native 0.88, et le repère reste invisible.
+ * Repère d'une bouteille, sa pointe sur le lieu, dans une zone assez grande pour le doigt. L'image est une vue placée dans le repère : sa taille
+ * suit le zoom, et sur iPhone react-native-maps 1.29 charge `image` et `icon` par RCTBridge.currentBridge, toujours vide avec React Native 0.88.
  */
-function Repere({ p, onPress }: { p: Pin; onPress?: () => void }) {
-  const [drawn, setDrawn] = useState(false), ios = Platform.OS === 'ios', { width, height } = PIN;
-  // La carte ne redessine le repère que le temps d'afficher son image : la suivre toujours userait la batterie.
-  const ready = () => setTimeout(() => setDrawn(true), 500);
+function Repere({ p, width, height, onPress }: { p: Pin; width: number; height: number; onPress?: () => void }) {
+  const [loaded, setLoaded] = useState(false), w = Math.max(TOUCH, width), h = Math.max(TOUCH, height), tracks = useTracking(loaded ? `${height}` : null);
   return (
-    <Marker identifier={p.id} coordinate={{ latitude: p.lat, longitude: p.lon }} image={ios ? undefined : REPERE} tracksViewChanges={ios && !drawn}
-      anchor={{ x: 0.5, y: 1 }} centerOffset={{ x: 0, y: -height / 2 }} accessibilityLabel={p.label} onPress={onPress}>
-      {ios ? <Image source={REPERE} fadeDuration={0} onLoad={ready} style={{ width, height }} /> : null}
+    <Marker identifier={p.id} coordinate={{ latitude: p.lat, longitude: p.lon }} tracksViewChanges={tracks}
+      anchor={{ x: 0.5, y: 1 }} centerOffset={{ x: 0, y: -h / 2 }} accessibilityLabel={p.label} onPress={onPress}>
+      <View collapsable={false} style={{ width: w, height: h, alignItems: 'center', justifyContent: 'flex-end' }}>
+        <Image source={p.done ? TROUVE : REPERE} fadeDuration={0} onLoad={() => setLoaded(true)} style={{ width, height }} />
+      </View>
     </Marker>
   );
 }
 
-export const Plan = forwardRef<MapView, Omit<MapViewProps, 'style'> & { pins: Pin[]; onPin?: (id: string) => void; style?: StyleProp<ViewStyle> }>(function Plan({ pins, onPin, style, ...more }, ref) {
+/** Bouteilles trop proches pour être vues séparément : leur nombre. */
+function Grappe({ at, n, size, onPress }: { at: Point; n: number; size: number; onPress: () => void }) {
+  const tracks = useTracking(`${size}`), box = Math.max(TOUCH, size);
+  return (
+    <Marker coordinate={{ latitude: at.lat, longitude: at.lon }} anchor={{ x: 0.5, y: 0.5 }} tracksViewChanges={tracks} accessibilityLabel={`${n} bouteilles, zoomer pour les voir`} onPress={onPress}>
+      <View collapsable={false} style={{ width: box, height: box, alignItems: 'center', justifyContent: 'center' }}>
+        <View style={{ width: size, height: size, borderRadius: size / 2, borderWidth: 3, borderColor: C.blanc, backgroundColor: C.nuit, alignItems: 'center', justifyContent: 'center' }}>
+          <Text allowFontScaling={false} style={{ fontFamily: F.gras, fontSize: Math.round(size * (n > 999 ? 0.3 : 0.4)), color: C.jaune }}>{n}</Text>
+        </View>
+      </View>
+    </Marker>
+  );
+}
+
+export const Plan = forwardRef<MapView, Omit<MapViewProps, 'style'> & { pins: Pin[]; onPin?: (id: string) => void; /** Bouteilles au même endroit : zoomer ne les sépare pas. */ onStack?: (ids: string[]) => void; style?: StyleProp<ViewStyle> }>(function Plan({ pins, onPin, onStack, style, ...more }, ref) {
   const off = useOffline(), [region, setRegion] = useState(more.initialRegion);
   const [vue, vues] = useVue(GOOGLE), last = useRef(more.initialRegion);
+  const map = useRef<MapView>(null), { width, height } = useWindowDimensions();
+  useImperativeHandle(ref, () => map.current!, []);
+  // Largeur du monde, en points, arrondie : les groupes ne se refont qu'après un vrai changement de zoom.
+  const world = (r?: Region) => 2 ** (Math.round(Math.log2((width * 360) / Math.max(1e-6, r?.longitudeDelta ?? 360)) * 2) / 2);
+  const [scale, setScale] = useState(() => world(more.initialRegion)), [grouped] = useState(() => grouper<Pin>()), size = pinSize(scale, Math.min(width, height));
+  const enter = (g: ReturnType<typeof grouped>[number]) => {
+    if (stacked(g) && onStack) return onStack(g.items.map((p) => p.id));
+    map.current?.animateToRegion(around(g, opening(g, (last.current?.latitudeDelta ?? 180) * 111)));
+  };
   return (
     <View style={[{ flex: 1 }, style]}>
-      <MapView ref={ref} provider={GOOGLE ? PROVIDER_GOOGLE : undefined} mapType={vue} style={{ flex: 1 }} rotateEnabled={false} pitchEnabled={false} onRegionChangeComplete={(next) => { last.current = next; setRegion((old) => (!old || moved(old, next) ? next : old)); }} {...more}>
+      <MapView ref={map} provider={GOOGLE ? PROVIDER_GOOGLE : undefined} mapType={vue} style={{ flex: 1 }} rotateEnabled={false} pitchEnabled={false} onRegionChangeComplete={(next) => { last.current = next; setScale(world(next)); setRegion((old) => (!old || moved(old, next) ? next : old)); }} {...more}>
         {off && region && Math.max(region.latitudeDelta, region.longitudeDelta) > NEAR ? <Coasts region={region} /> : null}
-        {pins.map((p) => (
-          <Fragment key={p.id}>
+        {grouped(pins, scale).map(({ items: [p, ...others], lat, lon }) => others.length ? <Grappe key={`${p.id} ${others.length}`} at={{ lat, lon }} n={others.length + 1} size={size.group} onPress={() => enter({ lat, lon, items: [p, ...others] })} /> : (
+          <Fragment key={`${p.id}${p.done ? ' vue' : ''}`}>
             {RADIUS[p.place] ? <Circle center={{ latitude: p.lat, longitude: p.lon }} radius={RADIUS[p.place]} fillColor="rgba(255,212,71,0.35)" strokeColor={C.nuit} strokeWidth={3} zIndex={3} /> : null}
-            <Repere p={p} onPress={onPin && (() => onPin(p.id))} />
+            <Repere p={p} width={size.width} height={size.height} onPress={onPin && (() => onPin(p.id))} />
           </Fragment>
         ))}
       </MapView>

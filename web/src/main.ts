@@ -3,10 +3,12 @@ import { h } from './dom.ts';
 import { accountPage, loginPage } from './compte.ts';
 import { mapPage } from './chasse.ts';
 import { letterPage } from './lettre.ts';
-import { privacyPage } from './confidentialite.ts';
+import { textPage } from './textes.ts';
 import { moderationPage } from './moderation.ts';
 import { passportPage } from './passeport.ts';
+import { trailPage } from './parcours.ts';
 import { writePage } from './ecrire.ts';
+import { markMenu } from './nouvelles.ts';
 import { setRouter } from './nav.ts';
 import { startOffline } from './horsligne.ts';
 
@@ -15,12 +17,15 @@ const pages: [RegExp, string, (arg?: string) => HTMLElement][] = [
   [/^\/carte$/, 'La carte', () => mapPage()],
   [/^\/carte\/([A-Za-z0-9-]{8,64})$/, 'Une bouteille à trouver', mapPage],
   [/^\/ecrire(?:\/([A-Za-z0-9-]{8,64}))?$/, 'Écrire une bouteille', writePage],
+  [/^\/parcours\/([A-Za-z0-9-]{8,64})$/, 'Mon parcours', trailPage],
   [/^\/mes-bouteilles$/, 'Mes bouteilles', () => (session.get() ? accountPage() : loginPage('/mes-bouteilles'))],
-  [/^\/passeport$/, 'Mon passeport', () => passportPage()],
+  [/^\/passeport$/, 'Mon carnet de bord', () => passportPage()],
   [/^\/connexion$/, 'Connexion', () => loginPage(new URLSearchParams(location.search).get('retour') ?? '/mes-bouteilles')],
   [/^\/b\/([A-Za-z0-9_-]{20,64})$/, 'Une bouteille pour toi', letterPage],
   [/^\/moderation$/, 'Modération', () => (session.get() ? moderationPage() : loginPage('/moderation'))],
-  [/^\/confidentialite$/, 'Confidentialité', privacyPage],
+  [/^\/confidentialite$/, 'Confidentialité', () => textPage('confidentialite')],
+  [/^\/conditions$/, 'Conditions d\'utilisation', () => textPage('conditions')],
+  [/^\/mentions-legales$/, 'Mentions légales', () => textPage('mentions')],
 ];
 
 function render() {
@@ -28,13 +33,15 @@ function render() {
   const hit = pages.map(([re, title, page]) => ({ m: re.exec(path), title, page })).find((p) => p.m);
   document.title = hit ? `${hit.title} · Bouteille Ocean` : 'Bouteille Ocean';
   const link = (to: string, text: string, cls = 'a') => h(cls, { href: to, 'aria-current': path === to ? 'page' : undefined }, text);
+  const mine = link('/mes-bouteilles', 'Mes bouteilles');
+  void markMenu(mine).catch(() => {});
   app.replaceChildren(
     h('header.haut', {}, h('a.marque', { href: '/' }, h('img', { src: '/icone.svg', alt: '', width: 32, height: 32 }), 'Bouteille Ocean'),
-      h('nav', {}, link('/carte', 'Carte'), link('/mes-bouteilles', 'Mes bouteilles'), link('/passeport', 'Passeport'), link('/ecrire', 'Écrire', 'a.bouton'))),
+      h('nav', {}, link('/carte', 'Carte'), mine, link('/passeport', 'Carnet de bord'), link('/ecrire', 'Écrire', 'a.bouton'))),
     hit ? hit.page(hit.m![1]) : h('main.page', {}, h('h1', {}, 'Rien à cet endroit'), h('p', {}, h('a', { href: '/carte' }, 'Revenir à la carte'))),
   );
   if (!path.startsWith('/carte')) {
-    const foot = h('footer.bas', {}, h('a', { href: '/confidentialite' }, 'Confidentialité'));
+    const foot = h('footer.bas', {}, h('a', { href: '/conditions' }, 'Conditions'), h('a', { href: '/confidentialite' }, 'Confidentialité'), h('a', { href: '/mentions-legales' }, 'Mentions légales'));
     app.append(foot);
     void getConfig().then((c) => c.contact && foot.append(h('a', { href: `mailto:${c.contact}` }, 'Nous écrire'))).catch(() => {});
   }

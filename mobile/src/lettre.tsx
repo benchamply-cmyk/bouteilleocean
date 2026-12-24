@@ -1,11 +1,12 @@
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { useState } from 'react';
+import { useState, type ComponentProps } from 'react';
 import { Image, Text, View } from 'react-native';
 import type { FileView, Kind } from '../../core/types.ts';
 import { fileUrl } from './api';
+import { Signaler } from './accord';
 import { Bandeau, Titre } from './affiche';
-import { Button, C, day, Field, Link, Paper, S, Status, T, T_NUIT, useSay, useT } from './ui';
+import { Button, C, day, Paper, S, T, T_NUIT } from './ui';
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
@@ -41,8 +42,7 @@ export function Files({ files }: { files?: FileView[] }) {
 }
 
 /** Bouteille ouverte : son titre en grand sur la photo, sa feuille, le signalement. `found` est la date de découverte, si elle compte : commune à la chasse et au lien privé. */
-export function Letter({ heading, found, o, report }: { heading: string; found?: string; o: { title?: string; body?: string; from: string; num: number; thrown_at: string; files?: FileView[] }; report: (reason: string) => Promise<unknown> }) {
-  const [step, setStep] = useState<'non' | 'ecrit' | 'fait'>('non'), [why, setWhy] = useState(''), [say, , run] = useSay(), sur = useT();
+export function Letter({ heading, found, o, report }: { heading: string; found?: string; o: { title?: string; body?: string; from: string; num: number; thrown_at: string; files?: FileView[] }; report: ComponentProps<typeof Signaler>['send'] }) {
   return (
     <View style={S.bloc}>
       <Bandeau photo="plage" height={340}>
@@ -54,13 +54,7 @@ export function Letter({ heading, found, o, report }: { heading: string; found?:
         <Files files={o.files} />
         <View><Text style={T.signature}>{o.from || 'Sans signature'}</Text><Text style={T.doux}>Bouteille n° {o.num}, jetée le {day(o.thrown_at)}{found ? `, trouvée le ${day(found)}` : ''}</Text></View>
       </Paper>
-      {step === 'non' ? <Link label="Signaler ce message" onPress={() => setStep('ecrit')} />
-        : step === 'fait' ? <Text style={sur.p}>Merci. La bouteille est retirée en attendant une vérification.</Text>
-        : <View style={S.bloc}>
-            <Field label="Qu'est-ce qui ne va pas ?" multiline maxLength={500} value={why} onChangeText={setWhy} />
-            <Status say={say} />
-            <Button label="Envoyer le signalement" onPress={() => run(async () => { await report(why); setStep('fait'); })} />
-          </View>}
+      <Signaler label="Signaler ce message" what="message" send={report} />
     </View>
   );
 }

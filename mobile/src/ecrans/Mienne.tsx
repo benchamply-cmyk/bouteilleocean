@@ -1,33 +1,36 @@
 import { useEffect, useState } from 'react';
 import { Image, Share, Text, View } from 'react-native';
 import { formatPos } from '../../../core/geo.ts';
+import { motifLabel } from '../../../core/textes.ts';
+import { Signaler } from '../accord';
 import { api, fileUrl, SITE } from '../api';
 import { block } from '../blocage';
 import { myKnown, refreshMine } from '../carte';
 import { Files } from '../lettre';
+import { sawNews } from '../nouvelles';
 import type { Props } from '../nav';
 import { Depart, Titre } from '../affiche';
 import { Button, C, Confirm, day, Link, Page, Paper, S, Status, T, useSay } from '../ui';
 
 type Entry = { id: string; name: string; note: string; photo: string | null; found_at: string; account: boolean };
 
-/** Carnet de découvertes, lu par l'auteur seulement. */
+/** Mots de ceux qui ont trouvé la bouteille, lus par l'auteur seulement. */
 function LogBook({ id }: { id: string }) {
   const [log, setLog] = useState<Entry[]>([]), [say, , run] = useSay();
   const load = () => run(async () => setLog((await api<{ log: Entry[] }>('GET', `/bottles/${id}/log`)).log));
   useEffect(() => { void load(); }, [id]);
   return (
     <View>
-      <Text accessibilityRole="header" style={T.h2}>Carnet de découvertes</Text><Status say={say} />
+      <Text accessibilityRole="header" style={T.h2}>Qui l'a trouvée</Text><Status say={say} />
       {log.map((e) => <View key={e.id} style={S.rangee}>
         <Text style={T.nom}>{e.name || 'Quelqu\'un'}</Text>{e.note ? <Text style={T.lettre}>{e.note}</Text> : null}
-        {e.photo ? <Image source={{ uri: fileUrl(e.photo) }} accessibilityLabel="Photo laissée dans le carnet" resizeMode="cover" style={{ width: 220, height: 165, backgroundColor: C.trait }} /> : null}
+        {e.photo ? <Image source={{ uri: fileUrl(e.photo) }} accessibilityLabel="Photo laissée dans la bouteille" resizeMode="cover" style={{ width: 220, height: 165, backgroundColor: C.trait }} /> : null}
         <Text style={T.doux}>Le {day(e.found_at)}</Text>
         {e.name || e.note || e.photo ? <View style={[S.ligne, { flexWrap: 'wrap' }]}>
           <Link label="Retirer ce mot" onPress={() => run(async () => { await api('DELETE', `/bottles/${id}/log/${e.id}`); await load(); })} />
-          <Confirm label="Signaler" sure="Signaler ce mot ?" act={() => run(async () => { await api('POST', `/bottles/${id}/log/${e.id}/report`, {}); await load(); })} />
           {e.account ? <Confirm label="Bloquer" sure="Bloquer cette personne ?" act={() => run(async () => { await block({ find_id: e.id }); await load(); })} /> : null}
         </View> : null}
+        {e.name || e.note || e.photo ? <Signaler label="Signaler" what="mot" send={(r) => api('POST', `/bottles/${id}/log/${e.id}/report`, r)} sent={load} /> : null}
       </View>)}
     </View>
   );
@@ -36,14 +39,14 @@ function LogBook({ id }: { id: string }) {
 export function Mienne({ route, navigation }: Props<'mienne'>) {
   const { id, just } = route.params;
   const [b, setB] = useState(() => myKnown().find((q) => q.id === id)), [say, , run] = useSay();
-  useEffect(() => { void run(async () => setB((await refreshMine()).find((q) => q.id === id))); }, [id]);
+  useEffect(() => { void run(async () => { const next = (await refreshMine()).find((q) => q.id === id); setB(next); if (next) sawNews(next); }); }, [id]);
   if (!b) return <Page><Status say={say ?? { text: 'Chargement…' }} /></Page>;
   const pub = b.visibility === 'publique', open = Date.parse(b.arrives_at!) <= Date.now();
   const url = `${SITE}${pub ? `/carte/${b.id}` : `/b/${b.secret}`}`;
   return (
     <Page>
       {just ? <Depart text={'Par\ntie'} label="Elle est partie." /> : <Titre text={b.title || `Bouteille n° ${b.num}`} />}
-      {b.suspended ? <Text style={T.erreur}>Cette bouteille a été signalée. Elle est retirée en attendant une vérification.</Text> : null}
+      {b.suspended ? <Text style={T.erreur}>Cette bouteille a été signalée. Elle est retirée en attendant une vérification. Motif : {motifLabel(b.motif ?? '')}.</Text> : null}
       <Text style={T.p}>{b.held ? 'Elle est bien arrivée' : pub ? 'Elle est sur la carte' : `Envoie ce lien ${b.recipient ? `à ${b.recipient}` : 'à la personne de ton choix'}`}. {b.held ? 'Elle contient un fichier : elle paraîtra sur la carte après une vérification.' : open ? 'Elle peut déjà être ouverte.' : `Elle s'ouvrira le ${day(b.arrives_at!)}.`}</Text>
       <Button big label="Partager le lien" onPress={() => Share.share({ message: url }).catch(() => {})} />
       <Text selectable numberOfLines={1} style={T.doux}>{url}</Text>

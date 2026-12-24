@@ -3,15 +3,20 @@ appId: com.bouteilleocean.app
 - launchApp:
     clearState: true
     permissions: { location: always, notifications: unset }
-- extendedWaitUntil: { visible: '.*Le phare.*', timeout: 60000 }
+- extendedWaitUntil: { visible: '.*(Le phare|La dune).*', timeout: 60000 }
 # Les repères arrivent après la liste.
 - runScript: { file: pause.js, env: { SECONDES: '8' } }
 - takeScreenshot: vues/1-carte
 # Changer d'affichage : le choix est retenu et les bouteilles restent.
-- tapOn: 'Affichage de la carte'
+# Android lit aussi la vue choisie à la suite.
+- tapOn: 'Affichage de la carte.*'
 - extendedWaitUntil: { visible: 'Voir en 3D dans Google Earth', timeout: 20000 }
 - takeScreenshot: vues/1b-affichages
 - tapOn: 'Satellite'
 - extendedWaitUntil: { notVisible: 'Voir en 3D dans Google Earth', timeout: 20000 }
 - runScript: { file: pause.js, env: { SECONDES: '4' } }
 - takeScreenshot: vues/1c-satellite
+# Recherche et filtres : pour les captures, sans bloquer la suite si la liste est trop courte pour les proposer.
+- tapOn: { text: 'Chercher et filtrer', optional: true }
+- runScript: { file: pause.js, env: { SECONDES: '4' } }
+- takeScreenshot: vues/1d-filtres

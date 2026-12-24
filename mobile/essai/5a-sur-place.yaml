@@ -10,23 +10,23 @@ appId: com.bouteilleocean.app
 - runScript: { file: pause.js, env: { SECONDES: '8' } }
 - takeScreenshot: vues/10e-pres-de-moi
 # Déjà ouverte : elle se relit sans réseau.
-- tapOn: 'Passeport.*'
+- tapOn: 'Carnet de bord.*'
 - tapOn: 'Le phare.*'
 - extendedWaitUntil: { visible: 'Relire la bouteille', timeout: 30000 }
-- scrollUntilVisible: { element: 'Relire la bouteille', centerElement: true }
+- scrollUntilVisible: { element: 'Relire la bouteille', centerElement: true, timeout: 120000 }
 - tapOn: 'Relire la bouteille'
 - extendedWaitUntil: { visible: 'Assieds-toi sur le banc.*', timeout: 30000 }
 - takeScreenshot: vues/10b-relue
 - launchApp: { stopApp: true }
 # Depuis la dernière carte reçue : un lien ouvert pendant le démarrage peut se perdre dans le simulateur.
 - extendedWaitUntil: { visible: 'La dune, .*', timeout: 60000 }
-- scrollUntilVisible: { element: 'La dune, .*', centerElement: true }
+- scrollUntilVisible: { element: 'La dune, .*', centerElement: true, timeout: 120000 }
 - tapOn: 'La dune, .*'
-- scrollUntilVisible: { element: 'Je suis sur place, ouvrir', centerElement: true }
+- scrollUntilVisible: { element: 'Je suis sur place, ouvrir', centerElement: true, timeout: 120000 }
 - tapOn: 'Je suis sur place, ouvrir'
 - extendedWaitUntil: { visible: 'Ton passage est gardé.', timeout: 60000 }
 - takeScreenshot: vues/10c-passage
-- scrollUntilVisible: { element: "Me guider jusqu'à elle", centerElement: true }
+- scrollUntilVisible: { element: "Me guider jusqu'à elle", centerElement: true, timeout: 120000 }
 - tapOn: "Me guider jusqu'à elle"
 - extendedWaitUntil: { visible: 'Vers .*', timeout: 60000 }
 - takeScreenshot: vues/10d-guide

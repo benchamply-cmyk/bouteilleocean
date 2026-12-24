@@ -1,3 +1,6 @@
+import { sawNews } from './nouvelles.ts';
+import { motifLabel } from '../../core/textes.ts';
+import { reportZone } from './textes.ts';
 import { formatPos, googleMapsUrl, parsePos, type Point } from '../../core/geo.ts';
 import { api, ApiError, session, type Draft, type Hint, type MyBottle, type Place, type Shown } from './api.ts';
 import { metres, RADIUS } from './chasse.ts';
@@ -7,6 +10,7 @@ import { enqueue, publish, type Waiting } from '../../core/outbox.ts';
 import { contents, filesView, picker } from './fichiers.ts';
 import { sendFiles, sendWaiting, waiting } from './horsligne.ts';
 import { go } from './nav.ts';
+import { keepTrail, myTrail } from './parcours.ts';
 import { locate } from './position.ts';
 import { rollUp, throwAway } from './voyage.ts';
 
@@ -14,14 +18,17 @@ const LOCAL = 'brouillon';
 const blank = (): Draft => ({ id: crypto.randomUUID(), title: '', body: '', preview: '', shown: ['title', 'from'], recipient: '', lat: null, lon: null, visibility: null, place: 'exacte', once: false, hints: [], after_id: '', media: [], opens_at: null, expires_at: null });
 const local = (): Draft | null => { try { return JSON.parse(localStorage.getItem(LOCAL) ?? 'null'); } catch { return null; } };
 
-/** Bouteilles publiques de l'auteur, gardées pour composer un parcours même sans réseau. */
-const TRAIL = 'mes-publiques';
 const DISTANCES = [50_000, 10_000, 5000, 2000, 1000, 500, 200, 100];
 const PLACES: [Place, string][] = [['exacte', 'Le point exact'], ['quartier', 'Une zone d\'environ 1 km'], ['region', 'Une zone d\'environ 10 km']];
 
 export function writePage(id?: string): HTMLElement {
   const page = h('main.page.ecrire');
-  if (!id) { editor(page, local() ?? blank()); return page; }
+  if (!id) {
+    // Depuis un parcours : la suite d'une étape est toujours publique.
+    const after = new URLSearchParams(location.search).get('apres');
+    editor(page, { ...(local() ?? blank()), ...(after ? { after_id: after, visibility: 'publique' as const } : {}) });
+    return page;
+  }
   if (!session.get()) { go(`/connexion?retour=/ecrire/${id}`); return page; }
   api<{ bottles: MyBottle[] }>('GET', '/bottles').then(({ bottles }) => {
     const b = bottles.find((q) => q.id === id);
@@ -94,14 +101,14 @@ function editor(page: HTMLElement, start: Draft) {
   drawHints();
   const after = h('select', { onchange: () => { d.after_id = after.value; keep(); } });
   const drawTrail = () => {
-    const known: [string, string][] = JSON.parse(localStorage.getItem(TRAIL) ?? '[]');
+    const known = myTrail();
     const all = [...known, ...waiting().filter((w) => w.draft.visibility === 'publique').map((w): [string, string] => [w.draft.id, w.draft.title || 'Sans titre'])].filter(([id]) => id !== d.id);
     if (d.after_id && !all.some(([id]) => id === d.after_id)) d.after_id = '';
     fill(after, h('option', { value: '' }, 'Tout de suite, sur la carte'), ...all.map(([id, t]) => h('option', { value: id, selected: id === d.after_id }, `Seulement après avoir ouvert « ${t} »`)));
   };
   drawTrail();
   if (session.get()) api<{ bottles: MyBottle[] }>('GET', '/bottles').then(({ bottles }) => {
-    localStorage.setItem(TRAIL, JSON.stringify(bottles.filter((b) => b.visibility === 'publique' && b.thrown_at && b.status !== 'finie').map((b) => [b.id, b.title || `Bouteille n° ${b.num}`])));
+    keepTrail(bottles);
     drawTrail();
   }).catch(() => {});
 
@@ -249,6 +256,7 @@ function kept(page: HTMLElement, w: Waiting<Draft>) {
 }
 
 function thrown(page: HTMLElement, b: MyBottle, justNow = false) {
+  sawNews(b);
   const pub = b.visibility === 'publique';
   const url = `${location.origin}${pub ? `/carte/${b.id}` : `/b/${b.secret}`}`;
   const link = h('input', { value: url, readOnly: true, 'aria-label': 'Lien à partager', onfocus: () => link.select() });
@@ -260,7 +268,7 @@ function thrown(page: HTMLElement, b: MyBottle, justNow = false) {
   const open = Date.parse(b.arrives_at!) <= Date.now();
   page.classList.remove('temps-feuille');
   fill(page, departure(justNow ? h('h1.partie', { 'aria-label': 'Elle est partie.' }, h('span', {}, 'Par'), h('span', {}, 'tie')) : h('h1', {}, b.title || `Bouteille n° ${b.num}`)),
-    b.suspended ? h('p.erreur', {}, 'Cette bouteille a été signalée. Elle est retirée en attendant une vérification.') : null,
+    b.suspended ? h('p.erreur', {}, `Cette bouteille a été signalée. Elle est retirée en attendant une vérification. Motif : ${motifLabel(b.motif ?? '')}.`) : null,
     h('p.grand-texte', {}, `${b.held ? 'Elle est bien arrivée' : pub ? 'Elle est sur la carte' : `Envoie ce lien ${b.recipient ? `à ${b.recipient}` : 'à la personne de ton choix'}`}. ${b.held ? 'Elle contient un fichier : elle paraîtra sur la carte après une vérification.' : open ? 'Elle peut déjà être ouverte.' : `Elle s'ouvrira le ${day(b.arrives_at!)}.`}`),
     h('div.partage', {}, link, copy, share),
     b.body || justNow && b.title ? h('div.papier', {}, justNow && b.title ? h('h2', {}, b.title) : null, h('p.texte', {}, b.body)) : null,
@@ -274,16 +282,16 @@ function thrown(page: HTMLElement, b: MyBottle, justNow = false) {
 
 type Entry = { id: string; name: string; note: string; photo: string | null; found_at: string; account: boolean };
 
-/** Carnet de découvertes, lu par l'auteur seulement. */
+/** Mots de ceux qui ont trouvé la bouteille, lus par l'auteur seulement. */
 function logBook(b: MyBottle): HTMLElement {
   const list = h('ul.miennes', {}, h('li', {}, 'Chargement…')), error = h('p.erreur', { role: 'alert' });
   const fail = (e: Error) => { error.textContent = e.message; };
   const load = (): Promise<void> => api<{ log: Entry[] }>('GET', `/bottles/${b.id}/log`).then(({ log }) => fill(list, ...log.map((e) => h('li', {},
-    h('div', {}, h('strong', {}, e.name || 'Quelqu\'un'), e.note ? h('p.mot', {}, e.note) : null, e.photo ? h('img.souvenir', { src: e.photo, alt: 'Photo laissée dans le carnet', loading: 'lazy' }) : null, h('span.detail', {}, `Le ${day(e.found_at)}`)),
+    h('div', {}, h('strong', {}, e.name || 'Quelqu\'un'), e.note ? h('p.mot', {}, e.note) : null, e.photo ? h('img.souvenir', { src: e.photo, alt: 'Photo laissée dans la bouteille', loading: 'lazy' }) : null, h('span.detail', {}, `Le ${day(e.found_at)}`)),
     e.name || e.note || e.photo ? h('div.gestes', {},
       h('button.lien', { type: 'button', onclick: () => api('DELETE', `/bottles/${b.id}/log/${e.id}`).then(load).catch(fail) }, 'Retirer ce mot'),
-      sureButton('Signaler', 'Signaler ce mot ?', () => api('POST', `/bottles/${b.id}/log/${e.id}/report`, {}).then(load).catch(fail)),
+      reportZone('Signaler', 'mot', (r) => api('POST', `/bottles/${b.id}/log/${e.id}/report`, r), () => void load()),
       e.account ? sureButton('Bloquer', 'Bloquer cette personne ?', () => api('POST', '/blocks', { find_id: e.id }).then(load).catch(fail)) : null) : null)))).catch((e: Error) => fill(list, h('li.erreur', {}, e.message)));
   void load();
-  return h('section', {}, h('h2', {}, 'Carnet de découvertes'), error, list);
+  return h('section', {}, h('h2', {}, 'Qui l\'a trouvée'), error, list);
 }

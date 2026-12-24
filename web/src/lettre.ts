@@ -12,7 +12,7 @@ export function letterPage(secret?: string): HTMLElement {
     const from = b.from || 'Quelqu\'un';
     const open = b.status === 'ouverte';
     fill(page, open ? null : h('header.affiche.depart.soir.nuit', {}, h('h1', {}, `${from} t'a envoyé une bouteille`), bottle('pose', '.devant.pied-noye')),
-      open ? opened(b.to ? `${b.to}, cette bouteille est pour toi` : 'Cette bouteille est pour toi', b, (reason) => api('POST', `/b/${secret}/report`, { reason }))
+      open ? opened(b.to ? `${b.to}, cette bouteille est pour toi` : 'Cette bouteille est pour toi', b, (r) => api('POST', `/b/${secret}/report`, r))
         : h('p.grand-texte', {}, `Elle est encore en mer. Reviens l'ouvrir ici le ${day(b.arrives_at)}.`),
       h('div.carte-lettre', {}, map.el), h('p.doux', {}, `Jetée le ${day(b.thrown_at)}, ${b.place === 'exacte' ? '' : 'vers '}${formatPos(b)}`));
     map.setMarkers([{ id: secret!, lat: b.lat, lon: b.lon, label: b.title || 'Point de départ', radius: RADIUS[b.place] }]);

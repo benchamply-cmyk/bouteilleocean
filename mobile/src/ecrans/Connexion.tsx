@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Text } from 'react-native';
+import { Accord } from '../accord';
 import { api } from '../api';
 import { sendWaiting } from '../envoi';
 import type { Props } from '../nav';
@@ -9,16 +10,17 @@ import { Bandeau, Titre } from '../affiche';
 import { Button, C, Field, Link, Page, Status, T, useSay } from '../ui';
 
 export function Connexion({ navigation }: Props<'connexion'>) {
-  const [email, setEmail] = useState(''), [code, setCode] = useState(''), [sent, setSent] = useState(false);
+  const [email, setEmail] = useState(''), [code, setCode] = useState(''), [sent, setSent] = useState(false), [accord, setAccord] = useState(false);
   const [say, , run] = useSay();
   const ask = () => run(async () => { await api('POST', '/auth/code', { email: email.trim() }); setSent(true); });
   const verify = () => run(async () => {
-    const r = await api<{ token: string }>('POST', '/auth/verify', { email: email.trim(), code });
+    const r = await api<{ token: string; terms?: boolean }>('POST', '/auth/verify', { email: email.trim(), code });
     session.set(r.token);
     void sendWaiting().catch(() => {});
     void claimFinds().catch(() => {});
-    navigation.goBack();
+    if (r.terms === false) setAccord(true); else navigation.goBack();
   });
+  if (accord) return <Page><Titre text="Avant de commencer" /><Accord done={() => navigation.goBack()} /></Page>;
   return sent ? (
     <Page>
       <Titre text="Ton code" />

@@ -33,7 +33,7 @@ export function LettrePrivee({ route }: Props<'lettre'>) {
   return (
     <Page>
       {open ? null : <Depart text={`${b.from || 'Quelqu\'un'} t'a envoyé une bouteille`} max={70} />}
-      {open ? <Letter heading={b.to ? `${b.to}, cette bouteille est pour toi` : 'Cette bouteille est pour toi'} o={b} report={(reason) => api('POST', `/b/${encodeURIComponent(secret)}/report`, { reason })} /> : <Text style={T.p}>Elle est encore en mer. Reviens l'ouvrir le {day(b.arrives_at)}.</Text>}
+      {open ? <Letter heading={b.to ? `${b.to}, cette bouteille est pour toi` : 'Cette bouteille est pour toi'} o={b} report={(r) => api('POST', `/b/${encodeURIComponent(secret)}/report`, r)} /> : <Text style={T.p}>Elle est encore en mer. Reviens l'ouvrir le {day(b.arrives_at)}.</Text>}
       {needsNetwork(b.files) ? <Text style={T.doux}>Un fichier de cette bouteille ne se lit qu'avec du réseau.</Text> : null}
       <View style={{ height: 240, overflow: 'hidden' }}><Plan pins={[{ id: secret, lat: b.lat, lon: b.lon, label: b.title || 'Point de départ', place: b.place }]} initialRegion={around(b, 300)} /></View>
       <Text style={T.doux}>Jetée le {day(b.thrown_at)}, {b.place === 'exacte' ? '' : 'vers '}{formatPos(b)}</Text>

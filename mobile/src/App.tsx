@@ -10,7 +10,8 @@ import { refreshMap } from './carte';
 import { Bouteille } from './ecrans/Bouteille';
 import { Brouillon, Ecrire } from './ecrans/Ecrire';
 import { Carte } from './ecrans/Carte';
-import { Confidentialite } from './ecrans/Confidentialite';
+import { Parcours } from './ecrans/Parcours';
+import { Texte } from './ecrans/Texte';
 import { Connexion } from './ecrans/Connexion';
 import { LettrePrivee } from './ecrans/LettrePrivee';
 import { Mienne } from './ecrans/Mienne';
@@ -20,6 +21,7 @@ import { Reglages } from './ecrans/Reglages';
 import { startSending, waiting } from './envoi';
 import { nav, type Pages, type Tabs } from './nav';
 import { passages, words } from './passages';
+import { freshNews } from './nouvelles';
 import { registerWake, watchAround } from './taches';
 import { C, F, useStock } from './ui';
 
@@ -40,23 +42,23 @@ const icon = (name: keyof Tabs) => ({ color, size }: { color: string; size: numb
 
 function Onglets() {
   useStock();
-  const left = waiting().length + passages().length + words().length;
+  const left = waiting().length + passages().length + words().length + Object.keys(freshNews()).length;
   return (
     <Tab.Navigator screenOptions={{ headerShown: false, tabBarActiveTintColor: C.jaune, tabBarInactiveTintColor: C.blanc, tabBarLabelStyle: { fontFamily: F.gras, fontSize: 11 }, tabBarStyle: { backgroundColor: C.nuit, borderTopWidth: 0 } }}>
       <Tab.Screen name="carte" component={Carte} options={{ title: 'Carte', tabBarIcon: icon('carte') }} />
       <Tab.Screen name="ecrire" component={Ecrire} options={{ title: 'Écrire', tabBarIcon: icon('ecrire') }} />
       <Tab.Screen name="miennes" component={Miennes} options={{ title: 'Mes bouteilles', tabBarIcon: icon('miennes'), tabBarBadge: left || undefined, tabBarBadgeStyle: { backgroundColor: C.jaune, color: C.nuit } }} />
-      <Tab.Screen name="passeport" component={Passeport} options={{ title: 'Passeport', tabBarIcon: icon('passeport') }} />
+      <Tab.Screen name="passeport" component={Passeport} options={{ title: 'Carnet de bord', tabBarIcon: icon('passeport') }} />
     </Tab.Navigator>
   );
 }
 
 const theme = { ...DefaultTheme, colors: { ...DefaultTheme.colors, primary: C.nuit, background: C.jaune, card: C.jaune, text: C.nuit, border: C.trait } };
 const linking: LinkingOptions<Pages> = {
-  prefixes: ['bouteilleocean://'],
+  prefixes: ['bouteilleocean://', 'https://bouteilleocean.com'],
   config: { initialRouteName: 'onglets', screens: {
     onglets: { screens: { carte: 'carte', ecrire: 'ecrire', miennes: 'mes-bouteilles', passeport: 'passeport' } },
-    bouteille: 'carte/:id', lettre: 'b/:secret', reglages: 'reglages', connexion: 'connexion', confidentialite: 'confidentialite',
+    bouteille: 'carte/:id', lettre: 'b/:secret', reglages: 'reglages', connexion: 'connexion', confidentialite: 'confidentialite', conditions: 'conditions', mentions: 'mentions-legales',
   } },
 };
 
@@ -64,7 +66,8 @@ const linking: LinkingOptions<Pages> = {
 function follow(r: Notifications.NotificationResponse | null): void {
   const d = r?.notification.request.content.data as { page?: string; id?: string } | undefined;
   if (!d?.page || !nav.isReady()) return;
-  if (d.page === 'bouteille' && d.id) nav.navigate('bouteille', { id: d.id });
+  if (d.page === 'mienne' && d.id) nav.navigate('mienne', { id: d.id });
+  else if (d.page === 'bouteille' && d.id) nav.navigate('bouteille', { id: d.id });
   else nav.navigate('onglets', { screen: 'miennes' });
   Notifications.clearLastNotificationResponse();
 }
@@ -87,9 +90,12 @@ export function App() {
           <Stack.Screen name="lettre" component={LettrePrivee} options={{ title: 'Une bouteille pour toi' }} />
           <Stack.Screen name="mienne" component={Mienne} options={{ title: 'Ma bouteille' }} />
           <Stack.Screen name="brouillon" component={Brouillon} options={{ title: 'Brouillon' }} />
+          <Stack.Screen name="parcours" component={Parcours} options={{ title: 'Mon parcours' }} />
           <Stack.Screen name="connexion" component={Connexion} options={{ title: 'Connexion', presentation: 'modal' }} />
           <Stack.Screen name="reglages" component={Reglages} options={{ title: 'Réglages' }} />
-          <Stack.Screen name="confidentialite" component={Confidentialite} options={{ title: 'Confidentialité' }} />
+          <Stack.Screen name="confidentialite" component={Texte} options={{ title: 'Confidentialité' }} />
+          <Stack.Screen name="conditions" component={Texte} options={{ title: 'Conditions' }} />
+          <Stack.Screen name="mentions" component={Texte} options={{ title: 'Mentions légales' }} />
         </Stack.Navigator>
       </NavigationContainer>
     </SafeAreaProvider>

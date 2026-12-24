@@ -12,6 +12,11 @@ const FINDS = 'trouvailles', PENDING = 'recus-en-cours', STEPS = 'etapes';
 export const localFinds = (): Found[] => load<Found[]>(FINDS, []);
 export const findOf = (id: string): Found | undefined => localFinds().find((f) => f.bottle_id === id);
 
+/** Dernier passeport reçu du compte. */
+export const SEEN = 'passeport';
+/** Tout ce que la personne a trouvé, sur cet appareil ou avec son compte. */
+export const foundIds = (): Set<string> => new Set([...localFinds(), ...load<{ bottle_id: string }[]>(SEEN, [])].map((f) => f.bottle_id));
+
 /** Reçu choisi avant l'envoi et conservé : si la réponse se perd en route, réessayer rouvre la même découverte. */
 export function receiptFor(id: string): string {
   const known = findOf(id)?.receipt;

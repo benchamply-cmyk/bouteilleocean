@@ -63,7 +63,7 @@ function Hints({ b, moved }: { b: PublicBottle; moved: (p: Fix) => void }) {
 function LogForm({ o }: { o: Opened }) {
   const [note, setNote] = useState(''), [who, setWho] = useState(''), [photo, setPhoto] = useState<Attached | null>(null), [done, setDone] = useState<'' | 'fait' | 'attente'>(() => (words().some((w) => w.id === o.id) ? 'attente' : o.signed ? 'fait' : ''));
   const [say, , run] = useSay();
-  if (done) return <Text style={T.doux}>{done === 'fait' ? 'Ton mot est dans son carnet.' : 'Ton mot est gardé sur ce téléphone. Il partira au retour du réseau.'}</Text>;
+  if (done) return <Text style={T.doux}>{done === 'fait' ? 'Ton mot est dans la bouteille.' : 'Ton mot est gardé sur ce téléphone. Il partira au retour du réseau.'}</Text>;
   const pick = () => run(async () => {
     const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'] });
     const a = r.assets?.[0];
@@ -83,7 +83,7 @@ function LogForm({ o }: { o: Opened }) {
   });
   return (
     <View style={[S.bloc, { gap: 14, paddingTop: 18, borderTopWidth: 3, borderTopColor: C.nuit }]}>
-      <View><Text accessibilityRole="header" style={T.h2}>Laisse un mot dans son carnet</Text><Text style={T.doux}>Seule la personne qui a écrit la bouteille le lira.</Text></View>
+      <View><Text accessibilityRole="header" style={T.h2}>Laisse un mot dans la bouteille</Text><Text style={T.doux}>Seule la personne qui a écrit la bouteille le lira.</Text></View>
       <Field label="Ton mot" multiline maxLength={280} value={note} onChangeText={setNote} />
       <Field label="Ton prénom" maxLength={60} textContentType="givenName" value={who} onChangeText={setWho} />
       <Status say={say} />
@@ -132,9 +132,10 @@ export function Bouteille({ route, navigation }: Props<'bouteille'>) {
     }
   });
 
+  // Une clé à part : la page ouverte commence en haut, même si la fiche avait défilé.
   if (o) return (
-    <Page>
-      <Letter heading={o.receipt ? 'Tu l\'as trouvée.' : 'Ta bouteille est bien là.'} found={o.receipt ? findOf(id)?.found_at : undefined} o={o} report={(reason) => api('POST', `/carte/${id}/report`, { reason, receipt: o.receipt })} />
+    <Page key="ouverte">
+      <Letter heading={o.receipt ? 'Tu l\'as trouvée.' : 'Ta bouteille est bien là.'} found={o.receipt ? findOf(id)?.found_at : undefined} o={o} report={(r) => api('POST', `/carte/${id}/report`, { ...r, receipt: o.receipt })} />
       {needsNetwork(o.files) ? <Text style={T.doux}>Un fichier de cette bouteille ne se lit qu'avec du réseau.</Text> : null}
       {o.next.length ? <View style={S.bloc}><Text accessibilityRole="header" style={T.h2}>Le parcours continue</Text><Text style={T.doux}>Cette étape n'apparaît que pour toi, sur cet appareil et dans ton compte.</Text>
         {o.next.map((n) => <Button key={n.id} label={nameOf(n)} onPress={() => navigation.push('bouteille', { id: n.id })} />)}</View> : null}
@@ -165,6 +166,7 @@ export function Bouteille({ route, navigation }: Props<'bouteille'>) {
       <Text style={T.lettre}>{teaser(b)}</Text>
       {b.body ? null : <Text style={T.p}>Le reste du message se lit sur place, à moins de 50 m.</Text>}
       {Object.keys(b.contents).length ? <Text style={T.p}>Dedans : {contents(b.contents)}.</Text> : null}
+      {b.parcours && !known ? <Text style={T.p}>Elle fait partie d'un parcours : en l'ouvrant, tu découvres la suite.</Text> : null}
       {b.once ? <Text style={T.p}>{gone ? 'Bouteille unique : une personne l\'a déjà ouverte.' : 'Bouteille unique : seule la première personne sur place pourra l\'ouvrir.'}</Text> : null}
       {b.expires_at ? <Text style={T.p}>Elle disparaît le {day(b.expires_at)}.</Text> : null}
       {b.place === 'exacte' ? null : <Text style={T.doux}>Le point est approximatif. La bouteille est quelque part dans la zone entourée.</Text>}

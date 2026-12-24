@@ -5,11 +5,13 @@ import * as TaskManager from 'expo-task-manager';
 import { AppState } from 'react-native';
 import { alertText, HERE, planZones, type Zone } from '../../core/alertes.ts';
 import { distanceKm } from '../../core/geo.ts';
-import { knownBottles, myKnown, refreshMap } from './carte';
+import { newsText } from '../../core/nouvelles.ts';
+import { knownBottles, myKnown, refreshMap, refreshMine } from './carte';
 import { sendWaiting, waiting } from './envoi';
+import { newsOn, untold } from './nouvelles';
 import { sendPassages } from './passages';
 import { toFix } from './position';
-import { changed, load, save } from './stock';
+import { changed, load, save, session } from './stock';
 import { localFinds } from './trouvailles';
 
 const WATCH = 'bouteilles-proches', WAKE = 'reveil';
@@ -31,6 +33,16 @@ async function sendQuietly(): Promise<void> {
   if (found && AppState.currentState !== 'active') await notify(more.length ? `${more.length + 1} bouteilles sont ouvertes` : 'Ta bouteille est ouverte', `Le réseau est revenu : « ${found.title || `Bouteille n° ${found.num}`} » peut se lire.`, { page: 'bouteille', id: found.id });
   const left = waiting().some((w) => w.error);
   if (n && AppState.currentState !== 'active') await notify(n > 1 ? `${n} bouteilles sont parties` : 'Ta bouteille est partie', left ? 'Une autre a été refusée : ouvre l\'app pour voir pourquoi.' : 'Le réseau est revenu, elle est publiée.', { page: 'miennes' });
+}
+
+/** Bouteilles trouvées depuis le dernier passage. Le téléphone va les demander lui-même : aucun service de notification n'est utilisé. */
+async function tellNews(): Promise<void> {
+  if (!newsOn() || !session.get()) return;
+  const [b, ...more] = untold(await refreshMine());
+  if (b && AppState.currentState !== 'active') await notify(more.length ? `Des nouvelles de ${more.length + 1} bouteilles` : 'Des nouvelles de ta bouteille', newsText(b), more.length ? { page: 'miennes' } : { page: 'mienne', id: b.id });
+}
+export async function allowNotifications(): Promise<void> {
+  if (!(await Notifications.requestPermissionsAsync()).granted) throw new Error('Les notifications sont refusées. Autorise-les pour Bouteille Ocean dans les réglages du téléphone.');
 }
 
 /** Choisit de nouveau les zones à surveiller autour de la personne. Le calcul se fait sur le téléphone. */
@@ -75,6 +87,7 @@ TaskManager.defineTask<{ eventType: Location.GeofencingEventType; region: Locati
 TaskManager.defineTask(WAKE, async () => {
   try {
     await sendQuietly();
+    await tellNews().catch(() => {});
     // Sans carte neuve, les zones se recalculent sur la dernière reçue.
     if (alertsOn()) { await refreshMap().catch(() => {}); await watchAround(); }
     return BackgroundTask.BackgroundTaskResult.Success;
@@ -94,7 +107,7 @@ export async function turnAlerts(on: boolean): Promise<void> {
     if (await Location.hasStartedGeofencingAsync(WATCH)) await Location.stopGeofencingAsync(WATCH);
     return;
   }
-  if (!(await Notifications.requestPermissionsAsync()).granted) throw new Error('Les notifications sont refusées. Autorise-les pour Bouteille Ocean dans les réglages du téléphone.');
+  await allowNotifications();
   if (!(await Location.requestForegroundPermissionsAsync()).granted || !(await Location.requestBackgroundPermissionsAsync()).granted) {
     throw new Error('Pour te prévenir app fermée, choisis Position, puis « Toujours », dans les réglages du téléphone.');
   }

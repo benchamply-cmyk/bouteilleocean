@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__ . '/../lib/Api.php';
+require_once __DIR__ . '/../lib/Smtp.php';
 
 $fails = 0; $n = 0;
 function check(bool $ok, string $label): void { global $fails, $n; $n++; if (!$ok) $fails++; echo ($ok ? 'ok : ' : 'ÉCHEC : ') . $label . "\n"; }
@@ -232,6 +233,7 @@ foreach (['etape-deux' => 'etape-un', 'etape-trois' => 'etape-deux'] as $step =>
 }
 $json = json_encode($call('GET', '/carte')[1]) . $call('GET', '/carte.kml')[1]['__raw'];
 check(str_contains($json, 'etape-un') && !str_contains($json, 'etape-deux') && !str_contains($json, 'etape-trois'), 'parcours : seule la première étape est sur la carte');
+check(array_column($call('GET', '/carte')[1]['bottles'], 'parcours', 'id')['etape-un'] === true && $card('chasse-indices')['parcours'] === false && $call('GET', '/carte')[1]['partial'] === false, 'parcours : le départ est annoncé sur la carte');
 check($open('etape-deux', 48.38456, -4.49521)[0] === 403 && $near('etape-deux', 48.38456)[0] === 403, 'parcours : ni ouverture ni indice avant l\'étape précédente');
 [$c, $e1] = $call('POST', '/carte/etape-un/open', null, $at);
 check(array_column($e1['next'], 'id') === ['etape-deux'] && !str_contains(json_encode($e1), 'etape-trois') && !isset($e1['next'][0]['hints'][0]), 'parcours : ouvrir une étape montre la suivante seulement');
@@ -382,6 +384,42 @@ check($call('POST', '/moderation/bouteilles/modere-a', $modo, ['action' => 'autr
 $call('POST', '/moderation/bouteilles/modere-a', $modo, ['action' => 'garder']);
 check(in_array('modere-a', $ids(), true) && $call('GET', '/moderation', $modo)[1]['bottles'] === [], 'bouteille rétablie');
 
+// ---------- Motifs, avis à l'auteur et retrait ----------
+$mail = function (string $to) use (&$mails): array { return array_values(array_filter($mails, fn(array $m): bool => $m[0] === $to)); };
+$report = fn(string $ip, array $x, ?string $who = null) => $call('POST', '/carte/motif-ana/report', $who, $x, $ip)[1];
+$visit = fn(string $ip) => $call('POST', '/carte/motif-ana/open', null, $spot, $ip)[1]['receipt'];
+$sea('motif-ana', $ana, ['title' => 'Phare']);
+$got = array_map($visit, ['6.0.0.1', '6.0.0.2', '6.0.0.3', '6.0.0.4']);
+check($report('6.0.0.9', ['kind' => 'danger'])['removed'] === false, 'motif grave sans être venu : prévient, ne retire pas');
+check($report('6.0.0.1', ['kind' => 'pub', 'receipt' => $got[0]])['removed'] === false && $report('6.0.0.1', ['kind' => 'pub', 'receipt' => $got[1]])['removed'] === false && $report('6.0.0.2', ['kind' => 'pub', 'receipt' => $got[1]])['removed'] === false, 'motif léger : deux personnes ne suffisent pas');
+check($report('6.0.0.2', ['kind' => 'pub', 'receipt' => $got[2]])['removed'] === false, 'une même connexion ne compte qu\'une fois');
+$before = count($mail('ana@exemple.fr'));
+check($report('6.0.0.3', ['kind' => 'pub', 'receipt' => $got[2], 'reason' => 'mots de la personne'], $bob)['removed'] === true && !in_array('motif-ana', $ids(), true), 'motif léger : retirée à la troisième personne venue');
+$last = $mail('ana@exemple.fr')[$before];
+check(count($mail('ana@exemple.fr')) === $before + 1 && str_contains($last[2], 'Phare') && str_contains($last[2], 'Publicité') && str_contains($last[2], 'contact@exemple.fr') && !str_contains($last[2], 'mots de la personne'), 'auteur prévenu : motif et recours, sans le texte du signalement');
+$row = array_column($call('GET', '/bottles', $ana)[1]['bottles'], null, 'id')['motif-ana'];
+check($row['suspended'] && $row['motif'] === 'pub', 'motif visible dans « Mes bouteilles »');
+$q = $call('GET', '/moderation', $modo)[1];
+check(in_array('danger', array_column($q['bottles'][0]['reports'], 'kind'), true) && $q['stats'][0]['label'] === 'Nouveaux comptes' && $q['stats'][0]['total'] >= 3, 'modération : motifs et chiffres de la semaine');
+$call('POST', '/moderation/bouteilles/motif-ana', $modo, ['action' => 'garder']);
+check(end($mails)[0] === 'bob@exemple.fr' && str_contains(end($mails)[2], 'reste en ligne') && str_contains($mail('ana@exemple.fr')[$before + 1][1], 'de retour'), 'décision : auteur et personne qui a signalé prévenus');
+check($report('6.0.0.4', ['kind' => 'illegal', 'receipt' => $got[3]])['removed'] === false && in_array('motif-ana', $ids(), true), 'gardée par la modération : plus retirée sans décision');
+$call('POST', '/moderation/bouteilles/motif-ana', $modo, ['action' => 'supprimer', 'motif' => 'illegal']);
+check(str_contains(end($mails)[2], 'illégal') && end($mails)[0] === 'ana@exemple.fr' && !in_array('motif-ana', array_column($call('GET', '/bottles', $ana)[1]['bottles'], 'id'), true), 'supprimée : l\'auteur reçoit le motif choisi');
+foreach (range(1, 4) as $i) {
+    $sea("retrait-$i", $ana);
+    $r = $call('POST', "/carte/retrait-$i/open", null, $spot, '6.1.0.1')[1]['receipt'];
+    check($call('POST', "/carte/retrait-$i/report", null, ['kind' => 'danger', 'receipt' => $r], '6.1.0.1')[1]['removed'] === ($i < 4), $i < 4 ? "motif grave sur place : retrait n° $i" : 'trois retraits par jour et par connexion, pas plus');
+}
+$store->run("DELETE FROM reports WHERE bottle_id LIKE 'retrait-%'"); $store->run("DELETE FROM finds WHERE bottle_id LIKE 'retrait-%'"); $store->run("DELETE FROM bottles WHERE id LIKE 'retrait-%'");
+
+// ---------- Conditions ----------
+check($call('GET', '/me', $ana)[1]['terms'] === false && $call('POST', '/me/terms', $ana, ['terms' => '2000-01-01'])[0] === 409, 'conditions : à accepter, dans leur version actuelle');
+$call('POST', '/me/terms', $ana, ['terms' => Api::TERMS]);
+check($call('GET', '/me', $ana)[1]['terms'] === true, 'conditions acceptées');
+$shared = (string)file_get_contents(__DIR__ . '/../../core/textes.ts');
+check(str_contains($shared, "TERMS = '" . Api::TERMS . "'") && array_filter(array_keys(Api::MOTIFS), fn(string $k): bool => !str_contains($shared, "id: '$k', label: '" . str_replace("'", "\\'", Api::MOTIFS[$k]) . "'")) === [], 'même version et mêmes motifs que le site et l\'app');
+
 $call('PUT', '/bottles/mod-photo', $ana, $pub);
 $send('/bottles/mod-photo/media', 'photo', $jpeg, [], $ana);
 $t = $call('POST', '/bottles/mod-photo/throw', $ana, [])[1];
@@ -440,6 +478,75 @@ check($via($sign('phrase', $ok)) === '10.0.0.1', 'relais signé sans adresse : c
 check($via($sign('autre', $ok)) === null && $via($sign('phrase', ['exp' => $now - 1] + $ok)) === null && $via($sign('phrase', ['iss' => 'x'] + $ok)) === null && $via($sign('phrase', $ok, 'none')) === null && $via('') === null, 'signature fausse, expirée ou absente : refusé');
 check(Relay::clientIp('', ['x-nf-client-connection-ip' => '5.5.5.5'], '10.0.0.1', $now) === '10.0.0.1', 'sans relais configuré : adresse annoncée ignorée');
 
+// ---------- Envoi par la boîte e-mail ----------
+$fake = <<<'PHP'
+$s = stream_socket_server('tcp://127.0.0.1:0'); echo stream_socket_get_name($s, false), "\n";
+$c = stream_socket_accept($s, 10); $say = fn(string $l) => fwrite($c, "$l\r\n"); $say('220 pret'); $data = false; $body = '';
+while (($l = fgets($c)) !== false) {
+    $l = rtrim($l, "\r\n");
+    if ($data) { if ($l === '.') { $data = false; $say('250 recu'); } else $body .= "$l\n"; continue; }
+    if (str_starts_with($l, 'EHLO')) { fwrite($c, "250-serveur\r\n250 AUTH LOGIN\r\n"); }
+    elseif ($l === 'AUTH LOGIN') { $say('334 '); fgets($c); $say('334 '); $say(base64_decode(rtrim((string)fgets($c))) === 'bon' ? '235 ok' : '535 non'); }
+    elseif ($l === 'DATA') { $data = true; $say('354 va'); }
+    elseif ($l === 'QUIT') break;
+    else $say('250 ok');
+}
+echo $body;
+PHP;
+$through = function (string $password) use ($fake): array {
+    $p = proc_open([PHP_BINARY, '-r', $fake], [1 => ['pipe', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes);
+    $ok = (new Smtp('tcp://' . trim((string)fgets($pipes[1])), 'contact@exemple.fr', $password))->send('lea@exemple.fr', 'Été', "Bonjour Léa\n.\nfin");
+    $got = (string)stream_get_contents($pipes[1]);
+    proc_close($p);
+    return [$ok, $got];
+};
+[$ok, $got] = $through('bon');
+check($ok && str_contains($got, 'To: <lea@exemple.fr>') && base64_decode(explode("\n\n", $got, 2)[1]) === "Bonjour Léa\n.\nfin", 'boîte e-mail : message remis en entier');
+$log = ini_set('error_log', '/dev/null');
+check($through('faux') === [false, ''] && !(new Smtp('tcp://127.0.0.1:1', 'contact@exemple.fr', 'x'))->send('a@exemple.fr', 's', 't'), 'boîte e-mail : mot de passe refusé ou serveur absent, l\'envoi simple prend le relais');
+ini_set('error_log', (string)$log);
+
 @rmdir($dir);
+// ---------- Nouvelles à l'auteur ----------
+$nina = $login('nina@exemple.fr');
+$sea('nouvelle-1', $nina, []);
+$here = ['lat' => $store->one("SELECT lat FROM bottles WHERE id = 'nouvelle-1'")['lat'], 'lon' => $store->one("SELECT lon FROM bottles WHERE id = 'nouvelle-1'")['lon'], 'accuracy' => 5];
+$open = fn(string $ip): array => $call('POST', '/carte/nouvelle-1/open', null, $here, $ip)[1];
+$open('9.1.1.1'); $now += 700; $api->news();
+$heard = fn(): array => array_values(array_filter($mail('nina@exemple.fr'), fn(array $m): bool => $m[1] === 'Des nouvelles de ta bouteille'));
+check($heard() === [] && $call('GET', '/me', $nina)[1]['mail_news'] === false, 'nouvelles : aucun e-mail sans accord');
+check($call('PATCH', '/me', $nina, ['mail_news' => true])[1]['mail_news'] === true, 'nouvelles : e-mails demandés');
+$now += 700; $api->news();
+check($heard() === [], 'nouvelles : rien sur ce qui précède le choix');
+$r = $open('9.1.1.2')['receipt']; $api->news();
+$call('POST', '/carte/nouvelle-1/note', null, ['receipt' => $r, 'note' => 'Merci pour la vue']);
+$now += 700; $api->news(); $api->news();
+check(count($heard()) === 1 && str_contains($heard()[0][2], 'trouvée 2 fois') && str_contains($heard()[0][2], 'laissé un mot') && !str_contains($heard()[0][2], 'Merci pour la vue'), 'nouvelles : un seul e-mail, sans le mot');
+check($call('GET', '/bottles', $nina)[1]['bottles'][0]['words'] === 1, 'nouvelles : nombre de mots');
+$open('9.1.1.3'); $now += 700; $api->news();
+check(count($heard()) === 1, 'nouvelles : une fois par jour au plus');
+$now += 86400; $api->news();
+check(count($heard()) === 2, 'nouvelles : la suite le lendemain');
+$call('DELETE', '/me', $nina);
+check($call('GET', '/apple-app-site-association')[0] === 404, 'liens de l\'app : absents sans équipe Apple');
+
+// ---------- Durées de conservation et bilan ----------
+$cyd = $login('cyd@exemple.fr');
+$sea('ancienne', $cyd, []);
+$store->run("UPDATE bottles SET expires_at = ? WHERE id = 'ancienne'", [gmdate('Y-m-d\TH:i:s\Z', $now)]);
+$before = count($mails);
+$api->daily(); $api->daily();
+check(count($mails) === $before + 1 && end($mails)[0] === 'contact@exemple.fr' && str_contains(end($mails)[2], 'Nouveaux comptes : '), 'bilan de la semaine : un seul e-mail');
+$now += 364 * 86400; $api->daily();
+check($store->one("SELECT id FROM bottles WHERE id = 'ancienne'") !== null, 'bouteille finie : gardée un an');
+$now += 2 * 86400; $api->daily();
+check($store->one("SELECT id FROM bottles WHERE id = 'ancienne'") === null, 'bouteille finie : effacée après un an');
+$now += 700 * 86400; $api->daily();
+check(count($mail('cyd@exemple.fr')) === 2 && str_contains($mail('cyd@exemple.fr')[1][2], 'effacés dans un mois'), 'compte inutilisé : prévenu un mois avant');
+$now += 29 * 86400; $api->daily();
+$ana2 = $login('ana@exemple.fr'); $call('GET', '/me', $ana2);
+$now += 2 * 86400; $api->daily();
+check($store->one("SELECT id FROM users WHERE email = 'cyd@exemple.fr'") === null && $store->one("SELECT id FROM users WHERE email = 'ana@exemple.fr'") !== null, 'compte inutilisé : effacé après trois ans, gardé si la personne est revenue');
+
 echo "\n$n tests, $fails échec(s)\n";
 exit($fails ? 1 : 0);

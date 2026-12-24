@@ -13,6 +13,25 @@
   # Signature vérifiée par l'API : seul ce site peut lui parler.
   signed = "BO_PROXY_KEY"
 
+# iOS vient y lire que les liens du site s'ouvrent dans l'app. Le serveur connaît l'identifiant de l'équipe Apple.
+[[redirects]]
+  from = "/.well-known/apple-app-site-association"
+  to = "https://api.bouteilleocean.com/apple-app-site-association"
+  status = 200
+  force = true
+  signed = "BO_PROXY_KEY"
+
+# Même app, avec l'aperçu qui convient quand le lien est partagé dans un message.
+[[redirects]]
+  from = "/b/*"
+  to = "/partage-lettre.html"
+  status = 200
+
+[[redirects]]
+  from = "/carte/*"
+  to = "/partage-carte.html"
+  status = 200
+
 [[redirects]]
   from = "/*"
   to = "/app.html"
