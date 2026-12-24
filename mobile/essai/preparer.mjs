@@ -16,7 +16,8 @@ await call('POST', '/auth/code', { email });
 await new Promise((ok) => setTimeout(ok, 500));
 token = (await call('POST', '/auth/verify', { email, code: lastCode() })).token;
 await call('PATCH', '/me', { name: 'Camille' });
-for (const [id, title, preview, lat, lon, place] of [['essai-phare', 'Le phare', 'Face au large', 48.3846, -4.4952, 'exacte'], ['essai-dune', 'La dune', 'Derrière le troisième pin', 44.589, -1.213, 'region']]) {
+// 60 km entre les deux : assez pour les distinguer, pas assez pour que le serveur juge le trajet impossible.
+for (const [id, title, preview, lat, lon, place] of [['essai-phare', 'Le phare', 'Face au large', 48.3846, -4.4952, 'exacte'], ['essai-dune', 'La dune', 'Derrière le troisième pin', 47.837, -4.352, 'region']]) {
   await call('PUT', `/bottles/${id}`, { title, preview, body: 'Assieds-toi sur le banc et regarde vers la rade.', shown: ['title', 'from'], visibility: 'publique', place, lat, lon, hints: [{ m: 50_000, text: 'Cherche près du port.' }] });
   await call('POST', `/bottles/${id}/throw`, {});
 }

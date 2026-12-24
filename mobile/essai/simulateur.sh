@@ -77,7 +77,7 @@ else
   arret
   flux 5-hors-ligne.yaml
   # Toujours sans serveur : relire une bouteille, puis en ouvrir une autre sur place, dans sa zone approximative.
-  xcrun simctl location "$UDID" set 44.589,-1.213
+  xcrun simctl location "$UDID" set 47.837,-4.352
   flux 5a-sur-place.yaml
   serveur
   flux 6-retour.yaml
