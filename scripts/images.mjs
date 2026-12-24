@@ -1,8 +1,7 @@
-// Refait les icônes et les repères de carte à partir de web/public/icone.svg et core/timbres.ts.
+// Refait les icônes à partir de web/public/icone.svg.
 // À lancer après un changement de dessin, avec Playwright installé sur la machine : node scripts/images.mjs
 import { createRequire } from 'node:module';
-import { mkdirSync, readFileSync } from 'node:fs';
-import { MOTIFS, PIN, pinSvg } from '../core/timbres.ts';
+import { readFileSync } from 'node:fs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const full = readFileSync('web/public/icone.svg', 'utf8').replace(' rx="224"', '');
@@ -20,6 +19,4 @@ await draw(full, 512, 512, 'web/public/icone-512.png', { opaque: true });
 await draw(full, 1024, 1024, 'mobile/assets/icone.png', { opaque: true });
 await draw(bare, 1024, 1024, 'mobile/assets/icone-android.png', { margin: 120 });
 await draw(symbol, 1024, 1024, 'mobile/assets/ouverture.png');
-mkdirSync('mobile/assets/reperes', { recursive: true });
-for (const m of MOTIFS) for (const k of [1, 2, 3]) await draw(pinSvg(m).replace(/ width="\d+" height="\d+"/, ''), PIN.width * k, PIN.height * k, `mobile/assets/reperes/${m}${k > 1 ? `@${k}x` : ''}.png`);
 await browser.close();

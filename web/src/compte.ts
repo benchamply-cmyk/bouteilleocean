@@ -1,6 +1,5 @@
 import { api, session, type Block, type MyBottle } from './api.ts';
-import { stampSvg } from '../../core/timbres.ts';
-import { art, day, fill, h, stampOf } from './dom.ts';
+import { day, fill, h, poster } from './dom.ts';
 import { dequeue } from '../../core/outbox.ts';
 import { formatPos } from '../../core/geo.ts';
 import { sendWaiting, waiting } from './horsligne.ts';
@@ -11,7 +10,7 @@ import { go } from './nav.ts';
 function waitingList(): HTMLElement | null {
   const list = waiting();
   if (!list.length) return null;
-  const box = h('section.attente', {}, h('h2', {}, 'En attente de réseau'), h('ul.miennes', {}, ...list.map((w) => h('li', {}, stampOf(w.draft, 'span.timbre.mini'), h('div.large', {},
+  const box = h('section.attente', {}, h('h2', {}, 'En attente de réseau'), h('ul.miennes', {}, ...list.map((w) => h('li', {}, poster(w.draft, 'span.affichette.mini'), h('div.large', {},
     h('strong', {}, w.draft.title || 'Sans titre'), h('span.detail', {}, w.error ? `Refusée : ${w.error}` : `${formatPos({ lat: w.draft.lat!, lon: w.draft.lon! })}, jetée le ${day(w.dropped_at)}`)),
     h('button.lien', { type: 'button', onclick: () => {
       localStorage.setItem('brouillon', JSON.stringify({ ...w.draft, opens_at: w.opens_at, expires_at: w.expires_at }));
@@ -35,7 +34,7 @@ export function loginPage(back: string): HTMLElement {
   };
   const askEmail = (value = '') => {
     const email = h('input', { type: 'email', required: true, autocomplete: 'email', value });
-    fill(page, waitingList() ?? art('div.timbre', stampSvg('phare', true)), h('h1', {}, 'Connexion'), h('p.doux', {}, 'On t\'envoie un code par e-mail. Pas de mot de passe à retenir.'),
+    fill(page, h('header.affiche.houle.nuit', {}, h('h1', {}, 'Connexion')), waitingList(), h('p.doux', {}, 'On t\'envoie un code par e-mail. Pas de mot de passe à retenir.'),
       form(async () => { await api('POST', '/auth/code', { email: email.value }); askCode(email.value); }, h('label.champ', {}, 'Ton adresse e-mail', email)));
     email.focus();
   };
@@ -72,7 +71,7 @@ export function accountPage(): HTMLElement {
     return b;
   };
   const load = () => api<{ bottles: MyBottle[] }>('GET', '/bottles').then(({ bottles }) => {
-    fill(list, ...bottles.map((b) => h('li', {}, h('a', { href: `/ecrire/${b.id}` }, stampOf(b, 'span.timbre.mini', b.status !== 'brouillon'), h('span', {}, h('strong', {}, b.title || (b.num ? `Bouteille n° ${b.num}` : 'Sans titre')),
+    fill(list, ...bottles.map((b) => h('li', {}, h('a', { href: `/ecrire/${b.id}` }, poster(b, 'span.affichette.mini'), h('span', {}, h('strong', {}, b.title || (b.num ? `Bouteille n° ${b.num}` : 'Sans titre')),
       h('span.detail', {}, b.suspended ? 'Signalée, retirée pour vérification'
         : b.status === 'brouillon' ? STATUS.brouillon
         : b.held ? 'En vérification avant de paraître sur la carte'

@@ -18,8 +18,8 @@ import { locate, toFix, type Fix } from '../position';
 import { unreachable } from '../reseau';
 import { load, save, session } from '../stock';
 import { findOf, proof, receiptFor } from '../trouvailles';
-import { Timbre } from '../timbres';
-import { away, Button, C, Confirm, day, moment, Field, Link, metres, Page, S, Status, T_BLEU as T, useSay, useStock } from '../ui';
+import { Titre } from '../affiche';
+import { away, Button, C, Confirm, day, moment, Field, Link, metres, Page, S, Status, T, useSay, useStock } from '../ui';
 import { nameOf, teaser } from './Carte';
 
 /** Indices dévoilés en marchant. Le suivi s'arrête quand on quitte la page. */
@@ -50,7 +50,7 @@ function Hints({ b, moved }: { b: PublicBottle; moved: (p: Fix) => void }) {
     sub.current = s; setOn(true);
   });
   return (
-    <View style={[S.bloc, { paddingVertical: 14, borderTopWidth: 1, borderBottomWidth: 1, borderColor: '#3C86A0' }]}>
+    <View style={[S.bloc, { paddingVertical: 14, borderTopWidth: 3, borderBottomWidth: 3, borderColor: C.nuit }]}>
       <Text accessibilityRole="header" style={T.h2}>Indices</Text>
       {list.map((x, i) => <Text key={x.m} style={T.lettre}>{i + 1}. {x.text}</Text>)}
       <Status say={say ?? { text: `${b.hints > 1 ? `${b.hints} indices se dévoilent` : 'Un indice se dévoile'} quand tu approches.` }} />
@@ -82,7 +82,7 @@ function LogForm({ o }: { o: Opened }) {
     }
   });
   return (
-    <View style={[S.bloc, { gap: 14, paddingTop: 18, borderTopWidth: 1, borderTopColor: '#3C86A0' }]}>
+    <View style={[S.bloc, { gap: 14, paddingTop: 18, borderTopWidth: 3, borderTopColor: C.nuit }]}>
       <View><Text accessibilityRole="header" style={T.h2}>Laisse un mot dans son carnet</Text><Text style={T.doux}>Seule la personne qui a écrit la bouteille le lira.</Text></View>
       <Field label="Ton mot" multiline maxLength={280} value={note} onChangeText={setNote} />
       <Field label="Ton prénom" maxLength={60} textContentType="givenName" value={who} onChangeText={setWho} />
@@ -133,8 +133,8 @@ export function Bouteille({ route, navigation }: Props<'bouteille'>) {
   });
 
   if (o) return (
-    <Page fond={C.bleu}>
-      <Letter id={id} heading={o.receipt ? 'Tu l\'as trouvée.' : 'Ta bouteille est bien là.'} found={o.receipt ? findOf(id)?.found_at : undefined} o={o} report={(reason) => api('POST', `/carte/${id}/report`, { reason, receipt: o.receipt })} />
+    <Page>
+      <Letter heading={o.receipt ? 'Tu l\'as trouvée.' : 'Ta bouteille est bien là.'} found={o.receipt ? findOf(id)?.found_at : undefined} o={o} report={(reason) => api('POST', `/carte/${id}/report`, { reason, receipt: o.receipt })} />
       {needsNetwork(o.files) ? <Text style={T.doux}>Un fichier de cette bouteille ne se lit qu'avec du réseau.</Text> : null}
       {o.next.length ? <View style={S.bloc}><Text accessibilityRole="header" style={T.h2}>Le parcours continue</Text><Text style={T.doux}>Cette étape n'apparaît que pour toi, sur cet appareil et dans ton compte.</Text>
         {o.next.map((n) => <Button key={n.id} label={nameOf(n)} onPress={() => navigation.push('bouteille', { id: n.id })} />)}</View> : null}
@@ -146,30 +146,28 @@ export function Bouteille({ route, navigation }: Props<'bouteille'>) {
     </Page>
   );
   if (!b) return (
-    <Page fond={C.bleu}>
+    <Page>
       {known ? <><Text style={T.p}>{known.title || 'Une bouteille déjà trouvée'}</Text><Status say={say} /><Button label="Relire la bouteille" onPress={open} /></>
         : <Text style={missing ? T.erreur : T.doux}>{missing || 'Chargement…'}</Text>}
     </Page>
   );
   const ready = Date.parse(b.arrives_at) <= Date.now(), gone = b.once && b.found > 0 && !known;
   return (
-    <Page fond={C.bleu}>
+    <Page>
       <View style={{ height: 220, marginHorizontal: -20, marginTop: -20 }}>
         <Plan pins={[{ id, lat: b.lat, lon: b.lon, label: nameOf(b), place: b.place }]} initialRegion={around(b, span(b.place))} showsUserLocation={me !== null} />
       </View>
       <View style={S.bloc}>
-        <View style={[S.ligne, { alignItems: 'flex-start' }]}>
-          <View style={{ flex: 1 }}><Text accessibilityRole="header" style={T.h1}>{nameOf(b)}</Text>{me ? <Text style={T.chiffre}>{away(distanceKm(me, b))}</Text> : null}</View>
-          <Timbre b={b} width={92} tilt={3} />
-        </View>
+        <Titre text={nameOf(b)} />
+        {me ? <Text style={T.chiffre}>{away(distanceKm(me, b))}</Text> : null}
         <Text style={T.doux}>{[b.from && `Par ${b.from}`, `jetée le ${day(b.thrown_at)}`, b.found ? `trouvée ${b.found} fois` : 'jamais trouvée'].filter(Boolean).join(', ')}</Text>
       </View>
-      <Text style={[T.lettre, { color: C.blanc }]}>{teaser(b)}</Text>
+      <Text style={T.lettre}>{teaser(b)}</Text>
       {b.body ? null : <Text style={T.p}>Le reste du message se lit sur place, à moins de 50 m.</Text>}
       {Object.keys(b.contents).length ? <Text style={T.p}>Dedans : {contents(b.contents)}.</Text> : null}
       {b.once ? <Text style={T.p}>{gone ? 'Bouteille unique : une personne l\'a déjà ouverte.' : 'Bouteille unique : seule la première personne sur place pourra l\'ouvrir.'}</Text> : null}
       {b.expires_at ? <Text style={T.p}>Elle disparaît le {day(b.expires_at)}.</Text> : null}
-      {b.place === 'exacte' ? null : <Text style={T.doux}>Le point est approximatif. La bouteille est quelque part dans la zone jaune.</Text>}
+      {b.place === 'exacte' ? null : <Text style={T.doux}>Le point est approximatif. La bouteille est quelque part dans la zone entourée.</Text>}
       <Status say={say} />
       {passage ? <View style={S.bloc}>
         <Text style={passage.error ? T.erreur : T.label}>{passage.error ? `Le réseau est revenu, mais elle ne s'est pas ouverte : ${passage.error}` : 'Ton passage est gardé.'}</Text>

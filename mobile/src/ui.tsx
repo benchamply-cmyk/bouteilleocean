@@ -1,61 +1,60 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { onChange } from './stock';
 
 /** Mêmes couleurs que le site. */
 export const C = {
-  bleu: '#0B6685', nuit: '#063A4F', jaune: '#FFD447', pale: '#CDEBF1', brume: '#EAF6F8', blanc: '#FFFFFF',
-  doux: '#335E6E', trait: '#B5DAE4', champ: '#6D97A5', alerte: '#A3200D',
+  jaune: '#FFD447', nuit: '#063A4F', profond: '#042230', blanc: '#FFFFFF', doux: '#17485B', gris: '#335E6E', trait: 'rgba(6,58,79,0.3)', alerte: '#8E1B0C',
 } as const;
 /** Polices embarquées dans l'app (assets/polices), nommées comme leur fichier. */
-export const F = { titre: 'BarlowCondensed-ExtraBold', texte: 'Barlow-Medium', gras: 'Barlow-Bold', main: 'ShantellSans-Medium' } as const;
+export const F = { titre: 'ArchivoExpanded-Black', texte: 'Archivo-Medium', gras: 'Archivo-Bold' } as const;
 
 const styles = (encre: string, doux: string, accent: string, alerte: string) => StyleSheet.create({
-  h1: { fontFamily: F.titre, fontSize: 38, lineHeight: 39, color: encre },
-  h2: { fontFamily: F.titre, fontSize: 27, lineHeight: 29, color: encre },
-  nom: { fontFamily: F.titre, fontSize: 23, lineHeight: 25, color: encre },
-  chiffre: { fontFamily: F.titre, fontSize: 27, lineHeight: 29, color: accent },
+  h2: { fontFamily: F.titre, fontSize: 26, lineHeight: 27, letterSpacing: -1.1, textTransform: 'uppercase', paddingTop: 2, color: accent },
+  nom: { fontFamily: F.titre, fontSize: 21, lineHeight: 22, letterSpacing: -0.9, textTransform: 'uppercase', paddingTop: 2, color: accent },
+  chiffre: { fontFamily: F.titre, fontSize: 30, lineHeight: 34, letterSpacing: -1.2, color: accent },
   p: { fontFamily: F.texte, fontSize: 17, lineHeight: 24, color: encre },
   doux: { fontFamily: F.texte, fontSize: 16, lineHeight: 22, color: doux },
   label: { fontFamily: F.gras, fontSize: 16, lineHeight: 21, color: encre },
   erreur: { fontFamily: F.gras, fontSize: 16, lineHeight: 23, color: alerte },
-  lettre: { fontFamily: F.main, fontSize: 20, lineHeight: 30, color: accent },
-  signature: { fontFamily: F.main, fontSize: 19, lineHeight: 26, color: accent },
+  fort: { fontFamily: F.gras, fontSize: 20, lineHeight: 27, color: encre },
+  lettre: { fontFamily: F.texte, fontSize: 20, lineHeight: 30, color: encre },
+  signature: { fontFamily: F.gras, fontSize: 19, lineHeight: 26, color: encre },
 });
-export const T = styles(C.nuit, C.doux, C.bleu, C.alerte);
-/** Mêmes textes sur le bleu du large. */
-export const T_BLEU = styles(C.blanc, '#DDF1F5', C.jaune, '#FFE58A');
-/** Vrai dans une page ou un bloc sur fond bleu : les boutons, champs et liens s'y adaptent. */
-export const SurBleu = createContext(false);
-export const useT = () => (useContext(SurBleu) ? T_BLEU : T);
+export const T = styles(C.nuit, C.doux, C.nuit, C.alerte);
+/** Mêmes textes sur une photo ou sur le bleu nuit. */
+export const T_NUIT = styles(C.blanc, '#DDEBF0', C.jaune, '#FFE58A');
+/** Vrai sur une photo ou un bloc bleu nuit : les boutons, champs et liens s'y adaptent. */
+export const SurNuit = createContext(false);
+export const useT = () => (useContext(SurNuit) ? T_NUIT : T);
 
 export const S = StyleSheet.create({
   page: { padding: 20, gap: 18 },
   bloc: { gap: 10 },
   ligne: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  rangee: { paddingVertical: 14, borderBottomWidth: 2, borderBottomColor: C.trait, gap: 3 },
-  papier: { backgroundColor: C.blanc, padding: 22, gap: 12, shadowColor: C.nuit, shadowOpacity: 0.28, shadowRadius: 0, shadowOffset: { width: 7, height: 9 }, elevation: 4 },
-  champ: { minHeight: 50, paddingHorizontal: 12, paddingVertical: 10, borderWidth: 2, borderColor: C.champ, borderRadius: 6, backgroundColor: C.blanc, fontFamily: F.texte, fontSize: 17, color: C.nuit },
+  rangee: { paddingVertical: 14, borderBottomWidth: 3, borderBottomColor: C.nuit, gap: 4 },
+  papier: { backgroundColor: C.blanc, padding: 22, gap: 12 },
+  champ: { minHeight: 52, paddingHorizontal: 12, paddingVertical: 10, borderWidth: 3, borderColor: C.nuit, backgroundColor: C.blanc, fontFamily: F.texte, fontSize: 17, color: C.nuit },
 });
 
 /** Page défilante, dégagée de l'encoche et du clavier. */
-export function Page({ children, top = false, fond = C.brume }: { children: ReactNode; top?: boolean; fond?: string }) {
+export function Page({ children, top = false }: { children: ReactNode; top?: boolean }) {
   const inset = useSafeAreaInsets();
   return (
-    <SurBleu.Provider value={fond === C.bleu}><ScrollView style={{ flex: 1, backgroundColor: fond }} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive"
+    <ScrollView style={{ flex: 1, backgroundColor: C.jaune }} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive"
       contentContainerStyle={[S.page, { paddingTop: top ? inset.top + 16 : 20, paddingBottom: inset.bottom + 40 }]}>
       {children}
-    </ScrollView></SurBleu.Provider>
+    </ScrollView>
   );
 }
 
 export function Button({ label, onPress, kind = 'plein', disabled = false, big = false }: { label: string; onPress: () => unknown; kind?: 'plein' | 'contour'; disabled?: boolean; big?: boolean }) {
   const [busy, setBusy] = useState(false);
-  const bleu = useContext(SurBleu), full = kind === 'plein', off = disabled || busy;
-  const fill = bleu ? C.jaune : C.bleu, ink = full ? (bleu ? C.nuit : C.blanc) : bleu ? C.blanc : C.nuit;
+  const nuit = useContext(SurNuit), full = kind === 'plein', off = disabled || busy;
+  const fill = nuit ? C.jaune : C.nuit, ink = full ? (nuit ? C.nuit : C.jaune) : nuit ? C.blanc : C.nuit;
   // Un seul appui à la fois : le bouton attend la fin de son action.
   const press = async () => { Keyboard.dismiss(); setBusy(true); try { await onPress(); } finally { setBusy(false); } };
   return (
@@ -67,8 +66,8 @@ export function Button({ label, onPress, kind = 'plein', disabled = false, big =
   );
 }
 const B = StyleSheet.create({
-  base: { minHeight: 50, paddingHorizontal: 18, paddingVertical: 10, borderRadius: 6, borderWidth: 2.5, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center' },
-  grand: { minHeight: 56, paddingHorizontal: 26 },
+  base: { minHeight: 52, paddingHorizontal: 18, paddingVertical: 10, borderWidth: 3, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center' },
+  grand: { minHeight: 62, paddingHorizontal: 26 },
   texte: { fontFamily: F.gras, fontSize: 18, textAlign: 'center', flexShrink: 1 },
 });
 
@@ -76,7 +75,7 @@ export function Link({ label, onPress, danger = false }: { label: string; onPres
   const T = useT();
   return (
     <Pressable accessibilityRole="button" onPress={() => void onPress()} hitSlop={8} style={({ pressed }) => ({ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start', opacity: pressed ? 0.6 : 1 })}>
-      <Text style={[T.doux, { textDecorationLine: 'underline' }, danger && T.erreur]}>{label}</Text>
+      <Text style={[T.doux, { fontFamily: F.gras, textDecorationLine: 'underline' }, danger && T.erreur]}>{label}</Text>
     </Pressable>
   );
 }
@@ -92,7 +91,7 @@ export function Field({ label, style, ...more }: TextInputProps & { label: strin
   return (
     <View style={{ gap: 6 }}>
       <Text style={T.label}>{label}</Text>
-      <TextInput accessibilityLabel={label} placeholderTextColor={C.doux} style={[S.champ, more.multiline ? { minHeight: 84, textAlignVertical: 'top' } : null, style]} {...more} />
+      <TextInput accessibilityLabel={label} placeholderTextColor="#4C6B77" style={[S.champ, more.multiline ? { minHeight: 84, textAlignVertical: 'top' } : null, style]} {...more} />
     </View>
   );
 }
@@ -105,8 +104,8 @@ export function Options<V extends string>({ value, onPick, list }: { value: V | 
         const on = v === value;
         return (
           <Pressable key={v} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => { Keyboard.dismiss(); onPick(v); }}
-            style={[S.ligne, { padding: 14, borderRadius: 6, borderWidth: 2.5, borderColor: on ? C.bleu : C.blanc, backgroundColor: C.blanc }]}>
-            <View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: on ? 6 : 2, borderColor: on ? C.bleu : C.champ }} />
+            style={[S.ligne, { padding: 14, borderWidth: 4, borderColor: on ? C.nuit : C.blanc, backgroundColor: C.blanc }]}>
+            <View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: on ? 6 : 2, borderColor: C.nuit }} />
             <View style={{ flex: 1 }}><Text style={T.label}>{label}</Text>{hint ? <Text style={T.doux}>{hint}</Text> : null}</View>
           </Pressable>
         );
@@ -118,8 +117,8 @@ export function Options<V extends string>({ value, onPick, list }: { value: V | 
 export function Check({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
   return (
     <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: on }} onPress={onPress} style={[S.ligne, { minHeight: 44 }]}>
-      <View style={{ width: 24, height: 24, borderRadius: 6, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center', borderColor: on ? C.bleu : C.champ, backgroundColor: on ? C.bleu : C.blanc }}>
-        {on ? <Svg width={14} height={14} viewBox="0 0 14 14"><Path d="M2 7.5l3.5 3.5L12 3.5" stroke="#fff" strokeWidth={2.4} fill="none" strokeLinecap="round" strokeLinejoin="round" /></Svg> : null}
+      <View style={{ width: 24, height: 24, borderWidth: 2.5, alignItems: 'center', justifyContent: 'center', borderColor: C.nuit, backgroundColor: on ? C.nuit : C.blanc }}>
+        {on ? <Svg width={14} height={14} viewBox="0 0 14 14"><Path d="M2 7.5l3.5 3.5L12 3.5" stroke={C.jaune} strokeWidth={2.4} fill="none" strokeLinecap="round" strokeLinejoin="round" /></Svg> : null}
       </View>
       <Text style={[T.p, { flex: 1 }]}>{label}</Text>
     </Pressable>
@@ -133,8 +132,14 @@ export function Status({ say }: { say: Say | null }) {
   return say?.text ? <Text accessibilityLiveRegion="polite" accessibilityRole={say.bad ? 'alert' : undefined} style={say.bad ? T.erreur : T.doux}>{say.text}</Text> : null;
 }
 
-/** Carte postale : toujours blanche, même posée sur le bleu. */
-export function Paper({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) { return <SurBleu.Provider value={false}><View style={[S.papier, style]}>{children}</View></SurBleu.Provider>; }
+/** Feuille blanche, un peu enroulée en bas. `flat` : sans ce bord. */
+export function Paper({ children, style, flat = false }: { children: ReactNode; style?: StyleProp<ViewStyle>; flat?: boolean }) {
+  return <SurNuit.Provider value={false}><View style={[S.papier, !flat && { marginBottom: 8 }, style]}>{children}{flat ? null : <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: -8 }}><Curl width="100%" height={17} /></View>}</View></SurNuit.Provider>;
+}
+/** Bord de la feuille qui commence à se rouler. */
+export function Curl({ width, height }: { width: number | `${number}%`; height: number }) {
+  return <Svg width={width} height={height}><Defs><LinearGradient id="pli" x1="0" y1="0" x2="0" y2="1"><Stop offset="0.3" stopColor="#fff" /><Stop offset="0.55" stopColor="#EDEFEE" /><Stop offset="0.88" stopColor="#B9C4C6" /><Stop offset="1" stopColor="#8B999D" /></LinearGradient></Defs><Rect width="100%" height="100%" fill="url(#pli)" /></Svg>;
+}
 
 export const day = (iso: string): string => new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
 export const moment = (iso: string): string => new Date(iso).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });

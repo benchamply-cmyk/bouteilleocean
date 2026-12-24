@@ -41,7 +41,7 @@
         "microphonePermission": "Pour enregistrer ta voix ou le son d'une vidéo dans une bouteille."
       }],
       ["expo-audio", { "microphonePermission": "Pour enregistrer ta voix ou le son d'une vidéo dans une bouteille.", "enableBackgroundPlayback": false }],
-      ["expo-font", { "fonts": ["./assets/polices/Barlow-Medium.ttf", "./assets/polices/Barlow-Bold.ttf", "./assets/polices/BarlowCondensed-ExtraBold.ttf", "./assets/polices/ShantellSans-Medium.ttf"] }],
+      ["expo-font", { "fonts": ["./assets/polices/ArchivoExpanded-Black.ttf", "./assets/polices/Archivo-Medium.ttf", "./assets/polices/Archivo-Bold.ttf"] }],
       "expo-video",
       "@react-native-community/datetimepicker",
       ["expo-splash-screen", { "image": "./assets/ouverture.png", "imageWidth": 160, "backgroundColor": "#FFD447" }]

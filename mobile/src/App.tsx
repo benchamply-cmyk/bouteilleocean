@@ -4,7 +4,6 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import * as Notifications from 'expo-notifications';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { refreshMap } from './carte';
@@ -33,17 +32,17 @@ const ICONS: Record<keyof Tabs, string> = {
   miennes: 'M10 3h4v4.5c0 1.5 3 2.5 3 6V19a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2v-5.5c0-3.5 3-4.5 3-6zM10 15h4',
   passeport: 'M6 3h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM9 17.5h6',
 };
-const icon = (name: keyof Tabs) => ({ color, size, focused }: { color: string; size: number; focused: boolean }) => (
-  <View>{focused ? <View style={{ position: 'absolute', top: -7, left: -14, right: -14, height: 4, backgroundColor: C.jaune }} /> : null}<Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+const icon = (name: keyof Tabs) => ({ color, size }: { color: string; size: number }) => (
+  <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
     <Path d={ICONS[name]} />{name === 'carte' ? <Circle cx={12} cy={9.5} r={2.4} /> : name === 'passeport' ? <Circle cx={12} cy={10} r={3.4} /> : null}
-  </Svg></View>
+  </Svg>
 );
 
 function Onglets() {
   useStock();
   const left = waiting().length + passages().length + words().length;
   return (
-    <Tab.Navigator screenOptions={{ headerShown: false, tabBarActiveTintColor: C.jaune, tabBarInactiveTintColor: C.pale, tabBarLabelStyle: { fontFamily: F.gras, fontSize: 11 }, tabBarStyle: { backgroundColor: C.nuit, borderTopWidth: 0 } }}>
+    <Tab.Navigator screenOptions={{ headerShown: false, tabBarActiveTintColor: C.jaune, tabBarInactiveTintColor: C.blanc, tabBarLabelStyle: { fontFamily: F.gras, fontSize: 11 }, tabBarStyle: { backgroundColor: C.nuit, borderTopWidth: 0 } }}>
       <Tab.Screen name="carte" component={Carte} options={{ title: 'Carte', tabBarIcon: icon('carte') }} />
       <Tab.Screen name="ecrire" component={Ecrire} options={{ title: 'Écrire', tabBarIcon: icon('ecrire') }} />
       <Tab.Screen name="miennes" component={Miennes} options={{ title: 'Mes bouteilles', tabBarIcon: icon('miennes'), tabBarBadge: left || undefined, tabBarBadgeStyle: { backgroundColor: C.jaune, color: C.nuit } }} />
@@ -52,7 +51,7 @@ function Onglets() {
   );
 }
 
-const theme = { ...DefaultTheme, colors: { ...DefaultTheme.colors, primary: C.bleu, background: C.brume, card: C.blanc, text: C.nuit, border: C.trait } };
+const theme = { ...DefaultTheme, colors: { ...DefaultTheme.colors, primary: C.nuit, background: C.jaune, card: C.jaune, text: C.nuit, border: C.trait } };
 const linking: LinkingOptions<Pages> = {
   prefixes: ['bouteilleocean://'],
   config: { initialRouteName: 'onglets', screens: {
@@ -82,7 +81,7 @@ export function App() {
     <SafeAreaProvider>
       <StatusBar style="dark" />
       <NavigationContainer ref={nav} theme={theme} linking={linking} onReady={() => follow(Notifications.getLastNotificationResponse())}>
-        <Stack.Navigator screenOptions={{ headerTintColor: C.bleu, headerTitleStyle: { fontFamily: F.titre, fontSize: 21, color: C.nuit }, headerBackButtonDisplayMode: 'minimal' }}>
+        <Stack.Navigator screenOptions={{ headerTintColor: C.nuit, headerStyle: { backgroundColor: C.jaune }, headerShadowVisible: false, headerTitleStyle: { fontFamily: F.gras, fontSize: 17, color: C.nuit }, headerBackButtonDisplayMode: 'minimal' }}>
           <Stack.Screen name="onglets" component={Onglets} options={{ headerShown: false, title: 'Accueil' }} />
           <Stack.Screen name="bouteille" component={Bouteille} options={{ title: 'Bouteille' }} />
           <Stack.Screen name="lettre" component={LettrePrivee} options={{ title: 'Une bouteille pour toi' }} />

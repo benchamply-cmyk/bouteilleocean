@@ -5,6 +5,7 @@ appId: com.bouteilleocean.app
 - tapOn: 'Continuer'
 - extendedWaitUntil: { visible: 'Écrire la première', timeout: 20000 }
 - tapOn: 'Écrire la première'
+- tapOn: 'Ajouter un titre'
 - tapOn: { id: 'titre' }
 - inputText: 'Depuis le simulateur'
 - tapOn: { id: 'message' }
@@ -19,6 +20,10 @@ appId: com.bouteilleocean.app
 - tapOn: { text: 'Photo, [^,]+, \d{4}, [^,]+', index: 0 }
 - runScript: { file: pause.js, env: { SECONDES: '40' } }
 - extendedWaitUntil: { visible: 'Retirer', timeout: 120000 }
+- scrollUntilVisible: { element: 'Rouler la feuille', centerElement: true }
+- tapOn: 'Rouler la feuille'
+- extendedWaitUntil: { visible: 'Où la jeter \?', timeout: 60000 }
+- waitForAnimationToEnd
 - scrollUntilVisible: { element: 'À trouver sur la carte.*', centerElement: true }
 - tapOn: 'À trouver sur la carte.*'
 - scrollUntilVisible: { element: "Ici, où je suis", centerElement: true }

@@ -6,7 +6,7 @@ import { block } from '../blocage';
 import { myKnown, refreshMine } from '../carte';
 import { Files } from '../lettre';
 import type { Props } from '../nav';
-import { Timbre } from '../timbres';
+import { Depart, Titre } from '../affiche';
 import { Button, C, Confirm, day, Link, Page, Paper, S, Status, T, useSay } from '../ui';
 
 type Entry = { id: string; name: string; note: string; photo: string | null; found_at: string; account: boolean };
@@ -21,7 +21,7 @@ function LogBook({ id }: { id: string }) {
       <Text accessibilityRole="header" style={T.h2}>Carnet de découvertes</Text><Status say={say} />
       {log.map((e) => <View key={e.id} style={S.rangee}>
         <Text style={T.nom}>{e.name || 'Quelqu\'un'}</Text>{e.note ? <Text style={T.lettre}>{e.note}</Text> : null}
-        {e.photo ? <Image source={{ uri: fileUrl(e.photo) }} accessibilityLabel="Photo laissée dans le carnet" resizeMode="cover" style={{ width: 220, height: 165, borderRadius: 6, backgroundColor: C.trait }} /> : null}
+        {e.photo ? <Image source={{ uri: fileUrl(e.photo) }} accessibilityLabel="Photo laissée dans le carnet" resizeMode="cover" style={{ width: 220, height: 165, backgroundColor: C.trait }} /> : null}
         <Text style={T.doux}>Le {day(e.found_at)}</Text>
         {e.name || e.note || e.photo ? <View style={[S.ligne, { flexWrap: 'wrap' }]}>
           <Link label="Retirer ce mot" onPress={() => run(async () => { await api('DELETE', `/bottles/${id}/log/${e.id}`); await load(); })} />
@@ -42,13 +42,12 @@ export function Mienne({ route, navigation }: Props<'mienne'>) {
   const url = `${SITE}${pub ? `/carte/${b.id}` : `/b/${b.secret}`}`;
   return (
     <Page>
-      <Timbre b={b} width={130} tilt={-3} />
-      <Text accessibilityRole="header" style={T.h1}>{just ? 'Elle est partie.' : `Bouteille n° ${b.num}`}</Text>
+      {just ? <Depart text={'Par\ntie'} label="Elle est partie." /> : <Titre text={b.title || `Bouteille n° ${b.num}`} />}
       {b.suspended ? <Text style={T.erreur}>Cette bouteille a été signalée. Elle est retirée en attendant une vérification.</Text> : null}
       <Text style={T.p}>{b.held ? 'Elle est bien arrivée' : pub ? 'Elle est sur la carte' : `Envoie ce lien ${b.recipient ? `à ${b.recipient}` : 'à la personne de ton choix'}`}. {b.held ? 'Elle contient un fichier : elle paraîtra sur la carte après une vérification.' : open ? 'Elle peut déjà être ouverte.' : `Elle s'ouvrira le ${day(b.arrives_at!)}.`}</Text>
       <Button big label="Partager le lien" onPress={() => Share.share({ message: url }).catch(() => {})} />
       <Text selectable numberOfLines={1} style={T.doux}>{url}</Text>
-      <Paper>{b.title ? <Text style={T.h2}>{b.title}</Text> : null}{b.body ? <Text style={T.lettre}>{b.body}</Text> : null}<Files files={b.files} /></Paper>
+      {b.body || b.files?.length || (just && b.title) ? <Paper>{just && b.title ? <Text style={T.h2}>{b.title}</Text> : null}{b.body ? <Text style={T.lettre}>{b.body}</Text> : null}<Files files={b.files} /></Paper> : null}
       {b.expires_at ? <Text style={T.p}>{b.status === 'finie' ? 'Elle a disparu' : 'Elle disparaît'} le {day(b.expires_at)}.</Text> : null}
       <Text style={T.doux}>{formatPos({ lat: b.lat!, lon: b.lon! })}. {pub ? (b.found ? `Trouvée ${b.found} fois.` : 'Pas encore trouvée.') : b.status === 'ouverte' ? 'Déjà lue.' : 'Pas encore lue.'}</Text>
       {pub && b.found ? <LogBook id={b.id} /> : null}

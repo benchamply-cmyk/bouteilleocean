@@ -1,20 +1,20 @@
 import { Asset } from 'expo-asset';
 import { File } from 'expo-file-system';
 import { Fragment, forwardRef, useEffect, useMemo, useRef, useState } from 'react';
-import { Image, Platform, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Image, Platform, View, type ImageRequireSource, type StyleProp, type ViewStyle } from 'react-native';
 import MapView, { Circle, Marker, Polygon, PROVIDER_GOOGLE, type MapViewProps, type Region } from 'react-native-maps';
 import { clipRing, parseCoasts, type Point, type Ring } from '../../core/geo.ts';
 import coastsFile from '../../web/public/cotes.txt';
 import type { Place } from '../../core/types.ts';
-import { PIN } from '../../core/timbres.ts';
+import { PIN } from '../../core/affiche.ts';
 import { useOffline } from './reseau';
-import { pinOf } from './timbres';
 import { C } from './ui';
 import { ChoixVue, useVue } from './vues';
 
 /** Rayon affiché, en mètres, autour d'une position approximative. */
 const RADIUS: Record<Place, number> = { exacte: 0, quartier: 800, region: 8000 };
 export type Pin = Point & { id: string; label: string; place: Place };
+const REPERE = require('../assets/images/repere.png') as ImageRequireSource;
 
 /** Zone de carte autour d'un point, large de `km` kilomètres. */
 export const around = (p: Point, km: number) => ({ latitude: p.lat, longitude: p.lon, latitudeDelta: km / 111, longitudeDelta: km / (111 * Math.max(0.1, Math.cos((p.lat * Math.PI) / 180))) });
@@ -41,7 +41,7 @@ function Coasts({ region: r }: { region: Region }) {
     return { sea, land };
   }, [rings, r]);
   if (!rings.length) return null;
-  return <><Polygon coordinates={seen.sea} fillColor={C.pale} strokeWidth={0} zIndex={1} />{seen.land.map((p, i) => <Polygon key={`${i} ${p.length}`} coordinates={p} fillColor={C.blanc} strokeColor={C.nuit} strokeWidth={1.5} zIndex={2} />)}</>;
+  return <><Polygon coordinates={seen.sea} fillColor="#1C5468" strokeWidth={0} zIndex={1} />{seen.land.map((p, i) => <Polygon key={`${i} ${p.length}`} coordinates={p} fillColor={C.jaune} strokeColor={C.nuit} strokeWidth={2.5} zIndex={2} />)}</>;
 }
 /** Plus près, en degrés, ce tracé est trop grossier : mieux vaut ce que le fournisseur a gardé de l'endroit. */
 const NEAR = 0.3;
@@ -54,13 +54,13 @@ const moved = (a: Region, b: Region): boolean => Math.abs(a.latitude - b.latitud
  * par RCTBridge.currentBridge, toujours vide avec React Native 0.88, et le repère reste invisible.
  */
 function Repere({ p, onPress }: { p: Pin; onPress?: () => void }) {
-  const [drawn, setDrawn] = useState(false), ios = Platform.OS === 'ios', image = pinOf({ id: p.id, title: p.label });
+  const [drawn, setDrawn] = useState(false), ios = Platform.OS === 'ios', { width, height } = PIN;
   // La carte ne redessine le repère que le temps d'afficher son image : la suivre toujours userait la batterie.
   const ready = () => setTimeout(() => setDrawn(true), 500);
   return (
-    <Marker identifier={p.id} coordinate={{ latitude: p.lat, longitude: p.lon }} image={ios ? undefined : image} tracksViewChanges={ios && !drawn}
-      anchor={{ x: 0.5, y: 1 }} centerOffset={{ x: 0, y: -PIN.height / 2 }} accessibilityLabel={p.label} onPress={onPress}>
-      {ios ? <Image source={image} fadeDuration={0} onLoad={ready} style={{ width: PIN.width, height: PIN.height }} /> : null}
+    <Marker identifier={p.id} coordinate={{ latitude: p.lat, longitude: p.lon }} image={ios ? undefined : REPERE} tracksViewChanges={ios && !drawn}
+      anchor={{ x: 0.5, y: 1 }} centerOffset={{ x: 0, y: -height / 2 }} accessibilityLabel={p.label} onPress={onPress}>
+      {ios ? <Image source={REPERE} fadeDuration={0} onLoad={ready} style={{ width, height }} /> : null}
     </Marker>
   );
 }
@@ -74,7 +74,7 @@ export const Plan = forwardRef<MapView, Omit<MapViewProps, 'style'> & { pins: Pi
         {off && region && Math.max(region.latitudeDelta, region.longitudeDelta) > NEAR ? <Coasts region={region} /> : null}
         {pins.map((p) => (
           <Fragment key={p.id}>
-            {RADIUS[p.place] ? <Circle center={{ latitude: p.lat, longitude: p.lon }} radius={RADIUS[p.place]} fillColor="rgba(255,212,71,0.3)" strokeColor={C.jaune} strokeWidth={3} zIndex={3} /> : null}
+            {RADIUS[p.place] ? <Circle center={{ latitude: p.lat, longitude: p.lon }} radius={RADIUS[p.place]} fillColor="rgba(255,212,71,0.35)" strokeColor={C.nuit} strokeWidth={3} zIndex={3} /> : null}
             <Repere p={p} onPress={onPin && (() => onPin(p.id))} />
           </Fragment>
         ))}

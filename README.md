@@ -40,7 +40,9 @@ npm run build && PHP_CLI_SERVER_WORKERS=4 php -S localhost:8080 scripts/serveur.
 
 Les codes de connexion s'affichent dans la console. `BO_LOCAL_GOOGLE=<clé>` active la vue Google Maps.
 
-Les timbres et les repères sont dessinés dans `core/timbres.ts`, le logo dans `web/public/icone.svg`. Après un changement, `node scripts/images.mjs` refait les images (demande Playwright). Polices Barlow et Shantell Sans, sous licence OFL.
+Le style commun au site et à l'app (couleurs, taille des titres, affichettes, animations) est dans `core/affiche.ts`, le logo dans `web/public/icone.svg`. Après un changement du logo, `node scripts/images.mjs` refait les icônes (demande Playwright). Police Archivo, sous licence OFL.
+
+Photos, toutes en CC0 : houle, Ryan McGilchrist (Magdeleine) ; plage au soir, Quino Al (Unsplash) ; bouteille sur le sable, Atlantios (Pixabay). Les bouteilles ambrées et la feuille roulée sont des images de synthèse faites pour ce projet.
 
 ## App iPhone
 
