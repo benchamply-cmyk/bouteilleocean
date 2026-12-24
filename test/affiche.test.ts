@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { measure, poseHeight, POSTERS, posterOf, SCROLL_LEAN, slide, THROW_MS, throwAt, titleSize } from '../core/affiche.ts';
+import { measure, pinSize, poseHeight, POSTERS, posterOf, SCROLL_LEAN, slide, THROW_MS, throwAt, titleSize } from '../core/affiche.ts';
 
 test('une bouteille garde toujours la même affichette', () => {
   assert.equal(posterOf('essai-1'), posterOf('essai-1'));
@@ -33,4 +33,15 @@ test('la bouteille lancée ne saute pas et finit à flot, au milieu de l\'écran
     }
     assert.ok(last.wet === 1 && Math.abs(last.turn) < 0.5 && last.y + poseHeight(w, h) / 2 < h);
   }
+});
+
+test('le repère est petit de loin, grandit au zoom et s\'adapte à l\'écran', () => {
+  const at = (zoom: number, side: number) => pinSize(256 * 2 ** zoom, side).height;
+  for (const side of [320, 390, 900, 1600]) {
+    const all = Array.from({ length: 21 }, (_, z) => at(z, side));
+    all.forEach((h, z) => assert.ok(!z || h >= all[z - 1]));
+    assert.ok(all[2] <= 36 && all[2] >= 28 && all[20] >= 2 * all[2], `écran de ${side}`);
+    assert.ok(all[20] <= 78);
+  }
+  assert.ok(at(3, 390) < at(3, 900));
 });

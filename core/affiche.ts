@@ -38,8 +38,19 @@ export function posterOf(id: string): number {
   return n % POSTERS.length;
 }
 
-/** Repère de carte : la bouteille debout, son pied sur le lieu. */
-export const PIN = { width: 34, height: 78 };
+/** Repère de carte : une épingle avec la bouteille, sa pointe sur le lieu. Proportions de l'image. */
+const PIN = { width: 62, height: 78 };
+/** Côté minimal de la zone à toucher, même quand le dessin est plus petit. */
+export const TOUCH = 44;
+/**
+ * Tailles sur la carte : petites de loin, plus grandes en s'approchant, et un peu moins sur un petit écran.
+ * `world` : largeur du monde entier, en pixels, à ce zoom. `side` : petit côté de la carte, en pixels.
+ */
+export function pinSize(world: number, side: number): { width: number; height: number; group: number } {
+  const zoom = Math.log2(Math.max(1, world) / 256), near = Math.max(0, Math.min(1, (zoom - 3) / 12)), screen = Math.max(0.8, Math.min(1, side / 900));
+  const height = Math.round((36 + 40 * near) * screen);
+  return { width: Math.round((height * PIN.width) / PIN.height), height, group: Math.round((36 + 10 * near) * screen) };
+}
 
 // ---------- La bouteille debout, en images de même cadre ----------
 

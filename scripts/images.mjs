@@ -20,6 +20,13 @@ await draw(full, 1024, 1024, 'mobile/assets/icone.png', { opaque: true });
 await draw(bare, 1024, 1024, 'mobile/assets/icone-android.png', { margin: 120 });
 await draw(symbol, 1024, 1024, 'mobile/assets/ouverture.png');
 
+// Repère de carte : une épingle bleu nuit à bouteille jaune, et les couleurs inversées pour les bouteilles déjà trouvées. Proportions dans core/affiche.ts.
+const pin = readFileSync('scripts/repere.svg', 'utf8'), swap = { '#063A4F': '#FFD447', '#FFD447': '#063A4F', '#FFFFFF': '#063A4F' }, found = pin.replace(/#063A4F|#FFD447|#FFFFFF/g, (c) => swap[c]);
+for (const [svg, name] of [[pin, 'repere'], [found, 'repere-trouve']]) {
+  await draw(svg, 186, 234, `web/public/images/${name}.png`);
+  for (const n of [1, 2, 3]) await draw(svg, 62 * n, 78 * n, `mobile/assets/images/${name}${n === 1 ? '' : `@${n}x`}.png`);
+}
+
 // Images montrées quand un lien du site est partagé : le slogan, et un accueil pour qui reçoit une bouteille privée.
 const inline = (path, type) => `data:${type};base64,${readFileSync(`web/public/${path}`).toString('base64')}`;
 await page.setViewportSize({ width: 1200, height: 630 });
