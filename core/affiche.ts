@@ -38,8 +38,8 @@ export function posterOf(id: string): number {
   return n % POSTERS.length;
 }
 
-/** Repère de carte : la bouteille debout, son pied sur le lieu. Proportions de l'image. */
-const PIN = { width: 34, height: 78 };
+/** Repère de carte : une épingle avec la bouteille, sa pointe sur le lieu. Proportions de l'image. */
+const PIN = { width: 62, height: 78 };
 /** Côté minimal de la zone à toucher, même quand le dessin est plus petit. */
 export const TOUCH = 44;
 /**

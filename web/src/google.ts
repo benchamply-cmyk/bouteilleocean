@@ -39,7 +39,7 @@ const kmPerPixel = (lat: number) => 156.543 * Math.cos((lat * Math.PI) / 180);
 
 /** Image chargée, ou null : le repère prend alors l'image telle quelle. */
 const loaded = (src: string) => new Promise<HTMLImageElement | null>((ok) => { const img = new Image(); img.onload = () => ok(img); img.onerror = () => ok(null); img.src = src; });
-/** Google ne laisse toucher que l'image : on ajoute autour de la bouteille une marge transparente, sur les côtés et en haut. */
+/** Google ne laisse toucher que l'image : on ajoute autour du repère une marge transparente, sur les côtés et en haut. */
 function padded(img: HTMLImageElement, width: number, height: number, w: number, h: number): string {
   const c = document.createElement('canvas'), dpr = Math.min(3, Math.max(2, window.devicePixelRatio || 1)), g = c.getContext('2d')!;
   c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);

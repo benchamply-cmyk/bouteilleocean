@@ -2,7 +2,7 @@
 const CACHE = 'bouteille-ocean-VERSION';
 const SHELL = ['/', '/app.html', '/app.js', '/style.css', '/cotes.txt', '/pays.txt', '/icone.svg', '/icone-192.png', '/manifest.webmanifest',
   '/polices/archivo-500.woff2', '/polices/archivo-700.woff2', '/polices/archivo-large-900.woff2',
-  ...['houle.webp', 'soir.webp', 'plage.webp', 'mer.webp', 'droite.webp', 'pose.webp', 'vide.webp', 'ouverte.webp', 'bouchon.webp', 'rouleau.webp', 'repere.png'].map((f) => `/images/${f}`)];
+  ...['houle.webp', 'soir.webp', 'plage.webp', 'mer.webp', 'droite.webp', 'pose.webp', 'vide.webp', 'ouverte.webp', 'bouchon.webp', 'rouleau.webp', 'repere.png', 'repere-trouve.png'].map((f) => `/images/${f}`)];
 
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())));

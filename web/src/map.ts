@@ -2,8 +2,8 @@ import { JAUNE, NUIT, pinSize, TOUCH } from '../../core/affiche.ts';
 import { grouper, opening, stacked, type Group } from '../../core/grappes.ts';
 import { parseCoasts, wrapLon, type Point, type Ring } from '../../core/geo.ts';
 
-export type Marker = Point & { id: string; label: string; /** Rayon en km d'une position approximative, 0 si elle est exacte. */ radius: number; /** Déjà trouvée par la personne : repère gris. */ done?: boolean; };
-/** Image du repère : la bouteille, à trois fois sa taille pour les écrans fins. */
+export type Marker = Point & { id: string; label: string; /** Rayon en km d'une position approximative, 0 si elle est exacte. */ radius: number; /** Déjà trouvée par la personne : repère aux couleurs inversées. */ done?: boolean; };
+/** Image du repère, à trois fois sa taille pour les écrans fins. */
 export const PIN_URL = '/images/repere.png', DONE_URL = '/images/repere-trouve.png';
 export const pinUrl = (m: Marker): string => (m.done ? DONE_URL : PIN_URL);
 /** Rond qui remplace des bouteilles trop proches : son texte, et la taille de son nombre. */

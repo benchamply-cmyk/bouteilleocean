@@ -14,7 +14,7 @@ import { ChoixVue, useVue } from './vues';
 
 /** Rayon affiché, en mètres, autour d'une position approximative. */
 const RADIUS: Record<Place, number> = { exacte: 0, quartier: 800, region: 8000 };
-/** `done` : déjà trouvée par la personne, repère gris. */
+/** `done` : déjà trouvée par la personne, repère aux couleurs inversées. */
 export type Pin = Point & { id: string; label: string; place: Place; done?: boolean };
 const REPERE = require('../assets/images/repere.png') as ImageRequireSource, TROUVE = require('../assets/images/repere-trouve.png') as ImageRequireSource;
 
@@ -63,7 +63,7 @@ function useTracking(shown: string | null): boolean {
 }
 
 /**
- * Repère d'une bouteille, au pied du lieu, dans une zone assez grande pour le doigt. L'image est une vue placée dans le repère : sa taille
+ * Repère d'une bouteille, sa pointe sur le lieu, dans une zone assez grande pour le doigt. L'image est une vue placée dans le repère : sa taille
  * suit le zoom, et sur iPhone react-native-maps 1.29 charge `image` et `icon` par RCTBridge.currentBridge, toujours vide avec React Native 0.88.
  */
 function Repere({ p, width, height, onPress }: { p: Pin; width: number; height: number; onPress?: () => void }) {
