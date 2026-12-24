@@ -9,6 +9,17 @@ const load = <T>(k: string, empty: T): T => { try { return JSON.parse(localStora
 export const localFinds = (): Found[] => load<Found[]>(KEY, []);
 export const findOf = (id: string): Found | undefined => localFinds().find((f) => f.bottle_id === id);
 
+let account: string[] = [];
+/** Tout ce que la personne a trouvé, ici ou avec son compte. */
+export const foundIds = (): Set<string> => new Set([...localFinds().map((f) => f.bottle_id), ...(session.get() ? account : [])]);
+/** Relit les découvertes du compte, faites peut-être sur un autre appareil. Vrai s'il y en a de nouvelles ici. */
+export async function syncFound(): Promise<boolean> {
+  if (!session.get()) return false;
+  const before = foundIds().size;
+  try { account = (await api<{ finds: { bottle_id: string }[] }>('GET', '/me/finds')).finds.map((f) => f.bottle_id); } catch { return false; }
+  return foundIds().size !== before;
+}
+
 /** Reçu choisi avant l'envoi et conservé : si la réponse se perd en route, réessayer rouvre la même découverte. */
 export function receiptFor(id: string): string {
   const known = findOf(id)?.receipt;

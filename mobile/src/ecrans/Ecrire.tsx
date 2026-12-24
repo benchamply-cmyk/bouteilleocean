@@ -323,12 +323,14 @@ const E = StyleSheet.create({
 });
 
 const stored = () => load<Draft | null>(LOCAL, null);
+/** Prépare la prochaine étape d'un parcours, en gardant ce qui est déjà écrit. */
+export const continueAfter = (id: string): void => save(LOCAL, { ...(stored() ?? blank()), after_id: id, visibility: 'publique' });
 
 export function Ecrire() {
   const nav = useNavigation(), [start, setStart] = useState(() => stored() ?? blank());
   // Une bouteille reprise depuis la file d'attente remplace celle affichée.
-  useEffect(() => nav.addListener('focus', () => { const s = stored(); if (s) setStart((x) => (s.id === x.id ? x : s)); }), [nav]);
-  return <Editor key={start.id} fresh start={start} reset={() => { forget(LOCAL); setStart(blank()); }} />;
+  useEffect(() => nav.addListener('focus', () => { const s = stored(); if (s) setStart((x) => (s.id === x.id && s.after_id === x.after_id ? x : s)); }), [nav]);
+  return <Editor key={`${start.id} ${start.after_id}`} fresh start={start} reset={() => { forget(LOCAL); setStart(blank()); }} />;
 }
 
 export function Brouillon({ route, navigation }: Props<'brouillon'>) {

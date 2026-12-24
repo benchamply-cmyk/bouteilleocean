@@ -1,3 +1,8 @@
+import { Asset } from 'expo-asset';
+import { File } from 'expo-file-system';
+import { parseCountries, type Country } from '../../core/passeport.ts';
+import countriesFile from '../../web/public/pays.txt';
+
 // Noms des pays en français : le moteur JavaScript de l'app ne les connaît pas. Une entrée par code de web/public/pays.txt.
 const NOMS = `ADAndorre
 AEÉmirats arabes unis
@@ -238,3 +243,7 @@ ZWZimbabwe`;
 const parCode = new Map(NOMS.split('\n').map((l) => [l.slice(0, 2), l.slice(2)]));
 /** Nom du pays en français, ou son code s'il est inconnu. */
 export const countryName = (code: string): string => parCode.get(code) ?? code;
+
+let countries: Promise<Country[]> | null = null;
+/** Contours des pays, lus une fois. */
+export const loadCountries = () => (countries ??= Asset.fromModule(countriesFile).downloadAsync().then((a) => new File(a.localUri!).text()).then(parseCountries).catch(() => { countries = null; return []; }));

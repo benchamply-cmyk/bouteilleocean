@@ -9,6 +9,7 @@ import { enqueue, publish, type Waiting } from '../../core/outbox.ts';
 import { contents, filesView, picker } from './fichiers.ts';
 import { sendFiles, sendWaiting, waiting } from './horsligne.ts';
 import { go } from './nav.ts';
+import { keepTrail, myTrail } from './parcours.ts';
 import { locate } from './position.ts';
 import { rollUp, throwAway } from './voyage.ts';
 
@@ -16,14 +17,17 @@ const LOCAL = 'brouillon';
 const blank = (): Draft => ({ id: crypto.randomUUID(), title: '', body: '', preview: '', shown: ['title', 'from'], recipient: '', lat: null, lon: null, visibility: null, place: 'exacte', once: false, hints: [], after_id: '', media: [], opens_at: null, expires_at: null });
 const local = (): Draft | null => { try { return JSON.parse(localStorage.getItem(LOCAL) ?? 'null'); } catch { return null; } };
 
-/** Bouteilles publiques de l'auteur, gardées pour composer un parcours même sans réseau. */
-const TRAIL = 'mes-publiques';
 const DISTANCES = [50_000, 10_000, 5000, 2000, 1000, 500, 200, 100];
 const PLACES: [Place, string][] = [['exacte', 'Le point exact'], ['quartier', 'Une zone d\'environ 1 km'], ['region', 'Une zone d\'environ 10 km']];
 
 export function writePage(id?: string): HTMLElement {
   const page = h('main.page.ecrire');
-  if (!id) { editor(page, local() ?? blank()); return page; }
+  if (!id) {
+    // Depuis un parcours : la suite d'une étape est toujours publique.
+    const after = new URLSearchParams(location.search).get('apres');
+    editor(page, { ...(local() ?? blank()), ...(after ? { after_id: after, visibility: 'publique' as const } : {}) });
+    return page;
+  }
   if (!session.get()) { go(`/connexion?retour=/ecrire/${id}`); return page; }
   api<{ bottles: MyBottle[] }>('GET', '/bottles').then(({ bottles }) => {
     const b = bottles.find((q) => q.id === id);
@@ -96,14 +100,14 @@ function editor(page: HTMLElement, start: Draft) {
   drawHints();
   const after = h('select', { onchange: () => { d.after_id = after.value; keep(); } });
   const drawTrail = () => {
-    const known: [string, string][] = JSON.parse(localStorage.getItem(TRAIL) ?? '[]');
+    const known = myTrail();
     const all = [...known, ...waiting().filter((w) => w.draft.visibility === 'publique').map((w): [string, string] => [w.draft.id, w.draft.title || 'Sans titre'])].filter(([id]) => id !== d.id);
     if (d.after_id && !all.some(([id]) => id === d.after_id)) d.after_id = '';
     fill(after, h('option', { value: '' }, 'Tout de suite, sur la carte'), ...all.map(([id, t]) => h('option', { value: id, selected: id === d.after_id }, `Seulement après avoir ouvert « ${t} »`)));
   };
   drawTrail();
   if (session.get()) api<{ bottles: MyBottle[] }>('GET', '/bottles').then(({ bottles }) => {
-    localStorage.setItem(TRAIL, JSON.stringify(bottles.filter((b) => b.visibility === 'publique' && b.thrown_at && b.status !== 'finie').map((b) => [b.id, b.title || `Bouteille n° ${b.num}`])));
+    keepTrail(bottles);
     drawTrail();
   }).catch(() => {});
 

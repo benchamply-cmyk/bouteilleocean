@@ -44,6 +44,8 @@ final class Api
     private const KEEP_REPORTS = 365;
     private const KEEP_IDLE = 1095;
     private const WARN_BEFORE = 30;
+    /** Bouteilles données d'un coup : les plus récentes. */
+    private const MAP_MAX = 5000;
     private const PLACE = ['exacte' => 4, 'quartier' => 2, 'region' => 1];
     /** Rayon en mètres de la zone dessinée sur la carte pour chaque précision, le même que sur le site et dans l'app. */
     private const ZONE = ['exacte' => 0, 'quartier' => 800, 'region' => 8000];
@@ -93,7 +95,7 @@ final class Api
             $in = json_decode($body, true);
             if (!is_array($in)) throw new ApiError(400, 'illisible', 'Requête illisible.');
         }
-        if ($method === 'GET' && $path === '/carte') return ['bottles' => $this->publicBottles($this->userOrNull($headers))];
+        if ($method === 'GET' && $path === '/carte') return $this->map($this->userOrNull($headers));
         if (preg_match('#^/carte/([A-Za-z0-9-]{8,64})/(open|hints|note|media|report)$#', $path, $m) && $method === 'POST') {
             return match ($m[2]) {
                 'open' => $this->openOnSite($m[1], $in, $ip, $this->userOrNull($headers)),
@@ -580,8 +582,15 @@ final class Api
     private function publicBottles(?array $user = null): array
     {
         // Les étapes suivantes d'un parcours restent hors de la carte : on les découvre en ouvrant la précédente.
-        $rows = $this->seen($user, 'AND b.after_id IS NULL ORDER BY b.thrown_at DESC, b.id LIMIT 2000');
-        return array_map($this->card(...), $rows);
+        return array_map($this->card(...), $this->seen($user, 'AND b.after_id IS NULL ORDER BY b.thrown_at DESC, b.id LIMIT ' . self::MAP_MAX));
+    }
+
+    /** La carte. `partial` : il y a plus de bouteilles que ce qui est donné. */
+    private function map(?array $user): array
+    {
+        $list = $this->publicBottles($user);
+        $starts = array_flip(array_column($this->store->all('SELECT DISTINCT after_id FROM bottles WHERE after_id IS NOT NULL AND thrown_at IS NOT NULL AND suspended = 0 AND held = 0'), 'after_id'));
+        return ['bottles' => array_map(fn(array $b): array => ['parcours' => isset($starts[$b['id']])] + $b, $list), 'partial' => count($list) === self::MAP_MAX];
     }
 
     /** Ce qu'une personne voit d'une bouteille avant de l'ouvrir. */
@@ -589,7 +598,7 @@ final class Api
     {
             $p = self::shownPosition($b);
             $see = fn(string $k, string $v): string => in_array($k, self::shown($b), true) ? $v : '';
-            return ['id' => $b['id'], 'num' => (int)$b['num'], 'title' => $see('title', $b['title']), 'from' => $see('from', $b['name']),
+            return ['id' => $b['id'], 'parcours' => $b['after_id'] !== null, 'num' => (int)$b['num'], 'title' => $see('title', $b['title']), 'from' => $see('from', $b['name']),
                 'preview' => $b['preview'], 'body' => $see('body', $b['body']), 'found' => (int)$b['found'],
                 'thrown_at' => $b['thrown_at'], 'arrives_at' => $b['arrives_at'], 'expires_at' => $b['expires_at'], 'once' => (bool)$b['once'],
                 'google_maps' => sprintf('https://www.google.com/maps/search/?api=1&query=%.4F,%.4F', $p['lat'], $p['lon']), 'hints' => count(json_decode($b['hints'], true)), 'contents' => (object)json_decode($b['contents'], true)] + $p;

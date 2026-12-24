@@ -10,7 +10,7 @@ export type FileView = { id: string; kind: Kind; mime: string; url: string };
 export type PublicBottle = Point & {
   once: boolean; expires_at: string | null; hints: number; contents: Partial<Record<Kind, number>>;
   id: string; num: number; title: string; from: string; preview: string; body: string; found: number;
-  place: Place; thrown_at: string; arrives_at: string;
+  place: Place; thrown_at: string; arrives_at: string; /** Départ ou étape d'un parcours. */ parcours?: boolean;
 };
 export type Opened = Point & { id: string; signed: boolean; next: PublicBottle[]; files: FileView[]; num: number; title: string; body: string; from: string; thrown_at: string; receipt: string };
 export type Hint = { m: number; text: string };

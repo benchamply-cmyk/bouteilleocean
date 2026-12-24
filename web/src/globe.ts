@@ -2,7 +2,8 @@ import { circlePoints, type Point } from '../../core/geo.ts';
 import { PIN } from '../../core/affiche.ts';
 import { h } from './dom.ts';
 import { at, load, type GPoint } from './google.ts';
-import { controls, PIN_URL, type MapEvents, type MapView, type Marker, type Sight } from './map.ts';
+import { grouper } from '../../core/grappes.ts';
+import { controls, groupName, openGroup, pinUrl, type MapEvents, type MapView, type Marker, type Sight } from './map.ts';
 
 type Camera = { center: GPoint & { altitude: number }; range: number; tilt: number; heading: number };
 type Map3D = HTMLElement & Camera & { flyCameraTo(o: { endCamera: Camera; durationMillis: number }): void };
@@ -37,20 +38,35 @@ export async function globe(key: string, ev: MapEvents, start: Sight, failed: ()
   });
   let layers: HTMLElement[] = [], me: HTMLElement | null = null;
   const fly = (s: Sight) => map.flyCameraTo({ endCamera: camera(s), durationMillis: calm() ? 0 : 1800 });
-  return {
+  let markers: Marker[] = [], selected: string | undefined, drawn: unknown = null, wait = 0;
+  const grouped = grouper<Marker>();
+  const draw = () => {
+    const s = view.sight(), list = grouped(markers, ((el.clientHeight || 600) / s.km) * 40075 * Math.max(0.1, Math.cos((s.p.lat * Math.PI) / 180)), selected);
+    if (list === drawn) return;
+    drawn = list;
+    layers.forEach((l) => l.remove());
+    layers = list.flatMap((q) => {
+      const m = q.items[0], n = q.items.length;
+      if (n > 1) {
+        const ring = new lib.MarkerInteractiveElement({ position: at(q), title: groupName(n) });
+        ring.append(h('div.grappe', {}, String(n)));
+        ring.addEventListener('gmp-click', (e) => { e.stopPropagation(); openGroup(q, { sight: view.sight, look: fly }, ev); });
+        return [ring];
+      }
+      const k = m.id === selected ? 1.4 : 1;
+      const pin = new lib.MarkerInteractiveElement({ position: at(m), title: m.label });
+      pin.append(h('img.repere', { src: pinUrl(m), alt: m.label, width: PIN.width * k, height: PIN.height * k }));
+      pin.addEventListener('gmp-click', (e) => { e.stopPropagation(); ev.onSelect?.(m.id); });
+      if (!m.radius) return [pin];
+      return [new lib.Polygon3DElement({ path: circlePoints(m, m.radius).map(at), altitudeMode: 'CLAMP_TO_GROUND', fillColor: 'rgba(255, 212, 71, 0.3)', strokeColor: '#063A4F', strokeWidth: 3 }), pin];
+    });
+    map.append(...layers);
+  };
+  // Le zoom change sans arrêt pendant un vol : les groupes se refont une fois la caméra posée.
+  map.addEventListener('gmp-rangechange', () => { clearTimeout(wait); wait = window.setTimeout(draw, 250); });
+  const view: MapView = {
     el,
-    setMarkers(markers: Marker[], selected?: string) {
-      layers.forEach((l) => l.remove());
-      layers = markers.flatMap((m) => {
-        const k = m.id === selected ? 1.4 : 1;
-        const pin = new lib.MarkerInteractiveElement({ position: at(m), title: m.label });
-        pin.append(h('img.repere', { src: PIN_URL, alt: m.label, width: PIN.width * k, height: PIN.height * k }));
-        pin.addEventListener('gmp-click', (e) => { e.stopPropagation(); ev.onSelect?.(m.id); });
-        if (!m.radius) return [pin];
-        return [new lib.Polygon3DElement({ path: circlePoints(m, m.radius).map(at), altitudeMode: 'CLAMP_TO_GROUND', fillColor: 'rgba(255, 212, 71, 0.3)', strokeColor: '#063A4F', strokeWidth: 3 }), pin];
-      });
-      map.append(...layers);
-    },
+    setMarkers(m, s) { markers = m; selected = s; draw(); },
     setUser(p: Point | null) {
       me?.remove();
       me = p && new lib.MarkerElement({ position: at(p), title: 'Toi', anchorTop: '-50%' });
@@ -60,4 +76,5 @@ export async function globe(key: string, ev: MapEvents, start: Sight, failed: ()
     sight: () => ({ p: { lat: map.center.lat, lon: map.center.lng }, km: (map.range * SEEN) / 1000 }),
     look(s) { Object.assign(map, camera(s)); },
   };
+  return view;
 }

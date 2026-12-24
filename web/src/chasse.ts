@@ -1,10 +1,11 @@
-import { distanceKm, googleEarthUrl, googleMapsUrl } from '../../core/geo.ts';
+import { distanceKm, frame, googleEarthUrl, googleMapsUrl } from '../../core/geo.ts';
 import { api, session, type Attached, type FileView, type Hint, type Opened, type Place, type PublicBottle } from './api.ts';
 import { contents, filesView, keepFile, shrinkPhoto, upload } from './fichiers.ts';
 import { day, fill, h, sureButton } from './dom.ts';
 import { chooseMap } from './fond.ts';
-import { findOf, forgetSteps, markSigned, proof, receiptFor, remember, steps } from './trouvailles.ts';
+import { findOf, forgetSteps, foundIds, syncFound, markSigned, proof, receiptFor, remember, steps } from './trouvailles.ts';
 import { reportZone } from './textes.ts';
+import { searchBox } from './recherche.ts';
 import { locate, type Fix } from './position.ts';
 
 /** Rayon affiché, en km, autour d'une position approximative. */
@@ -97,20 +98,43 @@ export function mapPage(wanted?: string): HTMLElement {
   let bottles: PublicBottle[] = [];
   let me: Fix | null = null;
   const panel = h('section.panneau', { 'aria-label': 'Bouteilles' });
-  const map = chooseMap({ onSelect: (id) => select(id) });
+  /** Bouteilles d'un même endroit, touchées ensemble sur la carte. */
+  let stack: string[] | null = null, shown = 100, partial = false;
+  const map = chooseMap({ onSelect: (id) => select(id), onStack: (ids) => { stack = ids; list(); panel.scrollTo(0, 0); } });
+  let seen = foundIds();
+  const marker = (b: PublicBottle) => ({ id: b.id, lat: b.lat, lon: b.lon, label: name(b), radius: RADIUS[b.place], done: seen.has(b.id) });
+  const results = h('div'), box = searchBox(foundIds, (moved) => {
+    stack = null; shown = 100; drawList();
+    const found = box.result();
+    if (moved && box.on() && found.length) map.look(frame(found));
+  });
 
   const intro = () => h('div', {}, h('h1', {}, 'Va les chercher'),
     h('p.doux', {}, 'Des messages sont cachés dans le monde. Leur aperçu se lit ici, le reste seulement sur place.'));
 
-  const list = () => {
-    const near = [...bottles];
+  /** Liste et repères, refaits à chaque lettre tapée sans toucher aux champs de recherche. */
+  const drawList = () => {
+    seen = foundIds();
+    const found = box.result(seen), near = stack ? bottles.filter((b) => stack!.includes(b.id)) : [...found];
     if (me) near.sort((a, b) => distanceKm(me!, a) - distanceKm(me!, b));
-    map.setMarkers(bottles.map((b) => ({ id: b.id, lat: b.lat, lon: b.lon, label: name(b), radius: RADIUS[b.place] })));
+    map.setMarkers(found.map(marker));
+    const all = h('button.lien', { type: 'button', onclick: () => { stack = null; box.clear(); } }, 'Voir toutes les bouteilles');
+    fill(results,
+      h('p.doux', { role: 'status' }, stack ? `${near.length} bouteilles au même endroit.` : box.on() ? (near.length > 1 ? `${near.length} bouteilles trouvées.` : near.length ? '1 bouteille trouvée.' : 'Aucune bouteille ne correspond.') : partial ? `La carte montre les ${bottles.length.toLocaleString('fr-FR')} bouteilles les plus récentes.` : ''),
+      stack || box.on() ? all : null,
+      near.length ? h('ul.liste', {}, ...near.slice(0, shown).map((b) => h('li', {}, h('button', { type: 'button', onclick: () => select(b.id) },
+        h('strong', {}, name(b)), h('em', {}, me ? away(distanceKm(me, b)) : ''), h('span.extrait', {}, teaser(b)),
+        seen.has(b.id) ? h('span.etiquette', {}, 'Trouvée') : b.parcours ? h('span.etiquette', {}, 'Parcours') : null)))) : null,
+      near.length > shown ? h('button.contour', { type: 'button', onclick: () => { shown += 100; drawList(); } }, 'En voir plus') : null);
+  };
+
+  const list = () => {
+    box.set(bottles);
+    drawList();
     fill(panel, intro(),
       bottles.length > 1 ? h('button.contour', { type: 'button', onclick: (e: Event) => around(e.currentTarget as HTMLButtonElement) }, me ? 'Actualiser ma position' : 'Voir les plus proches de moi') : null,
       bottles.length
-        ? h('ul.liste', {}, ...near.slice(0, 100).map((b) => h('li', {}, h('button', { type: 'button', onclick: () => select(b.id) },
-            h('strong', {}, name(b)), h('em', {}, me ? away(distanceKm(me, b)) : ''), h('span.extrait', {}, teaser(b))))))
+        ? h('div', {}, box.el, results)
         : h('div.vide', {}, h('p', {}, 'Aucune bouteille sur la carte pour l\'instant.'), h('a.bouton', { href: '/ecrire' }, 'Cacher la première')),
       bottles.length ? h('details.google', {}, h('summary', {}, 'Voir la carte dans Google Earth'),
         h('p', {}, 'Sur ordinateur, ouvre ce fichier dans Google Earth Pro : les nouvelles bouteilles y arrivent toutes seules.'),
@@ -133,7 +157,8 @@ export function mapPage(wanted?: string): HTMLElement {
     const b = bottles.find((q) => q.id === id);
     if (!b) return;
     history.replaceState(null, '', `/carte/${id}`);
-    map.setMarkers(bottles.map((q) => ({ id: q.id, lat: q.lat, lon: q.lon, label: name(q), radius: RADIUS[q.place] })), id);
+    const draw = () => { seen = foundIds(); map.setMarkers([...new Set([...box.result(), b])].map(marker), id); };
+    draw();
     map.center(b, b.place === 'exacte' ? 1000 : 40);
     const ready = Date.parse(b.arrives_at) <= Date.now();
     const status = h('p.etat', { role: 'status' });
@@ -145,6 +170,7 @@ export function mapPage(wanted?: string): HTMLElement {
         if (!known) { stopWatch(); me = await locate(); map.setUser(me); }
         const o = await api<Opened>('POST', `/carte/${id}/open`, { ...(known ? {} : me), ...proof(id), receipt: receiptFor(id) });
         remember(o);
+        draw();
         const page = opened(o.receipt ? 'Tu l\'as trouvée.' : 'Ta bouteille est bien là.', o, (r) => api('POST', `/carte/${id}/report`, { ...r, receipt: o.receipt }), o.receipt ? findOf(id)?.found_at : undefined);
         fill(panel, back, page, o.next.length ? h('section.jeu', {}, h('h2', {}, 'Le parcours continue'), h('p.doux', {}, 'Cette étape n\'apparaît que pour toi, sur cet appareil et dans ton compte.'),
           ...o.next.map((n) => h('button.bouton', { type: 'button', onclick: () => { merge(); select(n.id); } }, name(n)))) : null, o.receipt ? logForm(o) : null, o.receipt && session.get() ? blockBox(id) : null);
@@ -161,6 +187,7 @@ export function mapPage(wanted?: string): HTMLElement {
       h('p.doux', {}, [b.from && `Par ${b.from}`, `jetée le ${day(b.thrown_at)}`, b.found ? `trouvée ${b.found} fois` : 'jamais trouvée'].filter(Boolean).join(', ')),
       h('p.indice', {}, teaser(b)), b.body ? null : h('p.suite', {}, 'Le reste du message se lit sur place, à moins de 50 m.'),
       Object.keys(b.contents).length ? h('p', {}, `Dedans : ${contents(b.contents)}.`) : null,
+      b.parcours && !known ? h('p', {}, 'Elle fait partie d\'un parcours : en l\'ouvrant, tu découvres la suite.') : null,
       b.once ? h('p', {}, gone ? 'Bouteille unique : une personne l\'a déjà ouverte.' : 'Bouteille unique : seule la première personne sur place pourra l\'ouvrir.') : null,
       b.expires_at ? h('p', {}, `Elle disparaît le ${day(b.expires_at)}.`) : null,
       b.place === 'exacte' ? null : h('p.doux', {}, 'Le point est approximatif. La bouteille est quelque part dans la zone entourée.'),
@@ -172,10 +199,11 @@ export function mapPage(wanted?: string): HTMLElement {
   };
 
   panel.append(intro(), h('p.doux', {}, 'Chargement des bouteilles…'));
-  api<{ bottles: PublicBottle[] }>('GET', '/carte').then((r) => {
-    bottles = r.bottles;
+  api<{ bottles: PublicBottle[]; partial?: boolean }>('GET', '/carte').then((r) => {
+    bottles = r.bottles; partial = !!r.partial;
     merge();
     list();
+    void syncFound().then((more) => { if (more && results.isConnected) drawList(); });
     if (!wanted) return;
     if (bottles.some((b) => b.id === wanted)) select(wanted);
     else panel.prepend(h('p.erreur', { role: 'alert' }, 'Cette bouteille n\'est plus sur la carte.'));

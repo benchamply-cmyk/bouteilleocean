@@ -88,3 +88,10 @@ export const googleEarthUrl = ({ lat, lon }: Point, km = 1): string =>
 
 export const googleMapsUrl = ({ lat, lon }: Point): string =>
   `https://www.google.com/maps/search/?api=1&query=${lat.toFixed(4)},${lon.toFixed(4)}`;
+
+/** Cadre qui montre tous ces points : son centre et sa hauteur en km, avec une marge. */
+export function frame(points: Point[]): { p: Point; km: number } {
+  const lats = points.map((q) => q.lat), lons = points.map((q) => points[0].lon + wrapLon(q.lon - points[0].lon));
+  const p = { lat: (Math.min(...lats) + Math.max(...lats)) / 2, lon: wrapLon((Math.min(...lons) + Math.max(...lons)) / 2) };
+  return { p, km: Math.max(1, Math.max(...points.map((q) => distanceKm(p, q))) * 2.8) };
+}

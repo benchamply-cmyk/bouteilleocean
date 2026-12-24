@@ -233,6 +233,7 @@ foreach (['etape-deux' => 'etape-un', 'etape-trois' => 'etape-deux'] as $step =>
 }
 $json = json_encode($call('GET', '/carte')[1]) . $call('GET', '/carte.kml')[1]['__raw'];
 check(str_contains($json, 'etape-un') && !str_contains($json, 'etape-deux') && !str_contains($json, 'etape-trois'), 'parcours : seule la première étape est sur la carte');
+check(array_column($call('GET', '/carte')[1]['bottles'], 'parcours', 'id')['etape-un'] === true && $card('chasse-indices')['parcours'] === false && $call('GET', '/carte')[1]['partial'] === false, 'parcours : le départ est annoncé sur la carte');
 check($open('etape-deux', 48.38456, -4.49521)[0] === 403 && $near('etape-deux', 48.38456)[0] === 403, 'parcours : ni ouverture ni indice avant l\'étape précédente');
 [$c, $e1] = $call('POST', '/carte/etape-un/open', null, $at);
 check(array_column($e1['next'], 'id') === ['etape-deux'] && !str_contains(json_encode($e1), 'etape-trois') && !isset($e1['next'][0]['hints'][0]), 'parcours : ouvrir une étape montre la suivante seulement');

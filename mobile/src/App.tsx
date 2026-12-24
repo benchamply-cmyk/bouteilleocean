@@ -10,6 +10,7 @@ import { refreshMap } from './carte';
 import { Bouteille } from './ecrans/Bouteille';
 import { Brouillon, Ecrire } from './ecrans/Ecrire';
 import { Carte } from './ecrans/Carte';
+import { Parcours } from './ecrans/Parcours';
 import { Texte } from './ecrans/Texte';
 import { Connexion } from './ecrans/Connexion';
 import { LettrePrivee } from './ecrans/LettrePrivee';
@@ -87,6 +88,7 @@ export function App() {
           <Stack.Screen name="lettre" component={LettrePrivee} options={{ title: 'Une bouteille pour toi' }} />
           <Stack.Screen name="mienne" component={Mienne} options={{ title: 'Ma bouteille' }} />
           <Stack.Screen name="brouillon" component={Brouillon} options={{ title: 'Brouillon' }} />
+          <Stack.Screen name="parcours" component={Parcours} options={{ title: 'Mon parcours' }} />
           <Stack.Screen name="connexion" component={Connexion} options={{ title: 'Connexion', presentation: 'modal' }} />
           <Stack.Screen name="reglages" component={Reglages} options={{ title: 'Réglages' }} />
           <Stack.Screen name="confidentialite" component={Texte} options={{ title: 'Confidentialité' }} />

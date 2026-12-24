@@ -6,6 +6,7 @@ import { letterPage } from './lettre.ts';
 import { textPage } from './textes.ts';
 import { moderationPage } from './moderation.ts';
 import { passportPage } from './passeport.ts';
+import { trailPage } from './parcours.ts';
 import { writePage } from './ecrire.ts';
 import { setRouter } from './nav.ts';
 import { startOffline } from './horsligne.ts';
@@ -15,6 +16,7 @@ const pages: [RegExp, string, (arg?: string) => HTMLElement][] = [
   [/^\/carte$/, 'La carte', () => mapPage()],
   [/^\/carte\/([A-Za-z0-9-]{8,64})$/, 'Une bouteille à trouver', mapPage],
   [/^\/ecrire(?:\/([A-Za-z0-9-]{8,64}))?$/, 'Écrire une bouteille', writePage],
+  [/^\/parcours\/([A-Za-z0-9-]{8,64})$/, 'Mon parcours', trailPage],
   [/^\/mes-bouteilles$/, 'Mes bouteilles', () => (session.get() ? accountPage() : loginPage('/mes-bouteilles'))],
   [/^\/passeport$/, 'Mon passeport', () => passportPage()],
   [/^\/connexion$/, 'Connexion', () => loginPage(new URLSearchParams(location.search).get('retour') ?? '/mes-bouteilles')],

@@ -1,0 +1,41 @@
+import { frame } from '../../core/geo.ts';
+import { reached, trails, type Step } from '../../core/parcours.ts';
+import { api, session, type MyBottle } from './api.ts';
+import { RADIUS } from './chasse.ts';
+import { fill, h } from './dom.ts';
+import { chooseMap } from './fond.ts';
+import { go } from './nav.ts';
+
+/** Bouteilles publiques de l'auteur, gardées pour composer un parcours même sans réseau. */
+const TRAIL = 'mes-publiques';
+const title = (b: MyBottle) => b.title || (b.num ? `Bouteille n° ${b.num}` : 'Sans titre');
+export const myTrail = (): [string, string][] => JSON.parse(localStorage.getItem(TRAIL) ?? '[]');
+export const keepTrail = (bottles: MyBottle[]) => localStorage.setItem(TRAIL, JSON.stringify(bottles.filter((b) => b.visibility === 'publique' && b.thrown_at && b.status !== 'finie').map((b) => [b.id, title(b)])));
+
+/** Liste des parcours, dans « Mes bouteilles ». */
+export function trailList(bottles: MyBottle[]): HTMLElement | null {
+  const all = trails(bottles);
+  return all.length ? h('section', {}, h('h2', {}, 'Mes parcours'), h('ul.miennes', {}, ...all.map((t) => h('li', {}, h('a', { href: `/parcours/${t[0].b.id}` },
+    h('span', {}, h('strong', {}, title(t[0].b)), h('span.detail', {}, `${t.length} étapes, ${t[0].b.found} départ${t[0].b.found > 1 ? 's' : ''}`))))))) : null;
+}
+
+/** Un parcours vu par son auteur : ses étapes sur la carte et dans l'ordre. */
+export function trailPage(id?: string): HTMLElement {
+  if (!session.get()) { go(`/connexion?retour=/parcours/${id}`); return h('main'); }
+  const page = h('main.page', {}, h('p.doux', {}, 'Chargement…'));
+  api<{ bottles: MyBottle[] }>('GET', '/bottles').then(({ bottles }) => {
+    keepTrail(bottles);
+    const steps = trails(bottles).find((t) => t.some((s) => s.b.id === id));
+    if (!steps) return fill(page, h('h1', {}, 'Parcours introuvable'), h('a', { href: '/mes-bouteilles' }, 'Mes bouteilles'));
+    const map = chooseMap({ onSelect: (b) => go(`/ecrire/${b}`) }), placed = steps.filter(({ b }) => b.lat !== null);
+    const last = [...steps].reverse().find(({ b }) => b.thrown_at && b.status !== 'finie');
+    const row = (s: Step) => h('li', {}, h('a', { href: `/ecrire/${s.b.id}` }, h('span.rang', {}, String(s.rank)), h('span', {}, h('strong', {}, title(s.b)), h('span.detail', {}, reached(s)))),
+      s.b.thrown_at && s.b.status !== 'finie' ? h('a.suite', { href: `/ecrire?apres=${s.b.id}`, 'aria-label': `Ajouter une étape après ${title(s.b)}` }, 'Ajouter après') : null);
+    fill(page, h('h1', {}, title(steps[0].b)), h('p.doux', {}, 'Chaque étape se dévoile à qui a ouvert la précédente. Toi seul vois cette page.'),
+      h('div.carte-lettre', {}, map.el), h('ol.miennes.etapes', {}, ...steps.map(row)),
+      h('div.actions', {}, last ? h('a.bouton', { href: `/ecrire?apres=${last.b.id}` }, 'Ajouter une étape à la fin') : null, h('a.contour', { href: '/mes-bouteilles' }, 'Mes bouteilles')));
+    map.setMarkers(placed.map(({ b, rank }) => ({ id: b.id, lat: b.lat!, lon: b.lon!, label: `Étape ${rank} : ${title(b)}`, radius: RADIUS[b.place] })));
+    if (placed.length) map.look(frame(placed.map(({ b }) => ({ lat: b.lat!, lon: b.lon! }))));
+  }).catch((e: Error) => fill(page, h('p.erreur', { role: 'alert' }, e.message)));
+  return page;
+}

@@ -165,6 +165,7 @@ export function Bouteille({ route, navigation }: Props<'bouteille'>) {
       <Text style={T.lettre}>{teaser(b)}</Text>
       {b.body ? null : <Text style={T.p}>Le reste du message se lit sur place, à moins de 50 m.</Text>}
       {Object.keys(b.contents).length ? <Text style={T.p}>Dedans : {contents(b.contents)}.</Text> : null}
+      {b.parcours && !known ? <Text style={T.p}>Elle fait partie d'un parcours : en l'ouvrant, tu découvres la suite.</Text> : null}
       {b.once ? <Text style={T.p}>{gone ? 'Bouteille unique : une personne l\'a déjà ouverte.' : 'Bouteille unique : seule la première personne sur place pourra l\'ouvrir.'}</Text> : null}
       {b.expires_at ? <Text style={T.p}>Elle disparaît le {day(b.expires_at)}.</Text> : null}
       {b.place === 'exacte' ? null : <Text style={T.doux}>Le point est approximatif. La bouteille est quelque part dans la zone entourée.</Text>}

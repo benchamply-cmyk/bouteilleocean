@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { formatPos } from '../../../core/geo.ts';
 import { motifLabel } from '../../../core/textes.ts';
+import { trails } from '../../../core/parcours.ts';
 import type { MyBottle } from '../../../core/types.ts';
 import { api } from '../api';
 import { myKnown, refreshMine } from '../carte';
@@ -24,6 +25,7 @@ export function Miennes() {
   useStock();
   const token = session.get(), queue = waiting(), stops = passages(), notes = words();
   const [bottles, setBottles] = useState(myKnown), [link, setLink] = useState(''), [say, setSay, run] = useSay(), [bad, , runLink] = useSay();
+  const paths = token ? trails(bottles) : [];
   const load = useCallback(() => run(async () => { setBottles(myKnown()); if (session.get()) setBottles(await refreshMine()); }), [run]);
   // Relue quand une bouteille est partie, pas à chaque avancée d'un envoi.
   useFocusEffect(useCallback(() => { void load(); }, [load, token, queue.length]));
@@ -69,6 +71,12 @@ export function Miennes() {
               {b.suspended ? null : <Confirm label="Supprimer" sure="Supprimer pour toujours ?" act={() => run(async () => { await api('DELETE', `/bottles/${b.id}`); setBottles(await refreshMine()); })} />}
             </View>))}</View>
         : <View style={[S.bloc, { alignItems: 'flex-start' }]}><Text style={T.p}>Aucune bouteille pour l'instant.</Text><Button label="Écrire la première" onPress={() => navigate('onglets', { screen: 'ecrire' })} /></View>}
+      {paths.length ? <View>
+        <Text accessibilityRole="header" style={T.h2}>Mes parcours</Text>
+        {paths.map((t) => <Pressable key={t[0].b.id} accessibilityRole="button" onPress={() => navigate('parcours', { id: t[0].b.id })} style={S.rangee}>
+          <Text style={T.nom}>{t[0].b.title || `Bouteille n° ${t[0].b.num}`}</Text><Text style={T.doux}>{t.length} étapes, {t[0].b.found} départ{t[0].b.found > 1 ? 's' : ''}</Text>
+        </Pressable>)}
+      </View> : null}
       <View style={S.bloc}>
         <Text accessibilityRole="header" style={T.h2}>On t'a envoyé un lien ?</Text>
         <Field label="Colle-le ici" value={link} onChangeText={setLink} autoCapitalize="none" autoCorrect={false} placeholder="https://bouteilleocean.com/b/…" onSubmitEditing={read} />

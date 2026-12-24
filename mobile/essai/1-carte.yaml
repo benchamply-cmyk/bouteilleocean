@@ -15,3 +15,7 @@ appId: com.bouteilleocean.app
 - extendedWaitUntil: { notVisible: 'Voir en 3D dans Google Earth', timeout: 20000 }
 - runScript: { file: pause.js, env: { SECONDES: '4' } }
 - takeScreenshot: vues/1c-satellite
+# Recherche et filtres : pour les captures, sans bloquer la suite si la liste est trop courte pour les proposer.
+- tapOn: { text: 'Chercher et filtrer', optional: true }
+- runScript: { file: pause.js, env: { SECONDES: '4' } }
+- takeScreenshot: vues/1d-filtres

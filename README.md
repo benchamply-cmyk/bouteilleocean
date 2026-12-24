@@ -7,11 +7,12 @@ Application indépendante, prévue pour [bouteilleocean.com](https://bouteilleoc
 
 - **Écrire** : un message, un endroit, et ce que les autres verront avant de l'ouvrir.
 - **Chercher** : une carte de toutes les bouteilles publiques, aussi disponible pour Google Earth.
+- **Filtrer** : par mot, pays, bouteilles trouvées ou non, parcours, bouteilles uniques. Les bouteilles trop proches se groupent.
 - **Ouvrir** : le serveur ne donne la partie cachée qu'à moins de 50 m du vrai point (jusqu'à 50 m de plus si le GPS est imprécis).
 - **Bouteille unique** : seule la première personne sur place l'ouvre.
 - **Photo, voix, vidéo** : cinq fichiers au plus par bouteille. Le lieu de prise de vue est effacé par le serveur.
 - **Indices** : jusqu'à cinq, dévoilés à mesure qu'on approche.
-- **Parcours** : une étape n'apparaît qu'après avoir ouvert la précédente.
+- **Parcours** : une étape n'apparaît qu'après avoir ouvert la précédente. L'auteur voit ses étapes sur une carte et en ajoute.
 - **Dates** : une bouteille peut s'ouvrir plus tard, et disparaître à une date choisie.
 - **Carnet** : qui trouve une bouteille peut laisser un mot, lu par son auteur seulement.
 - **Passeport** : bouteilles trouvées, pays, distance et badges.
@@ -64,6 +65,8 @@ EXPO_PUBLIC_SITE=http://localhost:8080 npx expo run:ios
 | Vue 3D avec les bouteilles | Google Maps 3D, dans la page | non : bouton vers Google Earth |
 | Sans clé ni réseau | contour des côtes | contour des côtes |
 
+La carte montre au plus les 5 000 bouteilles les plus récentes (`Api::MAP_MAX`). Recherche, filtres et groupes se calculent sur l'appareil (`core/recherche.ts`, `core/grappes.ts`).
+
 La vue 3D du site compte à part chez Google (« Immersive Maps »). Elle ne se charge qu'à la demande et n'est pas retenue d'une visite à l'autre.
 
 ## Modération
@@ -73,11 +76,11 @@ La vue 3D du site compte à part chez Google (« Immersive Maps »). Elle ne se 
 - `/moderation` montre ce qui est signalé ou en attente : garder, supprimer, bloquer un compte. Un e-mail prévient à chaque fois.
 - Un signalement a un motif. Une bouteille est retirée en attendant la décision si une personne l'a ouverte et donne un motif grave (trois fois par jour au plus par connexion), ou si trois personnes l'ont ouverte et signalée. Une bouteille reçue par lien secret l'est dès le premier signalement. Gardée par la modération, elle n'est plus retirée sans décision.
 - L'auteur reçoit par e-mail la mesure, son motif et comment la contester. Une personne connectée qui signale reçoit la décision.
+- Chacun peut bloquer une personne : les deux ne voient plus leurs bouteilles sur la carte une fois connectées. Un visiteur sans compte voit toujours la carte publique.
 
 ## Textes légaux et durées
 
 `core/textes.ts` contient les conditions, la confidentialité, les mentions légales et les motifs, pour le site et pour l'app. Changer `TERMS` ici et dans `server/lib/Api.php` redemande l'accord de chacun. Les durées annoncées sont appliquées par `Api::daily()`, lancé une fois par jour après une réponse du serveur : bouteille finie depuis un an, compte inutilisé depuis trois ans (prévenu un mois avant), signalement traité depuis un an. Le lundi, ou à la première visite de la semaine, un bilan en totaux part au contact. Il est aussi sur `/moderation`.
-- Chacun peut bloquer une personne : les deux ne voient plus leurs bouteilles sur la carte une fois connectées. Un visiteur sans compte voit toujours la carte publique.
 
 ## Faire évoluer la base
 

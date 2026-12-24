@@ -1,9 +1,14 @@
 import { JAUNE, NUIT, PIN } from '../../core/affiche.ts';
+import { grouper, opening, stacked, type Group } from '../../core/grappes.ts';
 import { parseCoasts, wrapLon, type Point, type Ring } from '../../core/geo.ts';
 
-export type Marker = Point & { id: string; label: string; /** Rayon en km d'une position approximative, 0 si elle est exacte. */ radius: number; };
+export type Marker = Point & { id: string; label: string; /** Rayon en km d'une position approximative, 0 si elle est exacte. */ radius: number; /** Déjà trouvée par la personne : repère gris. */ done?: boolean; };
 /** Image du repère : la bouteille, à trois fois sa taille pour les écrans fins. */
-export const PIN_URL = '/images/repere.png';
+export const PIN_URL = '/images/repere.png', DONE_URL = '/images/repere-trouve.png';
+export const pinUrl = (m: Marker): string => (m.done ? DONE_URL : PIN_URL);
+/** Diamètre du rond qui remplace des bouteilles trop proches, et son texte. */
+export const GROUP = 46;
+export const groupName = (n: number): string => `${n} bouteilles, zoomer pour les voir`;
 /** Endroit regardé : son centre et la hauteur visible, en km. Il passe d'un affichage à l'autre. */
 export type Sight = { p: Point; km: number };
 export interface MapView {
@@ -14,7 +19,13 @@ export interface MapView {
   sight(): Sight;
   look(s: Sight): void;
 }
-export type MapEvents = { onSelect?: (id: string) => void; onPick?: (p: Point) => void };
+export type MapEvents = { onSelect?: (id: string) => void; /** Bouteilles au même endroit : zoomer ne les sépare pas. */ onStack?: (ids: string[]) => void; onPick?: (p: Point) => void };
+
+/** Groupe touché : s'en approcher, ou donner la liste si elles sont au même endroit. */
+export function openGroup(g: Group<Marker>, view: Pick<MapView, 'sight' | 'look'>, ev: MapEvents): void {
+  if (stacked(g) && ev.onStack) return ev.onStack(g.items.map((m) => m.id));
+  view.look({ p: g, km: opening(g, view.sight().km) });
+}
 
 let coasts: Promise<Ring[]> | null = null;
 const loadCoasts = (): Promise<Ring[]> => (coasts ??= fetch('/cotes.txt').then((r) => r.text()).then(parseCoasts));
@@ -62,6 +73,7 @@ export class CoastMap implements MapView {
   private fingers = new Map<number, { x: number; y: number }>();
   private moved = 0;
   private ev: MapEvents;
+  private grouped = grouper<Marker>();
 
   constructor(ev: MapEvents = {}) {
     this.ev = ev;
@@ -161,10 +173,13 @@ export class CoastMap implements MapView {
     });
   }
 
+  private groups() { return this.grouped(this.markers, this.scale, this.selected); }
+
   private tap(x: number, y: number) {
-    const near = this.markers.map((m) => ({ m, s: this.toScreen(m) })).map(({ m, s }) => ({ m, d: Math.hypot(s.x - x, s.y - PIN.height / 2 - y) }))
+    const near = this.groups().map((g) => ({ g, s: this.toScreen(g) })).map(({ g, s }) => ({ g, d: Math.hypot(s.x - x, s.y - (g.items.length > 1 ? 0 : PIN.height / 2) - y) }))
       .filter((q) => q.d < 34).sort((a, b) => a.d - b.d)[0];
-    if (near && this.ev.onSelect) this.ev.onSelect(near.m.id);
+    if (near && near.g.items.length > 1) openGroup(near.g, this, this.ev);
+    else if (near && this.ev.onSelect) this.ev.onSelect(near.g.items[0].id);
     else if (this.ev.onPick) { const p = this.at(x, y); this.ev.onPick(unmerc(p.x, p.y)); }
   }
 
@@ -201,18 +216,24 @@ export class CoastMap implements MapView {
       }
     }
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    for (const m of [...this.markers].sort((a, b) => Number(a.id === this.selected) - Number(b.id === this.selected))) {
-      const s = this.toScreen(m), on = m.id === this.selected;
+    if (this.user) {
+      const s = this.toScreen(this.user);
+      g.beginPath(); g.arc(s.x, s.y, 7, 0, 7); g.fillStyle = NUIT; g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 3; g.stroke();
+    }
+    for (const { items, ...p } of [...this.groups()].sort((a, b) => Number(a.items[0].id === this.selected) - Number(b.items[0].id === this.selected))) {
+      const s = this.toScreen(p), m = items[0], on = m.id === this.selected;
+      if (s.x < -200 || s.x > w + 200 || s.y < -200 || s.y > hgt + 200) { if (!m.radius) continue; }
+      if (items.length > 1) {
+        g.beginPath(); g.arc(s.x, s.y, GROUP / 2, 0, 7); g.fillStyle = NUIT; g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 3; g.stroke();
+        g.fillStyle = JAUNE; g.font = `700 ${items.length > 999 ? 14 : 18}px Archivo, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(items.length), s.x, s.y + 1);
+        continue;
+      }
       if (m.radius) {
         const r = (m.radius / (40075 * Math.cos((m.lat * Math.PI) / 180))) * this.scale;
         g.beginPath(); g.arc(s.x, s.y, r, 0, 7); g.fillStyle = 'rgba(6,58,79,.3)'; g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 3; g.stroke();
       }
-      const k = on ? 1.4 : 1, { width, height } = PIN, img = picture(PIN_URL, () => this.draw());
+      const k = on ? 1.4 : 1, { width, height } = PIN, img = picture(pinUrl(m), () => this.draw());
       if (img) g.drawImage(img, s.x - (width * k) / 2, s.y - height * k, width * k, height * k);
-    }
-    if (this.user) {
-      const s = this.toScreen(this.user);
-      g.beginPath(); g.arc(s.x, s.y, 7, 0, 7); g.fillStyle = NUIT; g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 3; g.stroke();
     }
   }
 

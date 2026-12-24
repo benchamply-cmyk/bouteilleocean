@@ -6,6 +6,7 @@ import { sendWaiting, waiting } from './horsligne.ts';
 import { claimFinds } from './trouvailles.ts';
 import { motifLabel } from '../../core/textes.ts';
 import { termsForm } from './textes.ts';
+import { trailList } from './parcours.ts';
 import { go } from './nav.ts';
 
 /** Bouteilles gardées sur l'appareil en attendant le réseau. */
@@ -73,7 +74,9 @@ export function accountPage(): HTMLElement {
     } }, label);
     return b;
   };
+  const paths = h('div');
   const load = () => api<{ bottles: MyBottle[] }>('GET', '/bottles').then(({ bottles }) => {
+    fill(paths, trailList(bottles));
     fill(list, ...bottles.map((b) => h('li', {}, h('a', { href: `/ecrire/${b.id}` }, poster(b, 'span.affichette.mini'), h('span', {}, h('strong', {}, b.title || (b.num ? `Bouteille n° ${b.num}` : 'Sans titre')),
       h('span.detail', {}, b.suspended ? `Signalée, retirée pour vérification. Motif : ${motifLabel(b.motif ?? '')}`
         : b.status === 'brouillon' ? STATUS.brouillon
@@ -97,7 +100,7 @@ export function accountPage(): HTMLElement {
       h('button.lien', { type: 'button', onclick: () => void api('DELETE', `/blocks/${k.id}`).then(loadBlocked).catch(fail) }, 'Débloquer')))) : null);
   });
   void loadBlocked().catch(() => {});
-  return h('main.page', {}, h('h1', {}, 'Mes bouteilles'), accord, waitingList(), error, list, blocked, h('section.compte', {}, h('h2', {}, 'Mon compte'), who, manage,
+  return h('main.page', {}, h('h1', {}, 'Mes bouteilles'), accord, waitingList(), error, list, paths, blocked, h('section.compte', {}, h('h2', {}, 'Mon compte'), who, manage,
     h('button.lien', { type: 'button', onclick: async () => { await api('POST', '/logout').catch(() => {}); session.set(null); localStorage.removeItem('mes-publiques'); go('/carte'); } }, 'Me déconnecter'),
     confirm('Supprimer mon compte', 'Supprimer le compte et toutes ses bouteilles ?', async () => { await api('DELETE', '/me'); session.set(null); go('/carte'); })));
 }

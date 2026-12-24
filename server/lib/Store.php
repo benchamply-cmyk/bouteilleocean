@@ -13,7 +13,7 @@ final class Store
     }
 
     /** Version de la base attendue par ce code. Chaque évolution ajoute une étape à la fin de migrate(), sans toucher aux précédentes. */
-    public const VERSION = 3;
+    public const VERSION = 4;
 
     /**
      * Amène la base à la version du code, sans perdre de ligne. Appelé à chaque demande : une seule lecture quand il n'y a rien à faire.
@@ -31,6 +31,7 @@ final class Store
             if ($from < 1) $this->tables();
             if ($from < 2) $this->moderation();
             if ($from < 3) $this->regles();
+            if ($from < 4) $this->index();
             if ($from < self::VERSION) $this->remember('version', (string)self::VERSION);
         } finally {
             if ($mysql) $this->one("SELECT RELEASE_LOCK(CONCAT(DATABASE(), '-evolution')) AS n");
@@ -93,6 +94,19 @@ final class Store
             created_at VARCHAR(20) NOT NULL,
             UNIQUE (user_id, blocked_id)
         )');
+    }
+
+    /** Étape 4 : recherches rapides quand les bouteilles sont nombreuses. */
+    private function index(): void
+    {
+        $mysql = $this->db->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql';
+        foreach (['bottles' => ['visibility, thrown_at', 'after_id', 'expires_at'], 'finds' => ['bottle_id', 'user_id'], 'media' => ['bottle_id', 'user_id', 'find_id'], 'reports' => ['bottle_id', 'find_id'], 'blocks' => ['blocked_id'], 'sessions' => ['user_id'], 'hits' => ['k, at_ts']] as $table => $list) {
+            foreach ($list as $columns) {
+                $name = "i_{$table}_" . str_replace(', ', '_', $columns);
+                $there = $mysql && $this->one('SELECT 1 AS n FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND INDEX_NAME = ? LIMIT 1', [$table, $name]) !== null;
+                if (!$there) $this->db->exec('CREATE INDEX ' . ($mysql ? '' : 'IF NOT EXISTS ') . "$name ON $table ($columns)");
+            }
+        }
     }
 
     /** Étape 3 : conditions, motifs et durées de conservation. */

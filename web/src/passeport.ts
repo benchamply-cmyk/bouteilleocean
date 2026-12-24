@@ -1,5 +1,6 @@
-import { parseCountries, passport } from '../../core/passeport.ts';
+import { passport } from '../../core/passeport.ts';
 import { api, session } from './api.ts';
+import { loadCountries } from './recherche.ts';
 import { day, fill, h, poster } from './dom.ts';
 import { claimFinds, localFinds, type Found } from './trouvailles.ts';
 
@@ -14,18 +15,18 @@ export function passportPage(): HTMLElement {
       catch (e) { note = `${(e as Error).message} Voici les découvertes gardées sur cet appareil.`; }
     }
     finds = [...finds].sort((a, b) => a.found_at.localeCompare(b.found_at));
-    const text = await fetch('/pays.txt').then((r) => (r.ok ? r.text() : '')).catch(() => '');
-    const { km, codes, badges } = passport(finds, parseCountries(text));
+    const countries = await loadCountries(), known = countries.length > 0;
+    const { km, codes, badges } = passport(finds, countries);
     const names = new Intl.DisplayNames('fr', { type: 'region' });
     const n = (v: number, one: string, many: string) => h('div', {}, h('strong', {}, Math.round(v).toLocaleString('fr-FR')), v < 2 ? one : many);
     fill(page, h('h1', {}, 'Mon passeport'), note ? h('p.erreur', { role: 'alert' }, note) : null,
-      h('div.chiffres', {}, n(finds.length, 'bouteille trouvée', 'bouteilles trouvées'), text ? n(codes.length, 'pays', 'pays') : null, n(km, 'km entre elles', 'km entre elles')),
+      h('div.chiffres', {}, n(finds.length, 'bouteille trouvée', 'bouteilles trouvées'), known ? n(codes.length, 'pays', 'pays') : null, n(km, 'km entre elles', 'km entre elles')),
       codes.length ? h('p', {}, codes.map((c) => names.of(c) ?? c).join(', ')) : null,
       h('section', {}, h('h2', {}, 'Mes trouvailles'), h('ul.album', {},
         ...finds.reverse().map((f) => h('li', {}, h('a', { href: `/carte/${f.bottle_id}` }, poster({ id: f.bottle_id }, 'span.affichette', f.title || (f.num ? `Bouteille n° ${f.num}` : 'Bouteille disparue')), h('span.detail', {}, `Trouvée le ${day(f.found_at)}`)))),
         h('li', {}, h('div.place', {}, finds.length ? 'La place de la prochaine' : 'La place de la première'))),
         h('a.bouton', { href: '/carte' }, finds.length ? 'Chercher la prochaine' : 'Partir chercher la première')),
-      h('section', {}, h('h2', {}, 'Badges'), h('ul.badges', {}, ...badges.filter((b) => text || b.done).map((b) => h(b.done ? 'li.gagne' : 'li', {}, h('strong', {}, b.name), h('span', {}, b.done ? `Obtenu : ${b.detail}` : b.detail))))),
+      h('section', {}, h('h2', {}, 'Badges'), h('ul.badges', {}, ...badges.filter((b) => known || b.done).map((b) => h(b.done ? 'li.gagne' : 'li', {}, h('strong', {}, b.name), h('span', {}, b.done ? `Obtenu : ${b.detail}` : b.detail))))),
       session.get() ? null : h('p.doux', {}, 'Ce passeport est gardé sur cet appareil. ', h('a', { href: '/connexion?retour=/passeport' }, 'Connecte-toi'), ' pour ne pas le perdre.'));
   };
   void load();

@@ -1,21 +1,15 @@
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
-import { Asset } from 'expo-asset';
-import { File } from 'expo-file-system';
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { parseCountries, passport, type Country } from '../../../core/passeport.ts';
-import countriesFile from '../../../web/public/pays.txt';
+import { passport, type Country } from '../../../core/passeport.ts';
 import { api } from '../api';
 import { load, save, session } from '../stock';
-import { claimFinds, localFinds, type Found } from '../trouvailles';
+import { claimFinds, localFinds, SEEN, type Found } from '../trouvailles';
 import { Affichette, big, Titre } from '../affiche';
-import { countryName } from '../pays';
+import { countryName, loadCountries } from '../pays';
 import { Button, C, day, Link, Page, S, Status, T } from '../ui';
 
-const SEEN = 'passeport';
 type Line = Omit<Found, 'receipt' | 'signed'>;
-let countries: Promise<Country[]> | null = null;
-const loadCountries = () => (countries ??= Asset.fromModule(countriesFile).downloadAsync().then((a) => new File(a.localUri!).text()).then(parseCountries).catch(() => { countries = null; return []; }));
 
 export function Passeport() {
   const { navigate } = useNavigation(), { width } = useWindowDimensions(), side = (width - 52) / 2;
