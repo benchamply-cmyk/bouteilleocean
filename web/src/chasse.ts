@@ -64,9 +64,12 @@ export const metres = (m: number) => (m < 1000 ? `${m} m` : `${(m / 1000).toLoca
 let watch = 0, follow: (() => void) | null = null;
 const stopWatch = () => { if (watch) navigator.geolocation.clearWatch(watch); watch = 0; };
 
-/** Indices dévoilés en marchant. Le suivi s'arrête dès que la page affichée change. */
-function hintBox(b: PublicBottle, moved: (p: Fix) => void): HTMLElement {
-  const list = h('ol.indices'), status = h('p.doux', { role: 'status' }, `${b.hints > 1 ? `${b.hints} indices se dévoilent` : 'Un indice se dévoile'} quand tu approches.`);
+/** Rend la main au bouton d'indices qui suivait la marche, quand un autre prend le relais. */
+let release: (() => void) | null = null;
+
+/** Indices dévoilés en marchant. Le suivi s'arrête dès que la page affichée change. Dans la liste (`short`), le bouton est seul tant qu'on ne l'a pas touché. */
+function hintBox(b: PublicBottle, moved: (p: Fix) => void, short = false): HTMLElement {
+  const list = h('ol.indices'), status = h('p.doux', { role: 'status' }, short ? '' : `${b.hints > 1 ? `${b.hints} indices se dévoilent` : 'Un indice se dévoile'} quand tu approches.`);
   let last: { p: Fix; at: number } | null = null;
   const ask = async (p: Fix) => {
     if (!box.isConnected) return stopWatch();
@@ -80,19 +83,30 @@ function hintBox(b: PublicBottle, moved: (p: Fix) => void): HTMLElement {
       status.textContent = r.next === null ? 'Tu as tous les indices.' : `Prochain indice à moins de ${metres(r.next)}.`;
     } catch (e) { status.textContent = (e as Error).message; }
   };
-  const go = h('button.contour', { type: 'button', onclick: async () => {
+  const label = 'Chercher les indices';
+  const go = h('button.contour', { type: 'button', 'aria-label': short ? `${label} : ${name(b)}` : null, onclick: async () => {
+    release?.();
+    const mine = release = () => { go.disabled = false; go.textContent = label; };
     go.disabled = true; status.textContent = 'Recherche de ta position…';
     stopWatch();
     try {
       await ask(await locate());
+      if (release !== mine) return;
       go.textContent = 'Indices suivis pendant que tu marches';
       follow = () => { if (box.isConnected && !watch) watch = navigator.geolocation.watchPosition((q) => void ask({ lat: q.coords.latitude, lon: q.coords.longitude, accuracy: q.coords.accuracy }), () => {}, { enableHighAccuracy: true }); };
       follow();
     } catch (e) { go.disabled = false; status.textContent = (e as Error).message; }
-  } }, 'Chercher les indices');
-  const box = h('section.jeu', {}, h('h2', {}, 'Indices'), list, status, go);
+  } }, label);
+  const box = short ? h('div.jeu-court', {}, go, list, status) : h('section.jeu', {}, h('h2', {}, 'Indices'), list, status, go);
   return box;
 }
+
+/** Liens vers Google, sur la position publique : celle d'une bouteille approximative l'est déjà. */
+const googleLinks = (b: PublicBottle, short = false) => ([['Voir dans Google Maps', googleMapsUrl(b)], ['Voir dans Google Earth', googleEarthUrl(b, b.place === 'region' ? 25 : b.place === 'quartier' ? 4 : 1)]] as const)
+  .map(([label, href]) => h('a.contour', { href, target: '_blank', rel: 'noopener', 'aria-label': short ? `${label} : ${name(b)}` : null }, label));
+
+/** Prise par une autre personne : bouteille unique, déjà ouverte ailleurs. */
+const taken = (b: PublicBottle) => b.once && b.found > 0 && !findOf(b.id);
 
 export function mapPage(wanted?: string): HTMLElement {
   let bottles: PublicBottle[] = [];
@@ -124,7 +138,8 @@ export function mapPage(wanted?: string): HTMLElement {
       stack || box.on() ? all : null,
       near.length ? h('ul.liste', {}, ...near.slice(0, shown).map((b) => h('li', {}, h('button', { type: 'button', onclick: () => select(b.id) },
         h('strong', {}, name(b)), h('em', {}, me ? away(distanceKm(me, b)) : ''), h('span.extrait', {}, teaser(b)),
-        seen.has(b.id) ? h('span.etiquette', {}, 'Trouvée') : b.parcours ? h('span.etiquette', {}, 'Parcours') : null)))) : null,
+        seen.has(b.id) ? h('span.etiquette', {}, 'Trouvée') : b.parcours ? h('span.etiquette', {}, 'Parcours') : null),
+        h('div.gestes', {}, b.hints && !seen.has(b.id) && !taken(b) ? hintBox(b, walked, true) : null, ...googleLinks(b, true))))) : null,
       near.length > shown ? h('button.contour', { type: 'button', onclick: () => { shown += 100; drawList(); } }, 'En voir plus') : null);
   };
 
@@ -136,11 +151,6 @@ export function mapPage(wanted?: string): HTMLElement {
       bottles.length
         ? h('div', {}, box.el, results)
         : h('div.vide', {}, h('p', {}, 'Aucune bouteille sur la carte pour l\'instant.'), h('a.bouton', { href: '/ecrire' }, 'Jeter la première')),
-      bottles.length ? h('details.google', {}, h('summary', {}, 'Voir la carte dans Google Earth'),
-        h('p', {}, 'Sur ordinateur, ouvre ce fichier dans Google Earth Pro : les nouvelles bouteilles y arrivent toutes seules.'),
-        h('a', { href: '/api/google-earth.kml', download: 'bouteille-ocean.kml' }, 'Suivre la carte (Google Earth Pro)'),
-        h('p', {}, 'Pour Google Earth sur le web ou Google My Maps, importe plutôt une copie de la carte du jour.'),
-        h('a', { href: '/api/carte.kml', download: 'bouteilles-du-jour.kml' }, 'Télécharger la carte du jour')) : null,
       h('p.petit', {}, h('a', { href: '/confidentialite' }, 'Confidentialité')));
   };
 
@@ -153,6 +163,8 @@ export function mapPage(wanted?: string): HTMLElement {
   /** Ajoute à la carte publique les étapes de parcours déjà dévoilées ici. */
   const merge = () => { bottles = [...bottles, ...steps().filter((s) => !bottles.some((b) => b.id === s.id))]; };
 
+  const walked = (p: Fix) => { me = p; map.setUser(p); };
+
   const select = (id: string) => {
     const b = bottles.find((q) => q.id === id);
     if (!b) return;
@@ -163,7 +175,7 @@ export function mapPage(wanted?: string): HTMLElement {
     const ready = Date.parse(b.arrives_at) <= Date.now();
     const status = h('p.etat', { role: 'status' });
     const known = findOf(id);
-    const gone = b.once && b.found > 0 && !known;
+    const gone = taken(b);
     const open = h('button.bouton.grand', { type: 'button', disabled: !known && (!ready || gone), onclick: async () => {
       open.disabled = true; status.className = 'etat'; status.textContent = known ? '' : 'Recherche de ta position…';
       try {
@@ -191,9 +203,8 @@ export function mapPage(wanted?: string): HTMLElement {
       b.once ? h('p', {}, gone ? 'Bouteille unique : une personne l\'a déjà ouverte.' : 'Bouteille unique : seule la première personne sur place pourra l\'ouvrir.') : null,
       b.expires_at ? h('p', {}, `Elle disparaît le ${day(b.expires_at)}.`) : null,
       b.place === 'exacte' ? null : h('p.doux', {}, 'Le point est approximatif. La bouteille est quelque part dans la zone entourée.'),
-      b.hints && !known && !gone ? hintBox(b, (p) => { me = p; map.setUser(p); }) : null,
-      h('div.actions', {}, open, h('a.contour', { href: googleMapsUrl(b), target: '_blank', rel: 'noopener' }, 'Voir dans Google Maps'),
-        h('a.contour', { href: googleEarthUrl(b, b.place === 'region' ? 25 : b.place === 'quartier' ? 4 : 1), target: '_blank', rel: 'noopener' }, 'Voir dans Google Earth')),
+      b.hints && !known && !gone ? hintBox(b, walked) : null,
+      h('div.actions', {}, open, ...googleLinks(b)),
       status);
     panel.scrollTo(0, 0);
   };

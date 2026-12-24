@@ -6,7 +6,7 @@ Application indépendante, prévue pour [bouteilleocean.com](https://bouteilleoc
 ## Fonctionnement
 
 - **Écrire** : un message, un endroit, et ce que les autres verront avant de l'ouvrir.
-- **Chercher** : une carte de toutes les bouteilles publiques, aussi disponible pour Google Earth.
+- **Chercher** : une carte de toutes les bouteilles publiques. Chacune s'ouvre aussi dans Google Maps ou Google Earth.
 - **Filtrer** : par mot, pays, bouteilles trouvées ou non, parcours, bouteilles uniques. Les bouteilles trop proches se groupent.
 - **Ouvrir** : le serveur ne donne la partie cachée qu'à moins de 50 m du vrai point (jusqu'à 50 m de plus si le GPS est imprécis).
 - **Bouteille unique** : seule la première personne sur place l'ouvre.
