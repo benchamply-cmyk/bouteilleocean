@@ -1,6 +1,8 @@
 appId: com.bouteilleocean.app
 ---
 - launchApp: { stopApp: true }
+# Un lien reçu pendant le démarrage se perdrait.
+- runScript: { file: pause.js, env: { SECONDES: '8' } }
 - openLink: bouteilleocean://carte/essai-phare
 - runScript: { file: pause.js, env: { SECONDES: '8' } }
 # La question d'iOS peut arriver tard et cacher la fiche.
