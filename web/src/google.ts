@@ -1,6 +1,6 @@
 import type { Point } from '../../core/geo.ts';
 import { PIN } from '../../core/affiche.ts';
-import { PIN_URL, type MapEvents, type MapView, type Marker, type Sight } from './map.ts';
+import { controls, PIN_URL, type MapEvents, type MapView, type Marker, type Sight } from './map.ts';
 
 /** Le strict nécessaire de l'API Google Maps, chargée seulement si la personne l'a acceptée. */
 type GMap = { setCenter(p: GPoint): void; getCenter(): { lat(): number; lng(): number }; setZoom(z: number): void; getZoom(): number; setMapTypeId(t: Flat): void; addListener(e: string, f: (e: { latLng: { lat(): number; lng(): number } }) => void): void };
@@ -40,7 +40,10 @@ export async function googleMap(key: string, ev: MapEvents, type: Flat): Promise
   const g = (await load(key)).maps;
   const el = document.createElement('div');
   el.className = 'carte';
-  const map = new g.Map(el, { center: { lat: 30, lng: 10 }, zoom: 3, minZoom: 2, mapTypeId: type, mapTypeControl: false, streetViewControl: false, clickableIcons: false, gestureHandling: 'greedy' });
+  const box = document.createElement('div');
+  box.className = 'google-carte';
+  el.append(box, controls([['+', 'Zoomer', () => map.setZoom(map.getZoom() + 1)], ['−', 'Dézoomer', () => map.setZoom(map.getZoom() - 1)]]));
+  const map = new g.Map(box, { center: { lat: 30, lng: 10 }, zoom: 3, minZoom: 2, mapTypeId: type, disableDefaultUI: true, clickableIcons: false, gestureHandling: 'greedy' });
   map.addListener('click', (e) => ev.onPick?.({ lat: e.latLng.lat(), lon: e.latLng.lng() }));
   let layers: GLayer[] = [], me: GLayer | null = null;
   return {
@@ -53,7 +56,7 @@ export async function googleMap(key: string, ev: MapEvents, type: Flat): Promise
           icon: { url: PIN_URL, scaledSize: new g.Size(width, height), anchor: new g.Point(width / 2, height) } });
         pin.addListener('click', () => ev.onSelect?.(m.id));
         if (!m.radius) return [pin];
-        return [pin, new g.Circle({ map, center: at(m), radius: m.radius * 1000, clickable: false, fillColor: '#FFD447', fillOpacity: 0.3, strokeColor: '#FFD447', strokeWeight: 3 })];
+        return [pin, new g.Circle({ map, center: at(m), radius: m.radius * 1000, clickable: false, fillColor: '#FFD447', fillOpacity: 0.3, strokeColor: '#063A4F', strokeWeight: 3 })];
       });
     },
     setUser(p) {

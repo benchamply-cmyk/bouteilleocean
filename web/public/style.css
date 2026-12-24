@@ -59,11 +59,12 @@ textarea { resize: vertical; display: block; } input[type=radio], input[type=che
 /* Carte */
 .fond, .carte { position: relative; width: 100%; height: 100%; overflow: hidden; background: var(--profond); }
 .carte canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
-.zoom { position: absolute; right: .8rem; top: .8rem; display: grid; }
+.google-carte { position: absolute; inset: 0; }
+.zoom { position: absolute; right: .8rem; top: .8rem; z-index: 1; display: grid; }
 .zoom button { width: 48px; height: 48px; border: 0; background: var(--nuit); font-size: 1.5rem; font-weight: 700; color: var(--jaune); } .zoom button + button { border-top: 2px solid rgb(255 255 255 / .25); }
 .choix-carte { position: absolute; left: .8rem; bottom: .8rem; z-index: 2; display: grid; gap: .6rem; max-width: min(330px, calc(100% - 1.6rem)); padding: .9rem; background: var(--nuit); color: #fff; font-size: .95rem; line-height: 1.35; } .choix-carte p { margin: 0; }
 .choix-carte button { min-height: 46px; border: 0; padding: 0 1rem; background: var(--jaune); color: var(--nuit); font-weight: 700; font-size: 1.05rem; }
-.choix-carte.fait { padding: 0; bottom: auto; top: .8rem; } .choix-carte select { width: auto; min-height: 48px; border: 0; padding: 0 .8rem; background: var(--nuit); color: var(--jaune); font-weight: 700; font-size: 1.05rem; } .choix-carte.fait + .avis { top: 4.4rem; }
+.choix-carte.fait { padding: 0; bottom: auto; top: .8rem; } .choix-carte select { width: auto; min-height: 48px; border: 0; border-radius: 0; padding: 0 2.6rem 0 .9rem; appearance: none; background: var(--nuit) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9'%3E%3Cpath d='M1 1l6 6 6-6' fill='none' stroke='%23FFD447' stroke-width='3'/%3E%3C/svg%3E") no-repeat right .9rem center; color: var(--jaune); font-weight: 700; font-size: 1.05rem; } .choix-carte.fait + .avis { top: 4.4rem; }
 .repere { display: block; } .moi { width: 20px; height: 20px; border-radius: 50%; background: var(--nuit); border: 3px solid #fff; }
 .avis { position: absolute; left: .8rem; top: .8rem; right: 5rem; margin: 0; padding: .5rem .8rem; background: var(--nuit); color: #fff; width: fit-content; }
 .chasse { flex: 1; display: grid; grid-template-columns: 1fr minmax(380px, 34vw); height: calc(100dvh - var(--haut)); min-height: 0; }
