@@ -4,6 +4,7 @@ import { accountPage, loginPage } from './compte.ts';
 import { mapPage } from './chasse.ts';
 import { letterPage } from './lettre.ts';
 import { privacyPage } from './confidentialite.ts';
+import { moderationPage } from './moderation.ts';
 import { passportPage } from './passeport.ts';
 import { writePage } from './ecrire.ts';
 import { setRouter } from './nav.ts';
@@ -18,6 +19,7 @@ const pages: [RegExp, string, (arg?: string) => HTMLElement][] = [
   [/^\/passeport$/, 'Mon passeport', () => passportPage()],
   [/^\/connexion$/, 'Connexion', () => loginPage(new URLSearchParams(location.search).get('retour') ?? '/mes-bouteilles')],
   [/^\/b\/([A-Za-z0-9_-]{20,64})$/, 'Une bouteille pour toi', letterPage],
+  [/^\/moderation$/, 'Modération', () => (session.get() ? moderationPage() : loginPage('/moderation'))],
   [/^\/confidentialite$/, 'Confidentialité', privacyPage],
 ];
 

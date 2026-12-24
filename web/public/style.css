@@ -60,6 +60,7 @@ textarea { resize: vertical; display: block; } input[type=radio], input[type=che
 .avis { position: absolute; left: .8rem; top: .8rem; right: 5rem; margin: 0; padding: .5rem .8rem; background: #fff; border-radius: 6px; width: fit-content; }
 .chasse { flex: 1; display: grid; grid-template-columns: 1fr minmax(360px, 440px); height: calc(100dvh - 64px); min-height: 0; }
 .panneau { overflow-y: auto; padding: 1.6rem 1.5rem; }
+.gestes { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 1rem; } .file { list-style: none; margin: 1rem 0; padding: 0; } .file > li { padding: 1.2rem 0; border-bottom: 2px solid var(--trait); overflow-wrap: anywhere; } .file h3 { font: 800 1.5rem/1.05 var(--titre); margin: 0 0 .4rem; }
 .liste, .miennes { list-style: none; margin: 1rem 0; padding: 0; }
 .liste button { display: grid; grid-template-columns: 54px 1fr auto; gap: 0 1rem; align-items: start; width: 100%; padding: .9rem 0; text-align: left; background: none; border: 0; border-bottom: 2px solid var(--trait); }
 .liste .timbre { grid-row: 1 / 3; } .liste strong, .miennes strong { font: 800 1.5rem/1.05 var(--titre); overflow-wrap: anywhere; } .liste button:hover strong { text-decoration: underline; text-decoration-thickness: 3px; } .liste em { font: 800 1.5rem/1.05 var(--titre); color: var(--accent); white-space: nowrap; }

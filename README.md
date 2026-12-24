@@ -64,6 +64,22 @@ EXPO_PUBLIC_SITE=http://localhost:8080 npx expo run:ios
 
 La vue 3D du site compte à part chez Google (« Immersive Maps »). Elle ne se charge qu'à la demande et n'est pas retenue d'une visite à l'autre.
 
+## Modération
+
+- Un texte visible des autres est refusé s'il contient un lien ou un mot de `server/lib/mots-refuses.txt`. Une bouteille privée n'est pas filtrée.
+- Quand l'inscription est ouverte à tous, une bouteille publique avec un fichier attend un accord avant de paraître. Pendant la bêta, elle paraît tout de suite.
+- `/moderation` montre ce qui est signalé ou en attente : garder, supprimer, bloquer un compte. Un e-mail prévient à chaque fois.
+- Chacun peut bloquer une personne : les deux ne voient plus leurs bouteilles sur la carte une fois connectées. Un visiteur sans compte voit toujours la carte publique.
+
+## Faire évoluer la base
+
+Ajouter une étape à la fin de `Store::migrate()` et augmenter `Store::VERSION`. Une étape doit pouvoir être rejouée, et chaque nouvelle colonne être facultative ou avoir une valeur par défaut. Ne jamais modifier une étape déjà en ligne.
+
+## Surveiller et restaurer
+
+- « Surveiller le site » vérifie toutes les heures le site, le serveur, la base et l'envoi des e-mails. En cas de panne, il ouvre une issue assignée au propriétaire du dépôt, puis la ferme au retour. GitHub arrête ce contrôle après 60 jours sans activité dans un dépôt public.
+- OVH sauvegarde seul la base et les fichiers de l'hébergement. La restauration se fait dans l'espace client OVH.
+
 ## Mettre en ligne
 
 - **Site et app web** : Netlify construit `dist/` à chaque arrivée sur `main` (`netlify.toml`), et un aperçu pour chaque PR.
@@ -77,6 +93,8 @@ La vue 3D du site compte à part chez Google (« Immersive Maps »). Elle ne se 
 | `BO_BETA_EMAILS` | adresses admises pendant la bêta |
 | `BO_PROXY_KEY` | longue phrase au hasard, aussi dans les variables Netlify |
 | `BO_GOOGLE_MAPS_KEY` | facultatif, clé Google limitée au domaine et à l'API « Maps JavaScript » ; sans elle, le site garde sa carte simple |
+| `BO_ADMIN_EMAILS` | adresses qui ont accès à la page `/moderation` ; sans elles, personne n'y entre |
+| `BO_REVIEW_EMAIL`, `BO_REVIEW_CODE` | facultatif, compte d'essai à code fixe (6 chiffres) pour l'examen d'Apple ; à retirer après l'examen |
 
 Ce dépôt est public : aucun secret, aucune adresse personnelle et aucune vraie bouteille n'y entrent.
 

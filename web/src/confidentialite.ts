@@ -31,6 +31,8 @@ export function privacyPage(): HTMLElement {
       'Les vues Google Maps, 3D comprise, ne se chargent que si tu les choisis. Google reçoit alors ton adresse IP et ce que tu regardes sur la carte.'),
     part('Tes droits',
       'Tu peux supprimer une bouteille ou tout ton compte dans « Mes bouteilles ». L\'effacement est immédiat.',
-      'Une bouteille signalée est retirée, puis vérifiée. Elle disparaît aussi si tu supprimes ton compte.'),
+      'Une bouteille signalée est retirée, puis vérifiée. Elle disparaît aussi si tu supprimes ton compte.',
+      'Une personne chargée de la modération peut lire une bouteille ou un mot signalé, et une bouteille publique qui contient un fichier.',
+      'Quand tu bloques quelqu\'un, le site garde ce choix jusqu\'à ce que tu le retires. La personne n\'est pas prévenue.'),
     contact);
 }
