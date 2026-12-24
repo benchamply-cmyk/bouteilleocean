@@ -1,14 +1,13 @@
 import { formatPos, googleMapsUrl, parsePos, type Point } from '../../core/geo.ts';
 import { api, ApiError, session, type Draft, type Hint, type MyBottle, type Place, type Shown } from './api.ts';
 import { metres, RADIUS } from './chasse.ts';
-import { art, day, fill, h, stampOf, sureButton } from './dom.ts';
+import { bottle, day, fill, h, sureButton } from './dom.ts';
 import { chooseMap } from './fond.ts';
 import { enqueue, publish, type Waiting } from '../../core/outbox.ts';
 import { contents, filesView, picker } from './fichiers.ts';
 import { sendFiles, sendWaiting, waiting } from './horsligne.ts';
 import { go } from './nav.ts';
 import { locate } from './position.ts';
-import { bottleSvg, openSeaSvg } from '../../core/bouteille.ts';
 import { rollUp, throwAway } from './voyage.ts';
 
 const LOCAL = 'brouillon';
@@ -50,7 +49,7 @@ function editor(page: HTMLElement, start: Draft) {
   if (session.get() && !myName) api<{ name: string }>('GET', '/me').then((m) => { if (!myName && m.name) { signature.value = myName = m.name; reveal(signature); update(); } }).catch(() => {});
   /** Titre et signature sont facultatifs : chacun arrive sur la feuille quand on le demande. */
   const extras = h('div.ajouts');
-  const reveal = (field: HTMLElement, focus = false) => { field.hidden = false; drawExtras(); if (focus) field.focus(); };
+  const reveal = (field: HTMLElement, focus = false) => { field.hidden = false; drawExtras(); if (field === title) grow(title); if (focus) field.focus(); };
   const drawExtras = () => {
     extras.hidden = !title.hidden && !signature.hidden;
     fill(extras, ...([[title, 'Ajouter un titre'], [signature, 'Signer']] as const).filter(([f]) => f.hidden).map(([f, label]) => h('button.lien', { type: 'button', onclick: () => reveal(f, true) }, label)));
@@ -72,7 +71,7 @@ function editor(page: HTMLElement, start: Draft) {
     d.shown = (e.target as HTMLInputElement).checked ? [...d.shown, k] : d.shown.filter((x) => x !== k); keep();
   } }), label);
   const eyeTitle = eye('title', 'Le titre'), eyeFrom = eye('from', 'Ma signature');
-  const card = h('div.apercu-carte.sombre', { 'aria-live': 'off' });
+  const card = h('div.apercu-carte.nuit', { 'aria-live': 'off' });
   const seen = h('div.visible', {}, h('div', {}, previewBox,
     h('fieldset', {}, h('legend', {}, 'Montrer aussi sur la carte'), eyeTitle, eyeFrom, eye('body', 'Tout le message'))),
     h('div', {}, h('p.legende', {}, 'Ce que verront les chasseurs'), card));
@@ -198,7 +197,7 @@ function editor(page: HTMLElement, start: Draft) {
     preview.disabled = show('body');
     const p = d.lat === null || d.lon === null ? null : { lat: d.lat, lon: d.lon };
     fill(where, ...(p ? [`${formatPos(p)}. `, h('a', { href: googleMapsUrl(p), target: '_blank', rel: 'noopener' }, 'Vérifier dans Google Maps')] : ['Touche la carte, ou colle des coordonnées copiées depuis Google Maps.']));
-    map.setMarkers(p ? [{ id: d.id, ...p, label: d.title || 'Ta bouteille', radius: RADIUS[d.place], laying: true }] : []);
+    map.setMarkers(p ? [{ id: d.id, ...p, label: d.title || 'Ta bouteille', radius: RADIUS[d.place]}] : []);
     placeNote.textContent = pub
       ? `Elle s'ouvrira à moins de 50 m du vrai point${d.place === 'exacte' ? '' : ', même si la carte montre seulement une zone'}. Choisis un lieu public et sans danger, jamais ton domicile.`
       : 'La personne qui reçoit le lien verra cet endroit, avec la précision choisie.';
@@ -206,28 +205,28 @@ function editor(page: HTMLElement, start: Draft) {
 
   // ---------- Deux temps : la feuille, puis le voyage ----------
   const sheet = h('div.papier.feuille', { onclick: (e: Event) => { if (e.target === e.currentTarget) body.focus(); } }, title, body, signature);
-  const small = art('div.bouteille-prete', bottleSvg());
+  const small = h('div.bouteille-prete', { 'aria-hidden': 'true' }, bottle('droite'));
   const roll = h('button.bouton.grand', { type: 'button', onclick: () => run(roll, async () => {
     if (!d.body.trim() && !d.media.length && !sent.length) return say('Écris un mot, ou ajoute un fichier, avant de rouler la feuille.', true);
     await rollUp(page, sheet, () => { step(true); return small; });
   }) }, 'Rouler la feuille');
-  const first = h('div.temps', {}, h('h1', {}, 'Écris ta bouteille'), h('p.doux', {}, 'Une fois jetée, son message ne change plus.'), sheet, extras, files);
+  const first = h('div.temps', {}, h('div.titre-feuille', {}, h('h1', {}, 'Écris ici')), h('div.plan-travail', {}, sheet, h('div.nuit', {}, extras)),
+    h('div.cote', {}, h('p.annonce', {}, 'Une fois jetée, son message ne change plus.'), files));
   const second = h('div.temps', {},
-    h('div.entete', {}, small, h('div', {}, h('h1', { tabIndex: -1 }, 'Où la jeter ?'), h('p.doux', {}, 'Ton message est dans la bouteille.'), h('button.lien', { type: 'button', onclick: () => step(false) }, 'Dérouler la feuille'))),
+    h('div.entete', {}, small, h('div.bloc', {}, h('h1', { tabIndex: -1 }, 'Où la jeter ?'), h('p.doux', {}, 'Ton message est dans la bouteille.'), h('button.lien', { type: 'button', onclick: () => step(false) }, 'Dérouler la feuille'))),
     h('section', {}, h('h2', {}, 'Pour qui ?'), who, toBox, seen),
     h('section', {}, h('h2', {}, 'À quel endroit ?'), h('div.carte-choix', {}, map.el), where,
       h('div.actions', {}, here), h('div.reglages', {}, h('label.champ', {}, 'Coordonnées', coords), h('label.champ', {}, 'Position montrée', precision)), placeNote),
     h('section', {}, h('h2', {}, 'Quand ?'), h('div.reglages', {}, h('label.champ', {}, 'S\'ouvre à partir du (vide : tout de suite)', opens), h('label.champ', {}, 'Disparaît le (vide : jamais)', ends))), game);
-  const sea = h('div.large', { 'aria-hidden': 'true' });
+  const sea = h('div.mer.houle', { 'aria-hidden': 'true' });
   const step = (rolled: boolean) => {
     first.hidden = roll.hidden = sea.hidden = rolled; second.hidden = cast.hidden = !rolled;
-    page.classList.toggle('sombre', !rolled);
+    page.classList.toggle('temps-feuille', !rolled);
     say('');
     scrollTo(0, 0);
     if (rolled) { grow(preview); second.querySelector('h1')!.focus({ preventScroll: true }); if (d.lat !== null && d.lon !== null) map.center({ lat: d.lat, lon: d.lon }, 40); }
     else for (const t of [title, body]) grow(t);
   };
-  new ResizeObserver(() => { if (sea.clientWidth) sea.innerHTML = openSeaSvg(sea.clientWidth, sea.clientHeight); }).observe(sea);
   fill(page, sea, first, second, h('section.fin', {}, status, h('div.actions', {}, roll, cast, later)));
   if (d.lat !== null && d.lon !== null) coords.value = `${d.lat}, ${d.lon}`;
   update();
@@ -235,9 +234,13 @@ function editor(page: HTMLElement, start: Draft) {
   requestAnimationFrame(() => { grow(title); grow(body); });
 }
 
+/** La mer au soir, le titre, et la bouteille qui flotte devant. */
+const departure = (heading: HTMLElement) => h('header.affiche.depart.soir.nuit', {}, heading, bottle('pose', '.devant.pied-noye.flotte'));
+
 /** Bouteille jetée sans réseau : elle est en sûreté sur l'appareil et partira plus tard. */
 function kept(page: HTMLElement, w: Waiting<Draft>) {
-  fill(page, stampOf(w.draft, 'div.timbre.seul'), h('h1', {}, 'Elle attend le réseau'),
+  page.classList.remove('temps-feuille');
+  fill(page, departure(h('h1', {}, 'Elle attend le réseau')),
     h('p.grand-texte', { role: 'status' }, 'Ta bouteille est gardée sur cet appareil, avec l\'endroit et l\'heure où tu l\'as jetée. Elle sera publiée au retour du réseau, quand le site sera ouvert.'),
     session.get() ? null : h('p.erreur', {}, 'Tu devras aussi te connecter pour qu\'elle parte.'),
     h('p.doux', {}, `${formatPos({ lat: w.draft.lat!, lon: w.draft.lon! })}. N'efface pas les données du navigateur d'ici là.`),
@@ -255,11 +258,12 @@ function thrown(page: HTMLElement, b: MyBottle, justNow = false) {
   const share = 'share' in navigator ? h('button.contour', { type: 'button', onclick: () => navigator.share({ title: 'Une bouteille à la mer', url }).catch(() => {}) }, 'Partager') : null;
   const count = Object.fromEntries((['photo', 'voix', 'video'] as const).map((k) => [k, (b.media ?? []).filter((m) => m.kind === k).length]).filter(([, n]) => n));
   const open = Date.parse(b.arrives_at!) <= Date.now();
-  fill(page, stampOf(b, 'div.timbre.seul'), h('h1', {}, justNow ? 'Elle est partie.' : `Bouteille n° ${b.num}`),
+  page.classList.remove('temps-feuille');
+  fill(page, departure(justNow ? h('h1.partie', { 'aria-label': 'Elle est partie.' }, h('span', {}, 'Par'), h('span', {}, 'tie')) : h('h1', {}, b.title || `Bouteille n° ${b.num}`)),
     b.suspended ? h('p.erreur', {}, 'Cette bouteille a été signalée. Elle est retirée en attendant une vérification.') : null,
     h('p.grand-texte', {}, `${b.held ? 'Elle est bien arrivée' : pub ? 'Elle est sur la carte' : `Envoie ce lien ${b.recipient ? `à ${b.recipient}` : 'à la personne de ton choix'}`}. ${b.held ? 'Elle contient un fichier : elle paraîtra sur la carte après une vérification.' : open ? 'Elle peut déjà être ouverte.' : `Elle s'ouvrira le ${day(b.arrives_at!)}.`}`),
     h('div.partage', {}, link, copy, share),
-    h('div.papier', {}, b.title ? h('h2', {}, b.title) : null, h('p.texte', {}, b.body)),
+    b.body || justNow && b.title ? h('div.papier', {}, justNow && b.title ? h('h2', {}, b.title) : null, h('p.texte', {}, b.body)) : null,
     filesView(b.files) ?? (Object.keys(count).length ? h('p', {}, `Avec ${contents(count)}.`) : null),
     b.expires_at ? h('p', {}, `${b.status === 'finie' ? 'Elle a disparu' : 'Elle disparaît'} le ${day(b.expires_at)}.`) : null,
     h('p.doux', {}, `${formatPos({ lat: b.lat!, lon: b.lon! })}. ${pub ? (b.found ? `Trouvée ${b.found} fois.` : 'Pas encore trouvée.') : b.status === 'ouverte' ? 'Déjà lue.' : 'Pas encore lue.'}`),

@@ -1,5 +1,6 @@
 import type { Point } from '../../core/geo.ts';
-import { pinOf, type MapEvents, type MapView, type Marker } from './map.ts';
+import { PIN } from '../../core/affiche.ts';
+import { PIN_URL, type MapEvents, type MapView, type Marker } from './map.ts';
 
 /** Le strict nécessaire de l'API Google Maps, chargée seulement si la personne l'a acceptée. */
 type GMap = { setCenter(p: GPoint): void; setZoom(z: number): void; getZoom(): number; addListener(e: string, f: (e: { latLng: { lat(): number; lng(): number } }) => void): void };
@@ -41,9 +42,9 @@ export async function googleMap(key: string, ev: MapEvents, refused: () => void)
     setMarkers(markers: Marker[], selected?: string) {
       layers.forEach((l) => l.setMap(null));
       layers = markers.flatMap((m) => {
-        const k = m.id === selected ? 1.4 : 1, image = pinOf(m), width = image.width * k, height = image.height * k;
+        const k = m.id === selected ? 1.4 : 1, width = PIN.width * k, height = PIN.height * k;
         const pin = new g.Marker({ map, position: at(m), title: m.label, zIndex: m.id === selected ? 2 : 1,
-          icon: { url: `data:image/svg+xml,${encodeURIComponent(image.svg)}`, scaledSize: new g.Size(width, height), anchor: new g.Point(width / 2, height) } });
+          icon: { url: PIN_URL, scaledSize: new g.Size(width, height), anchor: new g.Point(width / 2, height) } });
         pin.addListener('click', () => ev.onSelect?.(m.id));
         if (!m.radius) return [pin];
         return [pin, new g.Circle({ map, center: at(m), radius: m.radius * 1000, clickable: false, fillColor: '#FFD447', fillOpacity: 0.3, strokeColor: '#FFD447', strokeWeight: 3 })];

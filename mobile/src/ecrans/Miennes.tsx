@@ -8,7 +8,7 @@ import { myKnown, refreshMine } from '../carte';
 import { sending, sendWaiting, takeBack, waiting } from '../envoi';
 import { forgetPassage, forgetWord, passages, sendPassages, words } from '../passages';
 import { save, session } from '../stock';
-import { Timbre } from '../timbres';
+import { Affichette, Titre } from '../affiche';
 import { Button, Confirm, day, Field, Link, moment, Page, S, Status, T, useSay, useStock } from '../ui';
 
 const STATUS = { brouillon: 'Brouillon', en_mer: 'En mer', arrivee: 'Arrivée', ouverte: 'Ouverte', finie: 'Terminée' };
@@ -35,7 +35,7 @@ export function Miennes() {
   });
   return (
     <Page top>
-      <View style={[S.ligne, { justifyContent: 'space-between' }]}><Text accessibilityRole="header" style={[T.h1, { flex: 1 }]}>Mes bouteilles</Text><Link label="Réglages" onPress={() => navigate('reglages')} /></View>
+      <View><Titre text="Mes bouteilles" max={56} /><Link label="Réglages" onPress={() => navigate('reglages')} /></View>
       {queue.length + stops.length + notes.length ? <View style={S.bloc}>
         <Text accessibilityRole="header" style={T.h2}>En attente de réseau</Text>
         {queue.map((w) => <View key={w.draft.id} style={S.rangee}>
@@ -62,7 +62,7 @@ export function Miennes() {
         : bottles.length ? <View>{bottles.map((b) => (
             <View key={b.id} style={S.rangee}>
               <Pressable accessibilityRole="button" onPress={() => navigate(b.status === 'brouillon' ? 'brouillon' : 'mienne', { id: b.id })} style={S.ligne}>
-                <Timbre b={b} width={56} thrown={b.status !== 'brouillon'} />
+                <Affichette id={b.id} width={58} />
                 <View style={{ flex: 1 }}><Text style={T.nom}>{b.title || (b.num ? `Bouteille n° ${b.num}` : 'Sans titre')}</Text><Text style={T.doux}>{state(b)}</Text></View>
               </Pressable>
               {b.suspended ? null : <Confirm label="Supprimer" sure="Supprimer pour toujours ?" act={() => run(async () => { await api('DELETE', `/bottles/${b.id}`); setBottles(await refreshMine()); })} />}

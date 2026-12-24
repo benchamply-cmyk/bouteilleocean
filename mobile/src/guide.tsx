@@ -5,7 +5,7 @@ import Svg, { Path } from 'react-native-svg';
 import { bearing, distanceKm, windOf } from '../../core/geo.ts';
 import type { PublicBottle } from '../../core/types.ts';
 import { locate, toFix, type Fix } from './position';
-import { away, Button, C, S, Status, T_BLEU as T, useSay } from './ui';
+import { away, Button, C, S, Status, T, useSay } from './ui';
 
 /** Flèche et distance jusqu'à la bouteille. Le GPS et la boussole du téléphone suffisent : aucun réseau. S'arrête quand on quitte la page. */
 export function Guide({ b, me, moved }: { b: PublicBottle; me: Fix | null; moved: (p: Fix) => void }) {
@@ -26,10 +26,10 @@ export function Guide({ b, me, moved }: { b: PublicBottle; me: Fix | null; moved
   return (
     <View style={S.bloc}>
       <View style={[S.ligne, { gap: 18 }]}>
-        <View style={{ width: 84, height: 84, borderRadius: 42, backgroundColor: C.jaune, alignItems: 'center', justifyContent: 'center', transform: [{ rotate: `${to - (north ?? 0)}deg` }] }}>
-          <Svg width={48} height={48} viewBox="0 0 24 24"><Path d="M12 2l7 19-7-4.5L5 21z" fill={C.nuit} /></Svg>
+        <View style={{ width: 84, height: 84, borderRadius: 42, backgroundColor: C.nuit, alignItems: 'center', justifyContent: 'center', transform: [{ rotate: `${to - (north ?? 0)}deg` }] }}>
+          <Svg width={48} height={48} viewBox="0 0 24 24"><Path d="M12 2l7 19-7-4.5L5 21z" fill={C.jaune} /></Svg>
         </View>
-        <View style={{ flex: 1 }}><Text style={T.h1}>{away(distanceKm(me, b))}</Text><Text style={T.p}>{`Vers ${windOf(to)}`}</Text></View>
+        <View style={{ flex: 1 }}><Text style={T.chiffre}>{away(distanceKm(me, b))}</Text><Text style={T.p}>{`Vers ${windOf(to)}`}</Text></View>
       </View>
       <Text style={T.doux}>{north === null ? 'La flèche est donnée par rapport au nord, en haut de l\'écran.' : 'Tiens le téléphone à plat. La flèche marche sans réseau.'}{b.place === 'exacte' ? '' : ' Elle mène au centre de la zone, pas au point exact.'}</Text>
       <Status say={say} />

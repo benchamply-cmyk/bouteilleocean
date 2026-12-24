@@ -1,4 +1,4 @@
-import { motifOf, stampSvg } from '../../core/timbres.ts';
+import { measure, POSTERS, posterOf, titleSize } from '../../core/affiche.ts';
 
 type Child = Node | string | null | false | undefined;
 type Props = Record<string, unknown>;
@@ -16,17 +16,23 @@ export function h<K extends string>(tag: K, props: Props = {}, ...children: Chil
     else el.setAttribute(k, v === true ? '' : String(v));
   }
   el.append(...children.filter((c): c is Node | string => c !== null && c !== false && c !== undefined));
+  // Titre d'affiche : son corps suit la largeur du bloc, et ses mots restent entiers (style.css).
+  if (/^h[1-3]$/.test(name)) { const { word, shrink } = measure(el.textContent!); el.style.setProperty('--mot', word.toFixed(2)); el.style.setProperty('--serre', shrink.toFixed(2)); }
   return el as never;
 }
 
-/** Dessin fait par nos propres modules, jamais avec un texte saisi. */
-export function art(tag: string, svg: string): HTMLElement {
-  const el = h(tag, { 'aria-hidden': 'true' });
-  el.innerHTML = svg;
+/** La bouteille, en image de synthèse. `droite` : debout. `pose` : penchée, pour l'envoi. */
+export const bottle = (kind: 'droite' | 'pose', cls = ''): HTMLImageElement => h(`img${cls}`, { src: `/images/${kind}.webp`, alt: '' }) as HTMLImageElement;
+
+/** Affichette d'une bouteille, avec son nom en grand si on le donne. */
+export function poster(b: { id: string }, tag = 'span.affichette', name = ''): HTMLElement {
+  const p = POSTERS[posterOf(b.id)], el = h(p.photo ? `${tag}.${p.photo}` : tag, name ? {} : { 'aria-hidden': 'true' }), pic = bottle('droite');
+  if (p.photo) el.style.backgroundPositionX = `${p.at * 100}%`; else el.style.backgroundColor = p.color;
+  pic.style.rotate = `${p.tilt}deg`;
+  if (name) { const s = h('strong', {}, name); s.style.color = p.ink; s.style.setProperty('--corps', String(titleSize(name, 900, 230) / 10)); el.append(s); pic.style.top = '60%'; }
+  el.append(pic);
   return el;
 }
-/** Timbre d'une bouteille. Une fois jetée, elle flotte dedans. */
-export const stampOf = (b: { id: string; title?: string }, tag = 'span.timbre', thrown = true): HTMLElement => art(tag, stampSvg(motifOf(b.id, b.title), thrown));
 
 export const day = (iso: string): string => new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
 

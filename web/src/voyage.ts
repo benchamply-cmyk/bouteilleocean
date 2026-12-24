@@ -1,6 +1,6 @@
 // Les deux animations de l'écriture : la feuille qui se roule dans la bouteille, puis la bouteille lancée à l'eau.
-import { BOTTLE, bottleSvg, corkSvg, DROPS, dropAt, foamSvg, openSeaSvg, SCROLL, SCROLL_AT, scrollSvg, skySvg, swellSvg, THROW, THROW_MS, throwAt, WAVE_SLIDE } from '../../core/bouteille.ts';
-import { art, h } from './dom.ts';
+import { BOTTLE, POSE_RATIO, poseHeight, SCROLL, SCROLL_AT, SCROLL_LEAN, slide, THROW_MS, throwAt } from '../../core/affiche.ts';
+import { h } from './dom.ts';
 
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const mix = (a: number, b: number, p: number) => a + (b - a) * p;
@@ -21,23 +21,22 @@ function play(stage: HTMLElement, ms: number, step: (p: number) => void): Promis
 }
 
 /** Scène posée sur la page, sous l'en-tête et au-dessus de la barre d'onglets. Un appui passe la suite. */
-function stageOn(page: HTMLElement, background: (w: number, h: number) => string): { stage: HTMLElement; w: number; h: number } {
+function stageOn(page: HTMLElement, photo: 'houle' | 'soir'): { stage: HTMLElement; w: number; h: number } {
   const stage = h('div.voyage', { 'aria-hidden': 'true', onclick: () => { stage.dataset.skip = '1'; } });
   // L'en-tête défile avec la page : la scène commence sous ce qu'on en voit encore.
   stage.style.top = `${Math.max(0, document.querySelector('.haut')?.getBoundingClientRect().bottom ?? 0)}px`;
   page.append(stage);
-  const w = stage.clientWidth, height = stage.clientHeight;
-  stage.append(art('div.fond-voyage', background(w, height)));
-  return { stage, w, h: height };
+  stage.append(h(`div.fond-voyage.${photo}`));
+  return { stage, w: stage.clientWidth, h: stage.clientHeight };
 }
 /** Place un dessin par son centre. */
 const put = (el: HTMLElement, x: number, y: number, turn = 0, scale = 1) => { el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%) rotate(${turn}deg) scale(${scale})`; };
-const sprite = (svg: string, width: number, height: number) => { const el = art('div.piece', svg); el.style.width = `${width}px`; el.style.height = `${height}px`; return el; };
+const sprite = (name: string, width: number, height: number) => { const el = h('div.piece', {}, h('img', { src: `/images/${name}.webp`, alt: '' })); el.style.width = `${width}px`; el.style.height = `${height}px`; return el; };
 
 /** Roule `sheet`, la glisse dans la bouteille, la bouche, puis `settle` montre la suite et rend l'endroit où la bouteille se pose. */
 export async function rollUp(page: HTMLElement, sheet: HTMLElement, settle: () => HTMLElement): Promise<void> {
   if (calm()) { settle(); return; }
-  const { stage, w, h: height } = stageOn(page, openSeaSvg);
+  const { stage, w, h: height } = stageOn(page, 'houle');
   const box = sheet.getBoundingClientRect(), base = stage.getBoundingClientRect();
   const left = box.left - base.left, top = box.top - base.top, from = Math.min(top + box.height, height), head = Math.max(top, 0);
   // Copie de la feuille : des textes simples, à la même place que les champs.
@@ -60,18 +59,18 @@ export async function rollUp(page: HTMLElement, sheet: HTMLElement, settle: () =
   copy.remove(); edge.remove();
 
   const k = Math.min(1.25, (height * 0.62) / BOTTLE.height), size = [BOTTLE.width * k, BOTTLE.height * k] as const, cx = w / 2, cy = height - size[1] / 2 - height * 0.05;
-  const empty = sprite(bottleSvg({ cork: false, full: false }), ...size), closed = sprite(bottleSvg({ cork: false }), ...size), cork = sprite(corkSvg(), ...size), roll = sprite(scrollSvg(), SCROLL.width * k, SCROLL.height * k);
+  const empty = sprite('vide', ...size), closed = sprite('ouverte', ...size), cork = sprite('bouchon', ...size), roll = sprite('rouleau', SCROLL.width * k, SCROLL.height * k);
   const above = cy - size[1] / 2 - SCROLL.height * k * 0.35;
-  stage.append(empty, roll);
+  stage.append(roll, empty);
   const wide = box.width / (SCROLL.height * k), fat = thick / (SCROLL.width * k);
   await play(stage, 600, (q) => {
     const p = smooth(q);
     put(empty, cx, mix(height + size[1], cy, p));
-    roll.style.transform = `translate(${mix(left + box.width / 2, cx, p)}px, ${mix(y, above, p)}px) translate(-50%, -50%) rotate(${mix(90, 0, p)}deg) scale(${mix(fat, 1, p)}, ${mix(wide, 1, p)})`;
+    roll.style.transform = `translate(${mix(left + box.width / 2, cx, p)}px, ${mix(y, above, p)}px) translate(-50%, -50%) rotate(${mix(90, 0, p) - SCROLL_LEAN}deg) scale(${mix(fat, 1, p)}, ${mix(wide, 1, p)})`;
   });
-  await play(stage, 520, (q) => put(roll, cx, mix(above, cy - size[1] / 2 + SCROLL_AT * k, fall(q))));
-  roll.remove(); empty.replaceWith(closed); stage.append(cork);
-  put(closed, cx, cy);
+  await play(stage, 520, (q) => { const s = slide(q); put(roll, cx + s.side * k, mix(above, cy - size[1] / 2 + SCROLL_AT * k, fall(q)), s.turn); });
+  put(closed, cx, cy); empty.after(closed); stage.append(cork);
+  roll.remove(); empty.remove();
   await play(stage, 280, (q) => put(cork, cx, mix(cy - 90 * k, cy, fall(q))));
   await play(stage, 260, (q) => { const push = 7 * Math.sin(Math.PI * q); put(closed, cx, cy + push); put(cork, cx, cy + push); });
 
@@ -87,22 +86,19 @@ export async function rollUp(page: HTMLElement, sheet: HTMLElement, settle: () =
   stage.remove();
 }
 
-/** Lance la bouteille à l'eau, jusqu'à l'horizon. */
+/** Lance la bouteille devant le mot PARTIE, puis la laisse flotter. */
 export async function throwAway(page: HTMLElement): Promise<void> {
   if (calm()) return;
-  const { stage, w, h: height } = stageOn(page, skySvg);
-  const bottle = sprite(bottleSvg(), BOTTLE.width, BOTTLE.height), foam = sprite(foamSvg(), 170, 30), swell = art('div.houle', swellSvg(w, height)), air = h('div.air', {}, bottle);
-  const drops = DROPS.map(({ dx, r }) => { const el = h('div.goutte'); el.style.width = el.style.height = `${2 * r}px`; el.hidden = true; return { el, dx }; });
-  foam.hidden = true;
-  stage.append(air, foam, ...drops.map((d) => d.el), swell);
+  const { stage, w, h: height } = stageOn(page, 'soir'), size = poseHeight(w, height), bottle = sprite('pose', size * POSE_RATIO, size);
+  stage.append(h('div.partie', {}, h('span', {}, 'Par'), h('span', {}, 'tie')), bottle);
   await play(stage, THROW_MS, (q) => {
-    const t = q * THROW_MS, p = throwAt(t, w, height), wet = t >= THROW.fly && p.splash < 1;
+    const p = throwAt(q * THROW_MS, w, height);
     put(bottle, p.x, p.y, p.turn, p.scale);
-    air.style.clipPath = p.water === null ? '' : `inset(0 0 ${Math.max(0, height - p.water)}px)`;
-    foam.hidden = p.water === null;
-    if (p.water !== null) put(foam, p.x, p.water, 0, p.scale);
-    for (const { el, dx } of drops) { el.hidden = !wet; if (wet) { const d = dropAt(dx, p.splash, w, height); put(el, d.x, d.y, 0, d.k); } }
-    swell.style.transform = `translateX(${-WAVE_SLIDE * ((q * 1.5) % 1)}px)`;
+    const mask = p.wet ? `linear-gradient(#000 ${100 - 26 * p.wet}%, transparent ${120 - 25 * p.wet}%)` : '';
+    bottle.style.maskImage = mask; bottle.style.setProperty('-webkit-mask-image', mask);
   });
-  stage.remove();
+  // La page suivante montre la même scène : on passe de l'une à l'autre en fondu.
+  if (!stage.isConnected) return;
+  document.body.append(stage);
+  setTimeout(() => { stage.style.opacity = '0'; setTimeout(() => stage.remove(), 400); }, 60);
 }

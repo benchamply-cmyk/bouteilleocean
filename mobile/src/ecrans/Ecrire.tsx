@@ -1,10 +1,11 @@
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
-import { useNavigation } from '@react-navigation/native';
+import { useIsFocused, useNavigation } from '@react-navigation/native';
 import { randomUUID } from 'expo-crypto';
 import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder, useAudioRecorderState } from 'expo-audio';
 import * as ImagePicker from 'expo-image-picker';
+import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
-import { ActionSheetIOS, Linking, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActionSheetIOS, Linking, Platform, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import type MapView from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatPos, googleMapsUrl, parsePos, type Point } from '../../../core/geo.ts';
@@ -19,9 +20,9 @@ import type { Props } from '../nav';
 import { around, Plan, span } from '../plan';
 import { locate } from '../position';
 import { changed, forget, load, save, session, store } from '../stock';
-import { Timbre } from '../timbres';
-import { Button, C, Check, day, Field, Link, metres, Options, Page, Paper, S, Status, T, T_BLEU, useSay, useT } from '../ui';
-import { Curl, OpenSea, RollUp, SHEET, SMALL_BOTTLE, SmallBottle, ThrowAway, useCalm, type Box } from '../voyage';
+import { Bandeau, Depart, Titre } from '../affiche';
+import { Button, C, Check, day, Field, Link, metres, Options, Page, Paper, S, Status, SurNuit, T, T_NUIT, useSay, useT } from '../ui';
+import { RollUp, SHEET, SMALL_BOTTLE, SmallBottle, ThrowAway, useCalm, type Box } from '../voyage';
 
 const LOCAL = 'brouillon', SIGN = 'signature', VOICE_MAX = 180;
 const DISTANCES = [50_000, 10_000, 5000, 2000, 1000, 500, 200, 100];
@@ -41,7 +42,7 @@ function Moment({ label, empty, value, onChange }: { label: string; empty: strin
       <Text style={T.label}>{label}</Text>
       <View style={[S.ligne, { flexWrap: 'wrap' }]}>
         {!value ? <Button kind="contour" label={empty} onPress={add} />
-          : <>{Platform.OS === 'ios' ? <DateTimePicker value={value} mode="datetime" display="compact" locale="fr-FR" accentColor={C.bleu} onChange={(_, d) => d && onChange(d)} style={{ marginLeft: -10 }} />
+          : <>{Platform.OS === 'ios' ? <DateTimePicker value={value} mode="datetime" display="compact" locale="fr-FR" accentColor={C.nuit} onChange={(_, d) => d && onChange(d)} style={{ marginLeft: -10 }} />
               : <Button kind="contour" label={value.toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' })} onPress={add} />}
               <Link label="Retirer" onPress={() => onChange(null)} /></>}
       </View>
@@ -154,7 +155,9 @@ function Editor({ start, fresh, reset }: { start: Draft & { files?: FileView[] }
 
   // Deux temps : la feuille, puis le voyage. `rolling` est la place de la feuille pendant qu'elle se roule.
   const [rolled, setRolled] = useState(false), [rolling, setRolling] = useState<Box | null>(null), [landed, setLanded] = useState<(() => void) | null>(null);
-  const calm = useCalm(), inset = useSafeAreaInsets(), root = useRef<ComponentRef<typeof View>>(null), sheet = useRef<ComponentRef<typeof View>>(null), head = fresh ? inset.top + 16 : 20;
+  const calm = useCalm(), inset = useSafeAreaInsets(), root = useRef<ComponentRef<typeof View>>(null), sheet = useRef<ComponentRef<typeof View>>(null), head = fresh ? inset.top + 16 : 20, under = fresh ? inset.top : 0;
+  // Photo sous la barre d'état : l'heure et la batterie passent en blanc.
+  const light = useIsFocused() && fresh ? <StatusBar style="light" /> : null, { width: wide } = useWindowDimensions();
   const turn = (on: boolean) => { setSay(null); setRolled(on); };
   const roll = () => {
     if (!d.body.trim() && !d.media.length && !sent.length) return setSay({ text: 'Écris un mot, ou ajoute un fichier, avant de rouler la feuille.', bad: true });
@@ -203,9 +206,9 @@ function Editor({ start, fresh, reset }: { start: Draft & { files?: FileView[] }
   });
 
   if (kept) return (
-    <Page top={fresh} fond={C.pale}>
-      <Timbre b={kept.draft} width={130} tilt={-3} />
-      <Text accessibilityRole="header" style={T.h1}>{session.get() ? 'Elle attend le réseau' : 'Elle attend ta connexion'}</Text>
+    <Page top={fresh}>
+      {light}
+      <Depart text={session.get() ? 'Elle attend le réseau' : 'Elle attend ta connexion'} max={70} under={under} />
       <Text style={T.p}>Ta bouteille est gardée sur ce téléphone, avec l'endroit et l'heure où tu l'as jetée. {session.get() ? 'Elle partira toute seule au retour du réseau.' : 'Elle partira dès que tu seras connecté à ton compte.'}</Text>
       <Text style={T.doux}>{formatPos({ lat: kept.draft.lat!, lon: kept.draft.lon! })}. App fermée, c'est l'iPhone qui choisit le moment de l'envoi. Ouvre l'app pour l'envoyer tout de suite.</Text>
       {session.get() ? null : <Button label="Me connecter" onPress={() => navigate('connexion')} />}
@@ -216,14 +219,14 @@ function Editor({ start, fresh, reset }: { start: Draft & { files?: FileView[] }
 
   return (
     <View ref={root} collapsable={false} style={{ flex: 1 }}>
-    {!rolled ? <Page key="feuille" top={fresh} fond={C.bleu} decor={<OpenSea />}>
-      <View><Text accessibilityRole="header" style={T_BLEU.h1}>Écris ta bouteille</Text><Text style={T_BLEU.doux}>Une fois jetée, son message ne change plus.</Text></View>
-
-      <View ref={sheet} collapsable={false}><Paper style={{ shadowOffset: { width: 0, height: 8 } }}>
-        {titled ? <TextInput testID="titre" accessibilityLabel="Titre" autoFocus={!d.title} placeholder="Ton titre" placeholderTextColor="#41717F" maxLength={120} multiline scrollEnabled={false} submitBehavior="blurAndSubmit" value={d.title} onChangeText={(title) => put({ title: title.replace(/\n+/g, ' ') })} style={SHEET.titre} /> : null}
-        <TextInput testID="message" accessibilityLabel="Message" placeholder="Écris ce que tu veux…" placeholderTextColor="#41717F" multiline scrollEnabled={false} maxLength={5000} value={d.body} onChangeText={(body) => put({ body })} style={SHEET.corps} />
-        {signed ? <TextInput accessibilityLabel="Signature, la même pour toutes tes bouteilles" autoFocus={!name} placeholder="Ta signature" placeholderTextColor="#41717F" maxLength={60} value={name} onChangeText={setName} style={[T.signature, { color: C.nuit, padding: 0 }]} /> : null}
-      </Paper><View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: -8 }}><Curl width="100%" height={15} /></View></View>
+    {!rolled ? <Page key="feuille" top={fresh}>
+      {light}
+      <Bandeau photo="houle" height={250} under={under}><Titre text="Écris ici" max={100} color={C.jaune} /></Bandeau>
+      <View ref={sheet} collapsable={false} style={{ marginTop: -70 }}><Paper>
+        {titled ? <TextInput testID="titre" accessibilityLabel="Titre" autoFocus={!d.title} placeholder="Ton titre" placeholderTextColor="#4C6B77" maxLength={120} multiline scrollEnabled={false} submitBehavior="blurAndSubmit" value={d.title} onChangeText={(title) => put({ title: title.replace(/\n+/g, ' ') })} style={SHEET.titre} /> : null}
+        <TextInput testID="message" accessibilityLabel="Message" placeholder="Écris ce que tu veux…" placeholderTextColor="#4C6B77" multiline scrollEnabled={false} maxLength={5000} value={d.body} onChangeText={(body) => put({ body })} style={SHEET.corps} />
+        {signed ? <TextInput accessibilityLabel="Signature, la même pour toutes tes bouteilles" autoFocus={!name} placeholder="Ta signature" placeholderTextColor="#4C6B77" maxLength={60} value={name} onChangeText={setName} style={[T.signature, { color: C.nuit, padding: 0 }]} /> : null}
+      </Paper></View>
       {titled && signed ? null : <View style={[S.ligne, { flexWrap: 'wrap', gap: 22 }]}>
         {titled ? null : <Link label="Ajouter un titre" onPress={() => setTitled(true)} />}
         {signed ? null : <Link label="Signer" onPress={() => setSigned(true)} />}
@@ -231,13 +234,14 @@ function Editor({ start, fresh, reset }: { start: Draft & { files?: FileView[] }
 
       <Picker bottle={d.id} media={d.media} setMedia={(media) => put({ media })} sent={sent} setSent={setSent} />
 
+      <Text style={T.doux}>Une fois jetée, son message ne change plus.</Text>
       <Status say={say} />
       <Button big label="Rouler la feuille" onPress={roll} />
       <Button kind="contour" label="Garder en brouillon" onPress={later} />
-    </Page> : <Page key="voyage" top={fresh} fond={C.pale}>
+    </Page> : <Page key="voyage" top={fresh}>
       <View style={[S.ligne, { alignItems: 'flex-start', gap: 16 }]}>
         <SmallBottle hidden={!!rolling} />
-        <View style={{ flex: 1 }}><Text accessibilityRole="header" style={T.h1}>Où la jeter ?</Text><Text style={T.doux}>Ton message est dans la bouteille.</Text><Link label="Dérouler la feuille" onPress={() => turn(false)} /></View>
+        <View style={{ flex: 1 }}><Titre text="Où la jeter ?" room={wide - 104} /><Text style={T.doux}>Ton message est dans la bouteille.</Text><Link label="Dérouler la feuille" onPress={() => turn(false)} /></View>
       </View>
 
       <View style={S.bloc}>
@@ -250,20 +254,20 @@ function Editor({ start, fresh, reset }: { start: Draft & { files?: FileView[] }
           {([['title', 'Le titre'], ['from', 'Ma signature'], ['body', 'Tout le message']] as [Shown, string][]).filter(([k]) => k === 'body' || (k === 'title' ? d.title : name).trim()).map(([k, label]) =>
             <Check key={k} label={label} on={shows(k)} onPress={() => put({ shown: shows(k) ? d.shown.filter((x) => x !== k) : [...d.shown, k] })} />)}
           <Text style={T.label}>Ce que verront les chasseurs</Text>
-          <View style={[E.apercu, { backgroundColor: C.bleu }]}>
-            <Text style={T_BLEU.nom}>{(shows('title') && d.title) || 'Bouteille n° …'}</Text>
-            {shows('from') && name ? <Text style={T_BLEU.doux}>Par {name}</Text> : null}
+          <SurNuit.Provider value><View style={[E.apercu, { backgroundColor: C.nuit }]}>
+            <Text style={T_NUIT.nom}>{(shows('title') && d.title) || 'Bouteille n° …'}</Text>
+            {shows('from') && name ? <Text style={T_NUIT.doux}>Par {name}</Text> : null}
             <Text numberOfLines={6} style={[T.lettre, { color: C.blanc }]}>{(shows('body') ? d.body : d.preview) || 'Aucun aperçu'}</Text>
-            {shows('body') ? null : <Text style={T_BLEU.doux}>La suite se lit sur place.</Text>}
-          </View>
+            {shows('body') ? null : <Text style={T_NUIT.doux}>La suite se lit sur place.</Text>}
+          </View></SurNuit.Provider>
         </> : null}
       </View>
 
       <View style={S.bloc}>
         <Text accessibilityRole="header" style={T.h2}>À quel endroit ?</Text>
         <Button label="Ici, où je suis" onPress={here} />
-        <View style={{ height: 300, borderRadius: 6, overflow: 'hidden' }}>
-          <Plan ref={map} pins={point ? [{ id: d.id, ...point, label: d.title || 'Ta bouteille', place: d.place, laying: true }] : []} onPress={(e) => { const c = e.nativeEvent.coordinate; setWhere(null); setPoint({ lat: c.latitude, lon: c.longitude }); }}
+        <View style={{ height: 300, overflow: 'hidden' }}>
+          <Plan ref={map} pins={point ? [{ id: d.id, ...point, label: d.title || 'Ta bouteille', place: d.place }] : []} onPress={(e) => { const c = e.nativeEvent.coordinate; setWhere(null); setPoint({ lat: c.latitude, lon: c.longitude }); }}
             initialRegion={point ? around(point, span(d.place)) : { latitude: 40, longitude: -5, latitudeDelta: 60, longitudeDelta: 60 }} />
         </View>
         <Status say={where} />
@@ -314,8 +318,8 @@ function Editor({ start, fresh, reset }: { start: Draft & { files?: FileView[] }
   );
 }
 const E = StyleSheet.create({
-  apercu: { backgroundColor: C.blanc, borderRadius: 6, padding: 16, gap: 4 },
-  rond: { width: 44, height: 44, borderRadius: 22, borderWidth: 1.5, borderColor: C.champ, alignItems: 'center', justifyContent: 'center' },
+  apercu: { backgroundColor: C.blanc, padding: 16, gap: 4 },
+  rond: { width: 44, height: 44, borderRadius: 22, borderWidth: 2.5, borderColor: C.nuit, alignItems: 'center', justifyContent: 'center' },
 });
 
 const stored = () => load<Draft | null>(LOCAL, null);
