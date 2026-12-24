@@ -39,7 +39,7 @@ export function moderationPage(): HTMLElement {
     filesView(b.files), h('a', { href: googleMapsUrl(b), target: '_blank', rel: 'noopener' }, 'Voir le lieu'), decide('bouteilles', b, b.held ? 'Accepter' : 'Garder en ligne'));
   const note = (n: Note) => h('li', {}, h('h3', {}, `Mot de ${n.name || 'quelqu\'un'}`), h('p.doux', {}, `Dans le carnet de « ${n.bottle} », le ${day(n.found_at)}.`),
     reasons(n.reports), n.note ? h('p.mot', {}, n.note) : null, n.photo ? h('img.souvenir', { src: n.photo, alt: 'Photo signalée' }) : null, decide('mots', n, 'Remettre'));
-  const week = (stats: Queue['stats']) => h('section', {}, h('h2', {}, 'La semaine'), h('table.chiffres', {},
+  const week = (stats: Queue['stats']) => h('section', {}, h('h2', {}, 'La semaine'), h('table.bilan', {},
     h('thead', {}, h('tr', {}, h('th', {}, h('span', {}, '')), h('th', { scope: 'col' }, '7 jours'), h('th', { scope: 'col' }, 'Total'))),
     h('tbody', {}, ...stats.map((s) => h('tr', {}, h('th', { scope: 'row' }, s.label), h('td', {}, String(s.week)), h('td', {}, s.total === null ? '' : String(s.total)))))));
   const load = () => api<Queue>('GET', '/moderation').then((q) => fill(page, h('h1', {}, 'Modération'), error,
