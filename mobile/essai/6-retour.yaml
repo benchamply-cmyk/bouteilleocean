@@ -7,6 +7,6 @@ appId: com.bouteilleocean.app
 - extendedWaitUntil: { visible: '.*Bouteille n° .*', timeout: 60000 }
 - extendedWaitUntil: { notVisible: '.*attente de réseau.*', timeout: 90000 }
 - takeScreenshot: vues/11-miennes
-- tapOn: 'Passeport.*'
+- tapOn: 'Carnet de bord.*'
 - extendedWaitUntil: { visible: 'France', timeout: 20000 }
-- takeScreenshot: vues/12-passeport
+- takeScreenshot: vues/12-carnet-de-bord

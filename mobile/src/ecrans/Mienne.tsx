@@ -14,17 +14,17 @@ import { Button, C, Confirm, day, Link, Page, Paper, S, Status, T, useSay } from
 
 type Entry = { id: string; name: string; note: string; photo: string | null; found_at: string; account: boolean };
 
-/** Carnet de découvertes, lu par l'auteur seulement. */
+/** Mots de ceux qui ont trouvé la bouteille, lus par l'auteur seulement. */
 function LogBook({ id }: { id: string }) {
   const [log, setLog] = useState<Entry[]>([]), [say, , run] = useSay();
   const load = () => run(async () => setLog((await api<{ log: Entry[] }>('GET', `/bottles/${id}/log`)).log));
   useEffect(() => { void load(); }, [id]);
   return (
     <View>
-      <Text accessibilityRole="header" style={T.h2}>Carnet de découvertes</Text><Status say={say} />
+      <Text accessibilityRole="header" style={T.h2}>Qui l'a trouvée</Text><Status say={say} />
       {log.map((e) => <View key={e.id} style={S.rangee}>
         <Text style={T.nom}>{e.name || 'Quelqu\'un'}</Text>{e.note ? <Text style={T.lettre}>{e.note}</Text> : null}
-        {e.photo ? <Image source={{ uri: fileUrl(e.photo) }} accessibilityLabel="Photo laissée dans le carnet" resizeMode="cover" style={{ width: 220, height: 165, backgroundColor: C.trait }} /> : null}
+        {e.photo ? <Image source={{ uri: fileUrl(e.photo) }} accessibilityLabel="Photo laissée dans la bouteille" resizeMode="cover" style={{ width: 220, height: 165, backgroundColor: C.trait }} /> : null}
         <Text style={T.doux}>Le {day(e.found_at)}</Text>
         {e.name || e.note || e.photo ? <View style={[S.ligne, { flexWrap: 'wrap' }]}>
           <Link label="Retirer ce mot" onPress={() => run(async () => { await api('DELETE', `/bottles/${id}/log/${e.id}`); await load(); })} />

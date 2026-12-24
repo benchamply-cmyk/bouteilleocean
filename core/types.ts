@@ -22,7 +22,7 @@ export type Draft = {
 };
 export type MyBottle = Draft & {
   files?: FileView[];
-  num: number | null; found: number; /** Mots laissés dans le carnet. */ words?: number; opened_at?: string | null; secret: string | null; suspended: boolean; motif?: string; held?: boolean;
+  num: number | null; found: number; /** Mots laissés par ceux qui l'ont trouvée. */ words?: number; opened_at?: string | null; secret: string | null; suspended: boolean; motif?: string; held?: boolean;
   status: 'brouillon' | 'en_mer' | 'arrivee' | 'ouverte' | 'finie'; created_at: string; thrown_at: string | null; arrives_at: string | null;
 };
 export type Letter = Point & {

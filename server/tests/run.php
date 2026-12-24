@@ -521,7 +521,7 @@ check($heard() === [], 'nouvelles : rien sur ce qui précède le choix');
 $r = $open('9.1.1.2')['receipt']; $api->news();
 $call('POST', '/carte/nouvelle-1/note', null, ['receipt' => $r, 'note' => 'Merci pour la vue']);
 $now += 700; $api->news(); $api->news();
-check(count($heard()) === 1 && str_contains($heard()[0][2], 'trouvée 2 fois') && str_contains($heard()[0][2], 'carnet') && !str_contains($heard()[0][2], 'Merci pour la vue'), 'nouvelles : un seul e-mail, sans le mot');
+check(count($heard()) === 1 && str_contains($heard()[0][2], 'trouvée 2 fois') && str_contains($heard()[0][2], 'laissé un mot') && !str_contains($heard()[0][2], 'Merci pour la vue'), 'nouvelles : un seul e-mail, sans le mot');
 check($call('GET', '/bottles', $nina)[1]['bottles'][0]['words'] === 1, 'nouvelles : nombre de mots');
 $open('9.1.1.3'); $now += 700; $api->news();
 check(count($heard()) === 1, 'nouvelles : une fois par jour au plus');

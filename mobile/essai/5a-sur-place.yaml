@@ -10,7 +10,7 @@ appId: com.bouteilleocean.app
 - runScript: { file: pause.js, env: { SECONDES: '8' } }
 - takeScreenshot: vues/10e-pres-de-moi
 # Déjà ouverte : elle se relit sans réseau.
-- tapOn: 'Passeport.*'
+- tapOn: 'Carnet de bord.*'
 - tapOn: 'Le phare.*'
 - extendedWaitUntil: { visible: 'Relire la bouteille', timeout: 30000 }
 - scrollUntilVisible: { element: 'Relire la bouteille', centerElement: true }

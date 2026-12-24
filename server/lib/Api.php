@@ -157,7 +157,7 @@ final class Api
                 return ['ok' => true];
             }
             if ($method === 'POST' && isset($m[3])) {
-                $f = $this->store->one('SELECT id FROM finds WHERE id = ? AND bottle_id = ? AND suspended = 0', [$m[2], $b['id']]) ?? throw new ApiError(404, 'introuvable', "Ce mot n'est plus dans ton carnet.");
+                $f = $this->store->one('SELECT id FROM finds WHERE id = ? AND bottle_id = ? AND suspended = 0', [$m[2], $b['id']]) ?? throw new ApiError(404, 'introuvable', "Ce mot n'est plus dans ta bouteille.");
                 return $this->saveReport($b, $in, $ip, $user, null, true, $f['id']);
             }
         }
@@ -687,8 +687,8 @@ final class Api
                 $this->tell($b['user_id'], 'Ta bouteille est retirée en attendant une vérification', self::named($b) . " a été signalée. Elle est retirée automatiquement, le temps qu'une personne la vérifie.\n\nMotif du signalement : " . self::MOTIFS[$kind], true);
             }
         }
-        [$what, $e] = $find === null ? ['Une bouteille', 'e'] : ["Le mot d'un carnet", ''];
-        $this->tellModerator($find === null ? 'Bouteille signalée' : 'Mot signalé dans un carnet',
+        [$what, $e] = $find === null ? ['Une bouteille', 'e'] : ["Le mot laissé dans une bouteille", ''];
+        $this->tellModerator($find === null ? 'Bouteille signalée' : 'Mot signalé dans une bouteille',
             "$what a été signalé$e" . ($removed ? " et retiré$e en attendant ta décision" : ', toujours visible') . ".\n\nMotif : " . self::MOTIFS[$kind] . ($reason === '' ? '' : "\n$reason"));
         return ['ok' => true, 'removed' => $removed];
     }
@@ -753,7 +753,7 @@ final class Api
         });
         if (!$keep) $note ? $this->eraseNote($id) : $this->eraseBottle($id);
         if ($note) {
-            if (!$keep) $this->tell($x['user_id'], 'Ton mot a été supprimé', "Le mot que tu avais laissé dans le carnet d'une bouteille a été signalé, vérifié par une personne, puis supprimé.\n\nMotif : $label", true);
+            if (!$keep) $this->tell($x['user_id'], 'Ton mot a été supprimé', "Le mot que tu avais laissé dans une bouteille a été signalé, vérifié par une personne, puis supprimé.\n\nMotif : $label", true);
         } elseif (!$keep) {
             $this->tell($x['user_id'], 'Ta bouteille a été supprimée', self::named($x) . ($x['held'] && !$reports ? " n'a pas été acceptée sur la carte : une personne l'a vérifiée avant sa parution, puis supprimée." : ' a été vérifiée par une personne, puis supprimée.') . "\n\nMotif : $label", true);
         } elseif ($x['suspended']) {
@@ -778,7 +778,7 @@ final class Api
             // Noté avant l'envoi : deux demandes simultanées n'écrivent pas deux fois.
             if ($this->store->run('UPDATE bottles SET news = NULL, news_at = ? WHERE id = ? AND news = ?', [self::iso($now), $b['id'], $b['news']]) !== 1) continue;
             $word = $this->store->one("SELECT id FROM finds WHERE bottle_id = ? AND suspended = 0 AND (note <> '' OR name <> '') LIMIT 1", [$b['id']]) !== null;
-            $what = $b['visibility'] === 'privee' ? ' a été ouverte avec son lien.' : ((int)$b['found'] === 1 ? ' a été trouvée.' : " a été trouvée {$b['found']} fois.") . ($word ? "\n\nSon carnet contient au moins un mot." : '');
+            $what = $b['visibility'] === 'privee' ? ' a été ouverte avec son lien.' : ((int)$b['found'] === 1 ? ' a été trouvée.' : " a été trouvée {$b['found']} fois.") . ($word ? "\n\nAu moins une personne y a laissé un mot." : '');
             $this->tell($b['user_id'], 'Des nouvelles de ta bouteille', self::named($b) . $what . "\n\nLa voir : {$this->site}/ecrire/{$b['id']}\n\nPour ne plus recevoir ces e-mails : {$this->site}/mes-bouteilles");
         }
     }
@@ -873,7 +873,7 @@ final class Api
     {
         $find = self::text($in, 'find_id', 32);
         if ($find !== '') {
-            $f = $this->store->one('SELECT f.user_id, f.name FROM finds f JOIN bottles b ON b.id = f.bottle_id WHERE f.id = ? AND b.user_id = ?', [$find, $user['id']]) ?? throw new ApiError(404, 'introuvable', "Ce mot n'est plus dans ton carnet.");
+            $f = $this->store->one('SELECT f.user_id, f.name FROM finds f JOIN bottles b ON b.id = f.bottle_id WHERE f.id = ? AND b.user_id = ?', [$find, $user['id']]) ?? throw new ApiError(404, 'introuvable', "Ce mot n'est plus dans ta bouteille.");
             if ($f['user_id'] === null) throw new ApiError(409, 'sans_compte', "Cette personne n'a pas de compte : tu peux retirer ou signaler son mot.");
             [$who, $label] = [$f['user_id'], $f['name'] ?: 'Une personne qui a trouvé une bouteille'];
         } else {
@@ -926,7 +926,7 @@ final class Api
     private function announceForLog(string $id, array $in): array
     {
         [$b, $f] = $this->foundBy($id, $in);
-        if (($in['kind'] ?? '') !== 'photo') throw new ApiError(422, 'fichier', 'Le carnet accepte seulement une photo.');
+        if (($in['kind'] ?? '') !== 'photo') throw new ApiError(422, 'fichier', 'Avec un mot, tu peux joindre seulement une photo.');
         // Le fichier compte dans la place de l'auteur de la bouteille, qui peut l'effacer.
         return $this->announce($b, $b['user_id'], $in, $f['id'], 1);
     }

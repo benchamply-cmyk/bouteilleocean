@@ -27,7 +27,7 @@ const CONFIDENTIALITE: Doc = { title: 'Confidentialité', path: '/confidentialit
   { title: 'Ce que le service garde', items: [
     'Ton adresse e-mail, pour te connecter, et ta signature.',
     'Tes bouteilles : texte, photos, voix, vidéos, aperçu, position, dates, et nombre de personnes qui les ont trouvées.',
-    'Tes découvertes : lieu, date, et le mot que tu laisses dans un carnet. Sans compte, ton passeport reste sur ton appareil.',
+    'Tes découvertes : lieu, date, et le mot que tu laisses dans une bouteille trouvée. Sans compte, ton carnet de bord reste sur ton appareil.',
     'Les signalements, avec leur motif, et les personnes que tu bloques.',
     'Une empreinte de ton adresse IP pendant 24 heures environ, pour limiter les abus.',
     'Des totaux, comme le nombre de bouteilles jetées dans la semaine. Ils ne désignent personne.',
@@ -49,7 +49,7 @@ const CONFIDENTIALITE: Doc = { title: 'Confidentialité', path: '/confidentialit
     'Sa partie cachée est donnée aux personnes dont l\'appareil indique qu\'elles sont sur place. Un appareil peut mentir sur sa position : n\'y mets rien de confidentiel.',
     'La carte publique peut être téléchargée. Une copie déjà téléchargée ne disparaît pas quand tu supprimes ta bouteille.',
     'Une bouteille privée se lit avec son lien. Toute personne qui a ce lien peut la lire.',
-    'Le mot, le prénom et la photo laissés dans un carnet sont lus par la personne qui a écrit la bouteille. Elle peut les retirer.',
+    'Le mot, le prénom et la photo laissés dans une bouteille trouvée sont lus par la personne qui l\'a écrite. Elle peut les retirer.',
     'Une personne chargée de la modération peut lire une bouteille ou un mot signalé, et une bouteille publique qui contient un fichier.',
     'Ton adresse e-mail n\'est jamais montrée. Une personne bloquée n\'est pas prévenue.',
   ] },

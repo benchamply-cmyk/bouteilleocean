@@ -63,7 +63,7 @@ function Hints({ b, moved }: { b: PublicBottle; moved: (p: Fix) => void }) {
 function LogForm({ o }: { o: Opened }) {
   const [note, setNote] = useState(''), [who, setWho] = useState(''), [photo, setPhoto] = useState<Attached | null>(null), [done, setDone] = useState<'' | 'fait' | 'attente'>(() => (words().some((w) => w.id === o.id) ? 'attente' : o.signed ? 'fait' : ''));
   const [say, , run] = useSay();
-  if (done) return <Text style={T.doux}>{done === 'fait' ? 'Ton mot est dans son carnet.' : 'Ton mot est gardé sur ce téléphone. Il partira au retour du réseau.'}</Text>;
+  if (done) return <Text style={T.doux}>{done === 'fait' ? 'Ton mot est dans la bouteille.' : 'Ton mot est gardé sur ce téléphone. Il partira au retour du réseau.'}</Text>;
   const pick = () => run(async () => {
     const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'] });
     const a = r.assets?.[0];
@@ -83,7 +83,7 @@ function LogForm({ o }: { o: Opened }) {
   });
   return (
     <View style={[S.bloc, { gap: 14, paddingTop: 18, borderTopWidth: 3, borderTopColor: C.nuit }]}>
-      <View><Text accessibilityRole="header" style={T.h2}>Laisse un mot dans son carnet</Text><Text style={T.doux}>Seule la personne qui a écrit la bouteille le lira.</Text></View>
+      <View><Text accessibilityRole="header" style={T.h2}>Laisse un mot dans la bouteille</Text><Text style={T.doux}>Seule la personne qui a écrit la bouteille le lira.</Text></View>
       <Field label="Ton mot" multiline maxLength={280} value={note} onChangeText={setNote} />
       <Field label="Ton prénom" maxLength={60} textContentType="givenName" value={who} onChangeText={setWho} />
       <Status say={say} />

@@ -19,7 +19,7 @@ const pages: [RegExp, string, (arg?: string) => HTMLElement][] = [
   [/^\/ecrire(?:\/([A-Za-z0-9-]{8,64}))?$/, 'Écrire une bouteille', writePage],
   [/^\/parcours\/([A-Za-z0-9-]{8,64})$/, 'Mon parcours', trailPage],
   [/^\/mes-bouteilles$/, 'Mes bouteilles', () => (session.get() ? accountPage() : loginPage('/mes-bouteilles'))],
-  [/^\/passeport$/, 'Mon passeport', () => passportPage()],
+  [/^\/passeport$/, 'Mon carnet de bord', () => passportPage()],
   [/^\/connexion$/, 'Connexion', () => loginPage(new URLSearchParams(location.search).get('retour') ?? '/mes-bouteilles')],
   [/^\/b\/([A-Za-z0-9_-]{20,64})$/, 'Une bouteille pour toi', letterPage],
   [/^\/moderation$/, 'Modération', () => (session.get() ? moderationPage() : loginPage('/moderation'))],
@@ -37,7 +37,7 @@ function render() {
   void markMenu(mine).catch(() => {});
   app.replaceChildren(
     h('header.haut', {}, h('a.marque', { href: '/' }, h('img', { src: '/icone.svg', alt: '', width: 32, height: 32 }), 'Bouteille Ocean'),
-      h('nav', {}, link('/carte', 'Carte'), mine, link('/passeport', 'Passeport'), link('/ecrire', 'Écrire', 'a.bouton'))),
+      h('nav', {}, link('/carte', 'Carte'), mine, link('/passeport', 'Carnet de bord'), link('/ecrire', 'Écrire', 'a.bouton'))),
     hit ? hit.page(hit.m![1]) : h('main.page', {}, h('h1', {}, 'Rien à cet endroit'), h('p', {}, h('a', { href: '/carte' }, 'Revenir à la carte'))),
   );
   if (!path.startsWith('/carte')) {

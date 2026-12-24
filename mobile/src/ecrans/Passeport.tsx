@@ -23,7 +23,7 @@ export function Passeport() {
       if (session.get()) {
         try { await claimFinds(); finds = (await api<{ finds: Line[] }>('GET', '/me/finds')).finds; save(SEEN, finds); }
         catch (e) {
-          // Dernier passeport reçu, complété par ce qui a été trouvé depuis.
+          // Dernier carnet de bord reçu, complété par ce qui a été trouvé depuis.
           const seen = load<Line[]>(SEEN, []), has = new Set(seen.map((f) => f.bottle_id));
           finds = [...seen, ...localFinds().filter((f) => !has.has(f.bottle_id))];
           note = `${(e as Error).message} Voici les découvertes gardées sur cet appareil.`;
@@ -33,7 +33,7 @@ export function Passeport() {
     })();
     return () => { live = false; };
   }, []));
-  if (!data) return <Page top><Titre text="Mon passeport" /><Text style={T.doux}>Chargement…</Text></Page>;
+  if (!data) return <Page top><Titre text="Mon carnet de bord" /><Text style={T.doux}>Chargement…</Text></Page>;
   const finds = [...data.finds].sort((a, b) => a.found_at.localeCompare(b.found_at)), known = data.list.length > 0;
   const { km, codes, badges } = passport(finds, data.list);
   const n = (v: number, one: string, many: string) => (
@@ -41,7 +41,7 @@ export function Passeport() {
   );
   return (
     <Page top>
-      <Titre text="Mon passeport" />
+      <Titre text="Mon carnet de bord" />
       <Status say={data.note ? { text: data.note, bad: true } : null} />
       <View style={[S.actions, { columnGap: 32 }]}>{n(finds.length, 'bouteille trouvée', 'bouteilles trouvées')}{known ? n(codes.length, 'pays', 'pays') : null}{n(km, 'km entre elles', 'km entre elles')}</View>
       {codes.length ? <Text style={T.p}>{codes.map(countryName).join(', ')}</Text> : null}
@@ -65,7 +65,7 @@ export function Passeport() {
             <Text style={[T.nom, { fontSize: 18, lineHeight: 19 }, b.done && { color: C.jaune }]}>{b.name}</Text><Text style={[T.doux, b.done && { color: C.blanc }]}>{b.done ? `Obtenu : ${b.detail}` : b.detail}</Text>
           </View>))}</View>
       </View>
-      {session.get() ? null : <Link label="Ce passeport est gardé sur cet appareil. Connecte-toi pour ne pas le perdre." onPress={() => navigate('connexion')} />}
+      {session.get() ? null : <Link label="Ce carnet de bord est gardé sur cet appareil. Connecte-toi pour ne pas le perdre." onPress={() => navigate('connexion')} />}
     </Page>
   );
 }

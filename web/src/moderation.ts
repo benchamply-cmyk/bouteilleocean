@@ -37,7 +37,7 @@ export function moderationPage(): HTMLElement {
     h('p.doux', {}, `${b.held ? 'Attend ton accord avant de paraître' : b.suspended ? 'Signalée et retirée' : 'Signalée, toujours visible'}. ${b.visibility === 'publique' ? 'Publique' : 'Privée'}, par ${b.from || 'personne sans signature'}, le ${day(b.thrown_at)}.`),
     reasons(b.reports), b.body ? h('p.mot', {}, b.body) : null, b.preview ? h('p', {}, `Aperçu : ${b.preview}`) : null, b.hints.length ? h('p', {}, `Indices : ${b.hints.join(' / ')}`) : null,
     filesView(b.files), h('a', { href: googleMapsUrl(b), target: '_blank', rel: 'noopener' }, 'Voir le lieu'), decide('bouteilles', b, b.held ? 'Accepter' : 'Garder en ligne'));
-  const note = (n: Note) => h('li', {}, h('h3', {}, `Mot de ${n.name || 'quelqu\'un'}`), h('p.doux', {}, `Dans le carnet de « ${n.bottle} », le ${day(n.found_at)}.`),
+  const note = (n: Note) => h('li', {}, h('h3', {}, `Mot de ${n.name || 'quelqu\'un'}`), h('p.doux', {}, `Laissé dans « ${n.bottle} », le ${day(n.found_at)}.`),
     reasons(n.reports), n.note ? h('p.mot', {}, n.note) : null, n.photo ? h('img.souvenir', { src: n.photo, alt: 'Photo signalée' }) : null, decide('mots', n, 'Remettre'));
   const week = (stats: Queue['stats']) => h('section', {}, h('h2', {}, 'La semaine'), h('table.bilan', {},
     h('thead', {}, h('tr', {}, h('th', {}, h('span', {}, '')), h('th', { scope: 'col' }, '7 jours'), h('th', { scope: 'col' }, 'Total'))),
@@ -45,7 +45,7 @@ export function moderationPage(): HTMLElement {
   const load = () => api<Queue>('GET', '/moderation').then((q) => fill(page, h('h1', {}, 'Modération'), error,
     q.bottles.length + q.notes.length ? null : h('p', {}, 'Rien à vérifier.'),
     q.bottles.length ? h('section', {}, h('h2', {}, 'Bouteilles'), h('ul.file', {}, ...q.bottles.map(bottle))) : null,
-    q.notes.length ? h('section', {}, h('h2', {}, 'Mots des carnets'), h('ul.file', {}, ...q.notes.map(note))) : null,
+    q.notes.length ? h('section', {}, h('h2', {}, 'Mots laissés'), h('ul.file', {}, ...q.notes.map(note))) : null,
     q.blocked.length ? h('section', {}, h('h2', {}, 'Comptes bloqués'), h('ul.file', {}, ...q.blocked.map((u) => h('li', {}, h('p', {}, `${u.name || 'Sans signature'}, ${u.email}`), act('Débloquer', null, `/moderation/comptes/${u.id}`, () => ({ blocked: false })))))) : null,
     week(q.stats)));
   load().catch((e: Error) => fill(page, h('h1', {}, 'Rien à cet endroit'), h('p', { role: 'alert' }, e.message), h('a', { href: '/carte' }, 'Revenir à la carte')));

@@ -282,16 +282,16 @@ function thrown(page: HTMLElement, b: MyBottle, justNow = false) {
 
 type Entry = { id: string; name: string; note: string; photo: string | null; found_at: string; account: boolean };
 
-/** Carnet de découvertes, lu par l'auteur seulement. */
+/** Mots de ceux qui ont trouvé la bouteille, lus par l'auteur seulement. */
 function logBook(b: MyBottle): HTMLElement {
   const list = h('ul.miennes', {}, h('li', {}, 'Chargement…')), error = h('p.erreur', { role: 'alert' });
   const fail = (e: Error) => { error.textContent = e.message; };
   const load = (): Promise<void> => api<{ log: Entry[] }>('GET', `/bottles/${b.id}/log`).then(({ log }) => fill(list, ...log.map((e) => h('li', {},
-    h('div', {}, h('strong', {}, e.name || 'Quelqu\'un'), e.note ? h('p.mot', {}, e.note) : null, e.photo ? h('img.souvenir', { src: e.photo, alt: 'Photo laissée dans le carnet', loading: 'lazy' }) : null, h('span.detail', {}, `Le ${day(e.found_at)}`)),
+    h('div', {}, h('strong', {}, e.name || 'Quelqu\'un'), e.note ? h('p.mot', {}, e.note) : null, e.photo ? h('img.souvenir', { src: e.photo, alt: 'Photo laissée dans la bouteille', loading: 'lazy' }) : null, h('span.detail', {}, `Le ${day(e.found_at)}`)),
     e.name || e.note || e.photo ? h('div.gestes', {},
       h('button.lien', { type: 'button', onclick: () => api('DELETE', `/bottles/${b.id}/log/${e.id}`).then(load).catch(fail) }, 'Retirer ce mot'),
       reportZone('Signaler', 'mot', (r) => api('POST', `/bottles/${b.id}/log/${e.id}/report`, r), () => void load()),
       e.account ? sureButton('Bloquer', 'Bloquer cette personne ?', () => api('POST', '/blocks', { find_id: e.id }).then(load).catch(fail)) : null) : null)))).catch((e: Error) => fill(list, h('li.erreur', {}, e.message)));
   void load();
-  return h('section', {}, h('h2', {}, 'Carnet de découvertes'), error, list);
+  return h('section', {}, h('h2', {}, 'Qui l\'a trouvée'), error, list);
 }
