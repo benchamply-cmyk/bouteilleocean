@@ -38,8 +38,8 @@ flux() {
   echo "== $f"
   for n in 1 2; do
     limite 540 maestro --device "$UDID" test --debug-output "vues/journal/${f%.yaml}" --flatten-debug-output "$@" "$f" 2>&1 | tee flux.txt && return
-    # Une panne de l'outil n'est pas un échec de l'app : un second essai.
-    grep -qE "Unreachable|not ready in time" flux.txt || break
+    # Une panne de l'outil n'est pas un échec de l'app : un second essai. Un vrai échec s'écrit FAILED ; sans ce mot, l'outil s'est arrêté seul.
+    grep -qE "Unreachable|not ready in time" flux.txt || ! grep -q FAILED flux.txt || break
     echo "-- Panne de l'outil d'essai, on recommence"
   done
   ECHECS+=" $f"
