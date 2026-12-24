@@ -71,6 +71,12 @@ La vue 3D du site compte à part chez Google (« Immersive Maps »). Elle ne se 
 - Un texte visible des autres est refusé s'il contient un lien ou un mot de `server/lib/mots-refuses.txt`. Une bouteille privée n'est pas filtrée.
 - Quand l'inscription est ouverte à tous, une bouteille publique avec un fichier attend un accord avant de paraître. Pendant la bêta, elle paraît tout de suite.
 - `/moderation` montre ce qui est signalé ou en attente : garder, supprimer, bloquer un compte. Un e-mail prévient à chaque fois.
+- Un signalement a un motif. Une bouteille est retirée en attendant la décision si une personne l'a ouverte et donne un motif grave (trois fois par jour au plus par connexion), ou si trois personnes l'ont ouverte et signalée. Une bouteille reçue par lien secret l'est dès le premier signalement. Gardée par la modération, elle n'est plus retirée sans décision.
+- L'auteur reçoit par e-mail la mesure, son motif et comment la contester. Une personne connectée qui signale reçoit la décision.
+
+## Textes légaux et durées
+
+`core/textes.ts` contient les conditions, la confidentialité, les mentions légales et les motifs, pour le site et pour l'app. Changer `TERMS` ici et dans `server/lib/Api.php` redemande l'accord de chacun. Les durées annoncées sont appliquées par `Api::daily()`, lancé une fois par jour après une réponse du serveur : bouteille finie depuis un an, compte inutilisé depuis trois ans (prévenu un mois avant), signalement traité depuis un an. Le lundi, ou à la première visite de la semaine, un bilan en totaux part au contact. Il est aussi sur `/moderation`.
 - Chacun peut bloquer une personne : les deux ne voient plus leurs bouteilles sur la carte une fois connectées. Un visiteur sans compte voit toujours la carte publique.
 
 ## Faire évoluer la base
@@ -86,6 +92,7 @@ Ajouter une étape à la fin de `Store::migrate()` et augmenter `Store::VERSION`
 
 - **Site et app web** : Netlify construit `dist/` à chaque arrivée sur `main` (`netlify.toml`), et un aperçu pour chaque PR.
 - **API et base** : chez OVH, sur `api.bouteilleocean.com`. GitHub vérifie puis envoie le serveur, si les secrets existent.
+- **Revenir en arrière** : pour le site, republier un déploiement précédent dans Netlify (Deploys, « Publish deploy »). Pour le serveur, lancer « Mettre le serveur en ligne » à la main avec le numéro d'un commit précédent. La base ne recule pas, et n'en a pas besoin : ses évolutions ne font qu'ajouter.
 - Netlify relaie `/api/*` vers OVH et signe chaque demande avec `BO_PROXY_KEY`, la même valeur des deux côtés.
 
 | Secret GitHub | Valeur |
@@ -96,6 +103,7 @@ Ajouter une étape à la fin de `Store::migrate()` et augmenter `Store::VERSION`
 | `BO_PROXY_KEY` | longue phrase au hasard, aussi dans les variables Netlify |
 | `BO_GOOGLE_MAPS_KEY` | facultatif, clé Google limitée au domaine et à l'API « Maps JavaScript » ; sans elle, le site garde sa carte simple |
 | `BO_ADMIN_EMAILS` | adresses qui ont accès à la page `/moderation` ; sans elles, personne n'y entre |
+| `BO_SMTP_PASSWORD` | facultatif, mot de passe de la boîte contact@bouteilleocean.com ; les e-mails partent alors par elle, signés, et arrivent mieux |
 | `BO_REVIEW_EMAIL`, `BO_REVIEW_CODE` | facultatif, compte d'essai à code fixe (6 chiffres) pour l'examen d'Apple ; à retirer après l'examen |
 
 Ce dépôt est public : aucun secret, aucune adresse personnelle et aucune vraie bouteille n'y entrent.
@@ -103,3 +111,7 @@ Ce dépôt est public : aucun secret, aucune adresse personnelle et aucune vraie
 Côtes et pays : Natural Earth, domaine public (pays tirés du paquet `world-atlas`, licence ISC).
 
 Contrôler la base en ligne : lancer à la main le workflow « Contrôler la base en ligne ». Il joue un parcours complet dans une transaction toujours annulée, donc rien ne reste dans la base.
+
+## Licence
+
+Le code est visible, mais aucune licence n'en autorise la réutilisation : tous droits réservés, hors éléments cités plus haut avec leur propre licence.

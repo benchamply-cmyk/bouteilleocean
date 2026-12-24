@@ -2,6 +2,7 @@ import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useCallback, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { formatPos } from '../../../core/geo.ts';
+import { motifLabel } from '../../../core/textes.ts';
 import type { MyBottle } from '../../../core/types.ts';
 import { api } from '../api';
 import { myKnown, refreshMine } from '../carte';
@@ -12,7 +13,7 @@ import { Affichette, Titre } from '../affiche';
 import { Button, Confirm, day, Field, Link, moment, Page, S, Status, T, useSay, useStock } from '../ui';
 
 const STATUS = { brouillon: 'Brouillon', en_mer: 'En mer', arrivee: 'Arrivée', ouverte: 'Ouverte', finie: 'Terminée' };
-const state = (b: MyBottle) => (b.suspended ? 'Signalée, retirée pour vérification'
+const state = (b: MyBottle) => (b.suspended ? `Signalée, retirée pour vérification. Motif : ${motifLabel(b.motif ?? '')}`
   : b.status === 'brouillon' ? STATUS.brouillon
   : b.held ? 'En vérification avant de paraître sur la carte'
   : b.status === 'finie' ? `${STATUS.finie} le ${day(b.expires_at!)}`

@@ -14,6 +14,8 @@ export type Pages = {
   connexion: undefined;
   reglages: undefined;
   confidentialite: undefined;
+  conditions: undefined;
+  mentions: undefined;
 };
 export type Props<K extends keyof Pages> = NativeStackScreenProps<Pages, K>;
 

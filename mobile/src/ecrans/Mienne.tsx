@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Image, Share, Text, View } from 'react-native';
 import { formatPos } from '../../../core/geo.ts';
+import { motifLabel } from '../../../core/textes.ts';
+import { Signaler } from '../accord';
 import { api, fileUrl, SITE } from '../api';
 import { block } from '../blocage';
 import { myKnown, refreshMine } from '../carte';
@@ -25,9 +27,9 @@ function LogBook({ id }: { id: string }) {
         <Text style={T.doux}>Le {day(e.found_at)}</Text>
         {e.name || e.note || e.photo ? <View style={[S.ligne, { flexWrap: 'wrap' }]}>
           <Link label="Retirer ce mot" onPress={() => run(async () => { await api('DELETE', `/bottles/${id}/log/${e.id}`); await load(); })} />
-          <Confirm label="Signaler" sure="Signaler ce mot ?" act={() => run(async () => { await api('POST', `/bottles/${id}/log/${e.id}/report`, {}); await load(); })} />
           {e.account ? <Confirm label="Bloquer" sure="Bloquer cette personne ?" act={() => run(async () => { await block({ find_id: e.id }); await load(); })} /> : null}
         </View> : null}
+        {e.name || e.note || e.photo ? <Signaler label="Signaler" what="mot" send={(r) => api('POST', `/bottles/${id}/log/${e.id}/report`, r)} sent={load} /> : null}
       </View>)}
     </View>
   );
@@ -43,7 +45,7 @@ export function Mienne({ route, navigation }: Props<'mienne'>) {
   return (
     <Page>
       {just ? <Depart text={'Par\ntie'} label="Elle est partie." /> : <Titre text={b.title || `Bouteille n° ${b.num}`} />}
-      {b.suspended ? <Text style={T.erreur}>Cette bouteille a été signalée. Elle est retirée en attendant une vérification.</Text> : null}
+      {b.suspended ? <Text style={T.erreur}>Cette bouteille a été signalée. Elle est retirée en attendant une vérification. Motif : {motifLabel(b.motif ?? '')}.</Text> : null}
       <Text style={T.p}>{b.held ? 'Elle est bien arrivée' : pub ? 'Elle est sur la carte' : `Envoie ce lien ${b.recipient ? `à ${b.recipient}` : 'à la personne de ton choix'}`}. {b.held ? 'Elle contient un fichier : elle paraîtra sur la carte après une vérification.' : open ? 'Elle peut déjà être ouverte.' : `Elle s'ouvrira le ${day(b.arrives_at!)}.`}</Text>
       <Button big label="Partager le lien" onPress={() => Share.share({ message: url }).catch(() => {})} />
       <Text selectable numberOfLines={1} style={T.doux}>{url}</Text>

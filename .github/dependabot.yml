@@ -1,0 +1,15 @@
+# Site : une demande groupée par mois. App : seulement les corrections de sécurité, car Expo choisit les versions de ses modules.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: monthly }
+    groups: { site: { patterns: ['*'] } }
+  - package-ecosystem: npm
+    directory: /mobile
+    schedule: { interval: monthly }
+    open-pull-requests-limit: 0
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+    groups: { actions: { patterns: ['*'] } }

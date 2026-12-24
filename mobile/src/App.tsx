@@ -10,7 +10,7 @@ import { refreshMap } from './carte';
 import { Bouteille } from './ecrans/Bouteille';
 import { Brouillon, Ecrire } from './ecrans/Ecrire';
 import { Carte } from './ecrans/Carte';
-import { Confidentialite } from './ecrans/Confidentialite';
+import { Texte } from './ecrans/Texte';
 import { Connexion } from './ecrans/Connexion';
 import { LettrePrivee } from './ecrans/LettrePrivee';
 import { Mienne } from './ecrans/Mienne';
@@ -56,7 +56,7 @@ const linking: LinkingOptions<Pages> = {
   prefixes: ['bouteilleocean://'],
   config: { initialRouteName: 'onglets', screens: {
     onglets: { screens: { carte: 'carte', ecrire: 'ecrire', miennes: 'mes-bouteilles', passeport: 'passeport' } },
-    bouteille: 'carte/:id', lettre: 'b/:secret', reglages: 'reglages', connexion: 'connexion', confidentialite: 'confidentialite',
+    bouteille: 'carte/:id', lettre: 'b/:secret', reglages: 'reglages', connexion: 'connexion', confidentialite: 'confidentialite', conditions: 'conditions', mentions: 'mentions-legales',
   } },
 };
 
@@ -89,7 +89,9 @@ export function App() {
           <Stack.Screen name="brouillon" component={Brouillon} options={{ title: 'Brouillon' }} />
           <Stack.Screen name="connexion" component={Connexion} options={{ title: 'Connexion', presentation: 'modal' }} />
           <Stack.Screen name="reglages" component={Reglages} options={{ title: 'Réglages' }} />
-          <Stack.Screen name="confidentialite" component={Confidentialite} options={{ title: 'Confidentialité' }} />
+          <Stack.Screen name="confidentialite" component={Texte} options={{ title: 'Confidentialité' }} />
+          <Stack.Screen name="conditions" component={Texte} options={{ title: 'Conditions' }} />
+          <Stack.Screen name="mentions" component={Texte} options={{ title: 'Mentions légales' }} />
         </Stack.Navigator>
       </NavigationContainer>
     </SafeAreaProvider>

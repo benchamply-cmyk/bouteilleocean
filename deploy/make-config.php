@@ -13,6 +13,8 @@ echo "<?php\nreturn " . var_export([
     'db_user' => trim((string)getenv('BO_DB_USER')) ?: $need('BO_DB_NAME'),
     'db_password' => $need('BO_DB_PASSWORD'),
     'mail_from' => 'contact@bouteilleocean.com',
+    // Mot de passe de la boîte ci-dessus, facultatif : les e-mails partent alors par elle, signés.
+    'smtp_password' => trim((string)getenv('BO_SMTP_PASSWORD')),
     'contact' => 'contact@bouteilleocean.com',
     'site' => 'https://bouteilleocean.com',
     // Bêta fermée. Pour ouvrir au public, remplacer par une liste vide, une fois BO_ADMIN_EMAILS rempli : les bouteilles avec fichier attendent alors l'accord de la modération.

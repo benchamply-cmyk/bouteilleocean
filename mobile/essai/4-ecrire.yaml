@@ -3,6 +3,10 @@ appId: com.bouteilleocean.app
 - tapOn: { id: 'code' }
 - inputText: ${CODE}
 - tapOn: 'Continuer'
+- extendedWaitUntil: { visible: 'Avant de commencer', timeout: 20000 }
+- tapOn: 'J.ai au moins 15 ans.*'
+- takeScreenshot: vues/6-accord
+- tapOn: 'Accepter'
 - extendedWaitUntil: { visible: 'Écrire la première', timeout: 20000 }
 - tapOn: 'Écrire la première'
 - tapOn: 'Ajouter un titre'

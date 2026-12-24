@@ -134,7 +134,7 @@ export function Bouteille({ route, navigation }: Props<'bouteille'>) {
 
   if (o) return (
     <Page>
-      <Letter heading={o.receipt ? 'Tu l\'as trouvée.' : 'Ta bouteille est bien là.'} found={o.receipt ? findOf(id)?.found_at : undefined} o={o} report={(reason) => api('POST', `/carte/${id}/report`, { reason, receipt: o.receipt })} />
+      <Letter heading={o.receipt ? 'Tu l\'as trouvée.' : 'Ta bouteille est bien là.'} found={o.receipt ? findOf(id)?.found_at : undefined} o={o} report={(r) => api('POST', `/carte/${id}/report`, { ...r, receipt: o.receipt })} />
       {needsNetwork(o.files) ? <Text style={T.doux}>Un fichier de cette bouteille ne se lit qu'avec du réseau.</Text> : null}
       {o.next.length ? <View style={S.bloc}><Text accessibilityRole="header" style={T.h2}>Le parcours continue</Text><Text style={T.doux}>Cette étape n'apparaît que pour toi, sur cet appareil et dans ton compte.</Text>
         {o.next.map((n) => <Button key={n.id} label={nameOf(n)} onPress={() => navigation.push('bouteille', { id: n.id })} />)}</View> : null}

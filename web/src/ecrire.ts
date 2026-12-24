@@ -1,3 +1,5 @@
+import { motifLabel } from '../../core/textes.ts';
+import { reportZone } from './textes.ts';
 import { formatPos, googleMapsUrl, parsePos, type Point } from '../../core/geo.ts';
 import { api, ApiError, session, type Draft, type Hint, type MyBottle, type Place, type Shown } from './api.ts';
 import { metres, RADIUS } from './chasse.ts';
@@ -260,7 +262,7 @@ function thrown(page: HTMLElement, b: MyBottle, justNow = false) {
   const open = Date.parse(b.arrives_at!) <= Date.now();
   page.classList.remove('temps-feuille');
   fill(page, departure(justNow ? h('h1.partie', { 'aria-label': 'Elle est partie.' }, h('span', {}, 'Par'), h('span', {}, 'tie')) : h('h1', {}, b.title || `Bouteille n° ${b.num}`)),
-    b.suspended ? h('p.erreur', {}, 'Cette bouteille a été signalée. Elle est retirée en attendant une vérification.') : null,
+    b.suspended ? h('p.erreur', {}, `Cette bouteille a été signalée. Elle est retirée en attendant une vérification. Motif : ${motifLabel(b.motif ?? '')}.`) : null,
     h('p.grand-texte', {}, `${b.held ? 'Elle est bien arrivée' : pub ? 'Elle est sur la carte' : `Envoie ce lien ${b.recipient ? `à ${b.recipient}` : 'à la personne de ton choix'}`}. ${b.held ? 'Elle contient un fichier : elle paraîtra sur la carte après une vérification.' : open ? 'Elle peut déjà être ouverte.' : `Elle s'ouvrira le ${day(b.arrives_at!)}.`}`),
     h('div.partage', {}, link, copy, share),
     b.body || justNow && b.title ? h('div.papier', {}, justNow && b.title ? h('h2', {}, b.title) : null, h('p.texte', {}, b.body)) : null,
@@ -282,7 +284,7 @@ function logBook(b: MyBottle): HTMLElement {
     h('div', {}, h('strong', {}, e.name || 'Quelqu\'un'), e.note ? h('p.mot', {}, e.note) : null, e.photo ? h('img.souvenir', { src: e.photo, alt: 'Photo laissée dans le carnet', loading: 'lazy' }) : null, h('span.detail', {}, `Le ${day(e.found_at)}`)),
     e.name || e.note || e.photo ? h('div.gestes', {},
       h('button.lien', { type: 'button', onclick: () => api('DELETE', `/bottles/${b.id}/log/${e.id}`).then(load).catch(fail) }, 'Retirer ce mot'),
-      sureButton('Signaler', 'Signaler ce mot ?', () => api('POST', `/bottles/${b.id}/log/${e.id}/report`, {}).then(load).catch(fail)),
+      reportZone('Signaler', 'mot', (r) => api('POST', `/bottles/${b.id}/log/${e.id}/report`, r), () => void load()),
       e.account ? sureButton('Bloquer', 'Bloquer cette personne ?', () => api('POST', '/blocks', { find_id: e.id }).then(load).catch(fail)) : null) : null)))).catch((e: Error) => fill(list, h('li.erreur', {}, e.message)));
   void load();
   return h('section', {}, h('h2', {}, 'Carnet de découvertes'), error, list);

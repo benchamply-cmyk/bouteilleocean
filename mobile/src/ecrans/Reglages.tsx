@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Linking, Switch, Text, View } from 'react-native';
 import { ALERT_M } from '../../../core/alertes.ts';
 import type { Block } from '../../../core/types.ts';
+import { Accord } from '../accord';
 import { api } from '../api';
 import { refreshMap } from '../carte';
 import { forget, save, session } from '../stock';
@@ -13,9 +14,10 @@ export function Reglages() {
   const { navigate } = useNavigation();
   useStock();
   const [email, setEmail] = useState(''), [busy, setBusy] = useState(false), [say, , run] = useSay(), [mine, , runMine] = useSay();
+  const [terms, setTerms] = useState(true);
   const token = session.get(), [blocks, setBlocks] = useState<Block[]>([]);
   const loadBlocks = async () => setBlocks((await api<{ blocks: Block[] }>('GET', '/blocks')).blocks);
-  useEffect(() => { if (token) api<{ email: string }>('GET', '/me').then((m) => setEmail(m.email)).catch(() => {}); if (token) void loadBlocks().catch(() => {}); else setBlocks([]); }, [token]);
+  useEffect(() => { if (token) api<{ email: string; terms?: boolean }>('GET', '/me').then((m) => { setEmail(m.email); setTerms(m.terms !== false); }).catch(() => {}); if (token) void loadBlocks().catch(() => {}); else setBlocks([]); }, [token]);
   const leave = () => { session.set(null); forget('miennes'); forget('passeport'); save('signature', ''); };
   return (
     <Page>
@@ -33,6 +35,7 @@ export function Reglages() {
         <Text accessibilityRole="header" style={T.h2}>Mon compte</Text>
         {token ? <>
           {email ? <Text style={T.doux}>{email}</Text> : null}
+          {terms ? null : <Accord done={() => setTerms(true)} />}
           <Link label="Me déconnecter" onPress={async () => { await api('POST', '/logout').catch(() => {}); leave(); }} />
           <Confirm label="Supprimer mon compte" sure="Supprimer le compte et toutes ses bouteilles ?" act={() => runMine(async () => { await api('DELETE', '/me'); leave(); })} />
           <Status say={mine} />
@@ -47,7 +50,9 @@ export function Reglages() {
       </View> : null}
       <View style={S.bloc}>
         <Text accessibilityRole="header" style={T.h2}>À propos</Text>
+        <Link label="Conditions d'utilisation" onPress={() => navigate('conditions')} />
         <Link label="Confidentialité" onPress={() => navigate('confidentialite')} />
+        <Link label="Mentions légales" onPress={() => navigate('mentions')} />
         <Link label="Le site bouteilleocean.com" onPress={() => Linking.openURL('https://bouteilleocean.com')} />
       </View>
     </Page>

@@ -4,6 +4,7 @@ import { contents, filesView, keepFile, shrinkPhoto, upload } from './fichiers.t
 import { day, fill, h, sureButton } from './dom.ts';
 import { chooseMap } from './fond.ts';
 import { findOf, forgetSteps, markSigned, proof, receiptFor, remember, steps } from './trouvailles.ts';
+import { reportZone } from './textes.ts';
 import { locate, type Fix } from './position.ts';
 
 /** Rayon affiché, en km, autour d'une position approximative. */
@@ -15,19 +16,8 @@ const teaser = (b: PublicBottle) => b.body || b.preview || (b.hints ? `${b.hints
 const name = (b: PublicBottle) => b.title || `Bouteille n° ${b.num}`;
 
 /** Bouteille ouverte : son titre en grand sur la photo, sa feuille et le signalement. Commune à la chasse et au lien privé. `found` est la date de découverte, si elle compte. */
-export function opened(title: string, o: { title?: string; body?: string; from: string; num: number; thrown_at: string; files?: FileView[] }, report: (reason: string) => Promise<unknown>, found?: string): HTMLElement {
-  const zone = h('div.signaler');
-  const ask = h('button.lien', { type: 'button', onclick: () => {
-    const why = h('textarea', { maxLength: 500, rows: 2, 'aria-label': 'Raison du signalement', placeholder: 'Qu\'est-ce qui ne va pas ?' });
-    const send = h('button.bouton', { type: 'button', onclick: async () => {
-      send.disabled = true;
-      try { await report(why.value); zone.replaceChildren(h('p', { role: 'status' }, 'Merci. La bouteille est retirée en attendant une vérification.')); }
-      catch (e) { send.disabled = false; zone.append(h('p.erreur', { role: 'alert' }, (e as Error).message)); }
-    } }, 'Envoyer le signalement');
-    zone.replaceChildren(why, send);
-    why.focus();
-  } }, 'Signaler ce message');
-  zone.append(ask);
+export function opened(title: string, o: { title?: string; body?: string; from: string; num: number; thrown_at: string; files?: FileView[] }, report: Parameters<typeof reportZone>[2], found?: string): HTMLElement {
+  const zone = reportZone('Signaler ce message', 'message', report);
   return h('div.ouverte', {}, h('header.affiche.plage.nuit', { tabIndex: -1 }, o.title ? h('p.trouvee', {}, title) : null, h('h1', {}, o.title || title)),
     h('article.papier.deplie', {}, o.body ? h('p.texte', {}, o.body) : null, filesView(o.files),
       h('p.signature', {}, o.from || 'Sans signature'), h('p.cachet', {}, `Bouteille n° ${o.num}, jetée le ${day(o.thrown_at)}${found ? `, trouvée le ${day(found)}` : ''}`)), zone);
@@ -155,7 +145,7 @@ export function mapPage(wanted?: string): HTMLElement {
         if (!known) { stopWatch(); me = await locate(); map.setUser(me); }
         const o = await api<Opened>('POST', `/carte/${id}/open`, { ...(known ? {} : me), ...proof(id), receipt: receiptFor(id) });
         remember(o);
-        const page = opened(o.receipt ? 'Tu l\'as trouvée.' : 'Ta bouteille est bien là.', o, (reason) => api('POST', `/carte/${id}/report`, { reason, receipt: o.receipt }), o.receipt ? findOf(id)?.found_at : undefined);
+        const page = opened(o.receipt ? 'Tu l\'as trouvée.' : 'Ta bouteille est bien là.', o, (r) => api('POST', `/carte/${id}/report`, { ...r, receipt: o.receipt }), o.receipt ? findOf(id)?.found_at : undefined);
         fill(panel, back, page, o.next.length ? h('section.jeu', {}, h('h2', {}, 'Le parcours continue'), h('p.doux', {}, 'Cette étape n\'apparaît que pour toi, sur cet appareil et dans ton compte.'),
           ...o.next.map((n) => h('button.bouton', { type: 'button', onclick: () => { merge(); select(n.id); } }, name(n)))) : null, o.receipt ? logForm(o) : null, o.receipt && session.get() ? blockBox(id) : null);
         panel.scrollTo(0, 0);

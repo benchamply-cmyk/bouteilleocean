@@ -1,0 +1,46 @@
+<?php
+declare(strict_types=1);
+
+/** Envoi d'un e-mail en texte par une boîte authentifiée. Un message par connexion : le site en envoie peu. */
+final class Smtp
+{
+    public function __construct(private string $server, private string $from, #[SensitiveParameter] private string $password) {}
+
+    /** Faux si le message n'a pas été accepté. Le journal ne reçoit que l'étape, jamais une adresse ni le mot de passe. */
+    public function send(string $to, string $subject, string $body): bool
+    {
+        if (preg_match('/[\s<>]/', $to)) return false;
+        $s = @stream_socket_client($this->server, $no, $why, 8);
+        if ($s === false) { error_log('bouteille-ocean, e-mail : boîte injoignable'); return false; }
+        stream_set_timeout($s, 10);
+        $domain = substr((string)strrchr($this->from, '@'), 1);
+        $steps = [
+            ['', '220'], ["EHLO $domain", '250'], ['AUTH LOGIN', '334'], [base64_encode($this->from), '334'], [base64_encode($this->password), '235'],
+            ["MAIL FROM:<{$this->from}>", '250'], ["RCPT TO:<$to>", '25'], ['DATA', '354'], [$this->message($to, $subject, $body, $domain) . "\r\n.", '250'],
+        ];
+        $ok = true;
+        foreach ($steps as $i => [$line, $expect]) {
+            if ($line !== '') fwrite($s, "$line\r\n");
+            if (!str_starts_with(self::answer($s), $expect)) { error_log("bouteille-ocean, e-mail : refusé à l'étape $i"); $ok = false; break; }
+        }
+        @fwrite($s, "QUIT\r\n");
+        fclose($s);
+        return $ok;
+    }
+
+    /** Dernière ligne d'une réponse, qui peut en compter plusieurs : « 250-… » continue, « 250 … » termine. */
+    private static function answer($s): string
+    {
+        do { $l = (string)fgets($s, 1000); } while (($l[3] ?? '') === '-');
+        return $l;
+    }
+
+    private function message(string $to, string $subject, string $body, string $domain): string
+    {
+        return implode("\r\n", [
+            'Date: ' . gmdate('D, d M Y H:i:s') . ' +0000', "From: Bouteille Ocean <{$this->from}>", "To: <$to>", 'Subject: ' . mb_encode_mimeheader($subject, 'UTF-8'),
+            'Message-ID: <' . bin2hex(random_bytes(16)) . "@$domain>", 'MIME-Version: 1.0', 'Content-Type: text/plain; charset=utf-8', 'Content-Transfer-Encoding: base64', '',
+            rtrim(chunk_split(base64_encode($body), 76, "\r\n")),
+        ]);
+    }
+}
