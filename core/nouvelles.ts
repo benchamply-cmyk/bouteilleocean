@@ -1,0 +1,19 @@
+/** Nouvelles d'une bouteille pour son auteur : ce qui s'est passé depuis la dernière fois qu'il l'a regardée. */
+import type { MyBottle } from './types.ts';
+
+/** Compte déjà vu pour chaque bouteille. */
+export type Seen = Record<string, number>;
+type Known = Pick<MyBottle, 'id' | 'visibility' | 'found' | 'words' | 'opened_at'>;
+
+/** Tout ce qui est arrivé à une bouteille : ouvertures et mots, ou lecture du lien privé. */
+export const events = (b: Known): number => (b.visibility === 'privee' ? (b.opened_at ? 1 : 0) : b.found + (b.words ?? 0));
+export const seenNow = (list: Known[]): Seen => Object.fromEntries(list.map((b) => [b.id, events(b)]));
+/** Nombre de nouvelles par bouteille. Sans rien de noté, sur un appareil neuf par exemple, tout est considéré comme vu. */
+export function news(list: Known[], seen: Seen | null): Record<string, number> {
+  if (!seen) return {};
+  return Object.fromEntries(list.map((b) => [b.id, events(b) - (seen[b.id] ?? 0)] as const).filter(([, n]) => n > 0));
+}
+export function newsText(b: Pick<MyBottle, 'title' | 'num' | 'visibility' | 'found'>): string {
+  const name = b.title ? `« ${b.title} »` : `La bouteille n° ${b.num}`;
+  return b.visibility === 'privee' ? `${name} a été ouverte avec son lien.` : `${name} a été trouvée ${b.found} fois. Regarde son carnet.`;
+}

@@ -7,6 +7,7 @@ import { api, fileUrl, SITE } from '../api';
 import { block } from '../blocage';
 import { myKnown, refreshMine } from '../carte';
 import { Files } from '../lettre';
+import { sawNews } from '../nouvelles';
 import type { Props } from '../nav';
 import { Depart, Titre } from '../affiche';
 import { Button, C, Confirm, day, Link, Page, Paper, S, Status, T, useSay } from '../ui';
@@ -38,7 +39,7 @@ function LogBook({ id }: { id: string }) {
 export function Mienne({ route, navigation }: Props<'mienne'>) {
   const { id, just } = route.params;
   const [b, setB] = useState(() => myKnown().find((q) => q.id === id)), [say, , run] = useSay();
-  useEffect(() => { void run(async () => setB((await refreshMine()).find((q) => q.id === id))); }, [id]);
+  useEffect(() => { void run(async () => { const next = (await refreshMine()).find((q) => q.id === id); setB(next); if (next) sawNews(next); }); }, [id]);
   if (!b) return <Page><Status say={say ?? { text: 'Chargement…' }} /></Page>;
   const pub = b.visibility === 'publique', open = Date.parse(b.arrives_at!) <= Date.now();
   const url = `${SITE}${pub ? `/carte/${b.id}` : `/b/${b.secret}`}`;

@@ -1,3 +1,4 @@
+import { sawNews } from './nouvelles.ts';
 import { motifLabel } from '../../core/textes.ts';
 import { reportZone } from './textes.ts';
 import { formatPos, googleMapsUrl, parsePos, type Point } from '../../core/geo.ts';
@@ -255,6 +256,7 @@ function kept(page: HTMLElement, w: Waiting<Draft>) {
 }
 
 function thrown(page: HTMLElement, b: MyBottle, justNow = false) {
+  sawNews(b);
   const pub = b.visibility === 'publique';
   const url = `${location.origin}${pub ? `/carte/${b.id}` : `/b/${b.secret}`}`;
   const link = h('input', { value: url, readOnly: true, 'aria-label': 'Lien à partager', onfocus: () => link.select() });

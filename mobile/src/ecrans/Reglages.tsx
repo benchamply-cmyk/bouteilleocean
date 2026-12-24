@@ -7,18 +7,19 @@ import { Accord } from '../accord';
 import { api } from '../api';
 import { refreshMap } from '../carte';
 import { forget, save, session } from '../stock';
-import { alertsOn, turnAlerts } from '../taches';
+import { newsOn, setNewsOn } from '../nouvelles';
+import { alertsOn, allowNotifications, turnAlerts } from '../taches';
 import { Button, C, Confirm, Link, Page, S, Status, T, useSay, useStock } from '../ui';
 
 export function Reglages() {
   const { navigate } = useNavigation();
   useStock();
   const [email, setEmail] = useState(''), [busy, setBusy] = useState(false), [say, , run] = useSay(), [mine, , runMine] = useSay();
-  const [terms, setTerms] = useState(true);
+  const [terms, setTerms] = useState(true), [mail, setMail] = useState(false), [told, , runTold] = useSay();
   const token = session.get(), [blocks, setBlocks] = useState<Block[]>([]);
   const loadBlocks = async () => setBlocks((await api<{ blocks: Block[] }>('GET', '/blocks')).blocks);
-  useEffect(() => { if (token) api<{ email: string; terms?: boolean }>('GET', '/me').then((m) => { setEmail(m.email); setTerms(m.terms !== false); }).catch(() => {}); if (token) void loadBlocks().catch(() => {}); else setBlocks([]); }, [token]);
-  const leave = () => { session.set(null); forget('miennes'); forget('passeport'); save('signature', ''); };
+  useEffect(() => { if (token) api<{ email: string; terms?: boolean; mail_news?: boolean }>('GET', '/me').then((m) => { setEmail(m.email); setMail(!!m.mail_news); setTerms(m.terms !== false); }).catch(() => {}); if (token) void loadBlocks().catch(() => {}); else setBlocks([]); }, [token]);
+  const leave = () => { session.set(null); forget('miennes'); forget('nouvelles-vues'); forget('nouvelles-dites'); forget('passeport'); save('signature', ''); };
   return (
     <Page>
       <View style={S.bloc}>
@@ -31,6 +32,21 @@ export function Reglages() {
         <Status say={say} />
         {say?.bad ? <Button kind="contour" label="Ouvrir les réglages du téléphone" onPress={() => Linking.openSettings()} /> : null}
       </View>
+      {token ? <View style={S.bloc}>
+        <Text accessibilityRole="header" style={T.h2}>Nouvelles de mes bouteilles</Text>
+        <View style={[S.ligne, { justifyContent: 'space-between' }]}>
+          <Text style={[T.p, { flex: 1 }]}>Une notification quand on en trouve une</Text>
+          <Switch testID="nouvelles" accessibilityLabel="Notification quand on trouve une de mes bouteilles" value={newsOn()} trackColor={{ true: C.nuit }}
+            onValueChange={(v) => void runTold(async () => { if (v) await allowNotifications(); setNewsOn(v); })} />
+        </View>
+        <View style={[S.ligne, { justifyContent: 'space-between' }]}>
+          <Text style={[T.p, { flex: 1 }]}>Un e-mail, au plus un par jour et par bouteille</Text>
+          <Switch accessibilityLabel="E-mail quand on trouve une de mes bouteilles" value={mail} trackColor={{ true: C.nuit }}
+            onValueChange={(v) => void runTold(async () => { await api('PATCH', '/me', { mail_news: v }); setMail(v); })} />
+        </View>
+        <Text style={T.doux}>Le téléphone vérifie de temps en temps, au moment qu'il choisit : la notification peut arriver plusieurs heures après.</Text>
+        <Status say={told} />
+      </View> : null}
       <View style={S.bloc}>
         <Text accessibilityRole="header" style={T.h2}>Mon compte</Text>
         {token ? <>

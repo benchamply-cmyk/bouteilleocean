@@ -13,7 +13,7 @@ final class Store
     }
 
     /** Version de la base attendue par ce code. Chaque évolution ajoute une étape à la fin de migrate(), sans toucher aux précédentes. */
-    public const VERSION = 4;
+    public const VERSION = 5;
 
     /**
      * Amène la base à la version du code, sans perdre de ligne. Appelé à chaque demande : une seule lecture quand il n'y a rien à faire.
@@ -32,6 +32,7 @@ final class Store
             if ($from < 2) $this->moderation();
             if ($from < 3) $this->regles();
             if ($from < 4) $this->index();
+            if ($from < 5) $this->nouvelles();
             if ($from < self::VERSION) $this->remember('version', (string)self::VERSION);
         } finally {
             if ($mysql) $this->one("SELECT RELEASE_LOCK(CONCAT(DATABASE(), '-evolution')) AS n");
@@ -94,6 +95,15 @@ final class Store
             created_at VARCHAR(20) NOT NULL,
             UNIQUE (user_id, blocked_id)
         )');
+    }
+
+    /** Étape 5 : e-mails de nouvelles à l'auteur. */
+    private function nouvelles(): void
+    {
+        // mail_news : l'auteur a demandé ces e-mails. news : première nouvelle pas encore envoyée. news_at : dernier e-mail sur cette bouteille.
+        $this->column('users', 'mail_news', 'INT NOT NULL DEFAULT 0');
+        $this->column('bottles', 'news', 'VARCHAR(20) NULL');
+        $this->column('bottles', 'news_at', 'VARCHAR(20) NULL');
     }
 
     /** Étape 4 : recherches rapides quand les bouteilles sont nombreuses. */

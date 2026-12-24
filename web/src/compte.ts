@@ -7,6 +7,7 @@ import { claimFinds } from './trouvailles.ts';
 import { motifLabel } from '../../core/textes.ts';
 import { termsForm } from './textes.ts';
 import { trailList } from './parcours.ts';
+import { forgetNews, freshNews } from './nouvelles.ts';
 import { go } from './nav.ts';
 
 /** Bouteilles gardées sur l'appareil en attendant le réseau. */
@@ -77,19 +78,22 @@ export function accountPage(): HTMLElement {
   const paths = h('div');
   const load = () => api<{ bottles: MyBottle[] }>('GET', '/bottles').then(({ bottles }) => {
     fill(paths, trailList(bottles));
+    const fresh = freshNews(bottles);
     fill(list, ...bottles.map((b) => h('li', {}, h('a', { href: `/ecrire/${b.id}` }, poster(b, 'span.affichette.mini'), h('span', {}, h('strong', {}, b.title || (b.num ? `Bouteille n° ${b.num}` : 'Sans titre')),
       h('span.detail', {}, b.suspended ? `Signalée, retirée pour vérification. Motif : ${motifLabel(b.motif ?? '')}`
         : b.status === 'brouillon' ? STATUS.brouillon
         : b.held ? 'En vérification avant de paraître sur la carte'
         : b.status === 'finie' ? `${STATUS.finie} le ${day(b.expires_at!)}`
-        : `${b.visibility === 'publique' ? (b.found ? `Trouvée ${b.found} fois` : 'Sur la carte') : STATUS[b.status]}, jetée le ${day(b.thrown_at!)}`))),
+        : `${b.visibility === 'publique' ? (b.found ? `Trouvée ${b.found} fois` : 'Sur la carte') : STATUS[b.status]}, jetée le ${day(b.thrown_at!)}`), fresh[b.id] ? h('span.etiquette', {}, 'Nouveau') : null)),
       b.suspended ? null : confirm('Supprimer', 'Supprimer pour toujours ?', async () => { await api('DELETE', `/bottles/${b.id}`); await load(); }))));
     if (!bottles.length) fill(list, h('li.vide', {}, h('p', {}, 'Aucune bouteille pour l\'instant.'), h('a.bouton', { href: '/ecrire' }, 'Écrire la première')));
   }).catch(fail);
   void load();
   const who = h('p.doux');
   const manage = h('span'), accord = h('section');
-  api<{ email: string; moderator: boolean; terms?: boolean }>('GET', '/me').then((m) => {
+  const mail = h('input', { type: 'checkbox', onchange: () => { mail.disabled = true; void api('PATCH', '/me', { mail_news: mail.checked }).catch((e: Error) => { mail.checked = !mail.checked; fail(e); }).finally(() => { mail.disabled = false; }); } });
+  api<{ email: string; moderator: boolean; terms?: boolean; mail_news?: boolean }>('GET', '/me').then((m) => {
+    mail.checked = !!m.mail_news;
     who.textContent = m.email;
     if (m.terms === false) fill(accord, h('h2', {}, 'Conditions d\'utilisation'), termsForm(() => accord.replaceChildren()));
     if (m.moderator) manage.append(h('a', { href: '/moderation' }, 'Modération'));
@@ -100,7 +104,7 @@ export function accountPage(): HTMLElement {
       h('button.lien', { type: 'button', onclick: () => void api('DELETE', `/blocks/${k.id}`).then(loadBlocked).catch(fail) }, 'Débloquer')))) : null);
   });
   void loadBlocked().catch(() => {});
-  return h('main.page', {}, h('h1', {}, 'Mes bouteilles'), accord, waitingList(), error, list, paths, blocked, h('section.compte', {}, h('h2', {}, 'Mon compte'), who, manage,
-    h('button.lien', { type: 'button', onclick: async () => { await api('POST', '/logout').catch(() => {}); session.set(null); localStorage.removeItem('mes-publiques'); go('/carte'); } }, 'Me déconnecter'),
+  return h('main.page', {}, h('h1', {}, 'Mes bouteilles'), accord, waitingList(), error, list, paths, blocked, h('section.compte', {}, h('h2', {}, 'Mon compte'), who, h('label.coche', {}, mail, 'M\'écrire quand on trouve une de mes bouteilles, au plus une fois par jour et par bouteille'), manage,
+    h('button.lien', { type: 'button', onclick: async () => { await api('POST', '/logout').catch(() => {}); session.set(null); localStorage.removeItem('mes-publiques'); forgetNews(); go('/carte'); } }, 'Me déconnecter'),
     confirm('Supprimer mon compte', 'Supprimer le compte et toutes ses bouteilles ?', async () => { await api('DELETE', '/me'); session.set(null); go('/carte'); })));
 }

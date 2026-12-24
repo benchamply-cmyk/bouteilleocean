@@ -1,5 +1,12 @@
+const { withAndroidManifest } = require('expo/config-plugins');
+
 // Google Maps sur iPhone si la clé est là, sinon Apple Plans. Une clé de carte est lisible dans toute app publiée : elle doit être limitée à cette app chez Google.
+// Sur Android, il n'y a que Google Maps, et l'app s'arrête s'il n'y a aucune clé : sans vraie clé, elle en reçoit une fausse et la carte reste vide.
 module.exports = ({ config }) => {
   const cle = process.env.EXPO_PUBLIC_GOOGLE_MAPS_IOS;
-  return cle ? { ...config, plugins: [...config.plugins, ['react-native-maps', { iosGoogleMapsApiKey: cle }]] } : config;
+  const plugins = [...config.plugins];
+  if (cle) plugins.push(['react-native-maps', { iosGoogleMapsApiKey: cle }]);
+  // Essais avec un serveur local, sans HTTPS : Android le refuse sinon. Jamais dans l'app publiée.
+  if (process.env.EXPO_PUBLIC_SITE?.startsWith('http://')) plugins.push((c) => withAndroidManifest(c, (m) => { m.modResults.manifest.application[0].$['android:usesCleartextTraffic'] = 'true'; return m; }));
+  return { ...config, plugins, android: { ...config.android, config: { googleMaps: { apiKey: process.env.GOOGLE_MAPS_ANDROID || 'sans-cle' } } } };
 };

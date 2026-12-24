@@ -10,6 +10,7 @@
     "ios": {
       "bundleIdentifier": "com.bouteilleocean.app",
       "supportsTablet": false,
+      "associatedDomains": ["applinks:bouteilleocean.com"],
       "infoPlist": {
         "CFBundleDevelopmentRegion": "fr",
         "CFBundleAllowMixedLocalizations": true,

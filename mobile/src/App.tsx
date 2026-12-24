@@ -21,6 +21,7 @@ import { Reglages } from './ecrans/Reglages';
 import { startSending, waiting } from './envoi';
 import { nav, type Pages, type Tabs } from './nav';
 import { passages, words } from './passages';
+import { freshNews } from './nouvelles';
 import { registerWake, watchAround } from './taches';
 import { C, F, useStock } from './ui';
 
@@ -41,7 +42,7 @@ const icon = (name: keyof Tabs) => ({ color, size }: { color: string; size: numb
 
 function Onglets() {
   useStock();
-  const left = waiting().length + passages().length + words().length;
+  const left = waiting().length + passages().length + words().length + Object.keys(freshNews()).length;
   return (
     <Tab.Navigator screenOptions={{ headerShown: false, tabBarActiveTintColor: C.jaune, tabBarInactiveTintColor: C.blanc, tabBarLabelStyle: { fontFamily: F.gras, fontSize: 11 }, tabBarStyle: { backgroundColor: C.nuit, borderTopWidth: 0 } }}>
       <Tab.Screen name="carte" component={Carte} options={{ title: 'Carte', tabBarIcon: icon('carte') }} />
@@ -54,7 +55,7 @@ function Onglets() {
 
 const theme = { ...DefaultTheme, colors: { ...DefaultTheme.colors, primary: C.nuit, background: C.jaune, card: C.jaune, text: C.nuit, border: C.trait } };
 const linking: LinkingOptions<Pages> = {
-  prefixes: ['bouteilleocean://'],
+  prefixes: ['bouteilleocean://', 'https://bouteilleocean.com'],
   config: { initialRouteName: 'onglets', screens: {
     onglets: { screens: { carte: 'carte', ecrire: 'ecrire', miennes: 'mes-bouteilles', passeport: 'passeport' } },
     bouteille: 'carte/:id', lettre: 'b/:secret', reglages: 'reglages', connexion: 'connexion', confidentialite: 'confidentialite', conditions: 'conditions', mentions: 'mentions-legales',
@@ -65,7 +66,8 @@ const linking: LinkingOptions<Pages> = {
 function follow(r: Notifications.NotificationResponse | null): void {
   const d = r?.notification.request.content.data as { page?: string; id?: string } | undefined;
   if (!d?.page || !nav.isReady()) return;
-  if (d.page === 'bouteille' && d.id) nav.navigate('bouteille', { id: d.id });
+  if (d.page === 'mienne' && d.id) nav.navigate('mienne', { id: d.id });
+  else if (d.page === 'bouteille' && d.id) nav.navigate('bouteille', { id: d.id });
   else nav.navigate('onglets', { screen: 'miennes' });
   Notifications.clearLastNotificationResponse();
 }

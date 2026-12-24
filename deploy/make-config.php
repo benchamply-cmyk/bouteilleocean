@@ -22,6 +22,8 @@ echo "<?php\nreturn " . var_export([
     'admin_emails' => $list((string)getenv('BO_ADMIN_EMAILS')),
     // Compte de l'examinateur d'Apple : code fixe à 6 chiffres. Sans ces deux secrets, il n'existe pas.
     'review' => ['email' => trim((string)getenv('BO_REVIEW_EMAIL')), 'code' => trim((string)getenv('BO_REVIEW_CODE'))],
+    // Pour que les liens du site s'ouvrent dans l'app iPhone.
+    'apple_team' => trim((string)getenv('BO_APPLE_TEAM')),
     'proxy_key' => $need('BO_PROXY_KEY'),
     'google_maps_key' => trim((string)getenv('BO_GOOGLE_MAPS_KEY')),
 ], true) . ";\n";

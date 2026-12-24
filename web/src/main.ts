@@ -8,6 +8,7 @@ import { moderationPage } from './moderation.ts';
 import { passportPage } from './passeport.ts';
 import { trailPage } from './parcours.ts';
 import { writePage } from './ecrire.ts';
+import { markMenu } from './nouvelles.ts';
 import { setRouter } from './nav.ts';
 import { startOffline } from './horsligne.ts';
 
@@ -32,9 +33,11 @@ function render() {
   const hit = pages.map(([re, title, page]) => ({ m: re.exec(path), title, page })).find((p) => p.m);
   document.title = hit ? `${hit.title} · Bouteille Ocean` : 'Bouteille Ocean';
   const link = (to: string, text: string, cls = 'a') => h(cls, { href: to, 'aria-current': path === to ? 'page' : undefined }, text);
+  const mine = link('/mes-bouteilles', 'Mes bouteilles');
+  void markMenu(mine).catch(() => {});
   app.replaceChildren(
     h('header.haut', {}, h('a.marque', { href: '/' }, h('img', { src: '/icone.svg', alt: '', width: 32, height: 32 }), 'Bouteille Ocean'),
-      h('nav', {}, link('/carte', 'Carte'), link('/mes-bouteilles', 'Mes bouteilles'), link('/passeport', 'Passeport'), link('/ecrire', 'Écrire', 'a.bouton'))),
+      h('nav', {}, link('/carte', 'Carte'), mine, link('/passeport', 'Passeport'), link('/ecrire', 'Écrire', 'a.bouton'))),
     hit ? hit.page(hit.m![1]) : h('main.page', {}, h('h1', {}, 'Rien à cet endroit'), h('p', {}, h('a', { href: '/carte' }, 'Revenir à la carte'))),
   );
   if (!path.startsWith('/carte')) {

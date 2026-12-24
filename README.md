@@ -16,6 +16,7 @@ Application indépendante, prévue pour [bouteilleocean.com](https://bouteilleoc
 - **Dates** : une bouteille peut s'ouvrir plus tard, et disparaître à une date choisie.
 - **Carnet** : qui trouve une bouteille peut laisser un mot, lu par son auteur seulement.
 - **Passeport** : bouteilles trouvées, pays, distance et badges.
+- **Nouvelles** : une bouteille trouvée ou un nouveau mot sont signalés sur « Mes bouteilles ». L'auteur peut demander un e-mail, au plus un par jour et par bouteille, et une notification dans l'app.
 - **Bouteille privée** : absente de la carte, elle se lit avec un lien secret.
 - **Sans réseau** : la bouteille est gardée sur l'appareil avec le lieu et l'heure du dépôt, puis publiée au retour du réseau, quand le site est ouvert.
 
@@ -41,6 +42,8 @@ npm run build && PHP_CLI_SERVER_WORKERS=4 php -S localhost:8080 scripts/serveur.
 
 Les codes de connexion s'affichent dans la console. `BO_LOCAL_GOOGLE=<clé>` active la vue Google Maps.
 
+`node scripts/images.mjs` refait aussi `images/partage.jpg`, montrée quand un lien est partagé. Son texte vient de `scripts/build.mjs`, le même pour toutes les bouteilles.
+
 Le style commun au site et à l'app (couleurs, taille des titres, affichettes, animations) est dans `core/affiche.ts`, le logo dans `web/public/icone.svg`. Après un changement du logo, `node scripts/images.mjs` refait les icônes (demande Playwright). Police Archivo, sous licence OFL.
 
 Photos, toutes en CC0 : houle, Ryan McGilchrist (Magdeleine) ; plage au soir, Quino Al (Unsplash) ; bouteille sur le sable, Atlantios (Pixabay). Les bouteilles ambrées et la feuille roulée sont des images de synthèse faites pour ce projet.
@@ -56,6 +59,9 @@ EXPO_PUBLIC_SITE=http://localhost:8080 npx expo run:ios
 
 - À chaque PR, « App iPhone » compile l'app et l'essaie dans un simulateur avec le serveur du dépôt (`mobile/essai/`). Les captures sont jointes au passage.
 - « TestFlight » se lance à la main. Il lui faut une clé App Store Connect propre à cette app : `BO_ASC_KEY_P8`, `BO_ASC_KEY_ID`, `BO_ASC_ISSUER_ID`, `BO_APPLE_TEAM`, et une clé Google Maps limitée à l'app iPhone : `BO_GOOGLE_MAPS_IOS_KEY`.
+
+- « App Android » compile l'app Android à chaque PR et l'essaie dans un émulateur. Rien n'est publié sur Google Play. Il manque pour cela une clé Google Maps Android (`GOOGLE_MAPS_ANDROID` à la construction) et une signature.
+- Un lien `/b/…` ou `/carte/…` s'ouvre dans l'app iPhone installée. Il faut `BO_APPLE_TEAM` sur le serveur et le droit « Associated Domains » sur l'identifiant de l'app, dans le compte développeur Apple.
 
 ## Affichages de la carte
 

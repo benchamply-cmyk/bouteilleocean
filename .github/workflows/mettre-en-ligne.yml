@@ -40,6 +40,7 @@ jobs:
           BO_ADMIN_EMAILS: ${{ secrets.BO_ADMIN_EMAILS }}
           BO_REVIEW_EMAIL: ${{ secrets.BO_REVIEW_EMAIL }}
           BO_REVIEW_CODE: ${{ secrets.BO_REVIEW_CODE }}
+          BO_APPLE_TEAM: ${{ secrets.BO_APPLE_TEAM }}
           BO_SMTP_PASSWORD: ${{ secrets.BO_SMTP_PASSWORD }}
           BO_PROXY_KEY: ${{ secrets.BO_PROXY_KEY }}
           BO_GOOGLE_MAPS_KEY: ${{ secrets.BO_GOOGLE_MAPS_KEY }}

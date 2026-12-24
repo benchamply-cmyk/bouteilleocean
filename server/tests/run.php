@@ -507,6 +507,29 @@ check($through('faux') === [false, ''] && !(new Smtp('tcp://127.0.0.1:1', 'conta
 ini_set('error_log', (string)$log);
 
 @rmdir($dir);
+// ---------- Nouvelles à l'auteur ----------
+$nina = $login('nina@exemple.fr');
+$sea('nouvelle-1', $nina, []);
+$here = ['lat' => $store->one("SELECT lat FROM bottles WHERE id = 'nouvelle-1'")['lat'], 'lon' => $store->one("SELECT lon FROM bottles WHERE id = 'nouvelle-1'")['lon'], 'accuracy' => 5];
+$open = fn(string $ip): array => $call('POST', '/carte/nouvelle-1/open', null, $here, $ip)[1];
+$open('9.1.1.1'); $now += 700; $api->news();
+$heard = fn(): array => array_values(array_filter($mail('nina@exemple.fr'), fn(array $m): bool => $m[1] === 'Des nouvelles de ta bouteille'));
+check($heard() === [] && $call('GET', '/me', $nina)[1]['mail_news'] === false, 'nouvelles : aucun e-mail sans accord');
+check($call('PATCH', '/me', $nina, ['mail_news' => true])[1]['mail_news'] === true, 'nouvelles : e-mails demandés');
+$now += 700; $api->news();
+check($heard() === [], 'nouvelles : rien sur ce qui précède le choix');
+$r = $open('9.1.1.2')['receipt']; $api->news();
+$call('POST', '/carte/nouvelle-1/note', null, ['receipt' => $r, 'note' => 'Merci pour la vue']);
+$now += 700; $api->news(); $api->news();
+check(count($heard()) === 1 && str_contains($heard()[0][2], 'trouvée 2 fois') && str_contains($heard()[0][2], 'carnet') && !str_contains($heard()[0][2], 'Merci pour la vue'), 'nouvelles : un seul e-mail, sans le mot');
+check($call('GET', '/bottles', $nina)[1]['bottles'][0]['words'] === 1, 'nouvelles : nombre de mots');
+$open('9.1.1.3'); $now += 700; $api->news();
+check(count($heard()) === 1, 'nouvelles : une fois par jour au plus');
+$now += 86400; $api->news();
+check(count($heard()) === 2, 'nouvelles : la suite le lendemain');
+$call('DELETE', '/me', $nina);
+check($call('GET', '/apple-app-site-association')[0] === 404, 'liens de l\'app : absents sans équipe Apple');
+
 // ---------- Durées de conservation et bilan ----------
 $cyd = $login('cyd@exemple.fr');
 $sea('ancienne', $cyd, []);

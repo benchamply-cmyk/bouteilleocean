@@ -19,4 +19,16 @@ await draw(full, 512, 512, 'web/public/icone-512.png', { opaque: true });
 await draw(full, 1024, 1024, 'mobile/assets/icone.png', { opaque: true });
 await draw(bare, 1024, 1024, 'mobile/assets/icone-android.png', { margin: 120 });
 await draw(symbol, 1024, 1024, 'mobile/assets/ouverture.png');
+
+// Image montrée quand un lien du site est partagé.
+const inline = (path, type) => `data:${type};base64,${readFileSync(`web/public/${path}`).toString('base64')}`;
+await page.setViewportSize({ width: 1200, height: 630 });
+await page.setContent(`<style>@font-face{font-family:A;src:url(${inline('polices/archivo-large-900.woff2', 'font/woff2')})}
+  body{margin:0;width:1200px;height:630px;overflow:hidden;position:relative;background:url(${inline('images/soir.webp', 'image/webp')}) center/cover;font-family:A;color:#FFD447;text-transform:uppercase}
+  body::before{content:'';position:absolute;inset:0;background:linear-gradient(90deg,rgba(4,34,48,.72),rgba(4,34,48,.15))}
+  h1{position:absolute;left:64px;top:60px;margin:0;font-size:104px;line-height:.92;letter-spacing:-5px;font-weight:900}
+  p{position:absolute;left:68px;bottom:56px;margin:0;font-size:34px;letter-spacing:-1px;color:#fff;font-weight:900}
+  img{position:absolute;right:70px;bottom:40px;height:540px}</style><h1>Un message<br>t'attend</h1><p>Bouteille Ocean</p><img src="${inline('images/droite.webp', 'image/webp')}">`);
+await page.evaluate(() => document.fonts.ready);
+await page.screenshot({ path: 'web/public/images/partage.jpg', type: 'jpeg', quality: 82 });
 await browser.close();
