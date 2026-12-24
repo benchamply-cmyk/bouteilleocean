@@ -1,0 +1,39 @@
+appId: com.bouteilleocean.app
+---
+# Écrans de la fiche App Store, serveur en marche. Le fond de carte arrive après la liste.
+- launchApp:
+    clearState: true
+    permissions: { location: always, notifications: deny }
+- extendedWaitUntil: { visible: 'Va les chercher', timeout: 60000 }
+- runScript: { file: pause.js, env: { SECONDES: '56' } }
+- takeScreenshot: vues/store-1-carte
+- openLink: bouteilleocean://carte/capture-phare
+# La question d'iOS peut arriver tard et cacher la fiche.
+- repeat:
+    times: 6
+    while: { notVisible: 'Chercher les indices' }
+    commands:
+      - tapOn: { text: 'Open|Ouvrir', optional: true }
+      - runScript: { file: pause.js, env: { SECONDES: '16' } }
+- scrollUntilVisible: { element: 'Chercher les indices', centerElement: true, timeout: 120000 }
+- tapOn: 'Chercher les indices'
+- extendedWaitUntil: { visible: '1\. .*', timeout: 60000 }
+- runScript: { file: pause.js, env: { SECONDES: '8' } }
+- takeScreenshot: vues/store-2-indices
+- repeat:
+    times: 5
+    commands:
+      - swipe: { start: '3%,30%', end: '3%,75%' }
+- runScript: { file: pause.js, env: { SECONDES: '24' } }
+- takeScreenshot: vues/store-2b-fiche
+- launchApp: { stopApp: true }
+# Second passage sur la carte, son fond déjà gardé par l'appareil.
+- extendedWaitUntil: { visible: 'Va les chercher', timeout: 60000 }
+- runScript: { file: pause.js, env: { SECONDES: '40' } }
+- takeScreenshot: vues/store-1b-carte
+- tapOn: 'Mes bouteilles.*'
+- tapOn: 'Me connecter'
+- tapOn: { id: 'email' }
+- inputText: 'sam@essai.test'
+- tapOn: 'Continuer'
+- extendedWaitUntil: { visible: 'Ton code', timeout: 60000 }

@@ -1,0 +1,42 @@
+name: Captures App Store
+# Écrans de la fiche App Store, lancés à la main : bouteilles inventées, vrai fond de carte Google, iPhone au format 1320 × 2868.
+# L'app compilée contient la clé Google de l'iPhone : elle ne sort jamais de la machine. Les images se lisent dans le journal.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: { group: captures, cancel-in-progress: true }
+jobs:
+  captures:
+    runs-on: xcode-27
+    timeout-minutes: 120
+    env:
+      LANG: en_US.UTF-8
+      EXPO_PUBLIC_SITE: 'http://localhost:8080'
+      EXPO_PUBLIC_LANGUE: fr
+      EXPO_PUBLIC_GOOGLE_MAPS_IOS: ${{ secrets.BO_GOOGLE_MAPS_IOS_KEY }}
+    steps:
+      - name: Forme de la clé Google
+        # Dit seulement si la forme est bonne, jamais la valeur.
+        run: |
+          node -e 'const c = process.env.EXPO_PUBLIC_GOOGLE_MAPS_IOS || "", t = c.trim(); console.log("espaces ou retours à la ligne autour :", c !== t, "| forme attendue :", /^AIza[\w-]{35}$/.test(t)); if (!/^AIza[\w-]{35}$/.test(t)) { console.log("::error::BO_GOOGLE_MAPS_IOS_KEY n a pas la forme d une clé Google"); process.exit(1); }'
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: '**/package-lock.json' }
+      - run: npm ci && npm run build
+      - run: npm ci && npx expo prebuild --platform ios --no-install && (cd ios && pod install)
+        working-directory: mobile
+      - name: Compiler pour le simulateur
+        working-directory: mobile
+        run: |
+          set -o pipefail
+          xcodebuild -workspace ios/BouteilleOcean.xcworkspace -scheme BouteilleOcean -configuration Release -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dd" ARCHS=arm64 CODE_SIGN_IDENTITY=- \
+            | grep -E "error|BUILD|\*\*" || (echo "::error::Compilation impossible"; exit 1)
+      - name: Outils d'essai
+        run: |
+          php -v >/dev/null 2>&1 || brew install --quiet php
+          curl -fsSL https://get.maestro.mobile.dev | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+      - name: Prendre les captures
+        run: mobile/essai/simulateur.sh "$RUNNER_TEMP/dd/Build/Products/Release-iphonesimulator/BouteilleOcean.app" captures

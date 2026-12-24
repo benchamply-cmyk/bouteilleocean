@@ -56,6 +56,8 @@ export const EN: Record<string, string> = {
   'Relire la bouteille': 'Read the bottle again',
   'Déjà trouvée': 'Already found',
   'Je suis sur place, ouvrir': 'I\'m here, open it',
+  'S\'ouvre': 'Opens',
+  '{0}. App fermée, c\'est le téléphone qui choisit le moment de l\'envoi. Ouvre l\'app pour l\'envoyer tout de suite.': '{0}. With the app closed, the phone decides when to send it. Open the app to send it right away.',
   'S\'ouvre le {0}': 'Opens on {0}',
   '← Toutes les bouteilles': '← All bottles',
   'Par {0}': 'By {0}',
