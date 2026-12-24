@@ -13,6 +13,7 @@ import { sendPassages } from './passages';
 import { toFix } from './position';
 import { changed, load, save, session } from './stock';
 import { localFinds } from './trouvailles';
+import { tr } from '../../core/langue.ts';
 
 const WATCH = 'bouteilles-proches', WAKE = 'reveil';
 const ON = 'alertes', ALERTED = 'alertes-vues', LAST = 'alerte-derniere', AROUND = 'zone-ici';
@@ -30,19 +31,19 @@ const notify = (title: string, body: string, data: Record<string, string>) =>
 async function sendQuietly(): Promise<void> {
   const n = await sendWaiting();
   const [found, ...more] = await sendPassages();
-  if (found && AppState.currentState !== 'active') await notify(more.length ? `${more.length + 1} bouteilles sont ouvertes` : 'Ta bouteille est ouverte', `Le réseau est revenu : « ${found.title || `Bouteille n° ${found.num}`} » peut se lire.`, { page: 'bouteille', id: found.id });
+  if (found && AppState.currentState !== 'active') await notify(more.length ? tr`${more.length + 1} bouteilles sont ouvertes` : tr('Ta bouteille est ouverte'), tr`Le réseau est revenu : « ${found.title || tr`Bouteille n° ${found.num}`} » peut se lire.`, { page: 'bouteille', id: found.id });
   const left = waiting().some((w) => w.error);
-  if (n && AppState.currentState !== 'active') await notify(n > 1 ? `${n} bouteilles sont parties` : 'Ta bouteille est partie', left ? 'Une autre a été refusée : ouvre l\'app pour voir pourquoi.' : 'Le réseau est revenu, elle est publiée.', { page: 'miennes' });
+  if (n && AppState.currentState !== 'active') await notify(n > 1 ? tr`${n} bouteilles sont parties` : tr('Ta bouteille est partie'), left ? tr('Une autre a été refusée : ouvre l\'app pour voir pourquoi.') : tr('Le réseau est revenu, elle est publiée.'), { page: 'miennes' });
 }
 
 /** Bouteilles trouvées depuis le dernier passage. Le téléphone va les demander lui-même : aucun service de notification n'est utilisé. */
 async function tellNews(): Promise<void> {
   if (!newsOn() || !session.get()) return;
   const [b, ...more] = untold(await refreshMine());
-  if (b && AppState.currentState !== 'active') await notify(more.length ? `Des nouvelles de ${more.length + 1} bouteilles` : 'Des nouvelles de ta bouteille', newsText(b), more.length ? { page: 'miennes' } : { page: 'mienne', id: b.id });
+  if (b && AppState.currentState !== 'active') await notify(more.length ? tr`Des nouvelles de ${more.length + 1} bouteilles` : tr('Des nouvelles de ta bouteille'), newsText(b), more.length ? { page: 'miennes' } : { page: 'mienne', id: b.id });
 }
 export async function allowNotifications(): Promise<void> {
-  if (!(await Notifications.requestPermissionsAsync()).granted) throw new Error('Les notifications sont refusées. Autorise-les pour Bouteille Ocean dans les réglages du téléphone.');
+  if (!(await Notifications.requestPermissionsAsync()).granted) throw new Error(tr('Les notifications sont refusées. Autorise-les pour Bouteille Ocean dans les réglages du téléphone.'));
 }
 
 /** Choisit de nouveau les zones à surveiller autour de la personne. Le calcul se fait sur le téléphone. */
@@ -109,7 +110,7 @@ export async function turnAlerts(on: boolean): Promise<void> {
   }
   await allowNotifications();
   if (!(await Location.requestForegroundPermissionsAsync()).granted || !(await Location.requestBackgroundPermissionsAsync()).granted) {
-    throw new Error('Pour te prévenir app fermée, choisis Position, puis « Toujours », dans les réglages du téléphone.');
+    throw new Error(tr('Pour te prévenir app fermée, choisis Position, puis « Toujours », dans les réglages du téléphone.'));
   }
   save(ON, true);
   await refreshMap().catch(() => {});
@@ -117,6 +118,6 @@ export async function turnAlerts(on: boolean): Promise<void> {
     // Sans zone surveillée, l'interrupteur ne doit pas rester allumé.
     console.warn('alertes', (e as Error).message);
     save(ON, false);
-    throw new Error('Les alertes n\'ont pas pu démarrer : le téléphone n\'a pas donné ta position ou ne surveille pas les zones. Réessaie dehors.');
+    throw new Error(tr('Les alertes n\'ont pas pu démarrer : le téléphone n\'a pas donné ta position ou ne surveille pas les zones. Réessaie dehors.'));
   } finally { changed(); }
 }

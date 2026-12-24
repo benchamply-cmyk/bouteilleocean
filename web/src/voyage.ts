@@ -1,6 +1,7 @@
 // Les deux animations de l'écriture : la feuille qui se roule dans la bouteille, puis la bouteille lancée à l'eau.
 import { BOTTLE, POSE_RATIO, poseHeight, SCROLL, SCROLL_AT, SCROLL_LEAN, slide, THROW_MS, throwAt } from '../../core/affiche.ts';
 import { h } from './dom.ts';
+import { tr } from '../../core/langue.ts';
 
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const mix = (a: number, b: number, p: number) => a + (b - a) * p;
@@ -90,7 +91,7 @@ export async function rollUp(page: HTMLElement, sheet: HTMLElement, settle: () =
 export async function throwAway(page: HTMLElement): Promise<void> {
   if (calm()) return;
   const { stage, w, h: height } = stageOn(page, 'soir'), size = poseHeight(w, height), bottle = sprite('pose', size * POSE_RATIO, size);
-  stage.append(h('div.partie', {}, h('span', {}, 'Par'), h('span', {}, 'tie')), bottle);
+  stage.append(h('div.partie', {}, h('span', {}, tr('Par')), h('span', {}, tr('tie'))), bottle);
   await play(stage, THROW_MS, (q) => {
     const p = throwAt(q * THROW_MS, w, height);
     put(bottle, p.x, p.y, p.turn, p.scale);

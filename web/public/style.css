@@ -130,6 +130,7 @@ textarea { resize: vertical; display: block; } input[type=radio], input[type=che
 .coche { display: flex; gap: .7rem; align-items: flex-start; margin: .7rem 0; } .signaler fieldset { border: 0; padding: 0; margin: 0 0 1rem; } .signaler legend { padding: 0; font-weight: 700; } .bilan { border-collapse: collapse; margin: 1rem 0 2rem; } .bilan th, .bilan td { text-align: right; padding: .35rem 0 .35rem 1.5rem; border-bottom: 2px solid var(--nuit); font-variant-numeric: tabular-nums; } .bilan th:first-child { text-align: left; padding-left: 0; font-weight: 500; }
 .bas { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; justify-content: center; padding: 1.5rem; } .bas a { color: var(--doux); }
 .carnet { display: grid; gap: .9rem; margin: 1.8rem 0; padding-top: 1.8rem; border-top: 3px solid var(--texte); justify-items: start; } .carnet > * { margin: 0; } .carnet .champ, .carnet h2 { width: 100%; }
+.corriger { width: 100%; } .corriger summary { cursor: pointer; padding: .7rem 0; font-weight: 700; } .corriger > :not(summary) { margin: 0 0 1rem; } .corriger p:empty { display: none; }
 .mot { font-size: 1.2rem; font-weight: 700; line-height: 1.4; margin: .2rem 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .ligne { display: grid; grid-template-columns: 190px 1fr auto; gap: .6rem; align-items: center; margin-bottom: .7rem; } .parcours { margin: 1.2rem 0 .8rem; }
 .jeu { margin: 1.8rem 0; padding: 1.4rem 0; border-block: 3px solid var(--texte); } .indices { padding-left: 1.4rem; font-size: 1.15rem; font-weight: 700; } .indices:empty { display: none; }

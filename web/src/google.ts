@@ -2,6 +2,7 @@ import type { Point } from '../../core/geo.ts';
 import { pinSize, TOUCH } from '../../core/affiche.ts';
 import { grouper, step } from '../../core/grappes.ts';
 import { controls, DONE_URL, groupFont, groupName, openGroup, PIN_URL, pinUrl, sideOf, type MapEvents, type MapView, type Marker, type Sight } from './map.ts';
+import { LANG, tr } from '../../core/langue.ts';
 
 /** Le strict nécessaire de l'API Google Maps, chargée seulement si la personne l'a acceptée. */
 type GMap = { setCenter(p: GPoint): void; getCenter(): { lat(): number; lng(): number }; setZoom(z: number): void; getZoom(): number; setMapTypeId(t: Flat): void; addListener(e: 'click' | 'zoom_changed', f: (e: { latLng: { lat(): number; lng(): number } }) => void): void };
@@ -25,9 +26,9 @@ export function load(key: string): Promise<Google> {
     const w = window as unknown as { google: Google; carteGooglePrete: () => void };
     w.carteGooglePrete = () => ok(w.google);
     const s = document.createElement('script');
-    s.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(key)}&v=quarterly&loading=async&language=fr&callback=carteGooglePrete`;
+    s.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(key)}&v=quarterly&loading=async&language=${LANG}&callback=carteGooglePrete`;
     s.async = true;
-    s.onerror = () => { loading = null; s.remove(); fail(new Error('Google Maps ne se charge pas.')); };
+    s.onerror = () => { loading = null; s.remove(); fail(new Error(tr('Google Maps ne se charge pas.'))); };
     document.head.append(s);
   }));
 }
@@ -56,7 +57,7 @@ export async function googleMap(key: string, ev: MapEvents, type: Flat): Promise
   el.className = 'carte';
   const box = document.createElement('div');
   box.className = 'google-carte';
-  el.append(box, controls([['+', 'Zoomer', () => map.setZoom(map.getZoom() + 1)], ['−', 'Dézoomer', () => map.setZoom(map.getZoom() - 1)]]));
+  el.append(box, controls([['+', tr('Zoomer'), () => map.setZoom(map.getZoom() + 1)], ['−', tr('Dézoomer'), () => map.setZoom(map.getZoom() - 1)]]));
   const map = new g.Map(box, { center: { lat: 30, lng: 10 }, zoom: 3, minZoom: 2, mapTypeId: type, disableDefaultUI: true, clickableIcons: false, gestureHandling: 'greedy' });
   map.addListener('click', (e) => ev.onPick?.({ lat: e.latLng.lat(), lon: e.latLng.lng() }));
   let layers: GLayer[] = [], me: GLayer | null = null;
@@ -98,7 +99,7 @@ export async function googleMap(key: string, ev: MapEvents, type: Flat): Promise
     setMarkers(m, s) { markers = m; selected = s; draw(); },
     setUser(p) {
       me?.setMap(null);
-      me = p ? new g.Marker({ map, position: at(p), title: 'Toi', icon: { path: g.SymbolPath.CIRCLE, scale: 7, fillColor: '#063A4F', fillOpacity: 1, strokeColor: '#fff', strokeWeight: 3 } }) : null;
+      me = p ? new g.Marker({ map, position: at(p), title: tr('Toi'), icon: { path: g.SymbolPath.CIRCLE, scale: 7, fillColor: '#063A4F', fillOpacity: 1, strokeColor: '#fff', strokeWeight: 3 } }) : null;
     },
     setType(t) { map.setMapTypeId(t); },
     sight() { const c = map.getCenter(), lat = c.lat(); return { p: { lat, lon: c.lng() }, km: (Math.max(el.clientHeight, 1) * kmPerPixel(lat)) / 2 ** map.getZoom() }; },

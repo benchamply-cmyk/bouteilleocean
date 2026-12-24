@@ -467,7 +467,7 @@ check($call('GET', '/me', $ana)[1]['terms'] === false && $call('POST', '/me/term
 $call('POST', '/me/terms', $ana, ['terms' => Api::TERMS]);
 check($call('GET', '/me', $ana)[1]['terms'] === true, 'conditions acceptées');
 $shared = (string)file_get_contents(__DIR__ . '/../../core/textes.ts');
-check(str_contains($shared, "TERMS = '" . Api::TERMS . "'") && array_filter(array_keys(Api::MOTIFS), fn(string $k): bool => !str_contains($shared, "id: '$k', label: '" . str_replace("'", "\\'", Api::MOTIFS[$k]) . "'")) === [], 'même version et mêmes motifs que le site et l\'app');
+check(str_contains($shared, "TERMS = '" . Api::TERMS . "'") && array_filter(array_keys(Api::MOTIFS), fn(string $k): bool => !str_contains($shared, "id: '$k', label: tr('" . str_replace("'", "\\'", Api::MOTIFS[$k]) . "')")) === [], 'même version et mêmes motifs que le site et l\'app');
 
 $call('PUT', '/bottles/mod-photo', $ana, $pub);
 $send('/bottles/mod-photo/media', 'photo', $jpeg, [], $ana);
@@ -579,6 +579,53 @@ check(count($heard()) === 2, 'nouvelles : la suite le lendemain');
 $call('DELETE', '/me', $nina);
 check($call('GET', '/apple-app-site-association')[0] === 404, 'liens de l\'app : absents sans équipe Apple');
 
+// ---------- Correction, limites, copie des données et vitesse ----------
+$rex = $login('rex@exemple.fr');
+$sea('a-corriger', $rex, []);
+$fix = fn(array $x, ?string $who = null) => $call('PATCH', '/bottles/a-corriger', $who ?? $rex, $x);
+$was = $call('GET', '/bottles', $rex)[1]['bottles'][0];
+[$c, $x] = $fix(['preview' => 'Nouvel aperçu', 'expires_at' => $in(10), 'body' => 'Autre message', 'title' => 'Autre titre']);
+check($c === 200 && $x['preview'] === 'Nouvel aperçu' && $x['expires_at'] === $in(10) && $x['body'] === $was['body'] && $x['title'] === $was['title'], 'correction : aperçu et fin changent, jamais le message');
+check($fix(['expires_at' => null])[1]['expires_at'] === null && $fix([])[1]['preview'] === 'Nouvel aperçu', 'correction : fin retirée, le reste gardé');
+check($fix(['expires_at' => $in(-1)])[0] === 422 && $fix(['preview' => 'voir https://exemple.fr'])[0] === 422, 'correction : date passée et lien refusés');
+check($fix(['preview' => 'x'], $login('autre-rex@exemple.fr'))[0] === 404, 'correction : réservée à l\'auteur');
+$store->run("UPDATE bottles SET reviewed_at = 'x' WHERE id = 'a-corriger'");
+$fix(['expires_at' => $in(5)]); $kept = $store->one("SELECT reviewed_at FROM bottles WHERE id = 'a-corriger'")['reviewed_at'];
+$fix(['preview' => 'Encore un']);
+check($kept === 'x' && $store->one("SELECT reviewed_at FROM bottles WHERE id = 'a-corriger'")['reviewed_at'] === null, 'correction : un aperçu nouveau peut de nouveau être retiré');
+$store->run("UPDATE bottles SET suspended = 1 WHERE id = 'a-corriger'");
+check($fix(['preview' => 'x'])[0] === 409, 'correction : pas pendant une vérification');
+$store->run("UPDATE bottles SET suspended = 0 WHERE id = 'a-corriger'");
+$call('PUT', '/bottles/un-brouillon', $rex, $draft);
+check($call('PATCH', '/bottles/un-brouillon', $rex, ['preview' => 'x'])[0] === 409, 'correction : un brouillon s\'enregistre autrement');
+
+[$c, $all] = $call('GET', '/me/export', $rex);
+check($c === 200 && $all['account']['email'] === 'rex@exemple.fr' && count($all['bottles']) === 2 && !str_contains(json_encode($all), 'token'), 'copie des données : compte et bouteilles');
+check($call('GET', '/me/export')[0] === 401 && !str_contains(json_encode($all), 'auteur@exemple.fr'), 'copie des données : seulement les siennes');
+
+for ($i = 1; $i < 30; $i++) { $call('PUT', "/bottles/en-nombre-$i", $rex, $draft); $last = $call('POST', "/bottles/en-nombre-$i/throw", $rex, [])[0]; }
+$call('PUT', '/bottles/en-nombre-30', $rex, $draft);
+check($last === 200 && $call('POST', '/bottles/en-nombre-30/throw', $rex, [])[0] === 429 && $call('POST', '/bottles/en-nombre-1/throw', $rex, [])[0] === 200, 'limite : 30 bouteilles par jour, une demande répétée ne compte pas');
+$now += 86401;
+check($call('POST', '/bottles/en-nombre-30/throw', $rex, [])[0] === 200, 'limite : elle part le lendemain');
+for ($i = 1; $i < 100; $i++) $call('PUT', "/bottles/brouillon-$i", $rex, $draft);
+check($call('PUT', '/bottles/brouillon-100', $rex, $draft)[0] === 422 && $call('PUT', '/bottles/brouillon-1', $rex, $draft)[0] === 200, 'limite : 100 brouillons, ceux d\'avant se modifient');
+$store->run("INSERT INTO media (id, bottle_id, find_id, user_id, kind, mime, size, received, ready, rank_no) SELECT 'gros-fichier', 'brouillon-1', NULL, id, 'video', '', 199999000, 0, 0, 0 FROM users WHERE email = 'rex@exemple.fr'");
+check($call('POST', '/bottles/brouillon-2/media', $rex, ['id' => 'petit-fichier', 'kind' => 'photo', 'size' => 2000])[0] === 413, 'limite : 200 Mo par compte');
+
+$loin = $login('loin@exemple.fr');
+$sea('au-loin-un', $loin, ['lat' => 48.0, 'lon' => -4.0]); $sea('au-loin-deux', $loin, ['lat' => 16.0, 'lon' => -61.0]); $sea('au-loin-trois', $loin, ['lat' => 48.01, 'lon' => -4.0]);
+$fast = $login('fast@exemple.fr');
+$go = fn(string $id, float $lat, float $lon, array $x = []) => $call('POST', "/carte/$id/open", $fast, ['lat' => $lat, 'lon' => $lon, 'accuracy' => 5] + $x, '6.6.6.6');
+check($go('au-loin-un', 48.0, -4.0)[0] === 200 && $go('au-loin-trois', 48.01, -4.0)[0] === 200, 'vitesse : deux bouteilles proches s\'ouvrent à la suite');
+$now += 3600;
+check($go('au-loin-deux', 16.0, -61.0)[0] === 409 && $call('GET', '/me/finds', $fast)[1]['finds'][1]['bottle_id'] !== 'au-loin-deux', 'vitesse : 6 000 km en une heure, refusé');
+$now += 8 * 3600;
+check($go('au-loin-deux', 16.0, -61.0)[0] === 200, 'vitesse : après un vol, acceptée');
+$slow = $login('slow@exemple.fr'); $now += 3 * 86400;
+$late = fn(string $id, float $lat, float $lon, int $ago) => $call('POST', "/carte/$id/open", $slow, ['lat' => $lat, 'lon' => $lon, 'accuracy' => 5, 'at' => gmdate('Y-m-d\TH:i:s\Z', $now - $ago)], '6.6.6.7')[0];
+check($late('au-loin-un', 48.0, -4.0, 2 * 86400) === 200 && $late('au-loin-deux', 16.0, -61.0, 3600) === 200, 'vitesse : passages sans réseau comparés à leur heure réelle');
+
 // ---------- Durées de conservation et bilan ----------
 $cyd = $login('cyd@exemple.fr');
 $sea('ancienne', $cyd, []);
@@ -596,6 +643,18 @@ $now += 29 * 86400; $api->daily();
 $ana2 = $login('ana@exemple.fr'); $call('GET', '/me', $ana2);
 $now += 2 * 86400; $api->daily();
 check($store->one("SELECT id FROM users WHERE email = 'cyd@exemple.fr'") === null && $store->one("SELECT id FROM users WHERE email = 'ana@exemple.fr'") !== null, 'compte inutilisé : effacé après trois ans, gardé si la personne est revenue');
+
+// ---------- Langue des e-mails ----------
+$call('POST', '/auth/code', null, ['email' => 'kim@exemple.fr', 'lang' => 'en']);
+check(str_contains($mail('kim@exemple.fr')[0][2], 'Your sign-in code: '), 'code envoyé en anglais');
+$kim = $call('POST', '/auth/verify', null, ['email' => 'kim@exemple.fr', 'code' => $code(), 'lang' => 'en'])[1]['token'];
+$call('POST', '/me/terms', $kim, ['terms' => Api::TERMS]);
+$call('PUT', '/bottles/bouteille-kim', $kim, ['title' => 'Hello', 'body' => 'Hi', 'visibility' => 'privee', 'place' => 'exacte', 'lat' => 1, 'lon' => 1, 'shown' => [], 'hints' => []]);
+$call('POST', '/bottles/bouteille-kim/throw', $kim);
+$store->run("UPDATE bottles SET suspended = 1, motif = 'pub' WHERE id = 'bouteille-kim'");
+$call('POST', '/moderation/bouteilles/bouteille-kim', $login('modo@exemple.fr'), ['action' => 'supprimer', 'motif' => 'pub']);
+$last = $mail('kim@exemple.fr')[1] ?? ['', '', ''];
+check($last[1] === 'Your bottle has been deleted' && str_contains($last[2], 'Your bottle “Hello” was reviewed') && str_contains($last[2], 'Reason: Advertising or scam') && str_contains($last[2], "Don't agree?"), 'décision écrite dans la langue du compte');
 
 echo "\n$n tests, $fails échec(s)\n";
 exit($fails ? 1 : 0);

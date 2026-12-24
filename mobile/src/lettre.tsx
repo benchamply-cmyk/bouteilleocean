@@ -7,6 +7,7 @@ import { fileUrl } from './api';
 import { Signaler } from './accord';
 import { Bandeau, Titre } from './affiche';
 import { Button, C, day, Paper, S, T, T_NUIT } from './ui';
+import { tr } from '../../core/langue.ts';
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
@@ -19,7 +20,7 @@ function Voice({ uri }: { uri: string }) {
   };
   return (
     <View style={[S.ligne, { backgroundColor: C.blanc, padding: 12, borderWidth: 2, borderColor: C.trait }]}>
-      <Button kind="contour" label={s.playing ? 'Pause' : 'Écouter'} onPress={play} />
+      <Button kind="contour" label={s.playing ? tr('Pause') : tr('Écouter')} onPress={play} />
       <Text style={[T.doux, { fontVariant: ['tabular-nums'] }]}>{clock(s.currentTime)}{s.duration ? ` / ${clock(s.duration)}` : ''}</Text>
     </View>
   );
@@ -31,7 +32,7 @@ function Video({ uri }: { uri: string }) {
 /** Une photo garde ses proportions, connues seulement une fois chargée. */
 function Photo({ uri }: { uri: string }) {
   const [ratio, setRatio] = useState(4 / 3);
-  return <Image source={{ uri }} accessibilityLabel="Photo jointe" resizeMode="contain" onLoad={(e) => { const { width, height } = e.nativeEvent.source; if (width && height) setRatio(width / height); }}
+  return <Image source={{ uri }} accessibilityLabel={tr("Photo jointe")} resizeMode="contain" onLoad={(e) => { const { width, height } = e.nativeEvent.source; if (width && height) setRatio(width / height); }}
     style={{ width: '100%', aspectRatio: Math.max(ratio, 0.7), backgroundColor: 'rgba(0,0,0,0.05)' }} />;
 }
 export function FileItem({ kind, uri }: { kind: Kind; uri: string }) {
@@ -52,9 +53,9 @@ export function Letter({ heading, found, o, report }: { heading: string; found?:
       <Paper style={{ marginTop: -100, marginBottom: 18 }}>
         {o.body ? <Text selectable style={T.lettre}>{o.body}</Text> : null}
         <Files files={o.files} />
-        <View><Text style={T.signature}>{o.from || 'Sans signature'}</Text><Text style={T.doux}>Bouteille n° {o.num}, jetée le {day(o.thrown_at)}{found ? `, trouvée le ${day(found)}` : ''}</Text></View>
+        <View><Text style={T.signature}>{o.from || tr('Sans signature')}</Text><Text style={T.doux}>{tr`Bouteille n° ${o.num}, jetée le ${day(o.thrown_at)}${found ? tr`, trouvée le ${day(found)}` : ''}`}</Text></View>
       </Paper>
-      <Signaler label="Signaler ce message" what="message" send={report} />
+      <Signaler label={tr("Signaler ce message")} what="message" send={report} />
     </View>
   );
 }

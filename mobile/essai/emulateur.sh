@@ -59,6 +59,8 @@ flux 2-trouver.yaml
 for v in 1-carte 1b-affichages 4-bouteille 5-trouvee; do
   f=$(find . -name "$v.png" | head -1); image "${f:-$v.png}"; [ -n "$f" ] || echo "Capture absente : $v"
 done
+# Une clé refusée laisse la carte vide : Google le dit ici.
+adb logcat -d | grep -E 'Google Maps|Google Android Maps' | sort -u -k6 | head -20 | cut -c1-300 || true
 adb logcat -d -b crash > vues/journal/pannes.log || true
 if grep -q com.bouteilleocean.app vues/journal/pannes.log; then ECHECS+=" arret-de-l-app"; head -60 vues/journal/pannes.log; fi
 [ -z "$ECHECS" ] || { echo "::error::Échecs :$ECHECS"; exit 1; }

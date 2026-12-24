@@ -1,5 +1,6 @@
 /** Parcours vus par leur auteur : chaque étape, dans l'ordre où elle se dévoile. */
 import type { MyBottle } from './types.ts';
+import { tr } from './langue.ts';
 
 export type Step = { b: MyBottle; /** 1 pour le départ. Deux étapes de même rang se dévoilent ensemble. */ rank: number };
 /** Chaque parcours commence par son départ. Une bouteille seule n'en est pas un. */
@@ -18,5 +19,5 @@ export function trails(list: MyBottle[]): Step[][] {
   });
 }
 /** Ce que l'auteur lit d'une étape : d'abord son état, puis combien de personnes sont arrivées jusque-là. */
-export const reached = ({ b }: Step): string => (b.suspended ? 'Retirée pour vérification' : b.status === 'brouillon' ? 'Brouillon, pas encore jetée' : b.status === 'finie' ? 'Terminée' : b.held ? 'En vérification'
-  : b.found ? `${b.found} personne${b.found > 1 ? 's' : ''} jusqu'ici` : 'Personne jusqu\'ici');
+export const reached = ({ b }: Step): string => (b.suspended ? tr('Retirée pour vérification') : b.status === 'brouillon' ? tr('Brouillon, pas encore jetée') : b.status === 'finie' ? tr('Terminée') : b.held ? tr('En vérification')
+  : b.found ? tr`${b.found} personne${b.found > 1 ? 's' : ''} jusqu'ici` : tr('Personne jusqu\'ici'));

@@ -1,5 +1,6 @@
 import { api, ApiError, session, type Attached, type FileView, type Kind } from './api.ts';
 import { fill, h } from './dom.ts';
+import { tr } from '../../core/langue.ts';
 
 // ---------- Fichiers gardés sur l'appareil jusqu'à leur envoi ----------
 
@@ -7,11 +8,11 @@ function db<T>(mode: IDBTransactionMode, act: (s: IDBObjectStore) => IDBRequest<
   return new Promise((ok, fail) => {
     const open = indexedDB.open('bouteille-ocean', 1);
     open.onupgradeneeded = () => open.result.createObjectStore('fichiers');
-    open.onerror = () => fail(new Error('Cet appareil refuse de garder des fichiers.'));
+    open.onerror = () => fail(new Error(tr('Cet appareil refuse de garder des fichiers.')));
     open.onsuccess = () => {
       const t = open.result.transaction('fichiers', mode), r = act(t.objectStore('fichiers'));
       t.oncomplete = () => { open.result.close(); ok(r.result); };
-      t.onabort = t.onerror = () => { open.result.close(); fail(new Error('Plus de place sur cet appareil.')); };
+      t.onabort = t.onerror = () => { open.result.close(); fail(new Error(tr('Plus de place sur cet appareil.'))); };
     };
   });
 }
@@ -20,7 +21,7 @@ export const dropFile = (id: string) => db('readwrite', (s) => s.delete(id)).cat
 
 const MAX: Record<Kind, number> = { photo: 15e6, voix: 6e6, video: 80e6 };
 export async function keepFile(kind: Kind, blob: Blob): Promise<Attached> {
-  if (blob.size > MAX[kind]) throw new Error(`Fichier trop gros : ${MAX[kind] / 1e6} Mo au plus.`);
+  if (blob.size > MAX[kind]) throw new Error(tr`Fichier trop gros : ${MAX[kind] / 1e6} Mo au plus.`);
   const id = crypto.randomUUID();
   await db('readwrite', (s) => s.put(blob, id));
   return { id, kind, size: blob.size };
@@ -28,12 +29,12 @@ export async function keepFile(kind: Kind, blob: Blob): Promise<Attached> {
 
 /** Réduit la photo sur l'appareil. La redessiner retire aussi le lieu et la date de prise de vue. */
 export async function shrinkPhoto(file: Blob): Promise<Blob> {
-  const img = await createImageBitmap(file).catch(() => { throw new Error('Cette photo est illisible ici. Essaie en JPEG.'); });
+  const img = await createImageBitmap(file).catch(() => { throw new Error(tr('Cette photo est illisible ici. Essaie en JPEG.')); });
   const k = Math.min(1, 2000 / Math.max(img.width, img.height));
   const c = document.createElement('canvas');
   c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
   c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height);
-  return new Promise((ok, fail) => c.toBlob((b) => (b ? ok(b) : fail(new Error('Photo illisible.'))), 'image/jpeg', 0.84));
+  return new Promise((ok, fail) => c.toBlob((b) => (b ? ok(b) : fail(new Error(tr('Photo illisible.')))), 'image/jpeg', 0.84));
 }
 
 // ---------- Envoi en morceaux, repris là où il s'est arrêté ----------
@@ -41,9 +42,9 @@ export async function shrinkPhoto(file: Blob): Promise<Blob> {
 type Progress = { received: number; ready: boolean };
 
 async function sendChunk(url: string, body: Blob): Promise<Progress> {
-  const r = await fetch(url, { method: 'PUT', body, headers: { 'Content-Type': 'application/octet-stream' } }).catch(() => { throw new ApiError(0, 'Réseau coupé pendant l\'envoi. Il reprendra où il en était.'); });
+  const r = await fetch(url, { method: 'PUT', body, headers: { 'Content-Type': 'application/octet-stream' } }).catch(() => { throw new ApiError(0, tr('Réseau coupé pendant l\'envoi. Il reprendra où il en était.')); });
   const out = await r.json().catch(() => null);
-  if (!r.ok || !out) throw new ApiError(r.status, out?.message ?? 'Le serveur ne répond pas. Réessaie plus tard.');
+  if (!r.ok || !out) throw new ApiError(r.status, out?.message ?? tr('Le serveur ne répond pas. Réessaie plus tard.'));
   return out;
 }
 
@@ -52,11 +53,11 @@ export async function upload(path: string, a: Attached, more: object = {}, tell:
   let at: Progress = s;
   if (!at.ready) {
     const blob = await getFile(a.id);
-    if (!blob) throw new ApiError(422, 'Un fichier a disparu de cet appareil. Retire-le de la bouteille puis ajoute-le de nouveau.');
+    if (!blob) throw new ApiError(422, tr('Un fichier a disparu de cet appareil. Retire-le de la bouteille puis ajoute-le de nouveau.'));
     while (!at.ready) {
       const before = at.received;
       at = await sendChunk(`/api/media/${a.id}/${s.key}/${before}`, blob.slice(before, before + s.chunk));
-      if (!at.ready && at.received === before) throw new ApiError(500, 'L\'envoi n\'avance pas. Réessaie plus tard.');
+      if (!at.ready && at.received === before) throw new ApiError(500, tr('L\'envoi n\'avance pas. Réessaie plus tard.'));
       tell(at.received / a.size);
     }
   }
@@ -65,12 +66,12 @@ export async function upload(path: string, a: Attached, more: object = {}, tell:
 
 // ---------- Affichage ----------
 
-const PART: Record<Kind, [string, string]> = { photo: ['photo', 'photos'], voix: ['message vocal', 'messages vocaux'], video: ['vidéo', 'vidéos'] };
+const PART: Record<Kind, [string, string]> = { photo: ['photo', 'photos'], voix: [tr('message vocal'), tr('messages vocaux')], video: [tr('vidéo'), tr('vidéos')] };
 export const contents = (c: Partial<Record<Kind, number>>): string =>
   (Object.entries(c) as [Kind, number][]).map(([k, n]) => `${n} ${PART[k][n > 1 ? 1 : 0]}`).join(', ');
 
 function show(kind: Kind, url: string): HTMLElement {
-  if (kind === 'photo') return h('img', { src: url, alt: 'Photo jointe à la bouteille', loading: 'lazy' });
+  if (kind === 'photo') return h('img', { src: url, alt: tr('Photo jointe à la bouteille'), loading: 'lazy' });
   if (kind === 'voix') return h('audio', { src: url, controls: true, preload: 'metadata' });
   return h('video', { src: url, controls: true, playsInline: true, preload: 'metadata' });
 }
@@ -91,11 +92,11 @@ export function coverPicker(bottle: string, list: Attached[], sent: FileView | n
     const a = mine();
     if (a && !url) { const b = await getFile(a.id).catch(() => undefined); if (b) url = URL.createObjectURL(b); }
     const src = a ? url : sent?.url;
-    fill(shown, src ? h('img.photo-lieu', { src, alt: 'Photo du lieu' }) : null, src ? h('button.lien', { type: 'button', onclick: async () => {
+    fill(shown, src ? h('img.photo-lieu', { src, alt: tr('Photo du lieu') }) : null, src ? h('button.lien', { type: 'button', onclick: async () => {
       error.textContent = '';
       try { if (a) forget(); else { await api('DELETE', `/bottles/${bottle}/media/${sent!.id}`); sent = null; } changed(); void draw(); } catch (e) { error.textContent = (e as Error).message; }
-    } }, 'Retirer la photo du lieu') : null);
-    pick.textContent = src ? 'Changer la photo du lieu' : 'Ajouter une photo du lieu';
+    } }, tr('Retirer la photo du lieu')) : null);
+    pick.textContent = src ? tr('Changer la photo du lieu') : tr('Ajouter une photo du lieu');
   };
   const input = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: async () => {
     const f = input.files?.[0];
@@ -113,7 +114,7 @@ export function picker(bottle: string, list: Attached[], sent: FileView[], chang
   const shown = h('div.fichiers'), status = h('p.etat', { role: 'status' });
   const say = (t: string, bad = false) => { status.className = bad ? 'etat erreur' : 'etat'; status.textContent = t; };
   const urls = new Map<string, string>();
-  const item = (kind: Kind, url: string, remove: () => void) => h('figure', {}, show(kind, url), h('button.lien', { type: 'button', onclick: remove }, 'Retirer'));
+  const item = (kind: Kind, url: string, remove: () => void) => h('figure', {}, show(kind, url), h('button.lien', { type: 'button', onclick: remove }, tr('Retirer')));
   const inside = () => list.filter((a) => !a.cover);
   const full = () => inside().length + sent.length >= 5;
   const draw = async () => {
@@ -128,16 +129,16 @@ export function picker(bottle: string, list: Attached[], sent: FileView[], chang
     for (const b of buttons) b.hidden = full();
   };
   const add = async (kind: Kind, blob: Blob) => {
-    say('Préparation…');
+    say(tr('Préparation…'));
     try { list.push(await keepFile(kind, kind === 'photo' ? await shrinkPhoto(blob) : blob)); changed(); say(''); void draw(); } catch (e) { say((e as Error).message, true); }
   };
   const choose = (kind: Kind, label: string, accept: string) => {
     const input = h('input', { type: 'file', accept, hidden: true, onchange: () => { const f = input.files?.[0]; input.value = ''; if (f) void add(kind, f); } });
     return h('span', {}, input, h('button.contour', { type: 'button', onclick: () => input.click() }, label));
   };
-  const buttons: HTMLElement[] = [choose('photo', 'Ajouter une photo', 'image/*'), recorder((b) => add('voix', b), say), choose('video', 'Ajouter une vidéo', 'video/mp4,video/quicktime')];
+  const buttons: HTMLElement[] = [choose('photo', tr('Ajouter une photo'), 'image/*'), recorder((b) => add('voix', b), say), choose('video', tr('Ajouter une vidéo'), 'video/mp4,video/quicktime')];
   void draw();
-  return h('section', {}, h('h2', {}, 'Photo, voix, vidéo'), h('p.doux', {}, 'Cinq fichiers au plus, cachés avec le message. Le lieu de prise de vue est retiré.'), shown, h('div.actions', {}, ...buttons), status);
+  return h('section', {}, h('h2', {}, tr('Photo, voix, vidéo')), h('p.doux', {}, tr('Cinq fichiers au plus, cachés avec le message. Le lieu de prise de vue est retiré.')), shown, h('div.actions', {}, ...buttons), status);
 }
 
 const LIMIT = 180;
@@ -153,18 +154,18 @@ function recorder(done: (b: Blob) => Promise<void>, say: (t: string, bad?: boole
       let left = LIMIT;
       rec = r;
       r.ondataavailable = (e) => parts.push(e.data);
-      r.onstop = () => { mic.getTracks().forEach((t) => t.stop()); clearInterval(timer); rec = null; b.textContent = 'Enregistrer ma voix'; b.classList.remove('enregistre'); void done(new Blob(parts, { type: r.mimeType })); };
+      r.onstop = () => { mic.getTracks().forEach((t) => t.stop()); clearInterval(timer); rec = null; b.textContent = tr('Enregistrer ma voix'); b.classList.remove('enregistre'); void done(new Blob(parts, { type: r.mimeType })); };
       r.start();
       b.classList.add('enregistre');
       const tick = () => {
-        b.textContent = `Arrêter (${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')})`;
+        b.textContent = tr`Arrêter (${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')})`;
         // Page quittée ou temps écoulé : le micro ne reste jamais ouvert.
         if (left-- <= 0 || !b.isConnected) r.stop();
       };
       tick(); say('');
       timer = window.setInterval(tick, 1000);
-    } catch { say('Micro refusé ou absent. Autorise-le pour ce site dans les réglages du navigateur.', true); }
+    } catch { say(tr('Micro refusé ou absent. Autorise-le pour ce site dans les réglages du navigateur.'), true); }
     b.disabled = false;
-  } }, 'Enregistrer ma voix');
+  } }, tr('Enregistrer ma voix'));
   return b;
 }

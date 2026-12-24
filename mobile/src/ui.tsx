@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { ActivityIndicator, Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import { LOCALE } from '../../core/langue.ts';
 import { onChange } from './stock';
 
 /** Mêmes couleurs que le site. */
@@ -141,10 +142,10 @@ export function Curl({ width, height }: { width: number | `${number}%`; height: 
   return <Svg width={width} height={height}><Defs><LinearGradient id="pli" x1="0" y1="0" x2="0" y2="1"><Stop offset="0.3" stopColor="#fff" /><Stop offset="0.55" stopColor="#EDEFEE" /><Stop offset="0.88" stopColor="#B9C4C6" /><Stop offset="1" stopColor="#8B999D" /></LinearGradient></Defs><Rect width="100%" height="100%" fill="url(#pli)" /></Svg>;
 }
 
-export const day = (iso: string): string => new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
-export const moment = (iso: string): string => new Date(iso).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
-export const metres = (m: number): string => (m < 1000 ? `${m} m` : `${(m / 1000).toLocaleString('fr-FR')} km`);
-export const away = (km: number): string => (km < 1 ? `${Math.round(km * 1000)} m` : `${km.toLocaleString('fr-FR', { maximumFractionDigits: km < 10 ? 1 : 0 })} km`);
+export const day = (iso: string): string => new Date(iso).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long', year: 'numeric' });
+export const moment = (iso: string): string => new Date(iso).toLocaleString(LOCALE, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+export const metres = (m: number): string => (m < 1000 ? `${m} m` : `${(m / 1000).toLocaleString(LOCALE)} km`);
+export const away = (km: number): string => (km < 1 ? `${Math.round(km * 1000)} m` : `${km.toLocaleString(LOCALE, { maximumFractionDigits: km < 10 ? 1 : 0 })} km`);
 
 /** Redessine l'écran quand une donnée de l'appareil change. */
 export function useStock(): number {

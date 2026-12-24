@@ -13,7 +13,7 @@ final class Store
     }
 
     /** Version de la base attendue par ce code. Chaque évolution ajoute une étape à la fin de migrate(), sans toucher aux précédentes. */
-    public const VERSION = 6;
+    public const VERSION = 7;
 
     /**
      * Amène la base à la version du code, sans perdre de ligne. Appelé à chaque demande : une seule lecture quand il n'y a rien à faire.
@@ -34,6 +34,7 @@ final class Store
             if ($from < 4) $this->index();
             if ($from < 5) $this->nouvelles();
             if ($from < 6) $this->lieu();
+            if ($from < 7) $this->column('users', 'lang', "VARCHAR(2) NOT NULL DEFAULT 'fr'");
             if ($from < self::VERSION) $this->remember('version', (string)self::VERSION);
         } finally {
             if ($mysql) $this->one("SELECT RELEASE_LOCK(CONCAT(DATABASE(), '-evolution')) AS n");

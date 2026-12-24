@@ -43,7 +43,7 @@ export function sendPassages(): Promise<Opened[]> {
   return (running ??= (async () => {
     const got: Opened[] = [];
     try {
-      await flushPassages(store, (id, { lat, lon, accuracy }) => api<Opened>('POST', `/carte/${id}/open`, { lat, lon, accuracy, ...proof(id), receipt: receiptFor(id) }),
+      await flushPassages(store, (id, { lat, lon, accuracy, at }) => api<Opened>('POST', `/carte/${id}/open`, { lat, lon, accuracy, at, ...proof(id), receipt: receiptFor(id) }),
         (o, spot) => { keepOpened(o, spot.at); got.push(o); });
       await flushWords(store, sendWord);
     } finally { running = null; changed(); }

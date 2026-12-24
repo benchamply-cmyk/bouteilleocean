@@ -1,5 +1,6 @@
 /** Nouvelles d'une bouteille pour son auteur : ce qui s'est passé depuis la dernière fois qu'il l'a regardée. */
 import type { MyBottle } from './types.ts';
+import { tr } from './langue.ts';
 
 /** Compte déjà vu pour chaque bouteille. */
 export type Seen = Record<string, number>;
@@ -14,6 +15,6 @@ export function news(list: Known[], seen: Seen | null): Record<string, number> {
   return Object.fromEntries(list.map((b) => [b.id, events(b) - (seen[b.id] ?? 0)] as const).filter(([, n]) => n > 0));
 }
 export function newsText(b: Pick<MyBottle, 'title' | 'num' | 'visibility' | 'found'>): string {
-  const name = b.title ? `« ${b.title} »` : `La bouteille n° ${b.num}`;
-  return b.visibility === 'privee' ? `${name} a été ouverte avec son lien.` : `${name} a été trouvée ${b.found} fois. Va voir qui est passé.`;
+  const name = b.title ? `« ${b.title} »` : tr`La bouteille n° ${b.num}`;
+  return b.visibility === 'privee' ? tr`${name} a été ouverte avec son lien.` : tr`${name} a été trouvée ${b.found} fois. Va voir qui est passé.`;
 }

@@ -1,6 +1,7 @@
 import { JAUNE, NUIT, pinSize, TOUCH } from '../../core/affiche.ts';
 import { grouper, opening, stacked, type Group } from '../../core/grappes.ts';
 import { parseCoasts, wrapLon, type Point, type Ring } from '../../core/geo.ts';
+import { tr } from '../../core/langue.ts';
 
 export type Marker = Point & { id: string; label: string; /** Rayon en km d'une position approximative, 0 si elle est exacte. */ radius: number; /** Déjà trouvée par la personne : repère aux couleurs inversées. */ done?: boolean; };
 /** Image du repère, à trois fois sa taille pour les écrans fins. */
@@ -8,7 +9,7 @@ export const PIN_URL = '/images/repere.png', DONE_URL = '/images/repere-trouve.p
 export const pinUrl = (m: Marker): string => (m.done ? DONE_URL : PIN_URL);
 /** Rond qui remplace des bouteilles trop proches : son texte, et la taille de son nombre. */
 export const groupFont = (n: number, size: number): number => Math.round(size * (n > 999 ? 0.3 : 0.4));
-export const groupName = (n: number): string => `${n} bouteilles, zoomer pour les voir`;
+export const groupName = (n: number): string => tr`${n} bouteilles, zoomer pour les voir`;
 /** Endroit regardé : son centre et la hauteur visible, en km. Il passe d'un affichage à l'autre. */
 export type Sight = { p: Point; km: number };
 export interface MapView {
@@ -83,8 +84,8 @@ export class CoastMap implements MapView {
     this.el.className = 'carte';
     this.canvas.tabIndex = 0;
     this.canvas.setAttribute('role', 'img');
-    this.canvas.setAttribute('aria-label', 'Carte du monde. Flèches pour se déplacer, + et - pour zoomer.');
-    this.el.append(this.canvas, controls([['+', 'Zoomer', () => this.zoom(1.8)], ['−', 'Dézoomer', () => this.zoom(1 / 1.8)]]));
+    this.canvas.setAttribute('aria-label', tr('Carte du monde. Flèches pour se déplacer, + et - pour zoomer.'));
+    this.el.append(this.canvas, controls([['+', tr('Zoomer'), () => this.zoom(1.8)], ['−', tr('Dézoomer'), () => this.zoom(1 / 1.8)]]));
     new ResizeObserver(() => this.draw()).observe(this.el);
     this.listen();
     void loadCoasts().then((rings) => {

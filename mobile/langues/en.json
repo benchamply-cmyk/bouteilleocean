@@ -1,0 +1,9 @@
+{
+  "ios": {
+    "NSLocationWhenInUseUsageDescription": "Your location is used to drop a bottle, to see the closest ones and to open them on the spot.",
+    "NSLocationAlwaysAndWhenInUseUsageDescription": "With “Always”, the phone alerts you when you pass near a bottle, even with the app closed. Your location never leaves the phone for these alerts.",
+    "NSPhotoLibraryUsageDescription": "To attach a photo or a video to a bottle.",
+    "NSCameraUsageDescription": "To take a photo or a video to put in a bottle.",
+    "NSMicrophoneUsageDescription": "To record your voice or the sound of a video in a bottle."
+  }
+}

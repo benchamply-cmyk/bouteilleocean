@@ -1,4 +1,5 @@
 import { distanceKm, parseCoasts, type Point, type Ring } from './geo.ts';
+import { tr } from './langue.ts';
 
 export type Country = { code: string; rings: Ring[] };
 export type Badge = { name: string; detail: string; done: boolean };
@@ -19,6 +20,9 @@ const inside = (r: Ring, { lat, lon }: Point): boolean => {
 
 /** Marge en km : le contour des pays est simplifié, une plage ou un port peut tomber juste à côté. */
 const SHORE_KM = 12;
+
+/** Vrai si le point est dans l'eau d'après le contour simplifié des pays : une plage peut compter comme la mer, un lac non. */
+export const atSea = (countries: Country[], p: Point): boolean => countries.length > 0 && !countries.some((c) => c.rings.filter((r) => inside(r, p)).length % 2 === 1);
 
 /** Pays d'un point, ou null en pleine mer. */
 export function countryAt(countries: Country[], p: Point): string | null {
@@ -45,12 +49,12 @@ export function passport(finds: Point[], countries: Country[]) {
   const places = finds.map((p) => countryAt(countries, p));
   const codes = [...new Set(places.filter((c) => c !== null))];
   const badges: Badge[] = [
-    { name: 'Première trouvaille', detail: '1 bouteille', done: finds.length >= 1 },
-    { name: 'Chasseur assidu', detail: '10 bouteilles', done: finds.length >= 10 },
-    { name: 'Légende des mers', detail: '50 bouteilles', done: finds.length >= 50 },
-    { name: 'Passe-frontière', detail: '3 pays', done: codes.length >= 3 },
-    { name: 'Grand voyage', detail: '1 000 km', done: km >= 1000 },
-    { name: 'Loin des côtes', detail: '1 bouteille en pleine mer', done: places.includes(null) },
+    { name: tr('Première trouvaille'), detail: tr('1 bouteille'), done: finds.length >= 1 },
+    { name: tr('Chasseur assidu'), detail: tr('10 bouteilles'), done: finds.length >= 10 },
+    { name: tr('Légende des mers'), detail: tr('50 bouteilles'), done: finds.length >= 50 },
+    { name: tr('Passe-frontière'), detail: tr('3 pays'), done: codes.length >= 3 },
+    { name: tr('Grand voyage'), detail: tr('1 000 km'), done: km >= 1000 },
+    { name: tr('Loin des côtes'), detail: tr('1 bouteille en pleine mer'), done: places.includes(null) },
   ];
   return { km, codes, badges };
 }

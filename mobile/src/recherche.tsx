@@ -5,6 +5,7 @@ import { ALL, KINDS, type Search } from '../../core/recherche.ts';
 import type { PublicBottle } from '../../core/types.ts';
 import { countryName, loadCountries } from './pays';
 import { C, Field, Link, S, T } from './ui';
+import { tr } from '../../core/langue.ts';
 
 function Puces<V extends string>({ label, value, list, onPick }: { label: string; value: V; list: [V, string][]; onPick: (v: V) => void }) {
   return (
@@ -28,14 +29,14 @@ export const countryOf = (countries: Country[]) => (b: PublicBottle): string | n
 export function Recherche({ all, value, onChange, countries, setCountries }: { all: PublicBottle[]; value: Search; onChange: (s: Search) => void; countries: Country[]; setCountries: (c: Country[]) => void }) {
   const [open, setOpen] = useState(false);
   useEffect(() => { if (open && !countries.length) void loadCountries().then(setCountries); }, [open, countries.length, setCountries]);
-  if (!open) return <Link label="Chercher et filtrer" onPress={() => setOpen(true)} />;
+  if (!open) return <Link label={tr("Chercher et filtrer")} onPress={() => setOpen(true)} />;
   const codes = [...new Set(all.map(countryOf(countries)))].filter((c) => c !== null).map((c): [string, string] => [c, countryName(c)]).sort((a, b) => a[1].localeCompare(b[1], 'fr'));
   return (
     <View style={S.bloc}>
-      <Field label="Contient" placeholder="Un mot, un prénom" value={value.text} onChangeText={(text) => onChange({ ...value, text })} autoCorrect={false} returnKeyType="search" />
-      <Puces label="Lesquelles" value={value.kind} list={KINDS} onPick={(kind) => onChange({ ...value, kind })} />
-      {codes.length > 1 ? <Puces label="Pays" value={value.country} list={[['', 'Partout'], ...codes]} onPick={(country) => onChange({ ...value, country })} /> : null}
-      <Link label="Fermer la recherche" onPress={() => { onChange({ ...ALL }); setOpen(false); }} />
+      <Field label={tr("Contient")} placeholder={tr("Un mot, un prénom")} value={value.text} onChangeText={(text) => onChange({ ...value, text })} autoCorrect={false} returnKeyType="search" />
+      <Puces label={tr("Lesquelles")} value={value.kind} list={KINDS} onPick={(kind) => onChange({ ...value, kind })} />
+      {codes.length > 1 ? <Puces label={tr("Pays")} value={value.country} list={[['', tr('Partout')], ...codes]} onPick={(country) => onChange({ ...value, country })} /> : null}
+      <Link label={tr("Fermer la recherche")} onPress={() => { onChange({ ...ALL }); setOpen(false); }} />
     </View>
   );
 }

@@ -4,6 +4,7 @@ import { Directory, File, Paths } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import type { Attached, Kind } from '../../core/types.ts';
 import { api, ApiError, SITE } from './api';
+import { tr } from '../../core/langue.ts';
 
 // ---------- Fichiers gardés sur l'appareil jusqu'à leur envoi ----------
 
@@ -22,7 +23,7 @@ export function dropFile(a: { id: string; kind: Kind }): void {
 
 export async function keepFile(kind: Kind, uri: string): Promise<Attached> {
   const from = new File(uri), size = from.size;
-  if (size > MAX[kind]) throw new Error(`Fichier trop gros : ${MAX[kind] / 1e6} Mo au plus.`);
+  if (size > MAX[kind]) throw new Error(tr`Fichier trop gros : ${MAX[kind] / 1e6} Mo au plus.`);
   const a = { id: randomUUID(), kind, size };
   await from.copy(localFile(a));
   return a;
@@ -43,9 +44,9 @@ async function sendChunk(url: string, body: Uint8Array<ArrayBuffer>): Promise<Pr
   const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 90_000);
   try {
     const r = await fetch(url, { method: 'PUT', body, headers: { 'Content-Type': 'application/octet-stream' }, signal: stop.signal })
-      .catch(() => { throw new ApiError(0, 'Réseau coupé pendant l\'envoi. Il reprendra où il en était.'); });
+      .catch(() => { throw new ApiError(0, tr('Réseau coupé pendant l\'envoi. Il reprendra où il en était.')); });
     const out = await r.json().catch(() => null) as (Progress & { message?: string }) | null;
-    if (!r.ok || !out) throw new ApiError(r.status, out?.message ?? 'Le serveur ne répond pas. Réessaie plus tard.');
+    if (!r.ok || !out) throw new ApiError(r.status, out?.message ?? tr('Le serveur ne répond pas. Réessaie plus tard.'));
     return out;
   } finally { clearTimeout(timer); }
 }
@@ -55,20 +56,20 @@ export async function upload(path: string, a: Attached, more: object = {}, tell:
   let at: Progress = s;
   if (!at.ready) {
     const file = localFile(a);
-    if (!file.exists) throw new ApiError(422, 'Un fichier a disparu de cet appareil. Retire-le de la bouteille puis ajoute-le de nouveau.');
+    if (!file.exists) throw new ApiError(422, tr('Un fichier a disparu de cet appareil. Retire-le de la bouteille puis ajoute-le de nouveau.'));
     const handle = file.open();
     try {
       while (!at.ready) {
         const before = at.received;
         handle.offset = before;
         at = await sendChunk(`${SITE}/api/media/${a.id}/${s.key}/${before}`, await handle.readBytes(Math.min(s.chunk, a.size - before)));
-        if (!at.ready && at.received === before) throw new ApiError(500, 'L\'envoi n\'avance pas. Réessaie plus tard.');
+        if (!at.ready && at.received === before) throw new ApiError(500, tr('L\'envoi n\'avance pas. Réessaie plus tard.'));
         tell(at.received / a.size);
       }
     } finally { handle.close(); }
   }
 }
 
-const PART: Record<Kind, [string, string]> = { photo: ['photo', 'photos'], voix: ['message vocal', 'messages vocaux'], video: ['vidéo', 'vidéos'] };
+const PART: Record<Kind, [string, string]> = { photo: ['photo', 'photos'], voix: [tr('message vocal'), tr('messages vocaux')], video: [tr('vidéo'), tr('vidéos')] };
 export const contents = (c: Partial<Record<Kind, number>>): string =>
   (Object.entries(c) as [Kind, number][]).map(([k, n]) => `${n} ${PART[k][n > 1 ? 1 : 0]}`).join(', ');

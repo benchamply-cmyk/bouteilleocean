@@ -5,9 +5,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { googleEarthUrl, type Point } from '../../core/geo.ts';
 import { changed, load, save } from './stock';
 import { Button, C, F, Link, Options, S, SurNuit, T, useStock } from './ui';
+import { tr } from '../../core/langue.ts';
 
 export type Vue = Extract<MapType, 'standard' | 'satellite' | 'hybrid' | 'terrain'>;
-const VUES: [Vue, string][] = [['standard', 'Plan'], ['satellite', 'Satellite'], ['hybrid', 'Satellite et noms'], ['terrain', 'Relief']];
+const VUES: [Vue, string][] = [['standard', tr('Plan')], ['satellite', tr('Satellite')], ['hybrid', tr('Satellite et noms')], ['terrain', tr('Relief')]];
 
 /** Affichage choisi, commun à toutes les cartes de l'app et retenu. Apple Plans n'a pas de relief. */
 export function useVue(google: boolean): [Vue, [Vue, string][]] {
@@ -21,21 +22,21 @@ export function ChoixVue({ vue, list, top, sight }: { vue: Vue; list: [Vue, stri
   const [open, setOpen] = useState(false), inset = useSafeAreaInsets(), close = () => setOpen(false);
   const earth = () => { const s = sight(); close(); if (s) return Linking.openURL(googleEarthUrl(s.p, Math.min(20_000, Math.max(0.5, s.km * 1.6)))); };
   return <>
-    <Pressable accessibilityRole="button" accessibilityLabel="Affichage de la carte" accessibilityValue={{ text: list.find(([v]) => v === vue)![1] }} onPress={() => setOpen(true)}
+    <Pressable accessibilityRole="button" accessibilityLabel={tr("Affichage de la carte")} accessibilityValue={{ text: list.find(([v]) => v === vue)![1] }} onPress={() => setOpen(true)}
       style={({ pressed }) => ({ position: 'absolute', top: top + 10, right: 10, minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, backgroundColor: C.nuit, opacity: pressed ? 0.75 : 1 })}>
-      <Text style={{ fontFamily: F.gras, fontSize: 16, color: C.jaune }}>Affichage</Text>
+      <Text style={{ fontFamily: F.gras, fontSize: 16, color: C.jaune }}>{tr('Affichage')}</Text>
     </Pressable>
     <Modal visible={open} transparent animationType="slide" onRequestClose={close}>
       <SurNuit.Provider value={false}>
         <Pressable accessible={false} style={{ flex: 1, backgroundColor: 'rgba(6,58,79,0.35)' }} onPress={close} />
         <ScrollView style={{ flexGrow: 0, maxHeight: '80%', backgroundColor: C.jaune }} contentContainerStyle={[S.page, { paddingBottom: inset.bottom + 20 }]}>
-          <Text accessibilityRole="header" style={T.h2}>Affichage de la carte</Text>
+          <Text accessibilityRole="header" style={T.h2}>{tr('Affichage de la carte')}</Text>
           <Options value={vue} list={list} onPick={(v) => { save('carte-vue', v); changed(); close(); }} />
           <View style={S.bloc}>
-            <Button kind="contour" label="Voir en 3D dans Google Earth" onPress={earth} />
-            <Text style={T.doux}>Cet endroit s'ouvre dans Google Earth, sans les bouteilles.</Text>
+            <Button kind="contour" label={tr("Voir en 3D dans Google Earth")} onPress={earth} />
+            <Text style={T.doux}>{tr('Cet endroit s\'ouvre dans Google Earth, sans les bouteilles.')}</Text>
           </View>
-          <Link label="Fermer" onPress={close} />
+          <Link label={tr("Fermer")} onPress={close} />
         </ScrollView>
       </SurNuit.Provider>
     </Modal>

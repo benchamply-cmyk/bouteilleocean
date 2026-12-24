@@ -1,4 +1,5 @@
 /** Calculs de position, sans dépendance : partagés par le site et la future app mobile. */
+import { LANG, tr } from './langue.ts';
 
 export type Point = { lat: number; lon: number };
 export type Ring = { pts: [number, number][]; minLon: number; maxLon: number; minLat: number; maxLat: number };
@@ -57,12 +58,12 @@ export function bearing(a: Point, b: Point): number {
   const x = Math.cos(a.lat * r) * Math.sin(b.lat * r) - Math.sin(a.lat * r) * Math.cos(b.lat * r) * Math.cos(dLon);
   return (Math.atan2(y, x) / r + 360) % 360;
 }
-const WINDS = ['le nord', 'le nord-est', "l'est", 'le sud-est', 'le sud', 'le sud-ouest', "l'ouest", 'le nord-ouest'];
+const WINDS = [tr('le nord'), tr('le nord-est'), tr("l'est"), tr('le sud-est'), tr('le sud'), tr('le sud-ouest'), tr("l'ouest"), tr('le nord-ouest')];
 export const windOf = (degrees: number): string => WINDS[Math.round((((degrees % 360) + 360) % 360) / 45) % 8];
 
 export function formatPos({ lat, lon }: Point): string {
-  const f = (v: number, plus: string, minus: string) => `${Math.abs(v).toFixed(4).replace('.', ',')}° ${v < 0 ? minus : plus}`;
-  return `${f(lat, 'N', 'S')}, ${f(lon, 'E', 'O')}`;
+  const f = (v: number, plus: string, minus: string) => `${Math.abs(v).toFixed(4).replace('.', LANG === 'fr' ? ',' : '.')}° ${v < 0 ? minus : plus}`;
+  return `${f(lat, 'N', 'S')}, ${f(lon, 'E', LANG === 'fr' ? 'O' : 'W')}`;
 }
 
 /** Lit « 48.3846, -4.4952 », le format copié depuis Google Maps. */

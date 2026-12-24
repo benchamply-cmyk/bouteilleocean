@@ -1,12 +1,13 @@
 import { flush, readOutbox, type Waiting } from '../../core/outbox.ts';
 import { upload } from './fichiers.ts';
 import { api, session, type Draft } from './api.ts';
+import { tr } from '../../core/langue.ts';
 
 export const waiting = (): Waiting<Draft>[] => readOutbox<Draft>(localStorage);
 
 /** Envoie les fichiers d'une bouteille avant de la jeter. */
 export async function sendFiles(d: { id: string; media?: Draft['media'] }, tell?: (text: string) => void): Promise<void> {
-  for (const [i, a] of (d.media ?? []).entries()) await upload(`/bottles/${d.id}/media`, a, {}, (p) => tell?.(`Envoi du fichier ${i + 1} : ${Math.round(p * 100)} %`));
+  for (const [i, a] of (d.media ?? []).entries()) await upload(`/bottles/${d.id}/media`, a, {}, (p) => tell?.(tr`Envoi du fichier ${i + 1} : ${Math.round(p * 100)} %`));
 }
 
 /** Envoie les bouteilles en attente. Un verrou évite que deux onglets le fassent en même temps. */

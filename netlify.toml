@@ -47,6 +47,14 @@
   to = "/partage-carte.html"
   status = 200
 
+# Accueil en anglais pour un navigateur réglé dans une autre langue que le français. Le cookie nf_lang, posé par le lien « Français », l'emporte.
+[[redirects]]
+  from = "/"
+  to = "/en/"
+  status = 302
+  force = true
+  conditions = { Language = ["en", "de", "es", "it", "pt", "nl", "sv", "no", "nb", "da", "fi", "pl", "cs", "el", "tr", "ru", "uk", "ja", "ko", "zh", "ar", "he", "hi"] }
+
 [[redirects]]
   from = "/*"
   to = "/app.html"

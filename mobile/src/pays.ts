@@ -1,9 +1,10 @@
 import { Asset } from 'expo-asset';
 import { File } from 'expo-file-system';
 import { parseCountries, type Country } from '../../core/passeport.ts';
+import { LANG } from '../../core/langue.ts';
 import countriesFile from '../../web/public/pays.txt';
 
-// Noms des pays en français : le moteur JavaScript de l'app ne les connaît pas. Une entrée par code de web/public/pays.txt.
+// Noms des pays : le moteur JavaScript de l'app ne les connaît pas. Une entrée par code de web/public/pays.txt.
 const NOMS = `ADAndorre
 AEÉmirats arabes unis
 AFAfghanistan
@@ -240,8 +241,244 @@ YEYémen
 ZAAfrique du Sud
 ZMZambie
 ZWZimbabwe`;
-const parCode = new Map(NOMS.split('\n').map((l) => [l.slice(0, 2), l.slice(2)]));
-/** Nom du pays en français, ou son code s'il est inconnu. */
+const NAMES = `ADAndorra
+AEUnited Arab Emirates
+AFAfghanistan
+AGAntigua & Barbuda
+AIAnguilla
+ALAlbania
+AMArmenia
+AOAngola
+AQAntarctica
+ARArgentina
+ASAmerican Samoa
+ATAustria
+AUAustralia
+AWAruba
+AXÅland Islands
+AZAzerbaijan
+BABosnia & Herzegovina
+BBBarbados
+BDBangladesh
+BEBelgium
+BFBurkina Faso
+BGBulgaria
+BHBahrain
+BIBurundi
+BJBenin
+BLSt. Barthélemy
+BMBermuda
+BNBrunei
+BOBolivia
+BRBrazil
+BSBahamas
+BTBhutan
+BWBotswana
+BYBelarus
+BZBelize
+CACanada
+CDCongo - Kinshasa
+CFCentral African Republic
+CGCongo - Brazzaville
+CHSwitzerland
+CICôte d’Ivoire
+CKCook Islands
+CLChile
+CMCameroon
+CNChina
+COColombia
+CRCosta Rica
+CUCuba
+CVCape Verde
+CWCuraçao
+CYCyprus
+CZCzechia
+DEGermany
+DJDjibouti
+DKDenmark
+DMDominica
+DODominican Republic
+DZAlgeria
+ECEcuador
+EEEstonia
+EGEgypt
+EHWestern Sahara
+EREritrea
+ESSpain
+ETEthiopia
+FIFinland
+FJFiji
+FKFalkland Islands
+FMMicronesia
+FOFaroe Islands
+FRFrance
+GAGabon
+GBUnited Kingdom
+GDGrenada
+GEGeorgia
+GGGuernsey
+GHGhana
+GLGreenland
+GMGambia
+GNGuinea
+GQEquatorial Guinea
+GRGreece
+GSSouth Georgia & South Sandwich Islands
+GTGuatemala
+GUGuam
+GWGuinea-Bissau
+GYGuyana
+HKHong Kong SAR China
+HMHeard & McDonald Islands
+HNHonduras
+HRCroatia
+HTHaiti
+HUHungary
+IDIndonesia
+IEIreland
+ILIsrael
+IMIsle of Man
+INIndia
+IOBritish Indian Ocean Territory
+IQIraq
+IRIran
+ISIceland
+ITItaly
+JEJersey
+JMJamaica
+JOJordan
+JPJapan
+KEKenya
+KGKyrgyzstan
+KHCambodia
+KIKiribati
+KMComoros
+KNSt. Kitts & Nevis
+KPNorth Korea
+KRSouth Korea
+KWKuwait
+KYCayman Islands
+KZKazakhstan
+LALaos
+LBLebanon
+LCSt. Lucia
+LILiechtenstein
+LKSri Lanka
+LRLiberia
+LSLesotho
+LTLithuania
+LULuxembourg
+LVLatvia
+LYLibya
+MAMorocco
+MCMonaco
+MDMoldova
+MEMontenegro
+MFSt. Martin
+MGMadagascar
+MHMarshall Islands
+MKNorth Macedonia
+MLMali
+MMMyanmar (Burma)
+MNMongolia
+MOMacao SAR China
+MPNorthern Mariana Islands
+MRMauritania
+MSMontserrat
+MTMalta
+MUMauritius
+MVMaldives
+MWMalawi
+MXMexico
+MYMalaysia
+MZMozambique
+NANamibia
+NCNew Caledonia
+NENiger
+NFNorfolk Island
+NGNigeria
+NINicaragua
+NLNetherlands
+NONorway
+NPNepal
+NRNauru
+NUNiue
+NZNew Zealand
+OMOman
+PAPanama
+PEPeru
+PFFrench Polynesia
+PGPapua New Guinea
+PHPhilippines
+PKPakistan
+PLPoland
+PMSt. Pierre & Miquelon
+PNPitcairn Islands
+PRPuerto Rico
+PSPalestinian Territories
+PTPortugal
+PWPalau
+PYParaguay
+QAQatar
+RORomania
+RSSerbia
+RURussia
+RWRwanda
+SASaudi Arabia
+SBSolomon Islands
+SCSeychelles
+SDSudan
+SESweden
+SGSingapore
+SHSt. Helena
+SISlovenia
+SKSlovakia
+SLSierra Leone
+SMSan Marino
+SNSenegal
+SOSomalia
+SRSuriname
+SSSouth Sudan
+STSão Tomé & Príncipe
+SVEl Salvador
+SXSint Maarten
+SYSyria
+SZEswatini
+TCTurks & Caicos Islands
+TDChad
+TFFrench Southern Territories
+TGTogo
+THThailand
+TJTajikistan
+TLTimor-Leste
+TMTurkmenistan
+TNTunisia
+TOTonga
+TRTürkiye
+TTTrinidad & Tobago
+TWTaiwan
+TZTanzania
+UAUkraine
+UGUganda
+USUnited States
+UYUruguay
+UZUzbekistan
+VAVatican City
+VCSt. Vincent & Grenadines
+VEVenezuela
+VGBritish Virgin Islands
+VIU.S. Virgin Islands
+VNVietnam
+VUVanuatu
+WFWallis & Futuna
+WSSamoa
+XKKosovo
+YEYemen
+ZASouth Africa
+ZMZambia
+ZWZimbabwe`;
+const parCode = new Map((LANG === 'fr' ? NOMS : NAMES).split('\n').map((l) => [l.slice(0, 2), l.slice(2)]));
+/** Nom du pays dans la langue de l'app, ou son code s'il est inconnu. */
 export const countryName = (code: string): string => parCode.get(code) ?? code;
 
 let countries: Promise<Country[]> | null = null;
