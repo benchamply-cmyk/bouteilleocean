@@ -41,9 +41,10 @@ export function chooseMap(ev: MapEvents): MapView {
     bar.replaceChildren(h('p', {}, tr('Voir les bouteilles sur Google Maps ? Google recevra ton adresse IP et tes déplacements sur la carte.')),
       h('button', { type: 'button', onclick: () => { localStorage.setItem(CONSENT, '1'); void show(key, lastFlat()); } }, tr('Ouvrir Google Maps')));
   };
+  const unavailable = () => say(tr('Google Maps est indisponible. Voici la carte simple.'));
   /** Google Maps manque : la carte simple reste, le choix de la personne aussi, et un bouton relance. */
   const broken = (retry: () => void) => {
-    say(tr('Google Maps est indisponible. Voici la carte simple.'));
+    unavailable();
     bar.classList.remove('fait');
     bar.replaceChildren(h('button', { type: 'button', onclick: retry }, tr('Réessayer Google Maps')));
     bar.hidden = false;
@@ -98,8 +99,7 @@ export function chooseMap(ev: MapEvents): MapView {
     picker(key);
   };
   const start = (): Promise<void> => getConfig().then(({ google_maps_key: key }) => {
-    // Sans clé, le site n'a pas Google Maps : rien à proposer.
-    if (!key) return;
+    if (!key) return unavailable();
     say('');
     bar.hidden = false;
     offer(key);
