@@ -211,6 +211,7 @@ function editor(page: HTMLElement, start: Draft) {
     fill(card, h('strong', {}, (show('title') && d.title) || tr('Bouteille n° …')), placeLine({ spot: d.place === 'exacte' ? d.spot : '', city: d.place === 'region' ? '' : d.city }), show('from') && myName ? h('small', {}, tr`Par ${myName}`) : null,
       h('p.indice', {}, (show('body') ? d.body : d.preview) || tr('Aucun aperçu')), show('body') ? null : h('p.suite', {}, tr('La suite se lit sur place.')));
     preview.disabled = show('body');
+    cast.textContent = d.opens_at ? tr`Jeter, ouverture le ${day(d.opens_at)}` : tr('Jeter la bouteille');
     const p = d.lat === null || d.lon === null ? null : { lat: d.lat, lon: d.lon };
     fill(where, ...(p ? [tr`${formatPos(p)}. Code plus : ${plusCode(p)}. `, h('a', { href: googleMapsUrl(p), target: '_blank', rel: 'noopener' }, tr('Vérifier dans Google Maps'))] : [tr('Touche la carte, ou colle des coordonnées copiées depuis Google Maps.')]));
     map.setMarkers(p ? [{ id: d.id, ...p, label: d.title || tr('Ta bouteille'), radius: RADIUS[d.place]}] : []);

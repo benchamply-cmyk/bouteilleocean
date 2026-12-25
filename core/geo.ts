@@ -83,6 +83,8 @@ export function circlePoints({ lat, lon }: Point, km: number, n = 48): Point[] {
   });
 }
 
+/** Hauteur de vue de Google Earth, en km, assez large pour la zone montrée. */
+export const EARTH_KM = { exacte: 1, quartier: 4, region: 25 } as const;
 /** Ouvre Google Earth sur le lieu, vu de biais depuis `km` kilomètres. Sans clé ni facturation. */
 export const googleEarthUrl = ({ lat, lon }: Point, km = 1): string =>
   `https://earth.google.com/web/@${lat.toFixed(4)},${lon.toFixed(4)},0a,${Math.round(km * 1000)}d,35y,0h,45t,0r`;

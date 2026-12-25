@@ -12,11 +12,13 @@ import { around, Plan } from '../plan';
 import { locate, type Fix } from '../position';
 import { unreachable } from '../reseau';
 import { countryOf, Recherche } from '../recherche';
+import { Hints } from '../indices';
+import { LiensGoogle } from '../lieu';
 import { foundIds } from '../trouvailles';
 import { alertsOn } from '../taches';
 import { Titre } from '../affiche';
 import { away, Button, C, Link, moment, S, Status, T, useSay, useStock } from '../ui';
-import { tr } from '../../../core/langue.ts';
+import { LOCALE, tr } from '../../../core/langue.ts';
 
 export const nameOf = (b: { title: string; num: number }): string => b.title || tr`Bouteille n° ${b.num}`;
 export const teaser = (b: PublicBottle): string => b.body || b.preview || (b.hints ? tr`${b.hints} indice${b.hints > 1 ? 's' : ''} à découvrir en approchant` : tr('Aucun indice'));
@@ -74,17 +76,17 @@ export function Carte() {
           <View style={S.bloc}>
             {me ? <Text accessibilityRole="header" style={T.h2}>{tr('Les plus proches de toi')}</Text> : <Titre text={tr("Va les chercher")} />}
             {me ? null : <Text style={T.doux}>{tr('Des messages sont cachés dans le monde. Leur aperçu se lit ici, le reste seulement sur place.')}</Text>}
-            <View style={S.actions}><Button kind="contour" label={me ? tr('Actualiser ma position') : tr('Près de moi')} onPress={find} /></View>
+            <View style={S.actions}><Button kind="contour" label={me ? tr('Actualiser ma position') : tr('Voir les plus proches de moi')} onPress={find} /></View>
             {alertsOn() ? null : <Link label={tr("Me prévenir quand je passe près d'une bouteille")} onPress={() => navigate('reglages')} />}
             {all.length > 1 ? <Recherche all={all} value={query} onChange={filter} countries={countries} setCountries={setCountries} /> : null}
             {stack ? <><Text style={T.p}>{near.length}{tr(' bouteilles au même endroit.')}</Text><Link label={tr("Voir toutes les bouteilles")} onPress={() => setStack(null)} /></>
               : filtering(query) ? <Text accessibilityLiveRegion="polite" style={T.p}>{bottles.length > 1 ? tr`${bottles.length} bouteilles trouvées.` : bottles.length ? tr('1 bouteille trouvée.') : tr('Aucune bouteille ne correspond.')}</Text>
-              : partialMap() ? <Text style={T.doux}>{tr('La carte montre les bouteilles les plus récentes.')}</Text> : null}
+              : partialMap() ? <Text style={T.doux}>{tr`La carte montre les ${all.length.toLocaleString(LOCALE)} bouteilles les plus récentes.`}</Text> : null}
             <Status say={say} />
           </View>}
         ListEmptyComponent={loading || all.length ? undefined : <View style={[S.bloc, { alignItems: 'center', paddingVertical: 24 }]}><Text style={T.p}>{tr('Aucune bouteille sur la carte pour l\'instant.')}</Text><Button label={tr("Jeter la première")} onPress={() => navigate('onglets', { screen: 'ecrire' })} /></View>}
         renderItem={({ item: b }) => (
-          <Pressable accessibilityRole="button" onPress={() => navigate('bouteille', { id: b.id })} style={({ pressed }) => [S.rangee, S.ligne, pressed && { opacity: 0.6 }]}>
+          <View style={[S.rangee, { gap: 12 }]}><Pressable accessibilityRole="button" onPress={() => navigate('bouteille', { id: b.id })} style={({ pressed }) => [S.ligne, pressed && { opacity: 0.6 }]}>
             <View style={{ flex: 1, gap: 3 }}>
               <View style={[S.ligne, { justifyContent: 'space-between' }]}>
                 <Text style={[T.nom, { flex: 1 }]}>{nameOf(b)}</Text>
@@ -94,6 +96,8 @@ export function Carte() {
               {found.has(b.id) || b.parcours ? <Text style={[T.label, { alignSelf: 'flex-start', paddingHorizontal: 8, backgroundColor: C.nuit, color: C.blanc, fontSize: 14 }]}>{found.has(b.id) ? tr('Trouvée') : tr('Parcours')}</Text> : null}
             </View>
           </Pressable>
+          {b.hints && !found.has(b.id) && !(b.once && b.found) ? <Hints b={b} name={nameOf(b)} /> : null}
+          <LiensGoogle b={b} name={nameOf(b)} /></View>
         )} />
     </View>
   );
