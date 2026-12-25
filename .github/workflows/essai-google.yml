@@ -1,0 +1,16 @@
+name: Essai Google Maps (provisoire)
+on:
+  push:
+    branches: [claude/project-thread-54wcpr]
+permissions:
+  contents: read
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm install --no-save playwright-core@1.66.1
+      - run: node deploy/google-maps.mjs https://bouteilleocean.com --detail /tmp/carte.jpg
+      - run: |
+          echo "::group::Capture carte"; base64 -w 4000 /tmp/carte.jpg; echo "::endgroup::"
