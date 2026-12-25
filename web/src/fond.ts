@@ -40,6 +40,13 @@ export function chooseMap(ev: MapEvents): MapView {
     bar.replaceChildren(h('p', {}, tr('Voir les bouteilles sur Google Maps ? Google recevra ton adresse IP et tes déplacements sur la carte.')),
       h('button', { type: 'button', onclick: () => { localStorage.setItem(CONSENT, '1'); void show(key, lastFlat()); } }, tr('Ouvrir Google Maps')));
   };
+  /** Google Maps manque : la carte simple reste, le choix de la personne aussi, et un bouton relance. */
+  const broken = (retry: () => void) => {
+    say(tr('Google Maps est indisponible. Voici la carte simple.'));
+    bar.classList.remove('fait');
+    bar.replaceChildren(h('button', { type: 'button', onclick: retry }, tr('Réessayer Google Maps')));
+    bar.hidden = false;
+  };
   const picker = (key: string) => {
     const select = h('select', { 'aria-label': tr('Affichage de la carte'), onchange: () => void show(key, select.value as Kind) }, ...KINDS.map(([k, text]) => h('option', { value: k }, text)));
     select.value = shown;
@@ -60,10 +67,9 @@ export function chooseMap(ev: MapEvents): MapView {
       // Google n'annonce une clé refusée qu'après avoir affiché la carte.
       (window as unknown as { gm_authFailure: () => void }).gm_authFailure = () => {
         asked++; flat = relief = null; shown = 'simple';
-        localStorage.removeItem(CONSENT);
         swap(coast);
-        bar.hidden = true;
-        say(tr('Google Maps est indisponible. Voici la carte simple.'));
+        // Google garde son refus jusqu'au prochain chargement de la page.
+        broken(() => location.reload());
       };
       if (kind === '3d') {
         const made = await (relief ??= globe(key, ev, view.sight(), () => {
@@ -90,12 +96,16 @@ export function chooseMap(ev: MapEvents): MapView {
     }
     picker(key);
   };
-  void getConfig().then(({ google_maps_key: key }) => {
+  const start = (): Promise<void> => getConfig().then(({ google_maps_key: key }) => {
+    // Sans clé, le site n'a pas Google Maps : rien à proposer.
     if (!key) return;
+    say('');
     bar.hidden = false;
     offer(key);
     if (localStorage.getItem(CONSENT)) return show(key, lastFlat());
-  }).catch(() => {});
+    // Hors ligne, la carte simple est prévue : pas de message de panne.
+  }).catch(() => { if (navigator.onLine) broken(() => void start()); });
+  void start();
 
   return {
     el,

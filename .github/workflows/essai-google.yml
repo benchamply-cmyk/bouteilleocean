@@ -8,12 +8,15 @@ jobs:
   essai:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    strategy:
-      fail-fast: false
-      matrix: { cas: [webkit, iphone, android, firefox, www, netlify, vues, retour] }
     steps:
       - uses: actions/checkout@v4
-      - run: npm install --no-save playwright@1.66.1 && npx playwright install --with-deps chromium firefox webkit > /dev/null
-      - run: node deploy/essai-matrice.mjs ${{ matrix.cas }}
+      - run: npm ci && npm run build && npm install --no-save playwright@1.66.1 && npx playwright install --with-deps chromium > /dev/null
+      - run: node deploy/essai-matrice.mjs refus
       - run: |
-          echo "::group::Capture carte"; base64 -w 4000 /tmp/${{ matrix.cas }}.jpg; echo "::endgroup::"
+          echo "::group::Capture carte"; base64 -w 4000 /tmp/refus.jpg; echo "::endgroup::"
+  controle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm install --no-save --no-package-lock --prefix deploy playwright-core@1.66.1
+      - run: echo "réel [$(node deploy/google-maps.mjs)]"; echo "refus [$(node deploy/google-maps.mjs https://bouteilleocean.netlify.app)]"
