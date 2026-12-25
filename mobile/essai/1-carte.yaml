@@ -3,6 +3,9 @@ appId: com.bouteilleocean.app
 - launchApp:
     clearState: true
     permissions: { location: always, notifications: unset }
+- extendedWaitUntil: { visible: 'Explorer la carte', timeout: 60000 }
+- takeScreenshot: vues/0-accueil
+- tapOn: 'Explorer la carte'
 - extendedWaitUntil: { visible: '.*(Le phare|La dune).*', timeout: 60000 }
 # Les repères arrivent après la liste.
 - runScript: { file: pause.js, env: { SECONDES: '8' } }

@@ -3,10 +3,11 @@ import { DefaultTheme, NavigationContainer, type LinkingOptions } from '@react-n
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import * as Notifications from 'expo-notifications';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { refreshMap } from './carte';
+import { Accueil, welcomed } from './ecrans/Accueil';
 import { Bouteille } from './ecrans/Bouteille';
 import { Brouillon, Ecrire } from './ecrans/Ecrire';
 import { Carte } from './ecrans/Carte';
@@ -19,7 +20,7 @@ import { Miennes } from './ecrans/Miennes';
 import { Passeport } from './ecrans/Passeport';
 import { Reglages } from './ecrans/Reglages';
 import { startSending, waiting } from './envoi';
-import { nav, type Pages, type Tabs } from './nav';
+import { nav, type Pages, type Props, type Tabs } from './nav';
 import { passages, words } from './passages';
 import { freshNews } from './nouvelles';
 import { registerWake, watchAround } from './taches';
@@ -41,9 +42,11 @@ const icon = (name: keyof Tabs) => ({ color, size }: { color: string; size: numb
   </Svg>
 );
 
-function Onglets() {
+function Onglets({ navigation }: Props<'onglets'>) {
   useStock();
+  const [seen, setSeen] = useState(welcomed);
   const left = waiting().length + passages().length + words().length + Object.keys(freshNews()).length;
+  if (!seen) return <Accueil done={(screen) => { navigation.navigate('onglets', { screen }); setSeen(true); }} />;
   return (
     <Tab.Navigator screenOptions={{ headerShown: false, tabBarActiveTintColor: C.jaune, tabBarInactiveTintColor: C.blanc, tabBarLabelStyle: { fontFamily: F.gras, fontSize: 11 }, tabBarStyle: { backgroundColor: C.nuit, borderTopWidth: 0 } }}>
       <Tab.Screen name="carte" component={Carte} options={{ title: tr('Carte'), tabBarIcon: icon('carte') }} />
