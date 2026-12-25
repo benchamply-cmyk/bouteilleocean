@@ -1,0 +1,27 @@
+name: Vérifier les secrets
+# Dit si Google connaît encore la clé de l'iPhone et quels secrets facultatifs sont posés. N'affiche aucune valeur.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/project-thread-oabas9']
+    paths: ['.github/workflows/cles.yml']
+permissions: {}
+jobs:
+  cles:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Secrets
+        env:
+          CLE: ${{ secrets.BO_GOOGLE_MAPS_IOS_KEY }}
+          SMTP: ${{ secrets.BO_SMTP_PASSWORD != '' }}
+          REVUE_ADRESSE: ${{ secrets.BO_REVIEW_EMAIL != '' }}
+          REVUE_CODE: ${{ secrets.BO_REVIEW_CODE != '' }}
+        run: |
+          echo "BO_SMTP_PASSWORD posé : $SMTP | BO_REVIEW_EMAIL posé : $REVUE_ADRESSE | BO_REVIEW_CODE posé : $REVUE_CODE"
+          # La clé est limitée à Maps SDK for iOS : ce service la refuse toujours, mais pas avec le même message si elle n'existe plus.
+          node -e '
+            const u = (k) => fetch("https://maps.googleapis.com/maps/api/geocode/json?address=Brest&key=" + encodeURIComponent(k), { headers: { "X-Ios-Bundle-Identifier": "com.bouteilleocean.app" } }).then((r) => r.json());
+            const dit = (r) => r.status + " : " + String(r.error_message || "").replace(/AIza[\w-]+/g, "(clé)");
+            (async () => { console.log("clé inventée ->", dit(await u("AIza" + "x".repeat(35)))); console.log("clé iPhone   ->", dit(await u(process.env.CLE.trim()))); })();
+          '
