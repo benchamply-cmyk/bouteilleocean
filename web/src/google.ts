@@ -62,6 +62,7 @@ export async function googleMap(key: string, ev: MapEvents, type: Flat): Promise
   map.addListener('click', (e) => ev.onPick?.({ lat: e.latLng.lat(), lon: e.latLng.lng() }));
   let layers: GLayer[] = [], me: GLayer | null = null;
   let markers: Marker[] = [], selected: string | undefined, drawn: unknown = null, tall = 0;
+  let seen: Sight = { p: { lat: 30, lon: 10 }, km: 12000 };
   const grouped = grouper<Marker>(), images = new Map<string, string>();
   const icon = (m: Marker, width: number, height: number) => {
     const img = m.done ? done : normal, w = Math.max(TOUCH, width), h = Math.max(TOUCH, height), key = `${m.done ? 1 : 0} ${height}`;
@@ -102,8 +103,14 @@ export async function googleMap(key: string, ev: MapEvents, type: Flat): Promise
       me = p ? new g.Marker({ map, position: at(p), title: tr('Toi'), icon: { path: g.SymbolPath.CIRCLE, scale: 7, fillColor: '#063A4F', fillOpacity: 1, strokeColor: '#fff', strokeWeight: 3 } }) : null;
     },
     setType(t) { map.setMapTypeId(t); },
-    sight() { const c = map.getCenter(), lat = c.lat(); return { p: { lat, lon: c.lng() }, km: (Math.max(el.clientHeight, 1) * kmPerPixel(lat)) / 2 ** map.getZoom() }; },
-    look({ p, km }: Sight) { map.setCenter(at(p)); map.setZoom(Math.max(2, Math.min(20, Math.round(Math.log2((Math.max(el.clientHeight, 1) * kmPerPixel(p.lat)) / km))))); },
+    sight() {
+      const c = map.getCenter() as ReturnType<GMap['getCenter']> | undefined;
+      // Une carte dont Google refuse la clé n'a pas de centre : on garde l'endroit demandé, pour revenir à la carte simple.
+      if (!c) return seen;
+      const lat = c.lat();
+      return { p: { lat, lon: c.lng() }, km: (Math.max(el.clientHeight, 1) * kmPerPixel(lat)) / 2 ** map.getZoom() };
+    },
+    look({ p, km }: Sight) { seen = { p, km }; map.setCenter(at(p)); map.setZoom(Math.max(2, Math.min(20, Math.round(Math.log2((Math.max(el.clientHeight, 1) * kmPerPixel(p.lat)) / km))))); },
     center(p, zoom = 40) { map.setCenter(at(p)); map.setZoom(Math.max(map.getZoom(), zoom >= 1000 ? 17 : zoom >= 40 ? 9 : 5)); },
   };
   return view;

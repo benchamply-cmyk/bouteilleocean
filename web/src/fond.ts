@@ -63,7 +63,7 @@ export function chooseMap(ev: MapEvents): MapView {
         localStorage.removeItem(CONSENT);
         swap(coast);
         bar.hidden = true;
-        say(tr('Google Maps est indisponible. Voici la carte simple.'));
+        unavailable();
       };
       if (kind === '3d') {
         const made = await (relief ??= globe(key, ev, view.sight(), () => {
@@ -90,12 +90,13 @@ export function chooseMap(ev: MapEvents): MapView {
     }
     picker(key);
   };
+  const unavailable = () => say(tr('Google Maps est indisponible. Voici la carte simple.'));
   void getConfig().then(({ google_maps_key: key }) => {
-    if (!key) return;
+    if (!key) return unavailable();
     bar.hidden = false;
     offer(key);
     if (localStorage.getItem(CONSENT)) return show(key, lastFlat());
-  }).catch(() => {});
+  }).catch(unavailable);
 
   return {
     el,
