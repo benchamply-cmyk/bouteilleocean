@@ -23,15 +23,16 @@ export function chooseMap(ev: MapEvents): MapView {
   el.append(view.el, bar, note);
 
   const say = (text: string) => { note.textContent = text; note.hidden = !text; };
-  const swap = (next: MapView) => {
+  /** `follow` à faux : la carte quittée est en panne et ne sait plus où elle regardait. */
+  const swap = (next: MapView, follow = true) => {
     if (next === view) return;
-    const sight = view.sight();
+    const sight = follow ? view.sight() : null;
     // Une carte quittée reste cachée dans la page : la recréer compterait un affichage de plus chez Google.
     view.el.hidden = true;
     next.el.hidden = false;
     if (!next.el.isConnected) bar.before(next.el);
     view = next;
-    view.look(sight);
+    if (sight) view.look(sight);
     view.setMarkers(state.markers, state.selected);
     view.setUser(state.user);
   };
@@ -67,7 +68,7 @@ export function chooseMap(ev: MapEvents): MapView {
       // Google n'annonce une clé refusée qu'après avoir affiché la carte.
       (window as unknown as { gm_authFailure: () => void }).gm_authFailure = () => {
         asked++; flat = relief = null; shown = 'simple';
-        swap(coast);
+        swap(coast, false);
         // Google garde son refus jusqu'au prochain chargement de la page.
         broken(() => location.reload());
       };
