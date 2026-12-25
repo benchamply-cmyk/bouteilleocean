@@ -26,7 +26,7 @@ jobs:
           if [ -n "$SFTP_USER" ] && [ -n "$SFTP_PASSWORD" ]; then echo "pret=oui" >> "$GITHUB_OUTPUT"
           else echo "::notice::Accès OVH absents des secrets du dépôt : rien n'est mis en ligne."; fi
       # Les évolutions de la base ne font qu'ajouter : une version précédente du serveur marche avec elles.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: steps.acces.outputs.pret
         with: { ref: "${{ inputs.version || github.sha }}" }
       - name: Préparer les fichiers

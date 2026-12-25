@@ -18,10 +18,10 @@ jobs:
       # Même dossier pour l'outil qui crée l'émulateur et pour l'émulateur, qui sinon ne cherchent pas au même endroit.
       ANDROID_AVD_HOME: /home/runner/avd
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm, cache-dependency-path: mobile/package-lock.json }
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with: { distribution: temurin, java-version: 17 }
       - uses: shivammathur/setup-php@v2
         with: { php-version: '8.4', extensions: pdo_sqlite, gd }
@@ -46,6 +46,6 @@ jobs:
           echo "$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools" | tr ':' '\n' >> "$GITHUB_PATH"
       - name: Essayer l'app
         run: mobile/essai/emulateur.sh mobile/android/app/build/outputs/apk/release/app-release.apk
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with: { name: captures-android, path: mobile/essai/vues, if-no-files-found: ignore }

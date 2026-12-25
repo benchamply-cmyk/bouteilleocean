@@ -11,8 +11,8 @@ jobs:
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: mobile } }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm, cache-dependency-path: mobile/package-lock.json }
       - run: npm ci
       - run: npm run check
@@ -28,8 +28,8 @@ jobs:
       # Jamais la vraie clé ici : l'app compilée devient un artefact que tout le monde peut télécharger. Le fond de carte reste vide.
       EXPO_PUBLIC_GOOGLE_MAPS_IOS: essai-sans-cle
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm, cache-dependency-path: mobile/package-lock.json }
       - run: npm ci && npm run build
       - run: npm ci && npx expo prebuild --platform ios --no-install && (cd ios && pod install)
@@ -44,7 +44,7 @@ jobs:
             | grep -E "error|warning: .*(core|mobile/src)|BUILD|\*\*" || (echo "::error::Compilation impossible"; exit 1)
       # En archive : les artefacts perdent les droits d'exécution.
       - run: tar -czf app.tgz -C "$RUNNER_TEMP/dd/Build/Products/Release-iphonesimulator" BouteilleOcean.app
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: app-simulateur, path: app.tgz, retention-days: 3 }
   simulateur:
     needs: compiler
@@ -52,11 +52,11 @@ jobs:
     timeout-minutes: 90
     env: { LANG: en_US.UTF-8 }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm }
       - run: npm ci && npm run build
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with: { name: app-simulateur }
       - run: tar -xzf app.tgz -C "$RUNNER_TEMP"
       - name: Outils d'essai
@@ -66,7 +66,7 @@ jobs:
           echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
       - name: Essayer l'app
         run: mobile/essai/simulateur.sh "$RUNNER_TEMP/BouteilleOcean.app"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with: { name: captures-iphone, path: mobile/essai/vues, if-no-files-found: ignore }
   # Les simulateurs iOS 27 refusent toute surveillance de zone (kCLErrorDomain 5) : l'alerte à 300 m s'essaie sur iOS 26.
@@ -76,11 +76,11 @@ jobs:
     timeout-minutes: 60
     env: { LANG: en_US.UTF-8 }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm }
       - run: npm ci && npm run build
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with: { name: app-simulateur }
       - run: tar -xzf app.tgz -C "$RUNNER_TEMP"
       - name: Outils d'essai
@@ -90,6 +90,6 @@ jobs:
           echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
       - name: Essayer l'alerte à 300 m
         run: mobile/essai/simulateur.sh "$RUNNER_TEMP/BouteilleOcean.app" alertes
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with: { name: captures-alertes, path: mobile/essai/vues, if-no-files-found: ignore }
