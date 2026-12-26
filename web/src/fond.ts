@@ -4,7 +4,7 @@ import { globe } from './globe.ts';
 import { googleMap, type Flat, type FlatView } from './google.ts';
 import { CoastMap, type MapEvents, type MapView, type Marker } from './map.ts';
 import type { TraceLine } from '../../core/trace.ts';
-import { EARTH_PROJECT, type Point } from '../../core/geo.ts';
+import { EARTH_PROJECT, OUT, type Point } from '../../core/geo.ts';
 import { tr } from '../../core/langue.ts';
 
 const CONSENT = 'carte-google', CHOICE = 'carte-affichage';
@@ -57,7 +57,7 @@ export function chooseMap(ev: MapEvents): MapView {
   const earth = (ask: boolean) => {
     const tab = ask ? null : window.open(EARTH_PROJECT, '_blank');
     if (tab) { tab.opener = null; return say(''); }
-    note.replaceChildren(h('a', { href: EARTH_PROJECT, target: '_blank', rel: 'noopener', onclick: () => say('') }, `${tr('Ouvrir Google Earth')} ↗`), h('br'), tr('Toutes les bouteilles publiques, dans un autre onglet.'));
+    note.replaceChildren(h('a', { href: EARTH_PROJECT, target: '_blank', rel: 'noopener', onclick: () => say('') }, `${tr('Ouvrir Google Earth')} ${OUT}`), h('br'), tr('Toutes les bouteilles publiques, dans un autre onglet.'));
     note.hidden = false;
   };
   const picker = (key: string) => {
@@ -66,7 +66,7 @@ export function chooseMap(ev: MapEvents): MapView {
       if (select.value !== EARTH) return void show(key, select.value as Kind);
       select.value = shown;
       earth(typed);
-    } }, ...KINDS.map(([k, text]) => h('option', { value: k }, text)), h('option', { value: EARTH }, `${tr('Voir sur Google Earth')} ↗`));
+    } }, ...KINDS.map(([k, text]) => h('option', { value: k }, text)), h('option', { value: EARTH }, `${tr('Voir sur Google Earth')} ${OUT}`));
     select.value = shown;
     bar.classList.add('fait');
     bar.replaceChildren(select);
