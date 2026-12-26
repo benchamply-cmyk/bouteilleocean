@@ -72,7 +72,7 @@ textarea { resize: vertical; display: block; } input[type=radio], input[type=che
 .chercher { margin-top: 1rem; } .chercher summary { cursor: pointer; padding: .7rem 0; font-weight: 700; } .chercher .champ { margin-bottom: .8rem; } .etiquette { display: inline-block; padding: .1rem .5rem; background: var(--nuit); color: #fff; font-size: .85rem; font-weight: 700; } .haut nav a[data-nouveau]::after { content: attr(data-nouveau); margin-left: .4rem; min-width: 1.4em; padding: 0 .3em; border-radius: 1em; background: var(--jaune); color: var(--nuit); font-size: .8rem; text-align: center; } .miennes .etiquette { margin-top: .2rem; }
 .liste .etiquette { grid-column: 1 / -1; justify-self: start; margin-top: .2rem; }
 .repere { display: block; box-sizing: content-box; max-width: none; } .moi { width: 20px; height: 20px; border-radius: 50%; background: var(--nuit); border: 3px solid #fff; }
-.avis { position: absolute; left: .8rem; top: .8rem; right: 5rem; margin: 0; padding: .5rem .8rem; background: var(--nuit); color: #fff; width: fit-content; }
+.avis { position: absolute; left: .8rem; top: .8rem; right: 5rem; margin: 0; padding: .5rem .8rem; background: var(--nuit); color: #fff; width: fit-content; } .avis a { display: inline-block; padding: .4rem 0; color: var(--jaune); font-weight: 700; }
 .chasse { flex: 1; display: grid; grid-template-columns: 1fr minmax(380px, 34vw); height: calc(100dvh - var(--haut)); min-height: 0; }
 .panneau { overflow-y: auto; padding: 1.8rem clamp(1.2rem, 2.4vw, 2.2rem); }
 .panneau > * > h1 { --max: 4.6rem; }

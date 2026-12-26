@@ -4,12 +4,14 @@ import { globe } from './globe.ts';
 import { googleMap, type Flat, type FlatView } from './google.ts';
 import { CoastMap, type MapEvents, type MapView, type Marker } from './map.ts';
 import type { TraceLine } from '../../core/trace.ts';
-import type { Point } from '../../core/geo.ts';
+import { EARTH_PROJECT, type Point } from '../../core/geo.ts';
 import { tr } from '../../core/langue.ts';
 
 const CONSENT = 'carte-google', CHOICE = 'carte-affichage';
 type Kind = Flat | '3d' | 'simple';
 const KINDS: [Kind, string][] = [['roadmap', tr('Plan')], ['satellite', tr('Satellite')], ['hybrid', tr('Satellite et noms')], ['terrain', tr('Relief')], ['3d', tr('Vue 3D')], ['simple', tr('Carte simple')]];
+/** Pas un affichage : un lien vers le projet Google Earth, qui quitte le site et n'est donc jamais retenu. */
+const EARTH = 'earth';
 /** Dernier affichage à plat choisi, « Plan » au départ comme dans l'app. La vue 3D n'est pas retenue : facturée à part, elle ne s'ouvre qu'à la demande. */
 const lastFlat = (): Flat => { const k = localStorage.getItem(CHOICE); return k === 'satellite' || k === 'hybrid' || k === 'terrain' ? k : 'roadmap'; };
 
@@ -51,8 +53,20 @@ export function chooseMap(ev: MapEvents): MapView {
     bar.replaceChildren(h('button', { type: 'button', onclick: retry }, tr('Réessayer Google Maps')));
     bar.hidden = false;
   };
+  /** Ouvre Google Earth dans un autre onglet. Au clavier, où parcourir le menu suffit à choisir, ou si le navigateur bloque l'onglet, propose un lien. */
+  const earth = (ask: boolean) => {
+    const tab = ask ? null : window.open(EARTH_PROJECT, '_blank');
+    if (tab) { tab.opener = null; return say(''); }
+    note.replaceChildren(h('a', { href: EARTH_PROJECT, target: '_blank', rel: 'noopener', onclick: () => say('') }, `${tr('Ouvrir Google Earth')} ↗`), h('br'), tr('Toutes les bouteilles publiques, dans un autre onglet.'));
+    note.hidden = false;
+  };
   const picker = (key: string) => {
-    const select = h('select', { 'aria-label': tr('Affichage de la carte'), onchange: () => void show(key, select.value as Kind) }, ...KINDS.map(([k, text]) => h('option', { value: k }, text)));
+    let typed = false;
+    const select = h('select', { 'aria-label': tr('Affichage de la carte'), onkeydown: () => { typed = true; }, onpointerdown: () => { typed = false; }, onchange: () => {
+      if (select.value !== EARTH) return void show(key, select.value as Kind);
+      select.value = shown;
+      earth(typed);
+    } }, ...KINDS.map(([k, text]) => h('option', { value: k }, text)), h('option', { value: EARTH }, `${tr('Voir sur Google Earth')} ↗`));
     select.value = shown;
     bar.classList.add('fait');
     bar.replaceChildren(select);

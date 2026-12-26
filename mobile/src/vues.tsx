@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Linking, Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import type { MapType } from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { googleEarthUrl, type Point } from '../../core/geo.ts';
+import { EARTH_PROJECT, googleEarthUrl, type Point } from '../../core/geo.ts';
 import { changed, load, save } from './stock';
 import { Button, C, F, Link, Options, S, SurNuit, T, useStock } from './ui';
 import { tr } from '../../core/langue.ts';
@@ -32,6 +32,10 @@ export function ChoixVue({ vue, list, top, sight }: { vue: Vue; list: [Vue, stri
         <ScrollView style={{ flexGrow: 0, maxHeight: '80%', backgroundColor: C.jaune }} contentContainerStyle={[S.page, { paddingBottom: inset.bottom + 20 }]}>
           <Text accessibilityRole="header" style={T.h2}>{tr('Affichage de la carte')}</Text>
           <Options value={vue} list={list} onPick={(v) => { save('carte-vue', v); changed(); close(); }} />
+          <View style={S.bloc}>
+            <Button kind="contour" label={`${tr('Voir sur Google Earth')} ↗`} onPress={() => { close(); return Linking.openURL(EARTH_PROJECT); }} />
+            <Text style={T.doux}>{tr('Toutes les bouteilles publiques, hors de l\'app.')}</Text>
+          </View>
           <View style={S.bloc}>
             <Button kind="contour" label={tr("Voir en 3D dans Google Earth")} onPress={earth} />
             <Text style={T.doux}>{tr('Cet endroit s\'ouvre dans Google Earth, sans les bouteilles.')}</Text>

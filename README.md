@@ -82,6 +82,7 @@ Même code que l'iPhone. À chaque PR, « App Android » la compile et l'essaie 
 |---|---|---|
 | Plan, satellite, satellite et noms, relief | Google Maps | Google Maps (sans relief avec Apple Plans) |
 | Vue 3D avec les bouteilles | Google Maps 3D, dans la page | non : bouton vers Google Earth |
+| « Voir sur Google Earth » : projet partagé, toutes les bouteilles publiques | lien externe dans le menu | lien externe dans le menu |
 | Sans clé ni réseau | contour des côtes | contour des côtes |
 
 La carte montre au plus les 5 000 bouteilles les plus récentes (`Api::MAP_MAX`). Recherche, filtres et groupes se calculent sur l'appareil (`core/recherche.ts`, `core/grappes.ts`).
