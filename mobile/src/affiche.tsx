@@ -1,5 +1,5 @@
 // Le style « Affiche » : grands titres, photos de l'océan et bouteille.
-import { useMemo, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Image, StyleSheet, Text, useWindowDimensions, View, type ImageRequireSource, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { BOTTLE, POSE_RATIO, POSTERS, posterOf, TIGHT, titleSize, type Photo } from '../../core/affiche.ts';
 import { C, F, SurNuit } from './ui';
@@ -27,11 +27,11 @@ export function Fond({ photo, width, height, at }: { photo: Photo; width: number
   return <Image accessible={false} source={PHOTOS[photo]} fadeDuration={0} style={{ position: 'absolute', left: (width - w) * (at ?? x), top: (height - h) * y, width: w, height: h }} />;
 }
 
-/** Bandeau photo en tête de page, d'un bord à l'autre. `under` : hauteur prise sous la barre d'état. */
-export function Bandeau({ photo, height, under = 0, children }: { photo: Photo; height: number; under?: number; children?: ReactNode }) {
-  const { width } = useWindowDimensions(), h = height + under;
+/** Bandeau photo en tête de page, d'un bord à l'autre. `under` : hauteur prise sous la barre d'état. `covered` : hauteur du bas cachée par la feuille posée dessus ; un long titre agrandit la photo au lieu de passer dessous. */
+export function Bandeau({ photo, height, under = 0, covered = 0, children }: { photo: Photo; height: number; under?: number; covered?: number; children?: ReactNode }) {
+  const { width } = useWindowDimensions(), [text, setText] = useState(0), h = Math.max(height + under, text + covered);
   return <SurNuit.Provider value><View style={{ height: h, marginHorizontal: -20, marginTop: -20 - (under ? under - 4 : 0), overflow: 'hidden', backgroundColor: C.profond }}>
-    <Fond photo={photo} width={width} height={h} /><View style={{ padding: 20, paddingTop: under + 16, gap: 6 }}>{children}</View></View></SurNuit.Provider>;
+    <Fond photo={photo} width={width} height={h} /><View onLayout={(e) => setText(Math.ceil(e.nativeEvent.layout.height))} style={{ padding: 20, paddingTop: under + 16, gap: 6 }}>{children}</View></View></SurNuit.Provider>;
 }
 
 /** La mer au soir, un titre, et la bouteille qui flotte devant. */

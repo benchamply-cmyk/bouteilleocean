@@ -22,7 +22,14 @@
     },
     "android": {
       "package": "com.bouteilleocean.app",
-      "adaptiveIcon": { "foregroundImage": "./assets/icone-android.png", "backgroundColor": "#FFD447" }
+      "adaptiveIcon": { "foregroundImage": "./assets/icone-android.png", "backgroundColor": "#FFD447" },
+      "blockedPermissions": ["android.permission.SYSTEM_ALERT_WINDOW", "android.permission.FOREGROUND_SERVICE_LOCATION"],
+      "intentFilters": [{
+        "action": "VIEW",
+        "autoVerify": true,
+        "category": ["BROWSABLE", "DEFAULT"],
+        "data": [{ "scheme": "https", "host": "bouteilleocean.com", "pathPrefix": "/b/" }, { "scheme": "https", "host": "bouteilleocean.com", "pathPrefix": "/carte/" }]
+      }]
     },
     "plugins": [
       ["expo-location", {
@@ -31,7 +38,8 @@
         "locationAlwaysPermission": false,
         "motionUsagePermission": false,
         "locationFullAccuracyPermission": false,
-        "isAndroidBackgroundLocationEnabled": true
+        "isAndroidBackgroundLocationEnabled": true,
+        "isAndroidForegroundServiceEnabled": false
       }],
       "./plugins/sansPush.js",
       "expo-notifications",

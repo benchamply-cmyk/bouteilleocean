@@ -1,6 +1,6 @@
 appId: com.bouteilleocean.app
 ---
-# Écrans de la fiche App Store, serveur en marche. Le fond de carte arrive après la liste.
+# Écrans des fiches App Store et Google Play, serveur en marche. Le fond de carte arrive après la liste.
 - launchApp:
     clearState: true
     permissions: { location: always, notifications: deny }
@@ -19,6 +19,8 @@ appId: com.bouteilleocean.app
       - runScript: { file: pause.js, env: { SECONDES: '16' } }
 - scrollUntilVisible: { element: 'Chercher les indices', centerElement: true, timeout: 120000 }
 - tapOn: 'Chercher les indices'
+# Android redemande la position ici : l'outil ne sait donner « toujours » que sur iPhone.
+- tapOn: { text: 'While using the app', optional: true }
 - extendedWaitUntil: { visible: '1\. .*', timeout: 60000 }
 - runScript: { file: pause.js, env: { SECONDES: '8' } }
 - takeScreenshot: vues/store-2-indices
