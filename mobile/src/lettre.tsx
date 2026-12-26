@@ -46,7 +46,7 @@ export function Files({ files }: { files?: FileView[] }) {
 export function Letter({ heading, found, o, report }: { heading: string; found?: string; o: { title?: string; body?: string; from: string; num: number; thrown_at: string; files?: FileView[] }; report: ComponentProps<typeof Signaler>['send'] }) {
   return (
     <View style={S.bloc}>
-      <Bandeau photo="plage" height={340}>
+      <Bandeau photo="plage" height={340} covered={100}>
         {o.title ? <Text style={T_NUIT.label}>{heading}</Text> : null}
         <Titre text={o.title || heading} max={76} color={C.jaune} />
       </Bandeau>
