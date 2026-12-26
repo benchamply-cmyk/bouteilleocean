@@ -7,6 +7,7 @@ import { sendWaiting, waiting } from './horsligne.ts';
 import { claimFinds } from './trouvailles.ts';
 import { motifLabel } from '../../core/textes.ts';
 import { termsForm } from './textes.ts';
+import { traceBox } from './trace.ts';
 import { trailList } from './parcours.ts';
 import { forgetNews, freshNews } from './nouvelles.ts';
 import { go } from './nav.ts';
@@ -109,7 +110,7 @@ export function accountPage(): HTMLElement {
       h('button.lien', { type: 'button', onclick: () => void api('DELETE', `/blocks/${k.id}`).then(loadBlocked).catch(fail) }, tr('Débloquer'))))) : null);
   });
   void loadBlocked().catch(() => {});
-  return h('main.page', {}, h('h1', {}, tr('Mes bouteilles')), accord, waitingList(), error, list, paths, earth, blocked, h('section.compte', {}, h('h2', {}, tr('Mon compte')), who, h('label.coche', {}, mail, tr('M\'écrire quand on trouve une de mes bouteilles, au plus une fois par jour et par bouteille')), manage,
+  return h('main.page', {}, h('h1', {}, tr('Mes bouteilles')), accord, waitingList(), error, list, paths, earth, traceBox(), blocked, h('section.compte', {}, h('h2', {}, tr('Mon compte')), who, h('label.coche', {}, mail, tr('M\'écrire quand on trouve une de mes bouteilles, au plus une fois par jour et par bouteille')), manage,
     h('button.lien', { type: 'button', onclick: async () => { await api('POST', '/logout').catch(() => {}); session.set(null); localStorage.removeItem('mes-publiques'); forgetNews(); go('/carte'); } }, tr('Me déconnecter')),
     h('button.lien', { type: 'button', onclick: () => void api<object>('GET', '/me/export').then((all) => download('bouteille-ocean-mes-donnees.json', 'application/json', JSON.stringify(all, null, 2))).catch(fail) }, tr('Télécharger mes données')),
     confirm(tr('Supprimer mon compte'), tr('Supprimer le compte et toutes ses bouteilles ?'), async () => { await api('DELETE', '/me'); session.set(null); go('/carte'); })));

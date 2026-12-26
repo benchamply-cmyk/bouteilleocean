@@ -33,6 +33,7 @@ const card = (title, text, image) => `<meta property="og:type" content="website"
 for (const [file, title, text, image, more] of [
   ['app', 'Bouteille Ocean', 'Écris ici. On te lira là-bas.', 'partage', ''],
   ['partage-lettre', 'Une bouteille pour toi', 'Quelqu\'un t\'a envoyé un message dans une bouteille. Ouvre-la.', 'partage-lettre', '\n  <meta name="robots" content="noindex">'],
+  ['partage-trace', 'Un trajet en mer', 'Quelqu\'un te montre la route de son bateau.', 'partage', '\n  <meta name="robots" content="noindex">'],
   ['partage-carte', 'Une bouteille à trouver', 'Un message est caché quelque part. Va sur place pour le lire en entier.', 'partage', ''],
 ]) writeFileSync(`dist/${file}.html`, app.replace('</head>', `  ${card(title, text, image)}${more}\n</head>`));
 

@@ -54,6 +54,10 @@ final class Api
     /** Deux découvertes d'un même compte : au-delà de cette distance, aller plus vite qu'un avion de ligne n'est pas possible. */
     private const FAR_KM = 100;
     private const MAX_KMH = 1000;
+    /** Trace d'un bateau : taille de l'envoi, points gardés, et jours récents qu'un lien peut cacher. */
+    private const TRACE_BYTES = 500_000;
+    private const TRACE_POINTS = 10_000;
+    private const TRACE_DELAYS = [0, 3];
     /** Bouteilles données d'un coup : les plus récentes. */
     private const MAP_MAX = 5000;
     private const PLACE = ['exacte' => 4, 'quartier' => 2, 'region' => 1];
@@ -109,7 +113,7 @@ final class Api
         if ($method === 'GET' && preg_match('#^/carte/([A-Za-z0-9-]{8,64})/photo$#', $path, $m)) return $this->servePlacePhoto($m[1], (string)($headers['range'] ?? ''));
         $in = [];
         if ($body !== '') {
-            if (strlen($body) > 100_000) throw new ApiError(413, 'trop_gros', 'Message trop long.');
+            if (strlen($body) > ($method === 'PUT' && $path === '/trace' ? self::TRACE_BYTES : 100_000)) throw new ApiError(413, 'trop_gros', 'Message trop long.');
             $in = json_decode($body, true);
             if (!is_array($in)) throw new ApiError(400, 'illisible', 'Requête illisible.');
         }
@@ -135,7 +139,24 @@ final class Api
             if ($method === 'POST' && isset($m[2])) return $this->report($m[1], $in, $ip, $this->userOrNull($headers));
         }
 
+        if ($method === 'GET' && preg_match('#^/trace/([A-Za-z0-9_-]{32})$#', $path, $m)) return $this->sharedTrace($m[1]);
+
         $user = $this->user($headers);
+        if ($path === '/trace') {
+            if ($method === 'GET') return ['trace' => $this->myTrace($user)];
+            if ($method === 'PUT') return $this->saveTrace($user, $in);
+            if ($method === 'DELETE') {
+                $this->store->run('DELETE FROM traces WHERE user_id = ?', [$user['id']]);
+                return ['ok' => true];
+            }
+        }
+        if ($path === '/trace/partage') {
+            if ($method === 'POST') return $this->shareTrace($user, $in);
+            if ($method === 'DELETE') {
+                $this->store->run('UPDATE traces SET secret = NULL WHERE user_id = ?', [$user['id']]);
+                return ['ok' => true];
+            }
+        }
         if ($path === '/me') {
             if ($method === 'GET') return ['email' => $user['email'], 'name' => $user['name'], 'moderator' => $this->isAdmin($user), 'terms' => $user['terms'] === self::TERMS, 'mail_news' => (bool)$user['mail_news']];
             if ($method === 'PATCH') return is_bool($in['mail_news'] ?? null) ? $this->wantNews($user, $in['mail_news']) : $this->rename($user, $in);
@@ -316,7 +337,7 @@ final class Api
             $this->store->run('UPDATE reports SET user_id = NULL WHERE user_id = ?', [$user['id']]);
             $this->store->run('DELETE FROM blocks WHERE user_id = ? OR blocked_id = ?', [$user['id'], $user['id']]);
             $this->store->run('DELETE FROM finds WHERE user_id = ? OR (user_id IS NULL AND bottle_id IN (SELECT id FROM bottles WHERE user_id = ?))', [$user['id'], $user['id']]);
-            foreach (['bottles', 'sessions'] as $t) $this->store->run("DELETE FROM $t WHERE user_id = ?", [$user['id']]);
+            foreach (['bottles', 'sessions', 'traces'] as $t) $this->store->run("DELETE FROM $t WHERE user_id = ?", [$user['id']]);
             $this->store->run('DELETE FROM login_codes WHERE email = ?', [$user['email']]);
             $this->store->run('DELETE FROM users WHERE id = ?', [$user['id']]);
         });
@@ -433,7 +454,7 @@ final class Api
             $this->store->all('SELECT id, bottle_id, name, note, lat, lon, found_at FROM finds WHERE user_id = ? ORDER BY found_at, id', [$user['id']]));
         return ['made_at' => self::iso(($this->clock)()),
             'account' => ['email' => $user['email'], 'name' => $user['name'], 'terms' => $user['terms'], 'mail_news' => (bool)$user['mail_news'], 'lang' => $user['lang'], 'last_seen' => $user['seen_at']],
-            'bottles' => $bottles, 'finds' => $finds,
+            'bottles' => $bottles, 'finds' => $finds, 'trace' => $this->myTrace($user),
             'blocks' => $this->store->all('SELECT label, created_at FROM blocks WHERE user_id = ? ORDER BY created_at, id', [$user['id']]),
             'reports' => $this->store->all('SELECT bottle_id, kind, reason, created_at FROM reports WHERE user_id = ? ORDER BY created_at, id', [$user['id']])];
     }
@@ -472,6 +493,87 @@ final class Api
         if ($b['expires_at'] !== null && $b['expires_at'] <= self::iso(($this->clock)())) return 'finie';
         if ($b['arrives_at'] > self::iso(($this->clock)())) return 'en_mer';
         return $b['opened_at'] === null ? 'arrivee' : 'ouverte';
+    }
+
+    // ---------- Trace d'un bateau : privée, sauf pour qui reçoit un lien créé par son propriétaire ----------
+
+    private function myTrace(array $user): ?array
+    {
+        $t = $this->store->one('SELECT * FROM traces WHERE user_id = ?', [$user['id']]);
+        if ($t === null) return null;
+        return self::traceView(json_decode($t['lines_json'], true)) + ['updated_at' => $t['updated_at'], 'secret' => $t['secret'], 'delay' => (int)$t['delay_days']];
+    }
+
+    /**
+     * Reçoit un GeoJSON : des LineString, avec `temps` (une heure Unix par point) et `estime`. Le reste est ignoré.
+     * Sans `start`, met seulement à jour une trace qui existe : retirée ici, elle ne revient pas toute seule au prochain envoi.
+     */
+    private function saveTrace(array $user, array $in): array
+    {
+        $bad = fn(): ApiError => new ApiError(422, 'trace', 'Trace illisible.');
+        $features = $in['trace']['features'] ?? null;
+        if (!is_array($features) || !$features) throw $bad();
+        $lines = [];
+        $total = 0;
+        foreach ($features as $f) {
+            $pts = $f['geometry']['coordinates'] ?? null;
+            $times = $f['properties']['temps'] ?? null;
+            if (($f['geometry']['type'] ?? '') !== 'LineString' || !is_array($pts) || !array_is_list($pts) || !is_array($times) || !array_is_list($times) || count($pts) < 2 || count($pts) !== count($times)) throw $bad();
+            if (($total += count($pts)) > self::TRACE_POINTS) throw new ApiError(413, 'trace', 'Trace trop longue.');
+            $line = [];
+            foreach ($pts as $i => $p) {
+                [$lon, $lat, $at] = [$p[0] ?? null, $p[1] ?? null, $times[$i]];
+                if (!is_int($at) || $at < 0 || !(is_int($lat) || is_float($lat)) || !(is_int($lon) || is_float($lon)) || abs($lat) > 90 || abs($lon) > 180) throw $bad();
+                $line[] = [round((float)$lat, 5), round((float)$lon, 5), $at];
+            }
+            $lines[] = [($f['properties']['estime'] ?? false) === true, $line];
+        }
+        $now = self::iso(($this->clock)());
+        $json = json_encode($lines);
+        $save = fn(): int => $this->store->run('UPDATE traces SET lines_json = ?, updated_at = ? WHERE user_id = ?', [$json, $now, $user['id']]);
+        $there = $this->store->one('SELECT user_id FROM traces WHERE user_id = ?', [$user['id']]) !== null;
+        if (!$there && ($in['start'] ?? false) !== true) throw new ApiError(404, 'trace', 'Cette trace a été retirée.');
+        if ($there) $save();
+        else {
+            // Deux envois en même temps : le second met à jour ce que le premier vient de créer.
+            try { $this->store->run('INSERT INTO traces (user_id, lines_json, updated_at) VALUES (?, ?, ?)', [$user['id'], $json, $now]); }
+            catch (PDOException) { $save(); }
+        }
+        return ['ok' => true, 'updated_at' => $now];
+    }
+
+    /** Crée le lien de partage. Un nouveau lien remplace l'ancien, qui ne montre plus rien. */
+    private function shareTrace(array $user, array $in): array
+    {
+        $delay = $in['delay'] ?? 3;
+        if (!in_array($delay, self::TRACE_DELAYS, true)) throw new ApiError(422, 'delay', 'Retard inconnu.');
+        $secret = self::secret();
+        if ($this->store->one('SELECT user_id FROM traces WHERE user_id = ?', [$user['id']]) === null) throw new ApiError(404, 'trace', 'Cette trace a été retirée.');
+        $this->store->run('UPDATE traces SET secret = ?, delay_days = ? WHERE user_id = ?', [$secret, $delay, $user['id']]);
+        return ['secret' => $secret, 'delay' => $delay];
+    }
+
+    /** Le retard est appliqué ici, à chaque lecture : les jours cachés ne quittent jamais le serveur. */
+    private function sharedTrace(string $secret): array
+    {
+        $t = $this->store->one('SELECT t.*, u.name FROM traces t JOIN users u ON u.id = t.user_id WHERE t.secret = ? AND u.blocked = 0', [$secret])
+            ?? throw new ApiError(404, 'introuvable', "Ce lien n'existe pas, ou la trace n'est plus partagée.");
+        $delay = (int)$t['delay_days'];
+        return ['name' => $t['name'], 'delay' => $delay] + self::traceView(json_decode($t['lines_json'], true), $delay ? ($this->clock)() - $delay * 86400 : PHP_INT_MAX);
+    }
+
+    /** Ce qui se dessine : tronçons sans l'heure de chaque point, avec les dates de début et de fin. */
+    private static function traceView(array $lines, int $until = PHP_INT_MAX): array
+    {
+        $out = [];
+        $times = [];
+        foreach ($lines as [$estimated, $pts]) {
+            $kept = array_values(array_filter($pts, fn(array $p): bool => $p[2] <= $until));
+            if (count($kept) < 2) continue;
+            $out[] = ['estimated' => $estimated, 'points' => array_map(fn(array $p): array => [$p[0], $p[1]], $kept)];
+            array_push($times, $kept[0][2], $kept[count($kept) - 1][2]);
+        }
+        return ['lines' => $out, 'from' => $times ? self::iso(min($times)) : null, 'to' => $times ? self::iso(max($times)) : null];
     }
 
     // ---------- Destinataire : lien secret, sans compte ----------

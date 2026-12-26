@@ -1,0 +1,44 @@
+import { memo, useEffect } from 'react';
+import { Share, Text, View } from 'react-native';
+import { Polyline } from 'react-native-maps';
+import { DELAY, type TraceLine } from '../../core/trace.ts';
+import { tr } from '../../core/langue.ts';
+import { api, SITE } from './api';
+import { knownTrace, refreshTrace } from './trace';
+import { Button, C, Confirm, day, S, Status, T, useSay, useStock } from './ui';
+
+/** Trait blanc bordé de nuit : lisible sur la mer, la terre et le satellite. Pointillé : trajet estimé. */
+export const Trajet = memo(function Trajet({ lines }: { lines: TraceLine[] }) {
+  return <>{lines.flatMap((l, i) => {
+    const at = l.points.map(([latitude, longitude]) => ({ latitude, longitude })), dash = l.estimated ? [10, 8] : undefined;
+    return [
+      <Polyline key={`${i} bord ${at.length}`} coordinates={at} strokeColor={C.nuit} strokeWidth={6} lineDashPattern={dash} zIndex={4} />,
+      <Polyline key={`${i} ${at.length}`} coordinates={at} strokeColor={C.blanc} strokeWidth={3} lineDashPattern={dash} zIndex={5} />,
+    ];
+  })}</>;
+});
+
+/** Réglages de la trace. Rien ne s'affiche tant que le compte n'en a pas. */
+export function MaTrace() {
+  useStock();
+  const [say, , run] = useSay(), t = knownTrace();
+  useEffect(() => { void refreshTrace(true).catch(() => {}); }, []);
+  if (!t) return null;
+  const act = (method: string, path: string, body?: unknown) => run(async () => { await api(method, path, body); await refreshTrace(true); });
+  return (
+    <View style={S.bloc}>
+      <Text accessibilityRole="header" style={T.h2}>{tr('La trace de mon bateau')}</Text>
+      <Text style={T.doux}>{tr`Mise à jour le ${day(t.updated_at)}. ${t.secret ? tr('Toute personne qui a le lien peut la voir.') : tr('Toi seul la vois, sur la carte, une fois ton compte connecté.')}`}</Text>
+      {t.secret ? <>
+        <Text style={T.doux}>{t.delay ? tr`Le lien ne montre pas les ${t.delay} derniers jours.` : tr('Le lien montre aussi ta dernière position.')}</Text>
+        <Button kind="contour" label={tr('Partager le lien')} onPress={() => Share.share({ message: `${SITE}/trace/${t.secret}` }).catch(() => {})} />
+        <Button kind="contour" label={tr('Arrêter le partage')} onPress={() => act('DELETE', '/trace/partage')} />
+      </> : <>
+        <Button kind="contour" label={tr`Créer un lien, avec ${DELAY} jours de retard`} onPress={() => act('POST', '/trace/partage', { delay: DELAY })} />
+        <Button kind="contour" label={tr('Créer un lien, sans retard')} onPress={() => act('POST', '/trace/partage', { delay: 0 })} />
+      </>}
+      <Confirm label={tr('Retirer ma trace')} sure={tr('Effacer la trace et son lien ?')} act={() => act('DELETE', '/trace')} />
+      <Status say={say} />
+    </View>
+  );
+}

@@ -54,6 +54,11 @@
   to = "/partage-carte.html"
   status = 200
 
+[[redirects]]
+  from = "/trace/*"
+  to = "/partage-trace.html"
+  status = 200
+
 # Accueil en anglais pour un navigateur réglé dans une autre langue que le français. Le cookie nf_lang, posé par le lien « Français », l'emporte.
 [[redirects]]
   from = "/"

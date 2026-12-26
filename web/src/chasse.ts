@@ -10,6 +10,8 @@ import { findOf, forgetSteps, foundIds, syncFound, markSigned, proof, receiptFor
 import { directions, placeSheet, shareButton } from './lieu.ts';
 import { reportZone } from './textes.ts';
 import { searchBox } from './recherche.ts';
+import { myTrace } from './trace.ts';
+import { pointsOf } from '../../core/trace.ts';
 import { locate, type Fix } from './position.ts';
 import { LOCALE, tr } from '../../core/langue.ts';
 
@@ -121,6 +123,15 @@ export function mapPage(wanted?: string): HTMLElement {
   let stack: string[] | null = null, shown = 100, partial = false;
   const map = chooseMap({ onSelect: (id) => select(id), onStack: (ids) => { stack = ids; list(); panel.scrollTo(0, 0); } });
   let seen = foundIds();
+  /** Trace du bateau de la personne connectée : elle seule la reçoit. */
+  const boat = h('button.lien', { type: 'button', hidden: true }, tr('Voir la trace de mon bateau'));
+  void myTrace().then((t) => {
+    const points = t ? pointsOf(t) : [];
+    if (!points.length) return;
+    map.setTrace?.(t!.lines);
+    boat.onclick = () => map.look(frame(points));
+    boat.hidden = false;
+  }).catch(() => {});
   const marker = (b: PublicBottle) => ({ id: b.id, lat: b.lat, lon: b.lon, label: name(b), radius: RADIUS[b.place], done: seen.has(b.id) });
   const results = h('div'), box = searchBox(foundIds, (moved) => {
     stack = null; shown = 100; drawList();
@@ -151,7 +162,7 @@ export function mapPage(wanted?: string): HTMLElement {
   const list = () => {
     box.set(bottles);
     drawList();
-    fill(panel, intro(),
+    fill(panel, intro(), boat,
       bottles.length > 1 ? h('button.contour', { type: 'button', onclick: (e: Event) => around(e.currentTarget as HTMLButtonElement) }, me ? tr('Actualiser ma position') : tr('Voir les plus proches de moi')) : null,
       bottles.length
         ? h('div', {}, box.el, results)

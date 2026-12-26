@@ -678,6 +678,43 @@ $ana2 = $login('ana@exemple.fr'); $call('GET', '/me', $ana2);
 $now += 2 * 86400; $api->daily();
 check($store->one("SELECT id FROM users WHERE email = 'cyd@exemple.fr'") === null && $store->one("SELECT id FROM users WHERE email = 'ana@exemple.fr'") !== null, 'compte inutilisé : effacé après trois ans, gardé si la personne est revenue');
 
+// ---------- Trace d'un bateau (positions inventées) ----------
+$marin = $login('marin@exemple.fr'); $voisin = $login('voisin@exemple.fr');
+$call('PATCH', '/me', $marin, ['name' => 'Dominique']);
+$leg = fn(array $pts, array $times, mixed $guess = false): array => ['type' => 'Feature', 'properties' => ['estime' => $guess, 'temps' => $times], 'geometry' => ['type' => 'LineString', 'coordinates' => $pts]];
+$geo = fn(array ...$legs): array => ['trace' => ['type' => 'FeatureCollection', 'features' => $legs]];
+$old = $now - 10 * 86400;
+$trip = $geo($leg([[-30.1, 40.5], [-31.123456, 41]], [$old, $old + 3600]), $leg([[-31.12346, 41], [-32, 42], [-33, 43]], [$old + 3600, $old + 7200, $now - 86400], true));
+check($call('GET', '/trace')[0] === 401 && $call('PUT', '/trace', null, $trip)[0] === 401, 'trace : rien sans connexion');
+check($call('GET', '/trace', $marin)[1]['trace'] === null && $call('PUT', '/trace', $marin, $trip)[0] === 404, 'trace : jamais créée sans le demander');
+check($call('PUT', '/trace', $marin, $trip + ['start' => true])[0] === 200 && $call('PUT', '/trace', $marin, $trip)[0] === 200, 'trace : créée, puis mise à jour');
+$seen = $call('GET', '/trace', $marin)[1]['trace'];
+check(array_column($seen['lines'], 'estimated') === [false, true] && json_encode($seen['lines'][0]['points']) === json_encode([[40.5, -30.1], [41.0, -31.12346]]) && $seen['secret'] === null, 'trace : relue par son propriétaire, sans lien au départ');
+check($call('GET', '/trace', $voisin)[1]['trace'] === null && !str_contains(json_encode($call('GET', '/carte', $voisin)), '31.12346'), 'trace : invisible des autres comptes et de la carte');
+foreach (['sans tronçon' => $geo(), 'un seul point' => $geo($leg([[1, 1]], [1])), 'heures manquantes' => $geo($leg([[1, 1], [2, 2]], [1])), 'latitude impossible' => $geo($leg([[1, 91], [2, 2]], [1, 2])), 'texte' => $geo($leg([['1', 1], [2, 2]], [1, 2])), 'autre forme' => ['trace' => 'x'], 'tronçon illisible' => ['trace' => ['features' => ['x']]]] as $what => $wrong) check($call('PUT', '/trace', $marin, $wrong + ['start' => true])[0] === 422, "trace refusée : $what");
+$long = $geo($leg(array_fill(0, 10_001, [1, 1]), array_fill(0, 10_001, 1)));
+check($call('PUT', '/trace', $marin, $long)[0] === 413 && $call('PUT', '/bottles/bouteille-longue', $marin, ['body' => str_repeat('x', 100_001)])[0] === 413, 'trace trop longue refusée, limite inchangée ailleurs');
+check($call('POST', '/trace/partage', $voisin)[0] === 404 && $call('POST', '/trace/partage', $marin, ['delay' => 1])[0] === 422, 'partage : refusé sans trace ou avec un retard inconnu');
+$link = $call('POST', '/trace/partage', $marin)[1]['secret'];
+$public = $call('GET', "/trace/$link")[1];
+check($public['name'] === 'Dominique' && $public['delay'] === 3 && count($public['lines'][1]['points']) === 2 && $public['to'] === gmdate('Y-m-d\TH:i:s\Z', $old + 7200) && !str_contains(json_encode($public), 'marin@'), 'partage : trois jours cachés, ni adresse ni compte');
+$now += 3 * 86400;
+check(count($call('GET', "/trace/$link")[1]['lines'][1]['points']) === 3, 'partage : les jours cachés paraissent ensuite');
+$now -= 3 * 86400;
+$link2 = $call('POST', '/trace/partage', $marin, ['delay' => 0])[1]['secret'];
+check($call('GET', "/trace/$link")[0] === 404 && count($call('GET', "/trace/$link2")[1]['lines'][1]['points']) === 3, 'partage : un nouveau lien remplace l\'ancien');
+$call('PUT', '/trace', $marin, $trip);
+check($call('GET', '/trace', $marin)[1]['trace']['secret'] === $link2 && isset($call('GET', '/me/export', $marin)[1]['trace']['lines'][0]), 'partage gardé après une mise à jour, trace dans la copie des données');
+$call('DELETE', '/trace/partage', $marin);
+check($call('GET', "/trace/$link2")[0] === 404 && $call('GET', '/trace', $marin)[1]['trace']['secret'] === null, 'partage arrêté : la trace redevient privée');
+$link3 = $call('POST', '/trace/partage', $marin)[1]['secret'];
+$call('DELETE', '/trace', $voisin);
+check($call('GET', "/trace/$link3")[0] === 200, 'trace : un autre compte ne peut pas la retirer');
+$call('DELETE', '/trace', $marin);
+check($call('GET', "/trace/$link3")[0] === 404 && $call('PUT', '/trace', $marin, $trip)[0] === 404, 'trace retirée : le lien aussi, et elle ne revient pas seule');
+$call('PUT', '/trace', $marin, $trip + ['start' => true]); $call('DELETE', '/me', $marin);
+check((int)$store->one('SELECT COUNT(*) AS n FROM traces')['n'] === 0, 'compte supprimé : sa trace aussi');
+
 // ---------- Langue des e-mails ----------
 $call('POST', '/auth/code', null, ['email' => 'kim@exemple.fr', 'lang' => 'en']);
 check(str_contains($mail('kim@exemple.fr')[0][2], 'Your sign-in code: '), 'code envoyé en anglais');
