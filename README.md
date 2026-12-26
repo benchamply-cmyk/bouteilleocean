@@ -19,6 +19,7 @@ Application indépendante, prévue pour [bouteilleocean.com](https://bouteilleoc
 - **Mots laissés** : qui trouve une bouteille peut laisser un mot, lu par son auteur seulement.
 - **Carnet de bord** (`/passeport`) : bouteilles trouvées, pays, distance et badges.
 - **Nouvelles** : une bouteille trouvée ou un nouveau mot sont signalés sur « Mes bouteilles ». L'auteur peut demander un e-mail, au plus un par jour et par bouteille, et une notification dans l'app.
+- **Mes bouteilles dans Google Earth** : l'auteur connecté enregistre un fichier KML de ses bouteilles jetées, privées comprises (titre, date, position exacte, jamais le message). Il est composé sur l'appareil (`core/kml.ts`) : aucune adresse ne le donne. Sur Android, l'app ouvre le site pour cela.
 - **Bouteille privée** : absente de la carte, elle se lit avec un lien secret.
 - **Sans réseau** : la bouteille est gardée sur l'appareil avec le lieu et l'heure du dépôt, puis publiée au retour du réseau, quand le site est ouvert.
 
