@@ -1,0 +1,27 @@
+{
+  "langue": "fr-FR",
+  "version": "1.0.0",
+  "build": "6",
+  "copyright": "2026 Bouteille Ocean",
+  "info": {
+    "name": "Bouteille Ocean",
+    "subtitle": "Écris ici. On te lira là-bas.",
+    "privacyPolicyUrl": "https://bouteilleocean.com/confidentialite"
+  },
+  "texte": {
+    "promotionalText": "Des messages en bouteille, partout dans le monde. Va les chercher et laisse le tien.",
+    "keywords": "énigme,indice,balade,rando,voyage,plage,mer,carte,gps,jeu,explorer,souvenir,parcours,trésor,chasse",
+    "supportUrl": "https://bouteilleocean.com/mentions-legales",
+    "marketingUrl": "https://bouteilleocean.com",
+    "description": "Des bouteilles sont cachées un peu partout. Leur aperçu se lit sur la carte. Pour lire la suite, il faut aller sur place.\n\nCHERCHE\nChoisis une bouteille sur la carte, suis les indices et approche-toi. À moins de 50 mètres, elle s'ouvre. Tu peux y laisser un mot.\n\nCACHE\nÉcris une histoire, une énigme ou un souvenir. Ajoute une photo, ta voix ou une vidéo. Choisis l'endroit, ce qui se voit et ce qui reste caché.\n\nCOMPOSE UN PARCOURS\nRelie plusieurs bouteilles : chaque étape se dévoile à qui a ouvert la précédente.\n\nGARDE TES TROUVAILLES\nTon carnet de bord compte les bouteilles, les pays et la distance.\n\nMÊME SANS RÉSEAU\nEn mer ou en montagne, ta bouteille garde l'endroit et l'heure. Elle part quand le réseau revient.\n\nPOUR UNE SEULE PERSONNE\nUne bouteille privée n'est pas sur la carte. Elle s'ouvre avec un lien que tu envoies toi-même.\n\nSans publicité et sans suivi. Les bouteilles publiques sont soumises à des règles, et chacun peut signaler ou bloquer."
+  },
+  "notes": "Bouteille Ocean is an outdoor treasure hunt. People hide a note at a real place; others see a teaser on the map and must walk there (within 50 m) to open it. There is no chat and no random matching. A finder can leave one short note in the bottle, read only by its author.\n\nUser content: terms accepted at sign-in, word and link filter, report with reasons on every bottle and finder's note, automatic removal pending review, blocking of users, human moderation, contact address in the app. Accounts can be deleted in Settings.\n\nDemo account: sign in with the e-mail and 6-digit code given above; no e-mail is sent. This account has already found one bottle, so the hidden content can be read from anywhere in \"Carnet de bord\".\n\nBackground location is optional and only used to notify the user near a bottle. It is computed on the device.",
+  "age": {
+    "advertising": false, "gambling": false, "lootBox": false, "unrestrictedWebAccess": false, "parentalControls": false, "ageAssurance": false,
+    "healthOrWellnessTopics": false, "userGeneratedContent": true, "messagingAndChat": true,
+    "alcoholTobaccoOrDrugUseOrReferences": "NONE", "contests": "NONE", "gamblingSimulated": "NONE", "gunsOrOtherWeapons": "NONE", "horrorOrFearThemes": "NONE",
+    "matureOrSuggestiveThemes": "NONE", "medicalOrTreatmentInformation": "NONE", "profanityOrCrudeHumor": "NONE", "sexualContentGraphicAndNudity": "NONE",
+    "sexualContentOrNudity": "NONE", "violenceCartoonOrFantasy": "NONE", "violenceRealistic": "NONE", "violenceRealisticProlongedGraphicOrSadistic": "NONE",
+    "ageRatingOverrideV2": "SIXTEEN_PLUS"
+  }
+}

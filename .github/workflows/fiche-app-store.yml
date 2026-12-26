@@ -1,0 +1,23 @@
+name: Fiche App Store
+# Remplit le brouillon de la fiche chez Apple (textes, images, âge, notes) avec mobile/store. Ne soumet jamais l'app.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/project-thread-oabas9']
+    paths: ['mobile/store/**', '.github/workflows/fiche-app-store.yml']
+permissions:
+  contents: read
+concurrency: { group: fiche-app-store, cancel-in-progress: false }
+jobs:
+  remplir:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - run: node mobile/store/remplir.mjs
+        env:
+          ASC_P8: ${{ secrets.BO_ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.BO_ASC_KEY_ID }}
+          ASC_ISSUER: ${{ secrets.BO_ASC_ISSUER_ID }}
