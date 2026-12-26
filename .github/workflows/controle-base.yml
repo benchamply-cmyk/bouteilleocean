@@ -15,7 +15,7 @@ jobs:
         ports: ['3306:3306']
         options: --health-cmd="mysqladmin ping -ptest" --health-interval=5s --health-timeout=5s --health-retries=20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: shivammathur/setup-php@v2
         with: { php-version: '8.4', extensions: pdo_mysql, pdo_sqlite, gd }
       - name: Répéter sur une base jetable
@@ -32,7 +32,7 @@ jobs:
       SSHPASS: ${{ secrets.BO_SFTP_PASSWORD }}
       SSH_HOST: ${{ vars.BO_SSH_HOST || 'ssh.cluster130.hosting.ovh.net' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Contrôler la base chez OVH
         run: |
           command -v sshpass > /dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq sshpass; }

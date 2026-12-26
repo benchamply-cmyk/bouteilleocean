@@ -270,6 +270,7 @@ export const EN: Record<string, string> = {
   'Ouvrir Google Maps': 'Open Google Maps',
   'Affichage de la carte': 'Map view',
   'La vue 3D se charge…': 'Loading the 3D view…',
+  'Réessayer Google Maps': 'Try Google Maps again',
   'Google Maps est indisponible. Voici la carte simple.': 'Google Maps is unavailable. Here is the simple map.',
   'La vue 3D n\'est pas disponible sur cet appareil.': 'The 3D view isn\'t available on this device.',
   'La vue 3D ne se charge pas. Réessaie plus tard.': 'The 3D view won\'t load. Try again later.',
