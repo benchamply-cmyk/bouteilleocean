@@ -35,8 +35,9 @@ try {
     $from = $config['mail_from'];
     // Avec le mot de passe de la boîte, l'e-mail part par elle et porte la signature du domaine. Sans lui, ou si elle ne répond pas, l'envoi simple de l'hébergement prend le relais.
     $smtp = ($config['smtp_password'] ?? '') === '' ? null : new Smtp($config['smtp_host'] ?? 'ssl://ssl0.ovh.net:465', $from, $config['smtp_password']);
-    $mail = $config['mail'] ?? static fn(string $to, string $subject, string $body): bool => $smtp?->send($to, $subject, $body) || mail($to, mb_encode_mimeheader($subject, 'UTF-8'), $body,
-        "From: Bouteille Ocean <$from>\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: 8bit", "-f$from");
+    $box = isset($config['mail']) ? null : new Boite($store, $smtp, static fn(string $to, string $subject, string $body): bool => mail($to, mb_encode_mimeheader($subject, 'UTF-8'), $body,
+        "From: Bouteille Ocean <$from>\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: 8bit", "-f$from"), time(...));
+    $mail = $config['mail'] ?? $box->send(...);
     $api = new Api($store, $config['key'] ?? server_key($priv . '/cle'), $mail, time(...), new Media($config['media'] ?? $priv . '/fichiers'), $config['beta_emails'] ?? [], $config['contact'] ?? '', $config['site'] ?? 'https://bouteilleocean.com', $config['google_maps_key'] ?? '', $config['admin_emails'] ?? [], $config['review'] ?? [], $config['apple_team'] ?? '');
     $headers = array_change_key_case(getallheaders(), CASE_LOWER);
     $uri = (string)preg_replace('#^/api(?=/|$)#', '', $_SERVER['REQUEST_URI'] ?? '/');
@@ -75,8 +76,8 @@ if (isset($out['__raw'])) {
     exit;
 }
 echo json_encode($out, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
-// Une fois la réponse partie : e-mails de nouvelles, effacements prévus et bilan de la semaine, une fois par jour.
+// Une fois la réponse partie : contrôle de la boîte e-mail, e-mails de nouvelles, effacements prévus et bilan de la semaine, une fois par jour.
 if (isset($api)) {
     if (function_exists('fastcgi_finish_request')) fastcgi_finish_request();
-    try { $api->news(); $api->daily(); } catch (Throwable $e) { error_log('bouteille-ocean, tâche du jour : ' . $e->getMessage()); }
+    try { $box?->verify((string)filemtime($priv . '/config.php')); $api->news(); $api->daily(); } catch (Throwable $e) { error_log('bouteille-ocean, tâche du jour : ' . $e->getMessage()); }
 }

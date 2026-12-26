@@ -11,3 +11,5 @@ grep -q '"bottles"' <<< "$carte" || echo "La carte ne répond pas : relais, serv
 sante=$(page "$SITE/api/health")
 if ! grep -q '"ok":true' <<< "$sante"; then echo "Le serveur ne répond pas au contrôle de santé."
 elif grep -q '"mail":false' <<< "$sante"; then echo "Le dernier code de connexion n'est pas parti par e-mail."; fi
+# Les codes arrivent quand même, par l'envoi simple d'OVH : sans cette ligne, un mot de passe refusé ne se verrait pas.
+! grep -q '"signed":false' <<< "$sante" || echo "Les e-mails partent sans signature : la boîte contact@ refuse le mot de passe (BO_SMTP_PASSWORD) ou ne répond pas. Ils arrivent plus souvent dans les indésirables."

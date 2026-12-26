@@ -511,7 +511,7 @@ $sick = new Api($store, str_repeat('k', 32), function () use (&$works): bool { r
 $ask = fn(): array => $sick->handle('POST', '/auth/code', [], (string)json_encode(['email' => 'panne' . random_int(1, 99999) . '@exemple.fr']), '6.6.6.6');
 check($ask()[0] === 502 && $sick->handle('GET', '/health', [], '')[1]['mail'] === false, 'e-mail en panne : visible par la surveillance');
 $works = true; $ask();
-check($sick->handle('GET', '/health', [], '')[1] === ['ok' => true, 'service' => 'bouteille-ocean', 'base' => Store::VERSION, 'mail' => true], 'e-mail rétabli');
+check($sick->handle('GET', '/health', [], '')[1] === ['ok' => true, 'service' => 'bouteille-ocean', 'base' => Store::VERSION, 'mail' => true, 'signed' => null], 'e-mail rétabli');
 
 // ---------- Relais Netlify ----------
 require_once __DIR__ . '/../lib/Relay.php';
@@ -553,6 +553,32 @@ $through = function (string $password) use ($fake): array {
 check($ok && str_contains($got, 'To: <lea@exemple.fr>') && base64_decode(explode("\n\n", $got, 2)[1]) === "Bonjour Léa\n.\nfin", 'boîte e-mail : message remis en entier');
 $log = ini_set('error_log', '/dev/null');
 check($through('faux') === [false, ''] && !(new Smtp('tcp://127.0.0.1:1', 'contact@exemple.fr', 'x'))->send('a@exemple.fr', 's', 't'), 'boîte e-mail : mot de passe refusé ou serveur absent, l\'envoi simple prend le relais');
+
+// L'état de la boîte : le repli marche, mais il doit se voir.
+$box = function (?string $password, string $act = 'send') use ($fake, $store, &$now, &$plain): bool {
+    $p = $password === null ? null : proc_open([PHP_BINARY, '-r', $fake], [1 => ['pipe', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes);
+    $smtp = $p === null ? null : new Smtp('tcp://' . trim((string)fgets($pipes[1])), 'contact@exemple.fr', $password);
+    $b = new Boite($store, $smtp, function () use (&$plain): bool { $plain++; return true; }, function () use (&$now): int { return $now; });
+    $r = $act === 'send' ? $b->send('lea@exemple.fr', 's', 't') : ($b->verify($act) ?? true);
+    if ($p !== null) { proc_terminate($p); proc_close($p); }
+    return $r;
+};
+$signed = fn(): ?bool => $sick->handle('GET', '/health', [], '')[1]['signed'];
+$plain = 0;
+check($box('bon') && $plain === 0 && $signed() === true, 'boîte acceptée : e-mail signé, sans repli');
+check($box('faux') && $plain === 1 && $signed() === false, 'mot de passe refusé : le repli envoie, et la surveillance le voit');
+check($box('bon') && $signed() === true, 'boîte rétablie : l\'alerte s\'arrête');
+$box('faux', 'v1');
+check($signed() === false && $plain === 1, 'contrôle après une mise en ligne : mot de passe refusé vu sans envoyer d\'e-mail');
+$box('bon', 'v1');
+check($signed() === false, 'pas de nouvel essai avant 30 minutes');
+$now += 1801; $box('bon', 'v1');
+check($signed() === true, 'nouvel essai après 30 minutes de panne');
+$now += 1801; $box('faux', 'v1');
+check($signed() === true, 'boîte en marche : un contrôle par jour');
+$box('faux', 'v2');
+check($signed() === false, 'nouvelle mise en ligne : contrôlée aussitôt');
+check($box(null) && $plain === 2 && $signed() === false, 'sans mot de passe : l\'envoi simple, signalé');
 ini_set('error_log', (string)$log);
 
 @rmdir($dir);
