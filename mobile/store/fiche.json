@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "build": "6",
   "copyright": "2026 Bouteille Ocean",
+  "paysExclus": ["CHN"],
   "info": {
     "name": "Bouteille Ocean",
     "subtitle": "Écris ici. On te lira là-bas.",

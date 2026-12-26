@@ -58,11 +58,20 @@ await etape('Notes pour l\'examen', async () => {
   else await api('POST', 'appStoreReviewDetails', { data: { type: 'appStoreReviewDetails', attributes: { notes: fiche.notes }, relationships: { appStoreVersion: lien('appStoreVersions', version.id) } } });
 });
 await etape('Prix gratuit', async () => {
-  if ((await api('GET', `apps/${app.id}/appPriceSchedule`).catch(() => ({}))).data) return 'déjà réglé';
+  const c = (await api('GET', `apps/${app.id}/appPriceSchedule`).catch(() => ({}))).data;
+  if (c && (await api('GET', `appPriceSchedules/${c.id}/manualPrices`).catch(() => ({}))).data?.length) return 'déjà réglé';
   const p = (await api('GET', `apps/${app.id}/appPricePoints?filter[territory]=FRA&limit=1`)).data[0];
   if (Number(p.attributes.customerPrice) !== 0) throw new Error('Premier prix non nul');
   await api('POST', 'appPriceSchedules', { data: { type: 'appPriceSchedules', relationships: { app: lien('apps', app.id), baseTerritory: lien('territories', 'FRA'), manualPrices: { data: [{ type: 'appPrices', id: '${prix}' }] } } },
     included: [{ type: 'appPrices', id: '${prix}', attributes: { startDate: null }, relationships: { appPricePoint: lien('appPricePoints', p.id) } }] });
+});
+await etape('Pays', async () => {
+  if ((await api('GET', `apps/${app.id}/appAvailabilityV2`).catch(() => ({}))).data) return 'déjà réglé';
+  const pays = (await api('GET', 'territories?limit=200')).data.map((t) => t.id);
+  const ouverts = pays.filter((t) => !fiche.paysExclus.includes(t));
+  await api('POST', '/v2/appAvailabilities', { data: { type: 'appAvailabilities', attributes: { availableInNewTerritories: false }, relationships: { app: lien('apps', app.id), territoryAvailabilities: { data: pays.map((t) => ({ type: 'territoryAvailabilities', id: `\${${t}}` })) } } },
+    included: pays.map((t) => ({ type: 'territoryAvailabilities', id: `\${${t}}`, attributes: { available: ouverts.includes(t) }, relationships: { territory: lien('territories', t) } })) });
+  return `${ouverts.length} ouverts sur ${pays.length}`;
 });
 await etape('Images', async () => {
   const jeux = (await api('GET', `appStoreVersionLocalizations/${loc.id}/appScreenshotSets`)).data;
