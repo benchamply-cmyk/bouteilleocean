@@ -1,7 +1,7 @@
 import { SEA_ADVICE } from '../../core/textes.ts';
 import { atSea } from '../../core/passeport.ts';
 import { loadCountries } from './recherche.ts';
-import { distanceKm, frame, googleEarthUrl, googleMapsUrl } from '../../core/geo.ts';
+import { distanceKm, EARTH_KM, frame, googleEarthUrl, googleMapsUrl } from '../../core/geo.ts';
 import { api, session, type Attached, type FileView, type Hint, type Opened, type Place, type PublicBottle } from './api.ts';
 import { contents, filesView, keepFile, shrinkPhoto, upload } from './fichiers.ts';
 import { day, fill, h, sureButton } from './dom.ts';
@@ -107,7 +107,7 @@ function hintBox(b: PublicBottle, moved: (p: Fix) => void, short = false): HTMLE
 }
 
 /** Liens vers Google, sur la position publique : celle d'une bouteille approximative l'est déjà. */
-const googleLinks = (b: PublicBottle, short = false) => ([[tr('Voir dans Google Maps'), googleMapsUrl(b)], [tr('Voir dans Google Earth'), googleEarthUrl(b, b.place === 'region' ? 25 : b.place === 'quartier' ? 4 : 1)]] as const)
+const googleLinks = (b: PublicBottle, short = false) => ([[tr('Voir dans Google Maps'), googleMapsUrl(b)], [tr('Voir dans Google Earth'), googleEarthUrl(b, EARTH_KM[b.place])]] as const)
   .map(([label, href]) => h('a.contour', { href, target: '_blank', rel: 'noopener', 'aria-label': short ? `${label} : ${name(b)}` : null }, label));
 
 /** Prise par une autre personne : bouteille unique, déjà ouverte ailleurs. */
@@ -128,7 +128,7 @@ export function mapPage(wanted?: string): HTMLElement {
     if (moved && box.on() && found.length) map.look(frame(found));
   });
 
-  const intro = () => h('div', {}, h('h1', {}, tr('Va les chercher')),
+  const intro = () => me ? h('h2', {}, tr('Les plus proches de toi')) : h('div', {}, h('h1', {}, tr('Va les chercher')),
     h('p.doux', {}, tr('Des messages sont cachés dans le monde. Leur aperçu se lit ici, le reste seulement sur place.')));
 
   /** Liste et repères, refaits à chaque lettre tapée sans toucher aux champs de recherche. */

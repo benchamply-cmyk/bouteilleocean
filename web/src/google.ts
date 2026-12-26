@@ -24,11 +24,14 @@ let loading: Promise<Google> | null = null;
 export function load(key: string): Promise<Google> {
   return (loading ??= new Promise((ok, fail) => {
     const w = window as unknown as { google: Google; carteGooglePrete: () => void };
-    w.carteGooglePrete = () => ok(w.google);
+    const give = () => { clearTimeout(late); loading = null; s.remove(); fail(new Error(tr('Google Maps ne se charge pas.'))); };
+    // Un bloqueur peut laisser passer le fichier et arrêter la suite : sans délai, l'attente ne finirait jamais.
+    const late = setTimeout(give, 20_000);
+    w.carteGooglePrete = () => { clearTimeout(late); ok(w.google); };
     const s = document.createElement('script');
     s.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(key)}&v=quarterly&loading=async&language=${LANG}&callback=carteGooglePrete`;
     s.async = true;
-    s.onerror = () => { loading = null; s.remove(); fail(new Error(tr('Google Maps ne se charge pas.'))); };
+    s.onerror = give;
     document.head.append(s);
   }));
 }

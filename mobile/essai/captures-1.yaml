@@ -4,6 +4,8 @@ appId: com.bouteilleocean.app
 - launchApp:
     clearState: true
     permissions: { location: always, notifications: deny }
+- extendedWaitUntil: { visible: 'Explorer la carte', timeout: 60000 }
+- tapOn: 'Explorer la carte'
 - extendedWaitUntil: { visible: 'Va les chercher', timeout: 60000 }
 - runScript: { file: pause.js, env: { SECONDES: '56' } }
 - takeScreenshot: vues/store-1-carte

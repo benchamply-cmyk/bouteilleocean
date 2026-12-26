@@ -22,10 +22,20 @@ jobs:
       GH_REPO: ${{ github.repository }}
       TITRE: 'Panne : bouteilleocean.com'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+      - id: outil
+        # Sans cet outil, le reste du contrôle a lieu quand même.
+        continue-on-error: true
+        run: npm install --no-save --no-package-lock --prefix deploy playwright-core@1.66.1
       - name: Contrôler, prévenir ou refermer
         run: |
           pannes=$(deploy/surveiller.sh)
+          # Google Maps, dans un vrai navigateur : un affichage de carte par contrôle, deux si le premier échoue.
+          if [ "${{ steps.outil.outcome }}" = success ]; then
+            google=$(node deploy/google-maps.mjs) || google="Le contrôle de Google Maps s'est arrêté avant la fin."
+            [ -z "$google" ] || { sleep 60; google=$(node deploy/google-maps.mjs) || google="Le contrôle de Google Maps s'est arrêté avant la fin."; }
+            [ -z "$google" ] || pannes="${pannes:+$pannes$'\n'}$google"
+          else echo "::warning::Google Maps n'a pas été contrôlé : navigateur d'essai non installé."; fi
           [ "${{ inputs.essai }}" != true ] || pannes="Ceci est un essai de l'alerte : rien n'est en panne."
           ouverte=$(gh issue list --state open --author "github-actions[bot]" --json number,title --jq "map(select(.title == \"$TITRE\"))[0].number // empty")
           if [ -n "$pannes" ]; then

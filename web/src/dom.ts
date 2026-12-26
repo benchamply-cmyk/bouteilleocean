@@ -1,4 +1,4 @@
-import { measure, POSTERS, posterOf, titleSize } from '../../core/affiche.ts';
+import { ICONS, measure, POSTERS, posterOf, titleSize } from '../../core/affiche.ts';
 import { LOCALE } from '../../core/langue.ts';
 
 type Child = Node | string | null | false | undefined;
@@ -20,6 +20,15 @@ export function h<K extends string>(tag: K, props: Props = {}, ...children: Chil
   // Titre d'affiche : son corps suit la largeur du bloc, et ses mots restent entiers (style.css).
   if (/^h[1-3]$/.test(name)) { const { word, shrink } = measure(el.textContent!); el.style.setProperty('--mot', word.toFixed(2)); el.style.setProperty('--serre', shrink.toFixed(2)); }
   return el as never;
+}
+
+/** Icône du menu, la même que dans l'app. Elle ne se montre que sur téléphone (style.css). */
+export function menuIcon(name: keyof typeof ICONS): SVGElement {
+  const make = (tag: string, props: Record<string, string | number>) => { const el = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const [k, v] of Object.entries(props)) el.setAttribute(k, String(v)); return el; };
+  const { path, ring } = ICONS[name], svg = make('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }) as SVGElement;
+  svg.append(make('path', { d: path }));
+  if (ring) svg.append(make('circle', { cx: 12, cy: ring[0], r: ring[1] }));
+  return svg;
 }
 
 /** La bouteille, en image de synthèse. `droite` : debout. `pose` : penchée, pour l'envoi. */

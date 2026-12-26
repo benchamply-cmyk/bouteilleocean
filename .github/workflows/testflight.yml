@@ -24,8 +24,8 @@ jobs:
         run: |
           [ "$COMPLET" = true ] || { echo "::error::Secrets BO_ASC_KEY_P8, BO_ASC_KEY_ID, BO_ASC_ISSUER_ID, BO_APPLE_TEAM ou BO_GOOGLE_MAPS_IOS_KEY manquants."; exit 1; }
           (umask 077; printf '%s\n' "$P8" > "$RUNNER_TEMP/asc.p8")
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm, cache-dependency-path: mobile/package-lock.json }
       - run: npm ci && npm run check
       - run: npx expo prebuild --platform ios --no-install && (cd ios && pod install)

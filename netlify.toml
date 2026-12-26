@@ -5,6 +5,13 @@
 [build.environment]
   NODE_VERSION = "22"
 
+# L'adresse d'origine de Netlify mène au vrai domaine : la clé Google Maps n'est acceptée que là.
+[[redirects]]
+  from = "https://bouteilleocean.netlify.app/*"
+  to = "https://bouteilleocean.com/:splat"
+  status = 301
+  force = true
+
 [[redirects]]
   from = "/api/*"
   to = "https://api.bouteilleocean.com/:splat"

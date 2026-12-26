@@ -6,11 +6,11 @@ import { CoastMap, type MapEvents, type MapView, type Marker } from './map.ts';
 import type { Point } from '../../core/geo.ts';
 import { tr } from '../../core/langue.ts';
 
-const CONSENT = 'carte-google', CHOICE = 'carte-vue';
+const CONSENT = 'carte-google', CHOICE = 'carte-affichage';
 type Kind = Flat | '3d' | 'simple';
 const KINDS: [Kind, string][] = [['roadmap', tr('Plan')], ['satellite', tr('Satellite')], ['hybrid', tr('Satellite et noms')], ['terrain', tr('Relief')], ['3d', tr('Vue 3D')], ['simple', tr('Carte simple')]];
-/** Dernier affichage à plat choisi. La vue 3D n'est pas retenue : facturée à part, elle ne s'ouvre qu'à la demande. */
-const lastFlat = (): Flat => { const k = localStorage.getItem(CHOICE); return k === 'roadmap' || k === 'satellite' || k === 'terrain' ? k : 'hybrid'; };
+/** Dernier affichage à plat choisi, « Plan » au départ comme dans l'app. La vue 3D n'est pas retenue : facturée à part, elle ne s'ouvre qu'à la demande. */
+const lastFlat = (): Flat => { const k = localStorage.getItem(CHOICE); return k === 'satellite' || k === 'hybrid' || k === 'terrain' ? k : 'roadmap'; };
 
 /** Carte du site, remplacée par Google Maps si la personne l'accepte. L'affichage choisi est retenu. */
 export function chooseMap(ev: MapEvents): MapView {
@@ -23,15 +23,16 @@ export function chooseMap(ev: MapEvents): MapView {
   el.append(view.el, bar, note);
 
   const say = (text: string) => { note.textContent = text; note.hidden = !text; };
-  const swap = (next: MapView) => {
+  /** `follow` à faux : la carte quittée est en panne et ne sait plus où elle regardait. */
+  const swap = (next: MapView, follow = true) => {
     if (next === view) return;
-    const sight = view.sight();
+    const sight = follow ? view.sight() : null;
     // Une carte quittée reste cachée dans la page : la recréer compterait un affichage de plus chez Google.
     view.el.hidden = true;
     next.el.hidden = false;
     if (!next.el.isConnected) bar.before(next.el);
     view = next;
-    view.look(sight);
+    if (sight) view.look(sight);
     view.setMarkers(state.markers, state.selected);
     view.setUser(state.user);
   };
@@ -39,6 +40,14 @@ export function chooseMap(ev: MapEvents): MapView {
     bar.classList.remove('fait');
     bar.replaceChildren(h('p', {}, tr('Voir les bouteilles sur Google Maps ? Google recevra ton adresse IP et tes déplacements sur la carte.')),
       h('button', { type: 'button', onclick: () => { localStorage.setItem(CONSENT, '1'); void show(key, lastFlat()); } }, tr('Ouvrir Google Maps')));
+  };
+  const unavailable = () => say(tr('Google Maps est indisponible. Voici la carte simple.'));
+  /** Google Maps manque : la carte simple reste, le choix de la personne aussi, et un bouton relance. */
+  const broken = (retry: () => void) => {
+    unavailable();
+    bar.classList.remove('fait');
+    bar.replaceChildren(h('button', { type: 'button', onclick: retry }, tr('Réessayer Google Maps')));
+    bar.hidden = false;
   };
   const picker = (key: string) => {
     const select = h('select', { 'aria-label': tr('Affichage de la carte'), onchange: () => void show(key, select.value as Kind) }, ...KINDS.map(([k, text]) => h('option', { value: k }, text)));
@@ -60,10 +69,9 @@ export function chooseMap(ev: MapEvents): MapView {
       // Google n'annonce une clé refusée qu'après avoir affiché la carte.
       (window as unknown as { gm_authFailure: () => void }).gm_authFailure = () => {
         asked++; flat = relief = null; shown = 'simple';
-        localStorage.removeItem(CONSENT);
-        swap(coast);
-        bar.hidden = true;
-        say(tr('Google Maps est indisponible. Voici la carte simple.'));
+        swap(coast, false);
+        // Google garde son refus jusqu'au prochain chargement de la page.
+        broken(() => location.reload());
       };
       if (kind === '3d') {
         const made = await (relief ??= globe(key, ev, view.sight(), () => {
@@ -90,12 +98,15 @@ export function chooseMap(ev: MapEvents): MapView {
     }
     picker(key);
   };
-  void getConfig().then(({ google_maps_key: key }) => {
-    if (!key) return;
+  const start = (): Promise<void> => getConfig().then(({ google_maps_key: key }) => {
+    if (!key) return unavailable();
+    say('');
     bar.hidden = false;
     offer(key);
     if (localStorage.getItem(CONSENT)) return show(key, lastFlat());
-  }).catch(() => {});
+    // Hors ligne, la carte simple est prévue : pas de message de panne.
+  }).catch(() => { if (navigator.onLine) broken(() => void start()); });
+  void start();
 
   return {
     el,
