@@ -62,8 +62,18 @@ EXPO_PUBLIC_SITE=http://localhost:8080 npx expo run:ios
 - À chaque PR, « App iPhone » compile l'app et l'essaie dans un simulateur avec le serveur du dépôt (`mobile/essai/`). Les captures sont jointes au passage.
 - « TestFlight » se lance à la main. Il lui faut une clé App Store Connect propre à cette app : `BO_ASC_KEY_P8`, `BO_ASC_KEY_ID`, `BO_ASC_ISSUER_ID`, `BO_APPLE_TEAM`, et une clé Google Maps limitée à l'app iPhone : `BO_GOOGLE_MAPS_IOS_KEY`.
 
-- « App Android » compile l'app Android à chaque PR et l'essaie dans un émulateur. Rien n'est publié sur Google Play. Il manque pour cela une clé Google Maps Android (`GOOGLE_MAPS_ANDROID` à la construction) et une signature.
 - Un lien `/b/…` ou `/carte/…` s'ouvre dans l'app iPhone installée. Il faut `BO_APPLE_TEAM` sur le serveur et le droit « Associated Domains » sur l'identifiant de l'app, dans le compte développeur Apple.
+
+## App Android
+
+Même code que l'iPhone. À chaque PR, « App Android » la compile et l'essaie dans un émulateur.
+
+- « Google Play » se lance à la main et construit le fichier signé (`.aab`) à déposer dans la Play Console. Il reste un jour dans les artefacts, visibles de toute personne connectée à GitHub. Le numéro de version suit celui du passage. Dans une PR, il se construit avec une clé jetable.
+- « Captures Google Play » prend les écrans de la fiche dans un émulateur. À la main, avec le vrai fond de carte.
+- `BO_ANDROID_CLE` : la clé d'envoi, mot de passe sur la première ligne, puis le fichier PKCS12 en base64 (nom de clé `bouteille-ocean`). Google signe l'app publiée avec une autre clé, qu'il garde : une clé d'envoi perdue se remplace dans la Play Console.
+- `BO_GOOGLE_MAPS_ANDROID_KEY` : clé limitée à « Maps SDK for Android » et à l'app `com.bouteilleocean.app`, avec deux empreintes SHA-1, celle de la clé d'envoi et celle de Google (Play Console, signature de l'app). Sans la seconde, la carte est vide une fois l'app installée depuis Google Play.
+- Les liens `/b/…` et `/carte/…` s'ouvrent dans l'app dès que `web/public/.well-known/assetlinks.json` contient l'empreinte SHA-256 de Google. D'ici là, ils s'ouvrent dans le navigateur.
+- La position en arrière-plan sert seulement à l'alerte de proximité. Google demande une explication dans l'app avant l'autorisation (`turnAlerts`), une déclaration et une courte vidéo.
 
 ## Affichages de la carte
 

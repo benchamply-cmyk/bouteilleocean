@@ -1,6 +1,7 @@
 #!/bin/bash
 # Démarre l'app dans un émulateur Android, avec le vrai serveur du dépôt : la carte, puis une bouteille ouverte sur place.
-# Usage : emulateur.sh <app.apk>. Il faut un émulateur nommé « essai ».
+# « captures » prend à la place les écrans de la fiche Google Play, avec des bouteilles inventées.
+# Usage : emulateur.sh <app.apk> [captures]. Il faut un émulateur nommé « essai ».
 set -euo pipefail
 APK=$(realpath "$1")
 cd "$(dirname "$0")"
@@ -21,7 +22,9 @@ fin() {
 trap fin EXIT
 sleep 5
 kill -0 $EMU 2>/dev/null || { echo '::error::L'\''émulateur ne démarre pas'; exit 1; }
-node preparer.mjs "$LOG"
+DONNEES=preparer.mjs
+[ "${2:-}" != captures ] || DONNEES=captures-donnees.mjs
+node "$DONNEES" "$LOG"
 timeout 300 adb wait-for-device
 timeout 300 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'
 # « L'application ne répond pas » : au démarrage, ce message d'Android couvrirait l'écran.
@@ -38,8 +41,10 @@ image() {
   echo
 }
 flux() {
-  echo "== $1"
-  timeout 600 maestro test --debug-output "vues/journal/${1%.yaml}" --flatten-debug-output "$1" && return
+  local f=$1; shift
+  echo "== $f"
+  timeout "${DUREE:-600}" maestro test --debug-output "vues/journal/${f%.yaml}" --flatten-debug-output "$@" "$f" && return
+  set -- "$f"
   ECHECS+=" $1"
   adb exec-out screencap -p > "vues/echec-${1%.yaml}.png" || true
   # De quoi comprendre sans télécharger les captures : textes à l'écran, messages de l'app, demandes reçues, petite image.
@@ -52,7 +57,38 @@ flux() {
   image "vues/echec-${1%.yaml}.png"
 }
 # Longitude d'abord. Répétée : l'émulateur n'annonce une position qu'au moment où il la reçoit.
-while true; do adb emu geo fix -4.4952 48.3846 > /dev/null 2>&1 || true; sleep 2; done & GEO=$!
+ici() {
+  [ -z "$GEO" ] || kill "$GEO" 2>/dev/null || true
+  while true; do adb emu geo fix "$1" "$2" > /dev/null 2>&1 || true; sleep 2; done & GEO=$!
+}
+if [ "${2:-}" = captures ]; then
+  # Barre du haut propre : 9 h 41, réseau et batterie pleins, sans notification.
+  demo() { adb shell am broadcast -a com.android.systemui.demo "$@" > /dev/null; }
+  adb shell settings put global sysui_demo_allowed 1
+  demo -e command enter
+  demo -e command clock -e hhmm 0941
+  demo -e command battery -e level 100 -e plugged false
+  demo -e command network -e wifi show -e level 4 -e fully true
+  demo -e command network -e mobile show -e level 4 -e datatype none -e fully true
+  demo -e command notifications -e visible false
+  # À 1 km du phare inventé : deux indices sur trois sont dévoilés.
+  ici -4.6910 48.4300
+  DUREE=1200 flux captures-1.yaml
+  ici -3.2316 47.3102
+  sleep 5
+  flux captures-2.yaml -e CODE="$(node preparer.mjs "$LOG" code)"
+  adb reverse --remove tcp:8080
+  flux captures-3.yaml
+  echo '-- Ce que dit Google de la clé'
+  adb logcat -d | grep -E 'Google Maps Android API' | sed -E 's/AIza[A-Za-z0-9_-]+/(clé)/g' | sort -u -k6 | head -12 | cut -c1-250 || true
+  for f in $(find . -name 'store-*.png' -o -name 'echec-*.png' | sort); do
+    echo "::group::Capture $(basename "$f" .png)"
+    php -r 'imagejpeg(imagecreatefrompng($argv[1]),"php://stdout",92);' "$f" | base64 -w 1000; echo; echo '::endgroup::'
+  done
+  [ -z "$ECHECS" ] || { echo "::error::Captures en échec :$ECHECS"; exit 1; }
+  exit 0
+fi
+ici -4.4952 48.3846
 flux 1-carte.yaml
 flux 2-trouver.yaml
 # Selon sa version, Maestro range les captures ici ou dans son journal.

@@ -1,0 +1,59 @@
+name: Google Play
+# Construit la version signée à déposer dans Google Play. Lancé à la main : la vraie clé d'envoi, et le fichier reste un jour dans les artefacts.
+# Dans une PR : une clé jetable, pour vérifier la construction et la signature. Rien n'est jamais envoyé à Google.
+# Secrets propres à cette app : BO_ANDROID_CLE (clé d'envoi), BO_GOOGLE_MAPS_ANDROID_KEY (clé Google limitée à com.bouteilleocean.app et à ses empreintes).
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['.github/workflows/google-play.yml', 'mobile/app.json', 'mobile/app.config.js', 'mobile/package-lock.json', 'mobile/essai/signature.sh']
+permissions:
+  contents: read
+concurrency: { group: 'google-play-${{ github.ref }}', cancel-in-progress: true }
+jobs:
+  construire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env: { VRAI: "${{ github.event_name == 'workflow_dispatch' }}", VERSION_ANDROID: '${{ github.run_number }}' }
+    steps:
+      - name: Vérifier les secrets
+        if: env.VRAI == 'true'
+        env: { COMPLET: "${{ secrets.BO_ANDROID_CLE != '' && secrets.BO_GOOGLE_MAPS_ANDROID_KEY != '' }}" }
+        run: '[ "$COMPLET" = true ] || { echo "::error::Secrets BO_ANDROID_CLE ou BO_GOOGLE_MAPS_ANDROID_KEY manquants."; exit 1; }'
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm, cache-dependency-path: mobile/package-lock.json }
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 17 }
+      - run: npm ci && npm run typecheck
+        working-directory: mobile
+      - run: npx expo prebuild --platform android --no-install
+        working-directory: mobile
+        env: { GOOGLE_MAPS_ANDROID: "${{ github.event_name == 'workflow_dispatch' && secrets.BO_GOOGLE_MAPS_ANDROID_KEY || '' }}" }
+      - name: Préparer la signature
+        env: { CLE: "${{ github.event_name == 'workflow_dispatch' && secrets.BO_ANDROID_CLE || '' }}" }
+        run: mobile/essai/signature.sh "$RUNNER_TEMP"
+      - name: Construire
+        working-directory: mobile/android
+        # x86 et x86_64 ne servent qu'aux émulateurs et à quelques ordinateurs.
+        run: ./gradlew bundleRelease --no-daemon -PreactNativeArchitectures=armeabi-v7a,arm64-v8a
+      - name: Vérifier le fichier
+        run: |
+          AAB=mobile/android/app/build/outputs/bundle/release/app-release.aab
+          ls -lh "$AAB"
+          curl -fsSL -o "$RUNNER_TEMP/bundletool.jar" https://github.com/google/bundletool/releases/download/1.18.2/bundletool-all-1.18.2.jar
+          java -jar "$RUNNER_TEMP/bundletool.jar" dump manifest --bundle "$AAB" > "$RUNNER_TEMP/manifeste.xml"
+          grep -oE 'android:versionCode="[^"]*"|android:targetSdkVersion="[^"]*"|uses-permission[^>]*android:name="[^"]*"|foregroundServiceType="[^"]*"' "$RUNNER_TEMP/manifeste.xml"
+          keytool -printcert -jarfile "$AAB" | grep 'SHA256:' | tr -d ' \t' > "$RUNNER_TEMP/signe.txt"
+          tr -d ' \t' < "$RUNNER_TEMP/empreintes.txt" | grep -qxFf "$RUNNER_TEMP/signe.txt" || { echo "::error::Le fichier n'est pas signé avec la clé d'envoi."; exit 1; }
+          grep -q "versionCode=\"$VERSION_ANDROID\"" "$RUNNER_TEMP/manifeste.xml" || { echo "::error::Mauvais numéro de version."; exit 1; }
+          SDK=$(grep -oE 'targetSdkVersion="[0-9]+' "$RUNNER_TEMP/manifeste.xml" | grep -oE '[0-9]+$')
+          [ "$SDK" -ge 36 ] || { echo "::error::Google Play demande Android 16 (36) au moins, ici $SDK."; exit 1; }
+          # Chacune oblige à remplir une déclaration chez Google, pour rien : l'app ne s'en sert pas.
+          ! grep -E 'SYSTEM_ALERT_WINDOW|FOREGROUND_SERVICE_LOCATION|READ_MEDIA_|AD_ID' "$RUNNER_TEMP/manifeste.xml" || { echo "::error::Autorisation inutile."; exit 1; }
+          cp "$AAB" "$RUNNER_TEMP/bouteille-ocean-$VERSION_ANDROID.aab"
+      - uses: actions/upload-artifact@v7
+        if: env.VRAI == 'true'
+        with: { name: 'google-play-${{ github.run_number }}', path: '${{ runner.temp }}/*.aab', retention-days: 1, compression-level: 0 }
+      - name: Effacer la clé
+        if: always()
+        run: rm -f "$RUNNER_TEMP/envoi.p12" "$HOME/.gradle/gradle.properties"

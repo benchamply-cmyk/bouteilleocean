@@ -15,5 +15,7 @@ module.exports = ({ config }) => {
     m.modResults = [...m.modResults.filter((p) => p.key !== key), { type: 'property', key, value: 'false' }];
     return m;
   }));
-  return { ...config, plugins, android: { ...config.android, config: { googleMaps: { apiKey: process.env.GOOGLE_MAPS_ANDROID || 'sans-cle' } } } };
+  // Google Play refuse deux envois du même numéro : la construction donne le sien.
+  const versionCode = Number(process.env.VERSION_ANDROID) || 1;
+  return { ...config, plugins, android: { ...config.android, versionCode, config: { googleMaps: { apiKey: process.env.GOOGLE_MAPS_ANDROID?.trim() || 'sans-cle' } } } };
 };

@@ -2,7 +2,7 @@ import * as BackgroundTask from 'expo-background-task';
 import * as Location from 'expo-location';
 import * as Notifications from 'expo-notifications';
 import * as TaskManager from 'expo-task-manager';
-import { AppState } from 'react-native';
+import { Alert, AppState, Platform } from 'react-native';
 import { alertText, HERE, planZones, type Zone } from '../../core/alertes.ts';
 import { distanceKm } from '../../core/geo.ts';
 import { newsText } from '../../core/nouvelles.ts';
@@ -100,6 +100,14 @@ export async function registerWake(): Promise<void> {
   if (await BackgroundTask.getStatusAsync() === BackgroundTask.BackgroundTaskStatus.Available) await BackgroundTask.registerTaskAsync(WAKE, { minimumInterval: 15 });
 }
 
+/** Google Play exige cette explication dans l'app, juste avant la demande d'Android : position, usage, app fermée. */
+const explain = () => new Promise<boolean>((done) => Alert.alert(
+  tr('Ta position, même app fermée'),
+  tr('Bouteille Ocean utilise ta position pour te prévenir quand tu passes près d\'une bouteille, même quand l\'app est fermée ou que tu ne t\'en sers pas. Le calcul se fait sur ton téléphone : ta position n\'est envoyée à personne pour ces alertes.'),
+  [{ text: tr('Annuler'), style: 'cancel', onPress: () => done(false) }, { text: tr('Continuer'), onPress: () => done(true) }],
+  { onDismiss: () => done(false) },
+));
+
 /** Demande les autorisations une par une, avec une explication claire si l'une manque. */
 export async function turnAlerts(on: boolean): Promise<void> {
   if (!on) {
@@ -108,6 +116,7 @@ export async function turnAlerts(on: boolean): Promise<void> {
     if (await Location.hasStartedGeofencingAsync(WATCH)) await Location.stopGeofencingAsync(WATCH);
     return;
   }
+  if (Platform.OS === 'android' && !(await Location.getBackgroundPermissionsAsync()).granted && !await explain()) return;
   await allowNotifications();
   if (!(await Location.requestForegroundPermissionsAsync()).granted || !(await Location.requestBackgroundPermissionsAsync()).granted) {
     throw new Error(tr('Pour te prévenir app fermée, choisis Position, puis « Toujours », dans les réglages du téléphone.'));

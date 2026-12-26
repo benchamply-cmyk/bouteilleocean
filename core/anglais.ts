@@ -389,6 +389,8 @@ export const EN: Record<string, string> = {
   'Des nouvelles de {0} bouteilles': 'News from {0} bottles',
   'Des nouvelles de ta bouteille': 'News from your bottle',
   'Les notifications sont refusées. Autorise-les pour Bouteille Ocean dans les réglages du téléphone.': 'Notifications denied. Allow them for Bouteille Ocean in your phone settings.',
+  'Ta position, même app fermée': 'Your location, even with the app closed',
+  'Bouteille Ocean utilise ta position pour te prévenir quand tu passes près d\'une bouteille, même quand l\'app est fermée ou que tu ne t\'en sers pas. Le calcul se fait sur ton téléphone : ta position n\'est envoyée à personne pour ces alertes.': 'Bouteille Ocean uses your location to alert you when you pass near a bottle, even when the app is closed or not in use. This is worked out on your phone: your location is not sent to anyone for these alerts.',
   'Pour te prévenir app fermée, choisis Position, puis « Toujours », dans les réglages du téléphone.': 'To be alerted with the app closed, choose Location, then “Always”, in your phone settings.',
   'Les alertes n\'ont pas pu démarrer : le téléphone n\'a pas donné ta position ou ne surveille pas les zones. Réessaie dehors.': 'Alerts couldn\'t start: the phone didn\'t share your location or can\'t watch areas. Try again outdoors.',
   'Les indices suivent ta marche tant que cette page est ouverte.': 'Hints follow your walk while this page is open.',
