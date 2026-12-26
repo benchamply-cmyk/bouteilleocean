@@ -1,4 +1,6 @@
 let render = () => {};
+/** Redessine la page ouverte. */
+export const again = (): void => render();
 export const setRouter = (f: () => void) => { render = f; };
 /** Change de page sans recharger. Seules les adresses du site sont acceptées. */
 export function go(path: string) {
