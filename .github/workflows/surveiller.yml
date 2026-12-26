@@ -22,7 +22,7 @@ jobs:
       GH_REPO: ${{ github.repository }}
       TITRE: 'Panne : bouteilleocean.com'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - id: outil
         # Sans cet outil, le reste du contrôle a lieu quand même.
         continue-on-error: true
