@@ -52,6 +52,8 @@ await etape('Âge', async () => {
 });
 await etape('Notes pour l\'examen', async () => {
   const d = (await api('GET', `appStoreVersions/${version.id}/appStoreReviewDetail`).catch(() => ({}))).data;
+  if (d?.attributes.notes === fiche.notes) return 'déjà en place';
+  // Apple refuse de modifier les notes tant que le contact n'est pas saisi sur son site.
   if (d) await patch('appStoreReviewDetails', d.id, { notes: fiche.notes });
   else await api('POST', 'appStoreReviewDetails', { data: { type: 'appStoreReviewDetails', attributes: { notes: fiche.notes }, relationships: { appStoreVersion: lien('appStoreVersions', version.id) } } });
 });
