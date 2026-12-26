@@ -33,6 +33,7 @@ final class Media
         // Seul l'enregistreur de voix du navigateur produit ces formats ; ils ne portent pas de lieu.
         if ($kind === 'voix' && str_starts_with($head, "\x1A\x45\xDF\xA3")) return 'audio/webm';
         if ($kind === 'voix' && str_starts_with($head, 'OggS')) return 'audio/ogg';
+        if ($kind === 'voix' && str_starts_with($head, 'RIFF') && substr($head, 8, 4) === 'WAVE') return Wav::scrub($path) ? 'audio/wav' : null;
         return null;
     }
 
@@ -50,6 +51,37 @@ final class Media
         imagefill($out, 0, 0, (int)imagecolorallocate($out, 255, 255, 255));
         imagecopyresampled($out, $img, 0, 0, 0, 0, $w, $h, $info[0], $info[1]);
         return imagejpeg($out, $path, 84) ? 'image/jpeg' : null;
+    }
+}
+
+/** Nettoyage d'un son WAV, sur place : seuls le format et le son restent. Titre, appareil, date et lieu éventuels sont effacés. */
+final class Wav
+{
+    /** Faux si le fichier est illisible, abîmé ou sans son. */
+    public static function scrub(string $path): bool
+    {
+        $f = fopen($path, 'r+b');
+        if ($f === false) return false;
+        try {
+            $end = (int)fstat($f)['size'];
+            $seen = [];
+            for ($at = 12, $n = 0; $at < $end; $at += $size + $size % 2, $n++) {
+                fseek($f, $at);
+                $head = (string)fread($f, 8);
+                if (strlen($head) < 8 || $n > 500) return false;
+                [$type, $size] = [substr($head, 0, 4), unpack('V', $head, 4)[1]];
+                if ($at + 8 + $size > $end) return false;
+                $at += 8;
+                if ($type === 'fmt ' || $type === 'data') { $seen[$type] = $size; continue; }
+                fseek($f, $at - 8);
+                fwrite($f, 'JUNK');
+                fseek($f, $at);
+                for ($left = $size; $left > 0; $left -= 65536) fwrite($f, str_repeat("\0", min($left, 65536)));
+            }
+            return ($seen['fmt '] ?? 0) >= 16 && ($seen['data'] ?? 0) > 0;
+        } finally {
+            fclose($f);
+        }
     }
 }
 
