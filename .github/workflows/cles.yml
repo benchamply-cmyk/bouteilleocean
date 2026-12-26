@@ -25,3 +25,24 @@ jobs:
             const dit = (r) => r.status + " : " + String(r.error_message || "").replace(/AIza[\w-]+/g, "(clé)");
             (async () => { console.log("clé inventée ->", dit(await u("AIza" + "x".repeat(35)))); console.log("clé iPhone   ->", dit(await u(process.env.CLE.trim()))); })();
           '
+      - name: Boîte e-mail et compte de l'examinateur
+        # Se connecte à la boîte sans rien envoyer. Dit seulement oui ou non.
+        env:
+          MDP: ${{ secrets.BO_SMTP_PASSWORD }}
+          ADRESSE: ${{ secrets.BO_REVIEW_EMAIL }}
+          CODE: ${{ secrets.BO_REVIEW_CODE }}
+          ADMINS: ${{ secrets.BO_ADMIN_EMAILS }}
+        run: |
+          python3 - <<'PY'
+          import os, re, smtplib
+          v = lambda k: os.environ.get(k, '').strip()
+          print("adresse de l'examinateur valable :", bool(re.fullmatch(r'[^@\s]+@[^@\s]+\.[a-z]+', v('ADRESSE').lower())))
+          print("adresse différente des administrateurs :", v('ADRESSE').lower() not in re.split(r'[\s,;]+', v('ADMINS').lower()))
+          print("code à 6 chiffres :", bool(re.fullmatch(r'\d{6}', v('CODE'))))
+          try:
+              with smtplib.SMTP_SSL('ssl0.ovh.net', 465, timeout=30) as s:
+                  s.login('contact@bouteilleocean.com', v('MDP'))
+              print('boîte contact@ : mot de passe accepté')
+          except smtplib.SMTPAuthenticationError as e: print('boîte contact@ : mot de passe refusé', e.smtp_code)
+          except Exception as e: print('boîte contact@ : essai impossible', type(e).__name__)
+          PY
