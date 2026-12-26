@@ -25,20 +25,15 @@ import { passages, words } from './passages';
 import { freshNews } from './nouvelles';
 import { registerWake, watchAround } from './taches';
 import { C, F, useStock } from './ui';
+import { ICONS } from '../../core/affiche.ts';
 import { tr } from '../../core/langue.ts';
 
 const Tab = createBottomTabNavigator<Tabs>();
 const Stack = createNativeStackNavigator<Pages>();
 
-const ICONS: Record<keyof Tabs, string> = {
-  carte: 'M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z',
-  ecrire: 'M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 0l.5.5a2.1 2.1 0 0 1 0 3L8.5 19 4 20zM14.5 6l3.5 3.5',
-  miennes: 'M10 3h4v4.5c0 1.5 3 2.5 3 6V19a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2v-5.5c0-3.5 3-4.5 3-6zM10 15h4',
-  passeport: 'M6 3h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM9 17.5h6',
-};
 const icon = (name: keyof Tabs) => ({ color, size }: { color: string; size: number }) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
-    <Path d={ICONS[name]} />{name === 'carte' ? <Circle cx={12} cy={9.5} r={2.4} /> : name === 'passeport' ? <Circle cx={12} cy={10} r={3.4} /> : null}
+    <Path d={ICONS[name].path} />{ICONS[name].ring ? <Circle cx={12} cy={ICONS[name].ring[0]} r={ICONS[name].ring[1]} /> : null}
   </Svg>
 );
 
