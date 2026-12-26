@@ -59,4 +59,8 @@ jobs:
           lftp --env-password -u "$SFTP_USER" "sftp://$SFTP_HOST" -e "set cmd:fail-exit yes; set sftp:auto-confirm yes; set net:max-retries 3; mirror -R --no-perms envoi/bouteille-private bouteille-private; chmod 600 bouteille-private/config.php; mirror -R --no-perms envoi/www www; put envoi/.ovhconfig; bye"
       - name: Vérifier le serveur et sa base
         if: steps.acces.outputs.pret
-        run: curl -fsS --retry 6 --retry-delay 10 --retry-all-errors https://api.bouteilleocean.com/health
+        # Le premier appel fait essayer la boîte e-mail au serveur, une fois sa réponse partie ; le second lit le résultat.
+        run: |
+          sante() { curl -fsS --retry 6 --retry-delay 10 --retry-all-errors https://api.bouteilleocean.com/health; }
+          sante; sleep 25; etat=$(sante); echo "$etat"
+          ! grep -q '"signed":false' <<< "$etat" || echo "::warning::Serveur en ligne, mais la boîte contact@ refuse BO_SMTP_PASSWORD ou ne répond pas : les e-mails partent sans signature."

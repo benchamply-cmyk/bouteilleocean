@@ -96,7 +96,7 @@ Ajouter une étape à la fin de `Store::migrate()` et augmenter `Store::VERSION`
 
 ## Surveiller et restaurer
 
-- « Surveiller le site » vérifie toutes les heures le site, le serveur, la base et l'envoi des e-mails. En cas de panne, il ouvre une issue assignée au propriétaire du dépôt, puis la ferme au retour. GitHub arrête ce contrôle après 60 jours sans activité dans un dépôt public.
+- « Surveiller le site » vérifie toutes les heures le site, le serveur, la base et l'envoi des e-mails, y compris un mot de passe refusé par la boîte contact@. En cas de panne, il ouvre une issue assignée au propriétaire du dépôt, puis la ferme au retour. GitHub arrête ce contrôle après 60 jours sans activité dans un dépôt public.
 - OVH sauvegarde seul la base et les fichiers de l'hébergement. La restauration se fait dans l'espace client OVH.
 
 ## Mettre en ligne
@@ -114,7 +114,7 @@ Ajouter une étape à la fin de `Store::migrate()` et augmenter `Store::VERSION`
 | `BO_PROXY_KEY` | longue phrase au hasard, aussi dans les variables Netlify |
 | `BO_GOOGLE_MAPS_KEY` | facultatif, clé Google limitée au domaine et à l'API « Maps JavaScript » ; sans elle, le site garde sa carte simple |
 | `BO_ADMIN_EMAILS` | adresses qui ont accès à la page `/moderation` ; sans elles, personne n'y entre |
-| `BO_SMTP_PASSWORD` | facultatif, mot de passe de la boîte contact@bouteilleocean.com ; les e-mails partent alors par elle, signés, et arrivent mieux |
+| `BO_SMTP_PASSWORD` | mot de passe de la boîte contact@bouteilleocean.com ; les e-mails partent par elle, signés, et arrivent mieux. Absent ou refusé, l'envoi simple d'OVH prend le relais et la surveillance prévient |
 | `BO_REVIEW_EMAIL`, `BO_REVIEW_CODE` | facultatif, compte d'essai à code fixe (6 chiffres) pour l'examen d'Apple ; à retirer après l'examen |
 
 Ce dépôt est public : aucun secret, aucune adresse personnelle et aucune vraie bouteille n'y entrent.
