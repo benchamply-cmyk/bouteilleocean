@@ -95,7 +95,7 @@ textarea { resize: vertical; display: block; } input[type=radio], input[type=che
 .papier { position: relative; padding: clamp(1.4rem, 4vw, 2.4rem); margin: 1rem 0; }
 .papier .texte { font-size: 1.25rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
 .papier .signature { font-size: 1.2rem; font-weight: 700; margin: 1.3rem 0 0; } .cachet { margin: .3rem 0 0; font-size: .95rem; color: var(--doux); }
-.papier::after, .bourrelet { content: ""; position: absolute; left: 0; right: 0; background: linear-gradient(#fff 0 30%, #EDEFEE 55%, #B9C4C6 88%, #8B999D); } .papier::after { bottom: -8px; height: 17px; border-radius: 0 0 3px 3px / 0 0 8px 8px; }
+.papier::after, .bourrelet { content: ""; position: absolute; left: 0; right: 0; background: linear-gradient(#fff 0 30%, #EDEFEE 55%, #B9C4C6 88%, #8B999D); } /* Le dos de la lettre est jaune, comme la feuille roulée dans la bouteille. */ .bourrelet { background: linear-gradient(#FFD76A 0 30%, #FFC93C 55%, #DB9A17 88%, #9C6B10); } .papier::after { bottom: -8px; height: 17px; border-radius: 0 0 3px 3px / 0 0 8px 8px; }
 .deplie { animation: deplier .6s ease-out; } @keyframes deplier { from { transform: translateY(60px) rotate(3deg); opacity: 0; } }
 .ouverte { margin-bottom: 1.4rem; } .ouverte .affiche { min-height: 400px; } .ouverte .trouvee { position: relative; font-weight: 700; font-size: 1.15rem; margin: 0 0 .7rem; } .ouverte .papier { margin: -90px clamp(0rem, 3vw, 1.2rem) 1.6rem; z-index: 1; }
 .panneau .ouverte .affiche { margin: 0 calc(-1 * clamp(1.2rem, 2.4vw, 2.2rem)); }
