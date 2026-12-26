@@ -1,4 +1,4 @@
-import { api, session, type Block, type MyBottle } from './api.ts';
+import { api, ApiError, session, type Block, type MyBottle } from './api.ts';
 import { day, download, fill, h, poster } from './dom.ts';
 import { dequeue } from '../../core/outbox.ts';
 import { formatPos } from '../../core/geo.ts';
@@ -10,7 +10,7 @@ import { termsForm } from './textes.ts';
 import { traceBox } from './trace.ts';
 import { trailList } from './parcours.ts';
 import { forgetNews, freshNews } from './nouvelles.ts';
-import { go } from './nav.ts';
+import { again, go } from './nav.ts';
 import { LANG, tr } from '../../core/langue.ts';
 
 /** Bouteilles gardées sur l'appareil en attendant le réseau. */
@@ -68,7 +68,8 @@ const STATUS = { brouillon: tr('Brouillon'), en_mer: tr('En mer'), arrivee: tr('
 export function accountPage(): HTMLElement {
   const list = h('ul.miennes', {}, h('li', {}, tr('Chargement…')));
   const error = h('p.erreur', { role: 'alert' });
-  const fail = (e: Error) => { if (!session.get()) go('/connexion'); else { error.textContent = e.message; if (list.textContent === tr('Chargement…')) list.replaceChildren(); } };
+  let lost = false;
+  const fail = (e: Error) => { lost = e instanceof ApiError && e.status === 0; if (!session.get()) go('/connexion'); else { error.textContent = e.message; if (list.textContent === tr('Chargement…')) list.replaceChildren(); } };
   /** Demande une confirmation dans la page, au second appui. */
   const confirm = (label: string, sure: string, act: () => Promise<void>) => {
     const b = h('button.lien', { type: 'button', onclick: async () => {
@@ -94,7 +95,21 @@ export function accountPage(): HTMLElement {
       b.suspended ? null : confirm(tr('Supprimer'), tr('Supprimer pour toujours ?'), async () => { await api('DELETE', `/bottles/${b.id}`); await load(); }))));
     if (!bottles.length) fill(list, h('li.vide', {}, h('p', {}, tr('Aucune bouteille pour l\'instant.')), h('a.bouton', { href: '/ecrire' }, tr('Écrire la première'))));
   }).catch(fail);
-  void load();
+  /** Page ouverte pendant une coupure : elle se complète seule au retour du réseau, ou au bouton. */
+  const comeBack = (): void => {
+    const retry = async (tell: boolean) => {
+      stop();
+      if (!error.isConnected) return;
+      try { await api('GET', '/bottles'); again(); } catch (e) { if (e instanceof ApiError && e.status === 0) { if (tell) error.textContent = e.message; comeBack(); } else fail(e as Error); }
+    };
+    const seen = () => { if (document.visibilityState === 'visible') void retry(false); };
+    const timer = setInterval(seen, 10_000);
+    const stop = () => { clearInterval(timer); removeEventListener('online', seen); document.removeEventListener('visibilitychange', seen); };
+    addEventListener('online', seen);
+    document.addEventListener('visibilitychange', seen);
+    fill(list, h('li.vide', {}, h('button.contour', { type: 'button', onclick: () => void retry(true) }, tr('Réessayer'))));
+  };
+  void load().then(() => { if (lost) comeBack(); });
   const who = h('p.doux');
   const manage = h('span'), accord = h('section');
   const mail = h('input', { type: 'checkbox', onchange: () => { mail.disabled = true; void api('PATCH', '/me', { mail_news: mail.checked }).catch((e: Error) => { mail.checked = !mail.checked; fail(e); }).finally(() => { mail.disabled = false; }); } });
