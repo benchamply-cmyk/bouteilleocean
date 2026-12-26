@@ -47,8 +47,8 @@ const loc = textes.find((x) => x.attributes.locale === fiche.langue);
 await etape('Textes', () => patch('appStoreVersionLocalizations', loc.id, fiche.texte).then(() => {}));
 await etape('Âge', async () => {
   const a = (await api('GET', `appInfos/${info.id}/ageRatingDeclaration`)).data;
-  console.log('Questions d\'âge connues d\'Apple :', JSON.stringify(a.attributes));
   await patch('ageRatingDeclarations', a.id, fiche.age);
+  return (await api('GET', `appInfos/${info.id}`)).data.attributes.appStoreAgeRating;
 });
 await etape('Notes pour l\'examen', async () => {
   const d = (await api('GET', `appStoreVersions/${version.id}/appStoreReviewDetail`).catch(() => ({}))).data;
