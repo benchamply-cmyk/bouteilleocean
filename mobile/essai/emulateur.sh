@@ -62,14 +62,16 @@ ici() {
   while true; do adb emu geo fix "$1" "$2" > /dev/null 2>&1 || true; sleep 2; done & GEO=$!
 }
 if [ "${2:-}" = captures ]; then
-  # Barre du haut propre : 9 h 41, réseau et batterie pleins, sans notification.
+  # Barre du haut propre : 9 h 41, Wi-Fi et batterie pleins, sans notification.
   demo() { adb shell am broadcast -a com.android.systemui.demo "$@" > /dev/null; }
   adb shell settings put global sysui_demo_allowed 1
+  # Le correcteur, en anglais, souligne en rouge le français des captures.
+  adb shell settings put secure spell_checker_enabled 0
   demo -e command enter
   demo -e command clock -e hhmm 0941
   demo -e command battery -e level 100 -e plugged false
   demo -e command network -e wifi show -e level 4 -e fully true
-  demo -e command network -e mobile show -e level 4 -e datatype none -e fully true
+  demo -e command network -e mobile hide
   demo -e command notifications -e visible false
   # À 1 km du phare inventé : deux indices sur trois sont dévoilés.
   ici -4.6910 48.4300
