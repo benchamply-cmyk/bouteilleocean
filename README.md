@@ -49,7 +49,7 @@ Les codes de connexion s'affichent dans la console. `BO_LOCAL_GOOGLE=<clé>` act
 
 Le style commun au site et à l'app (couleurs, taille des titres, affichettes, animations) est dans `core/affiche.ts`, le logo dans `web/public/icone.svg`. Après un changement du logo, `node scripts/images.mjs` refait les icônes (demande Playwright). Police Archivo, sous licence OFL.
 
-Photos, toutes en CC0 : houle, Ryan McGilchrist (Magdeleine) ; plage au soir, Quino Al (Unsplash) ; bouteille sur le sable, Atlantios (Pixabay). Les bouteilles ambrées et la feuille roulée sont des images de synthèse faites pour ce projet.
+Photos, toutes en CC0 : houle, Ryan McGilchrist (Magdeleine) ; plage au soir, Quino Al (Unsplash) ; bouteille sur le sable, Atlantios (Pixabay). Les bouteilles en verre clair et la feuille roulée sont des images de synthèse faites pour ce projet.
 
 ## App iPhone
 

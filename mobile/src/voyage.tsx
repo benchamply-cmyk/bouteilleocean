@@ -79,7 +79,7 @@ function Rolling({ sheet, title, body, name, to, onRolled, onDone, width: w, hei
             </Paper>
           </Animated.View>
         </Animated.View>
-        <Animated.View style={{ position: 'absolute', left: sheet.x, top: from - 22, opacity: hidden(tube), transform: [{ translateY: up }, { scaleY: curve(paper, (q) => mix(15, 44, Math.sqrt(smooth(q))) / 44) }] }}><Curl width={sheet.width} height={44} /></Animated.View>
+        <Animated.View style={{ position: 'absolute', left: sheet.x, top: from - 22, opacity: hidden(tube), transform: [{ translateY: up }, { scaleY: curve(paper, (q) => mix(15, 44, Math.sqrt(smooth(q))) / 44) }] }}><Curl back width={sheet.width} height={44} /></Animated.View>
         <Piece source={PICTURES.rouleau} width={rw} height={rh} style={{ opacity: visible(tube), transform: [{ translateX: Animated.add(curve(tube, (q) => mix(sheet.x + sheet.width / 2, cx, smooth(q))), curve(drop, (q) => slide(q).side * k)) },
           { translateY: Animated.add(curve(tube, (q) => mix(end, above, smooth(q))), curve(drop, (q) => (inside - above) * q * q)) },
           { rotate: degrees(tube, (q) => mix(90, 0, smooth(q)) - SCROLL_LEAN) }, { rotate: degrees(drop, (q) => slide(q).turn + SCROLL_LEAN) }, { scaleX: curve(tube, (q) => mix(fat, 1, smooth(q))) }, { scaleY: curve(tube, (q) => mix(wide, 1, smooth(q))) }] }} />

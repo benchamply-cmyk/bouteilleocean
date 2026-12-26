@@ -39,14 +39,14 @@ const icon = (name: keyof Tabs) => ({ color, size }: { color: string; size: numb
   </Svg>
 );
 
-/** Barre du haut, comme sur le site : « Connexion » tant que personne n'est connecté. */
+/** Barre du haut, comme sur le site : « Connexion » tant que personne n'est connecté, puis « Mes bouteilles » une fois le code accepté. */
 function Entree() {
   const inset = useSafeAreaInsets(), focused = useIsFocused();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: inset.top, paddingLeft: 20, backgroundColor: C.nuit }}>
       {focused ? <StatusBar style="light" /> : null}
       <Text maxFontSizeMultiplier={1.2} style={{ fontFamily: F.titre, fontSize: 17, letterSpacing: -0.8, color: C.blanc }}>{tr('Bouteille Ocean')}</Text>
-      <Pressable accessibilityRole="button" onPress={() => nav.navigate('connexion')} style={({ pressed }) => ({ minHeight: 48, justifyContent: 'center', paddingHorizontal: 20, opacity: pressed ? 0.6 : 1 })}>
+      <Pressable accessibilityRole="button" onPress={() => { nav.navigate('onglets', { screen: 'miennes' }); nav.navigate('connexion'); }} style={({ pressed }) => ({ minHeight: 48, justifyContent: 'center', paddingHorizontal: 20, opacity: pressed ? 0.6 : 1 })}>
         <Text maxFontSizeMultiplier={1.4} style={{ fontFamily: F.gras, fontSize: 16, color: C.jaune }}>{tr('Connexion')}</Text>
       </Pressable>
     </View>

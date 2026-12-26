@@ -139,8 +139,9 @@ export function Paper({ children, style, flat = false }: { children: ReactNode; 
   return <SurNuit.Provider value={false}><View style={[S.papier, !flat && { marginBottom: 8 }, style]}>{children}{flat ? null : <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: -8 }}><Curl width="100%" height={17} /></View>}</View></SurNuit.Provider>;
 }
 /** Bord de la feuille qui commence à se rouler. */
-export function Curl({ width, height }: { width: number | `${number}%`; height: number }) {
-  return <Svg width={width} height={height}><Defs><LinearGradient id="pli" x1="0" y1="0" x2="0" y2="1"><Stop offset="0.3" stopColor="#fff" /><Stop offset="0.55" stopColor="#EDEFEE" /><Stop offset="0.88" stopColor="#B9C4C6" /><Stop offset="1" stopColor="#8B999D" /></LinearGradient></Defs><Rect width="100%" height="100%" fill="url(#pli)" /></Svg>;
+export function Curl({ width, height, back = false }: { width: number | `${number}%`; height: number; /** Dos de la lettre, jaune comme la feuille roulée dans la bouteille. */ back?: boolean }) {
+  const [light, mid, low, dark] = back ? ['#FFD76A', '#FFC93C', '#DB9A17', '#9C6B10'] : ['#fff', '#EDEFEE', '#B9C4C6', '#8B999D'], id = back ? 'dos' : 'pli';
+  return <Svg width={width} height={height}><Defs><LinearGradient id={id} x1="0" y1="0" x2="0" y2="1"><Stop offset="0.3" stopColor={light} /><Stop offset="0.55" stopColor={mid} /><Stop offset="0.88" stopColor={low} /><Stop offset="1" stopColor={dark} /></LinearGradient></Defs><Rect width="100%" height="100%" fill={`url(#${id})`} /></Svg>;
 }
 
 export const day = (iso: string): string => new Date(iso).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long', year: 'numeric' });
