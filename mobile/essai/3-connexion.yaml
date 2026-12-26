@@ -1,8 +1,8 @@
 appId: com.bouteilleocean.app
 ---
 - launchApp: { stopApp: true }
-- tapOn: 'Mes bouteilles.*'
-- tapOn: 'Me connecter'
+# Le bouton de la barre du haut.
+- tapOn: 'Connexion'
 - tapOn: { id: 'email' }
 - inputText: 'sam@essai.test'
 - tapOn: 'Continuer'
