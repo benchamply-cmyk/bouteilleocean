@@ -1,17 +1,14 @@
 export type * from '../../core/types.ts';
 import type { Config } from '../../core/types.ts';
 import { trServer, tr } from '../../core/langue.ts';
+import { session } from './session.ts';
 
 export class ApiError extends Error {
   status: number;
   constructor(status: number, message: string) { super(message); this.status = status; }
 }
 
-const KEY = 'session';
-export const session = {
-  get: () => localStorage.getItem(KEY),
-  set: (t: string | null) => (t ? localStorage.setItem(KEY, t) : localStorage.removeItem(KEY)),
-};
+export { session };
 
 export async function api<T = { ok: true }>(method: string, path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = {};
