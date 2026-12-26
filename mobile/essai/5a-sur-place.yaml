@@ -5,7 +5,7 @@ appId: com.bouteilleocean.app
 # Le temps que la carte dessine les côtes et les repères.
 - runScript: { file: pause.js, env: { SECONDES: '8' } }
 - takeScreenshot: vues/10a-cotes
-- tapOn: 'Près de moi'
+- tapOn: 'Voir les plus proches de moi'
 - extendedWaitUntil: { visible: 'Les plus proches de toi', timeout: 60000 }
 - runScript: { file: pause.js, env: { SECONDES: '8' } }
 - takeScreenshot: vues/10e-pres-de-moi

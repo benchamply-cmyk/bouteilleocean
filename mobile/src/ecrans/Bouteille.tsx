@@ -1,68 +1,31 @@
 import * as ImagePicker from 'expo-image-picker';
-import * as Location from 'expo-location';
 import { useEffect, useRef, useState } from 'react';
-import { Linking, Text, View } from 'react-native';
-import { distanceKm, googleMapsUrl } from '../../../core/geo.ts';
-import type { Attached, Hint, Opened, PublicBottle } from '../../../core/types.ts';
+import { Text, View } from 'react-native';
+import { distanceKm } from '../../../core/geo.ts';
+import type { Attached, Opened } from '../../../core/types.ts';
 import { api, ApiError } from '../api';
 import { block } from '../blocage';
 import { knownBottles, refreshMap } from '../carte';
 import { copyOf, dropCopy, needsNetwork } from '../copies';
 import { contents, dropFile, keepFile, shrinkPhoto } from '../fichiers';
 import { Guide } from '../guide';
+import { Hints } from '../indices';
 import { Letter } from '../lettre';
 import { ActionsLieu, FicheLieu } from '../lieu';
 import type { Props } from '../nav';
 import { forgetPassage, keepOpened, keepPassage, keepWord, passageOf, sendWord, words } from '../passages';
 import { around, Plan, span } from '../plan';
-import { locate, toFix, type Fix } from '../position';
+import { locate, type Fix } from '../position';
 import { unreachable } from '../reseau';
-import { load, save, session } from '../stock';
+import { session } from '../stock';
 import { findOf, proof, receiptFor } from '../trouvailles';
 import { Titre } from '../affiche';
-import { away, Button, C, Confirm, day, moment, Field, Link, metres, Page, S, Status, T, useSay, useStock } from '../ui';
+import { away, Button, C, Confirm, day, moment, Field, Link, Page, S, Status, T, useSay, useStock } from '../ui';
 import { atSea } from '../../../core/passeport.ts';
 import { SEA_ADVICE } from '../../../core/textes.ts';
 import { loadCountries } from '../pays';
 import { nameOf, teaser } from './Carte';
 import { tr } from '../../../core/langue.ts';
-
-/** Indices dévoilés en marchant. Le suivi s'arrête quand on quitte la page. */
-function Hints({ b, moved }: { b: PublicBottle; moved: (p: Fix) => void }) {
-  const [list, setList] = useState<Hint[]>(() => load(`indices:${b.id}`, [])), [on, setOn] = useState(false);
-  const [say, setSay, run] = useSay();
-  const last = useRef<{ p: Fix; at: number; ok: boolean } | null>(null), alive = useRef(true), sub = useRef<Location.LocationSubscription | null>(null);
-  useEffect(() => { alive.current = true; return () => { alive.current = false; sub.current?.remove(); }; }, []);
-  const ask = async (p: Fix) => {
-    if (!alive.current) return;
-    moved(p);
-    // Une demande au plus toutes les 10 secondes, et seulement après un vrai déplacement.
-    if (last.current && (Date.now() - last.current.at < 10_000 || (last.current.ok && distanceKm(last.current.p, p) < 0.02))) return;
-    const asked: { p: Fix; at: number; ok: boolean } = last.current = { p, at: Date.now(), ok: false };
-    await run(async () => {
-      const r = await api<{ hints: Hint[]; next: number | null }>('POST', `/carte/${b.id}/hints`, { ...p, ...proof(b.id) });
-      asked.ok = true;
-      setList(r.hints);
-      // Un indice dévoilé reste lisible sans réseau.
-      save(`indices:${b.id}`, r.hints);
-      setSay({ text: r.next === null ? tr('Tu as tous les indices.') : tr`Prochain indice à moins de ${metres(r.next)}.` });
-    });
-  };
-  const start = () => run(async () => {
-    await ask(await locate());
-    const s = await Location.watchPositionAsync({ accuracy: Location.Accuracy.High, distanceInterval: 10 }, (q) => void ask(toFix(q)));
-    if (!alive.current) return s.remove();
-    sub.current = s; setOn(true);
-  });
-  return (
-    <View style={[S.bloc, { paddingVertical: 14, borderTopWidth: 3, borderBottomWidth: 3, borderColor: C.nuit }]}>
-      <Text accessibilityRole="header" style={T.h2}>{tr('Indices')}</Text>
-      {list.map((x, i) => <Text key={x.m} style={T.lettre}>{i + 1}. {x.text}</Text>)}
-      <Status say={say ?? { text: tr`${b.hints > 1 ? tr`${b.hints} indices se dévoilent` : tr('Un indice se dévoile')} quand tu approches.` }} />
-      {on ? <Text style={T.doux}>{tr('Les indices suivent ta marche tant que cette page est ouverte.')}</Text> : <Button kind="contour" label={tr("Chercher les indices")} onPress={start} />}
-    </View>
-  );
-}
 
 /** Mot laissé à l'auteur après l'ouverture. */
 function LogForm({ o }: { o: Opened }) {
@@ -190,7 +153,6 @@ export function Bouteille({ route, navigation }: Props<'bouteille'>) {
       {known || gone ? null : <Guide b={b} me={me} moved={setMe} />}
       {b.hints && !known && !gone ? <Hints b={b} moved={setMe} /> : null}
       <ActionsLieu b={b} />
-      <Button kind="contour" label={tr("Voir dans Google Maps")} onPress={() => Linking.openURL(googleMapsUrl(b))} />
     </Page>
   );
 }

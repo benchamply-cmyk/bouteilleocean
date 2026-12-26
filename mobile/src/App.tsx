@@ -3,10 +3,11 @@ import { DefaultTheme, NavigationContainer, type LinkingOptions } from '@react-n
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import * as Notifications from 'expo-notifications';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { refreshMap } from './carte';
+import { Accueil, welcomed } from './ecrans/Accueil';
 import { Bouteille } from './ecrans/Bouteille';
 import { Brouillon, Ecrire } from './ecrans/Ecrire';
 import { Carte } from './ecrans/Carte';
@@ -19,31 +20,28 @@ import { Miennes } from './ecrans/Miennes';
 import { Passeport } from './ecrans/Passeport';
 import { Reglages } from './ecrans/Reglages';
 import { startSending, waiting } from './envoi';
-import { nav, type Pages, type Tabs } from './nav';
+import { nav, type Pages, type Props, type Tabs } from './nav';
 import { passages, words } from './passages';
 import { freshNews } from './nouvelles';
 import { registerWake, watchAround } from './taches';
 import { C, F, useStock } from './ui';
+import { ICONS } from '../../core/affiche.ts';
 import { tr } from '../../core/langue.ts';
 
 const Tab = createBottomTabNavigator<Tabs>();
 const Stack = createNativeStackNavigator<Pages>();
 
-const ICONS: Record<keyof Tabs, string> = {
-  carte: 'M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z',
-  ecrire: 'M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 0l.5.5a2.1 2.1 0 0 1 0 3L8.5 19 4 20zM14.5 6l3.5 3.5',
-  miennes: 'M10 3h4v4.5c0 1.5 3 2.5 3 6V19a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2v-5.5c0-3.5 3-4.5 3-6zM10 15h4',
-  passeport: 'M6 3h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM9 17.5h6',
-};
 const icon = (name: keyof Tabs) => ({ color, size }: { color: string; size: number }) => (
   <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
-    <Path d={ICONS[name]} />{name === 'carte' ? <Circle cx={12} cy={9.5} r={2.4} /> : name === 'passeport' ? <Circle cx={12} cy={10} r={3.4} /> : null}
+    <Path d={ICONS[name].path} />{ICONS[name].ring ? <Circle cx={12} cy={ICONS[name].ring[0]} r={ICONS[name].ring[1]} /> : null}
   </Svg>
 );
 
-function Onglets() {
+function Onglets({ navigation }: Props<'onglets'>) {
   useStock();
+  const [seen, setSeen] = useState(welcomed);
   const left = waiting().length + passages().length + words().length + Object.keys(freshNews()).length;
+  if (!seen) return <Accueil done={(screen) => { navigation.navigate('onglets', { screen }); setSeen(true); }} />;
   return (
     <Tab.Navigator screenOptions={{ headerShown: false, tabBarActiveTintColor: C.jaune, tabBarInactiveTintColor: C.blanc, tabBarLabelStyle: { fontFamily: F.gras, fontSize: 11 }, tabBarStyle: { backgroundColor: C.nuit, borderTopWidth: 0 } }}>
       <Tab.Screen name="carte" component={Carte} options={{ title: tr('Carte'), tabBarIcon: icon('carte') }} />

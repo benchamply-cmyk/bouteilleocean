@@ -26,7 +26,7 @@ p { margin: 0 0 .8em; } a { color: var(--accent); } strong { font-weight: 700; }
 .erreur { color: var(--erreur); font-weight: 700; } .erreur:empty, .etat:empty { display: none; }
 
 .haut { display: flex; align-items: center; justify-content: space-between; gap: .5rem; height: var(--haut); padding-left: clamp(1rem, 3vw, 1.6rem); background: var(--nuit); color: #fff; }
-.haut nav { display: flex; align-self: stretch; }
+.haut nav { display: flex; align-self: stretch; } .haut nav svg { display: none; }
 .haut nav a { display: flex; align-items: center; padding: 0 1.1rem; color: #fff; font-weight: 700; text-decoration: none; }
 .haut nav a.bouton { min-height: 0; background: var(--jaune); color: var(--nuit); border: 0; font-stretch: normal; } .haut nav a:not(.bouton):hover, .haut nav a[aria-current]:not(.bouton) { color: var(--jaune); }
 .haut :focus-visible { outline-color: var(--jaune); outline-offset: -3px; } .haut a.bouton:focus-visible { outline-color: var(--nuit); }
@@ -186,7 +186,11 @@ textarea { resize: vertical; display: block; } input[type=radio], input[type=che
   :root:has(#app) { --haut: calc(52px + env(safe-area-inset-top)); --onglets: calc(60px + env(safe-area-inset-bottom)); }
   #app .haut { padding-top: env(safe-area-inset-top); }
   #app .haut nav { position: fixed; z-index: 5; inset: auto 0 0; background: var(--nuit); padding-bottom: env(safe-area-inset-bottom); }
-  #app .haut nav a { flex: 1 1 auto; justify-content: center; min-height: 60px; padding: 0 .4rem; font-size: .95rem; white-space: nowrap; }
+  /* Mêmes icônes, même ordre et mêmes couleurs que le menu de l'app. */
+  #app .haut nav a { position: relative; flex: 1 1 auto; flex-direction: column; justify-content: center; gap: 3px; min-height: 60px; padding: 0 .3rem; font-size: .75rem; line-height: 1.2; white-space: nowrap; background: none; color: #fff; order: 2; }
+  #app .haut nav a[href="/carte"] { order: 0; } #app .haut nav a[href="/ecrire"] { order: 1; } #app .haut nav a[aria-current] { color: var(--jaune); } #app .haut nav a.bouton:focus-visible { outline-color: var(--jaune); }
+  .haut nav svg { display: block; width: 25px; height: 25px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  #app .haut nav a[data-nouveau]::after { position: absolute; top: 4px; left: calc(50% + 6px); margin: 0; font-size: .75rem; }
   #app { padding-bottom: var(--onglets); }
   .actions > .bouton, .actions > .contour, .actions > span, .actions > span > button { flex: 1 1 100%; width: 100%; }
   .ligne { grid-template-columns: 1fr auto; } .ligne input { grid-column: 1 / -1; grid-row: 2; }
@@ -194,7 +198,7 @@ textarea { resize: vertical; display: block; } input[type=radio], input[type=che
   .partie { font-size: 35cqw; } .partie span { display: block; }
 }
 @media (max-width: 359px) {
-  #app .haut nav a { padding: 0 .25rem; font-size: .84rem; }
+  #app .haut nav a { padding: 0 .15rem; font-size: .7rem; }
 }
 @media (prefers-reduced-motion: no-preference) { .flotte { animation: flotter 5s ease-in-out infinite alternate; } } @keyframes flotter { from { rotate: -3deg; transform: translateY(-6px); } to { rotate: 4deg; transform: translateY(8px); } }
 @media (prefers-reduced-motion: reduce) { .deplie { animation: none; } .voyage { transition: none; } }

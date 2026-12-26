@@ -6,11 +6,11 @@ import { CoastMap, type MapEvents, type MapView, type Marker } from './map.ts';
 import type { Point } from '../../core/geo.ts';
 import { tr } from '../../core/langue.ts';
 
-const CONSENT = 'carte-google', CHOICE = 'carte-vue';
+const CONSENT = 'carte-google', CHOICE = 'carte-affichage';
 type Kind = Flat | '3d' | 'simple';
 const KINDS: [Kind, string][] = [['roadmap', tr('Plan')], ['satellite', tr('Satellite')], ['hybrid', tr('Satellite et noms')], ['terrain', tr('Relief')], ['3d', tr('Vue 3D')], ['simple', tr('Carte simple')]];
-/** Dernier affichage à plat choisi. La vue 3D n'est pas retenue : facturée à part, elle ne s'ouvre qu'à la demande. */
-const lastFlat = (): Flat => { const k = localStorage.getItem(CHOICE); return k === 'roadmap' || k === 'satellite' || k === 'terrain' ? k : 'hybrid'; };
+/** Dernier affichage à plat choisi, « Plan » au départ comme dans l'app. La vue 3D n'est pas retenue : facturée à part, elle ne s'ouvre qu'à la demande. */
+const lastFlat = (): Flat => { const k = localStorage.getItem(CHOICE); return k === 'satellite' || k === 'hybrid' || k === 'terrain' ? k : 'roadmap'; };
 
 /** Carte du site, remplacée par Google Maps si la personne l'accepte. L'affichage choisi est retenu. */
 export function chooseMap(ev: MapEvents): MapView {

@@ -52,16 +52,16 @@ export function Page({ children, top = false }: { children: ReactNode; top?: boo
   );
 }
 
-export function Button({ label, onPress, kind = 'plein', disabled = false, big = false }: { label: string; onPress: () => unknown; kind?: 'plein' | 'contour'; disabled?: boolean; big?: boolean }) {
+export function Button({ label, onPress, kind = 'plein', disabled = false, big = false, small = false, spoken }: { label: string; onPress: () => unknown; kind?: 'plein' | 'contour'; disabled?: boolean; big?: boolean; /** Pour une rangée de deux boutons. */ small?: boolean; /** Nom lu par VoiceOver, si le texte ne suffit pas. */ spoken?: string }) {
   const [busy, setBusy] = useState(false);
   const nuit = useContext(SurNuit), full = kind === 'plein', off = disabled || busy;
   const fill = nuit ? C.jaune : C.nuit, ink = full ? (nuit ? C.nuit : C.jaune) : nuit ? C.blanc : C.nuit;
   // Un seul appui à la fois : le bouton attend la fin de son action.
   const press = async () => { Keyboard.dismiss(); setBusy(true); try { await onPress(); } finally { setBusy(false); } };
   return (
-    <Pressable accessibilityRole="button" accessibilityState={{ disabled: off, busy }} disabled={off} onPress={() => void press()}
-      style={({ pressed }) => [B.base, big && B.grand, { borderColor: full ? fill : ink, backgroundColor: full ? fill : 'transparent' }, pressed && { opacity: 0.75 }, off && { opacity: 0.6 }]}>
-      <Text style={[B.texte, { color: ink }]}>{label}</Text>
+    <Pressable accessibilityRole="button" accessibilityLabel={spoken} accessibilityState={{ disabled: off, busy }} disabled={off} onPress={() => void press()}
+      style={({ pressed }) => [B.base, big && B.grand, small && B.petit, { borderColor: full ? fill : ink, backgroundColor: full ? fill : 'transparent' }, pressed && { opacity: 0.75 }, off && { opacity: 0.6 }]}>
+      <Text style={[B.texte, small && { fontSize: 16 }, { color: ink }]}>{label}</Text>
       {busy ? <ActivityIndicator size="small" color={ink} /> : null}
     </Pressable>
   );
@@ -69,6 +69,7 @@ export function Button({ label, onPress, kind = 'plein', disabled = false, big =
 const B = StyleSheet.create({
   base: { minHeight: 52, paddingHorizontal: 18, paddingVertical: 10, borderWidth: 3, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center' },
   grand: { minHeight: 62, paddingHorizontal: 26 },
+  petit: { flexGrow: 1, flexBasis: '45%', paddingHorizontal: 8 },
   texte: { fontFamily: F.gras, fontSize: 18, textAlign: 'center', flexShrink: 1 },
 });
 

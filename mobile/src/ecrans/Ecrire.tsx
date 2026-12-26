@@ -282,7 +282,7 @@ function Editor({ start, fresh, reset }: { start: Draft & { files?: FileView[]; 
         {d.visibility === 'privee' ? <Field label={tr("Son prénom")} maxLength={60} value={d.recipient} onChangeText={(recipient) => put({ recipient })} /> : null}
         {pub ? <>
           <Field label={tr("Un aperçu à lire sur la carte (facultatif)")} multiline maxLength={280} editable={!shows('body')} placeholder={tr("Un indice, le début de l'histoire…")} value={d.preview} onChangeText={(preview) => put({ preview })} />
-          <Text style={T.label}>{tr('Montrer aussi')}</Text>
+          <Text style={T.label}>{tr('Montrer aussi sur la carte')}</Text>
           {([['title', tr('Le titre')], ['from', tr('Ma signature')], ['body', tr('Tout le message')]] as [Shown, string][]).filter(([k]) => k === 'body' || (k === 'title' ? d.title : name).trim()).map(([k, label]) =>
             <Check key={k} label={label} on={shows(k)} onPress={() => put({ shown: shows(k) ? d.shown.filter((x) => x !== k) : [...d.shown, k] })} />)}
           <Text style={T.label}>{tr('Ce que verront les chasseurs')}</Text>
