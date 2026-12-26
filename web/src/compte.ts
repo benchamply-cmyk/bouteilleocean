@@ -1,7 +1,8 @@
 import { api, session, type Block, type MyBottle } from './api.ts';
-import { day, fill, h, poster } from './dom.ts';
+import { day, download, fill, h, poster } from './dom.ts';
 import { dequeue } from '../../core/outbox.ts';
 import { formatPos } from '../../core/geo.ts';
+import { exportable, KML_FILE, KML_TYPE, myKml } from '../../core/kml.ts';
 import { sendWaiting, waiting } from './horsligne.ts';
 import { claimFinds } from './trouvailles.ts';
 import { motifLabel } from '../../core/textes.ts';
@@ -77,9 +78,12 @@ export function accountPage(): HTMLElement {
     } }, label);
     return b;
   };
-  const paths = h('div');
+  const paths = h('div'), earth = h('section');
   const load = () => api<{ bottles: MyBottle[] }>('GET', '/bottles').then(({ bottles }) => {
     fill(paths, trailList(bottles));
+    fill(earth, ...(exportable(bottles).length ? [h('h2', {}, tr('Mes bouteilles dans Google Earth')),
+      h('p.doux', {}, tr('Un fichier avec le titre, la date et la position exacte de tes bouteilles jetées, privées comprises : garde-le pour toi. Dans Google Earth, retire l\'import précédent avant d\'importer ce fichier.')),
+      h('button.contour', { type: 'button', onclick: () => download(KML_FILE, KML_TYPE, myKml(bottles)) }, tr('Exporter mes bouteilles'))] : []));
     const fresh = freshNews(bottles);
     fill(list, ...bottles.map((b) => h('li', {}, h('a', { href: `/ecrire/${b.id}` }, poster(b, 'span.affichette.mini'), h('span', {}, h('strong', {}, b.title || (b.num ? tr`Bouteille n° ${b.num}` : tr('Sans titre'))),
       h('span.detail', {}, b.suspended ? tr`Signalée, retirée pour vérification. Motif : ${motifLabel(b.motif ?? '')}`
@@ -106,12 +110,8 @@ export function accountPage(): HTMLElement {
       h('button.lien', { type: 'button', onclick: () => void api('DELETE', `/blocks/${k.id}`).then(loadBlocked).catch(fail) }, tr('Débloquer'))))) : null);
   });
   void loadBlocked().catch(() => {});
-  return h('main.page', {}, h('h1', {}, tr('Mes bouteilles')), accord, waitingList(), error, list, paths, traceBox(), blocked, h('section.compte', {}, h('h2', {}, tr('Mon compte')), who, h('label.coche', {}, mail, tr('M\'écrire quand on trouve une de mes bouteilles, au plus une fois par jour et par bouteille')), manage,
+  return h('main.page', {}, h('h1', {}, tr('Mes bouteilles')), accord, waitingList(), error, list, paths, earth, traceBox(), blocked, h('section.compte', {}, h('h2', {}, tr('Mon compte')), who, h('label.coche', {}, mail, tr('M\'écrire quand on trouve une de mes bouteilles, au plus une fois par jour et par bouteille')), manage,
     h('button.lien', { type: 'button', onclick: async () => { await api('POST', '/logout').catch(() => {}); session.set(null); localStorage.removeItem('mes-publiques'); forgetNews(); go('/carte'); } }, tr('Me déconnecter')),
-    h('button.lien', { type: 'button', onclick: () => void api<object>('GET', '/me/export').then((all) => {
-      const url = URL.createObjectURL(new Blob([JSON.stringify(all, null, 2)], { type: 'application/json' }));
-      h('a', { href: url, download: 'bouteille-ocean-mes-donnees.json' }).click();
-      setTimeout(() => URL.revokeObjectURL(url), 10_000);
-    }).catch(fail) }, tr('Télécharger mes données')),
+    h('button.lien', { type: 'button', onclick: () => void api<object>('GET', '/me/export').then((all) => download('bouteille-ocean-mes-donnees.json', 'application/json', JSON.stringify(all, null, 2))).catch(fail) }, tr('Télécharger mes données')),
     confirm(tr('Supprimer mon compte'), tr('Supprimer le compte et toutes ses bouteilles ?'), async () => { await api('DELETE', '/me'); session.set(null); go('/carte'); })));
 }

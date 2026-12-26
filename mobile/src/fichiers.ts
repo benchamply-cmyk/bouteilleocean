@@ -2,6 +2,7 @@ import { randomUUID } from 'expo-crypto';
 import { fetch } from 'expo/fetch';
 import { Directory, File, Paths } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
+import { Share } from 'react-native';
 import type { Attached, Kind } from '../../core/types.ts';
 import { api, ApiError, SITE } from './api';
 import { tr } from '../../core/langue.ts';
@@ -27,6 +28,14 @@ export async function keepFile(kind: Kind, uri: string): Promise<Attached> {
   const a = { id: randomUUID(), kind, size };
   await from.copy(localFile(a));
   return a;
+}
+
+/** Propose d'enregistrer ou d'envoyer un texte comme fichier. iPhone seulement : Android ne partage pas un fichier ainsi. */
+export async function shareText(name: string, text: string): Promise<void> {
+  const file = new File(Paths.cache, name);
+  file.create({ overwrite: true });
+  file.write(text);
+  try { await Share.share({ url: file.uri }); } finally { file.delete(); }
 }
 
 /** Réduit la photo sur l'appareil. La redessiner retire aussi le lieu et la date de prise de vue. */

@@ -46,9 +46,11 @@ function render() {
   document.title = hit ? tr`${hit.title} · Bouteille Ocean` : tr('Bouteille Ocean');
   const link = (to: string, icon: Parameters<typeof menuIcon>[0], text: string, cls = 'a') => h(cls, { href: to, 'aria-current': path === to ? 'page' : undefined }, menuIcon(icon), text);
   const mine = link('/mes-bouteilles', 'miennes', tr('Mes bouteilles'));
+  // Sur téléphone, « Connexion » reste en haut : la barre du bas garde les quatre pages de l'app.
+  const signIn = session.get() || path === '/connexion' ? null : h('a.entrer', { href: '/connexion' }, tr('Connexion'));
   void markMenu(mine).catch(() => {});
   app.replaceChildren(
-    h('header.haut', {}, h('a.marque', { href: LANG === 'fr' ? '/' : '/en/' }, h('img', { src: '/icone.svg', alt: '', width: 32, height: 32 }), tr('Bouteille Ocean')),
+    h('header.haut', {}, h('a.marque', { href: LANG === 'fr' ? '/' : '/en/' }, h('img', { src: '/icone.svg', alt: '', width: 32, height: 32 }), tr('Bouteille Ocean')), signIn,
       h('nav', {}, link('/carte', 'carte', tr('Carte')), mine, link('/passeport', 'passeport', tr('Carnet de bord')), link('/ecrire', 'ecrire', tr('Écrire'), 'a.bouton'))),
     hit ? hit.page(hit.m![1]) : h('main.page', {}, h('h1', {}, tr('Rien à cet endroit')), h('p', {}, h('a', { href: '/carte' }, tr('Revenir à la carte')))),
   );
