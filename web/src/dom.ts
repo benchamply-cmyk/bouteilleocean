@@ -60,3 +60,10 @@ export function sureButton(label: string, sure: string, act: () => Promise<unkno
 export function fill(el: HTMLElement, ...children: Child[]): void {
   el.replaceChildren(...children.filter((c): c is Node | string => c !== null && c !== false && c !== undefined));
 }
+
+/** Donne un texte à enregistrer comme fichier. */
+export function download(name: string, type: string, text: string): void {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  h('a', { href: url, download: name }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+}

@@ -1,12 +1,12 @@
 import { useNavigation } from '@react-navigation/native';
 import { useEffect, useState } from 'react';
-import { File, Paths } from 'expo-file-system';
-import { Linking, Platform, Share, Switch, Text, View } from 'react-native';
+import { Linking, Platform, Switch, Text, View } from 'react-native';
 import { ALERT_M } from '../../../core/alertes.ts';
 import type { Block } from '../../../core/types.ts';
 import { Accord } from '../accord';
 import { api, SITE } from '../api';
 import { refreshMap } from '../carte';
+import { shareText } from '../fichiers';
 import { forget, save, session } from '../stock';
 import { newsOn, setNewsOn } from '../nouvelles';
 import { alertsOn, allowNotifications, turnAlerts } from '../taches';
@@ -16,10 +16,7 @@ import { tr } from '../../../core/langue.ts';
 /** Copie des données du compte, dans un fichier à garder ou à envoyer. Android ne partage pas un fichier ainsi : le site le donne. */
 async function copyData(): Promise<void> {
   if (Platform.OS !== 'ios') { await Linking.openURL(`${SITE}/mes-bouteilles`); return; }
-  const all = await api<object>('GET', '/me/export'), file = new File(Paths.cache, 'bouteille-ocean-mes-donnees.json');
-  file.create({ overwrite: true });
-  file.write(JSON.stringify(all, null, 2));
-  try { await Share.share({ url: file.uri }); } finally { file.delete(); }
+  await shareText('bouteille-ocean-mes-donnees.json', JSON.stringify(await api<object>('GET', '/me/export'), null, 2));
 }
 
 export function Reglages() {

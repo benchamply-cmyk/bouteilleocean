@@ -1,13 +1,15 @@
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useCallback, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Linking, Platform, Pressable, Text, View } from 'react-native';
 import { formatPos } from '../../../core/geo.ts';
+import { exportable, KML_FILE, myKml } from '../../../core/kml.ts';
 import { motifLabel } from '../../../core/textes.ts';
 import { trails } from '../../../core/parcours.ts';
 import type { MyBottle } from '../../../core/types.ts';
-import { api } from '../api';
+import { api, SITE } from '../api';
 import { myKnown, refreshMine } from '../carte';
 import { freshNews, startNews } from '../nouvelles';
+import { shareText } from '../fichiers';
 import { sending, sendWaiting, takeBack, waiting } from '../envoi';
 import { forgetPassage, forgetWord, passages, sendPassages, words } from '../passages';
 import { save, session } from '../stock';
@@ -22,11 +24,17 @@ const state = (b: MyBottle) => (b.suspended ? tr`Signalée, retirée pour vérif
   : b.status === 'finie' ? tr`${STATUS.finie} le ${day(b.expires_at!)}`
   : tr`${b.visibility === 'publique' ? (b.found ? tr`Trouvée ${b.found} fois` : tr('Sur la carte')) : STATUS[b.status]}, jetée le ${day(b.thrown_at!)}`);
 
+/** Fichier Google Earth, avec une liste relue à l'instant. Sur Android, le site le donne, comme la copie des données. */
+async function exportKml(): Promise<void> {
+  if (Platform.OS !== 'ios') { await Linking.openURL(`${SITE}/mes-bouteilles`); return; }
+  await shareText(KML_FILE, myKml(await refreshMine()));
+}
+
 export function Miennes() {
   const { navigate } = useNavigation();
   useStock();
   const token = session.get(), queue = waiting(), stops = passages(), notes = words();
-  const [bottles, setBottles] = useState(myKnown), [link, setLink] = useState(''), [say, setSay, run] = useSay(), [bad, , runLink] = useSay();
+  const [bottles, setBottles] = useState(myKnown), [link, setLink] = useState(''), [say, setSay, run] = useSay(), [bad, , runLink] = useSay(), [told, , runEarth] = useSay();
   const fresh = token ? freshNews() : {};
   const paths = token ? trails(bottles) : [];
   const load = useCallback(() => run(async () => { setBottles(myKnown()); if (session.get()) { const list = await refreshMine(); startNews(list); setBottles(list); } }), [run]);
@@ -79,6 +87,12 @@ export function Miennes() {
         {paths.map((t) => <Pressable key={t[0].b.id} accessibilityRole="button" onPress={() => navigate('parcours', { id: t[0].b.id })} style={S.rangee}>
           <Text style={T.nom}>{t[0].b.title || tr`Bouteille n° ${t[0].b.num}`}</Text><Text style={T.doux}>{t.length}{tr` étapes, ${t[0].b.found} départ${t[0].b.found > 1 ? 's' : ''}`}</Text>
         </Pressable>)}
+      </View> : null}
+      {token && exportable(bottles).length ? <View style={S.bloc}>
+        <Text accessibilityRole="header" style={T.h2}>{tr('Mes bouteilles dans Google Earth')}</Text>
+        <Text style={T.doux}>{tr('Un fichier avec le titre, la date et la position exacte de tes bouteilles jetées, privées comprises : garde-le pour toi. Dans Google Earth, retire l\'import précédent avant d\'importer ce fichier.')}</Text>
+        <Status say={told} />
+        <Button kind="contour" label={tr("Exporter mes bouteilles")} onPress={() => runEarth(exportKml)} />
       </View> : null}
       <View style={S.bloc}>
         <Text accessibilityRole="header" style={T.h2}>{tr('On t\'a envoyé un lien ?')}</Text>
