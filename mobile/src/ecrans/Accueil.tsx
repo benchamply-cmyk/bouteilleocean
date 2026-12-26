@@ -5,9 +5,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { POSE_RATIO } from '../../../core/affiche.ts';
 import { Fond, PICTURES, Titre } from '../affiche';
-import type { Tabs } from '../nav';
-import { load, save } from '../stock';
-import { Button, C, S, SurNuit, T_NUIT } from '../ui';
+import { nav, type Tabs } from '../nav';
+import { load, save, session } from '../stock';
+import { Button, C, Link, S, SurNuit, T_NUIT } from '../ui';
 import { tr } from '../../../core/langue.ts';
 
 const SEEN = 'accueil-vu';
@@ -34,6 +34,7 @@ export function Accueil({ done }: { done: (tab: keyof Tabs) => void }) {
             <Text style={T_NUIT.p}>{tr('Pose une bouteille où tu veux sur la carte. Tout le monde voit l\'aperçu. Pour lire la suite, il faut y aller.')}</Text>
             <Button big label={tr('Jeter une bouteille')} onPress={() => leave('ecrire')} />
             <Button big kind="contour" label={tr('Explorer la carte')} onPress={() => leave('carte')} />
+            {session.get() ? null : <Link label={tr('Connexion')} onPress={() => { leave('miennes'); nav.navigate('connexion'); }} />}
           </View>
         </ScrollView>
       </View>
