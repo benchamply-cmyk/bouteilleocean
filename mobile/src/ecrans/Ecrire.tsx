@@ -376,6 +376,9 @@ export function Ecrire() {
 
 export function Brouillon({ route, navigation }: Props<'brouillon'>) {
   const [b, setB] = useState<MyBottle | null>(null), [say, , run] = useSay();
-  useEffect(() => { void run(async () => { const f = (await refreshMine()).find((q) => q.id === route.params.id); if (!f) throw new Error(tr('Bouteille introuvable.')); setB(f); }); }, [route.params.id]);
+  useEffect(() => { void run(async () => { const f = (await refreshMine()).find((q) => q.id === route.params.id); if (!f) throw new Error(tr('Bouteille introuvable.'));
+    // Ouverte par un lien, elle a pu être jetée depuis.
+    if (f.status !== 'brouillon') return navigation.replace('mienne', { id: f.id });
+    setB(f); }); }, [route.params.id]);
   return b ? <Editor start={b} fresh={false} reset={() => navigation.goBack()} /> : <Page><Status say={say ?? { text: tr('Chargement…') }} /></Page>;
 }
