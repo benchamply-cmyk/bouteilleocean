@@ -12,7 +12,8 @@ type Kept = { files?: FileView[] };
 const key = (id: string) => `copie:${id}`;
 
 function place(f: FileView): File | null {
-  const ext = EXT[f.kind];
+  // L'iPhone choisit son lecteur d'après la fin du nom.
+  const ext = f.mime === 'audio/wav' ? 'wav' : EXT[f.kind];
   if (!ext) return null;
   const dir = new Directory(Paths.document, 'copies');
   if (!dir.exists) dir.create({ intermediates: true, idempotent: true });

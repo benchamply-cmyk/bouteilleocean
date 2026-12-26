@@ -57,7 +57,7 @@ const linking: LinkingOptions<Pages> = {
   prefixes: ['bouteilleocean://', 'https://bouteilleocean.com'],
   config: { initialRouteName: 'onglets', screens: {
     onglets: { screens: { carte: 'carte', ecrire: 'ecrire', miennes: 'mes-bouteilles', passeport: 'passeport' } },
-    bouteille: 'carte/:id', lettre: 'b/:secret', reglages: 'reglages', connexion: 'connexion', confidentialite: 'confidentialite', conditions: 'conditions', mentions: 'mentions-legales',
+    bouteille: 'carte/:id', brouillon: 'ecrire/:id', lettre: 'b/:secret', reglages: 'reglages', connexion: 'connexion', confidentialite: 'confidentialite', conditions: 'conditions', mentions: 'mentions-legales',
   } },
 };
 

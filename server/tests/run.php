@@ -275,6 +275,14 @@ check($send('/bottles/avec-fichiers/media', 'video', $mp4($track('meta', 'gpmd')
 check($send('/bottles/avec-fichiers/media', 'photo', str_repeat('<?php ', 50), [], $auteur)[0] === 422 && $send('/bottles/avec-fichiers/media', 'video', str_repeat('x', 500), [], $auteur)[0] === 422, 'faux fichiers refusés');
 [$c, , $voix] = $send('/bottles/avec-fichiers/media', 'voix', "\x1A\x45\xDF\xA3" . str_repeat('s', 3000), [], $auteur);
 check($c === 200 && count(glob("$dir/*")) === 3, 'voix reçue, fichiers refusés effacés du disque');
+$bloc = fn(string $type, string $body): string => $type . pack('V', strlen($body)) . $body . (strlen($body) % 2 ? "\0" : '');
+$wav = fn(string $blocs): string => 'RIFF' . pack('V', strlen($blocs) + 4) . 'WAVE' . $blocs;
+$fmt = $bloc('fmt ', pack('vvVVvv', 1, 1, 16000, 32000, 2, 16));
+[$c, , $son] = $send('/bottles/avec-fichiers/media', 'voix', $wav($bloc('LIST', 'INFO-LIEU-48.38') . $fmt . $bloc('data', str_repeat('s', 3000))), [], $auteur);
+$raw = (string)file_get_contents("$dir/$son");
+check($c === 200 && !str_contains($raw, 'LIEU') && str_ends_with($raw, 'sss') && $store->one('SELECT mime FROM media WHERE id = ?', [$son])['mime'] === 'audio/wav', 'voix WAV : reçue, métadonnées effacées, son intact');
+check($send('/bottles/avec-fichiers/media', 'voix', $wav($fmt), [], $auteur)[0] === 422 && $send('/bottles/avec-fichiers/media', 'voix', substr($wav($fmt . $bloc('data', str_repeat('s', 3000))), 0, -500), [], $auteur)[0] === 422, 'WAV sans son ou coupé : refusé');
+$call('DELETE', "/bottles/avec-fichiers/media/$son", $auteur);
 check($call('POST', '/bottles/avec-fichiers/media', $lea, ['id' => 'fichier-lea-1', 'kind' => 'photo', 'size' => 100])[0] === 404, 'un autre compte n\'ajoute rien');
 check($call('POST', '/bottles/avec-fichiers/media', $auteur, ['id' => 'fichier-geant', 'kind' => 'photo', 'size' => 99_000_000])[0] === 413, 'taille limitée');
 $a = $call('POST', '/bottles/avec-fichiers/media', $auteur, ['id' => 'fichier-coupe', 'kind' => 'photo', 'size' => strlen($jpeg)])[1];
