@@ -6,22 +6,34 @@ final class Smtp
 {
     public function __construct(private string $server, private string $from, #[SensitiveParameter] private string $password) {}
 
-    /** Faux si le message n'a pas été accepté. Le journal ne reçoit que l'étape, jamais une adresse ni le mot de passe. */
+    /** Vrai si la boîte a accepté le mot de passe au dernier appel : un destinataire refusé n'est pas une panne de la boîte. */
+    public bool $opened = false;
+
+    /** Faux si le message n'a pas été accepté. */
     public function send(string $to, string $subject, string $body): bool
     {
         if (preg_match('/[\s<>]/', $to)) return false;
+        $domain = substr((string)strrchr($this->from, '@'), 1);
+        return $this->talk([["MAIL FROM:<{$this->from}>", '250'], ["RCPT TO:<$to>", '25'], ['DATA', '354'], [$this->message($to, $subject, $body, $domain) . "\r\n.", '250']]);
+    }
+
+    /** Vrai si la boîte répond et accepte le mot de passe. N'envoie aucun message. */
+    public function check(): bool { return $this->talk([]); }
+
+    /** Ouvre la boîte, puis déroule les étapes. Le journal ne reçoit que l'étape, jamais une adresse ni le mot de passe. */
+    private function talk(array $steps): bool
+    {
+        $this->opened = false;
         $s = @stream_socket_client($this->server, $no, $why, 8);
         if ($s === false) { error_log('bouteille-ocean, e-mail : boîte injoignable'); return false; }
         stream_set_timeout($s, 10);
         $domain = substr((string)strrchr($this->from, '@'), 1);
-        $steps = [
-            ['', '220'], ["EHLO $domain", '250'], ['AUTH LOGIN', '334'], [base64_encode($this->from), '334'], [base64_encode($this->password), '235'],
-            ["MAIL FROM:<{$this->from}>", '250'], ["RCPT TO:<$to>", '25'], ['DATA', '354'], [$this->message($to, $subject, $body, $domain) . "\r\n.", '250'],
-        ];
+        $open = [['', '220'], ["EHLO $domain", '250'], ['AUTH LOGIN', '334'], [base64_encode($this->from), '334'], [base64_encode($this->password), '235']];
         $ok = true;
-        foreach ($steps as $i => [$line, $expect]) {
+        foreach ([...$open, ...$steps] as $i => [$line, $expect]) {
             if ($line !== '') fwrite($s, "$line\r\n");
             if (!str_starts_with(self::answer($s), $expect)) { error_log("bouteille-ocean, e-mail : refusé à l'étape $i"); $ok = false; break; }
+            if ($i === count($open) - 1) $this->opened = true;
         }
         @fwrite($s, "QUIT\r\n");
         fclose($s);
