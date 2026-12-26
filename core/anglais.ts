@@ -655,8 +655,9 @@ export const EN: Record<string, string> = {
   'Bouteille Ocean : des messages en bouteille': 'Bouteille Ocean: messages in a bottle',
   'Écris ici. On te lira là-bas. Des messages en bouteille à aller chercher, partout dans le monde.': 'Written here. Read there. Messages in a bottle to go and find, all over the world.',
   'Écris ici. On te lira là-bas.': 'Written here. Read there.',
-  'Des messages en bouteille': 'Messages in a bottle',
-  'Va les chercher et laisse le tien. Partout dans le monde.': 'Go find them and leave your own. All over the world.',
+  // Espaces insécables : le titre de l'accueil ne se coupe qu'entre ses groupes de mots.
+  'Écris\u00a0ici. On\u00a0te\u00a0lira là-bas.': 'Written\u00a0here. Read\u00a0there.',
+  'Des messages en bouteille, partout dans le monde. Va les chercher et laisse le tien.': 'Messages in a bottle, all over the world. Go find them and leave your own.',
   'Pose une bouteille où tu veux sur la carte. Tout le monde voit l\'aperçu. Pour lire la suite, il faut y aller.': 'Drop a bottle anywhere on the map. Everyone sees the preview. To read the rest, you have to go there.',
   'Jeter une bouteille': 'Throw a bottle',
   'Explorer la carte': 'Explore the map',

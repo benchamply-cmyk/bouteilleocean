@@ -8,7 +8,7 @@ const files = ['core', 'web/src', 'mobile/src', 'mobile/src/ecrans'].flatMap((d)
 
 /** Textes passés à tr, avec {0} à la place de chaque valeur, imbriquée ou non. */
 function keys(code: string): string[] {
-  const out = [...code.matchAll(/\btr\((['"])((?:\\.|(?!\1).)*)\1\)/g)].map((m) => m[2].replace(/\\n/g, '\n').replace(/\\(.)/g, '$1'));
+  const out = [...code.matchAll(/\btr\((['"])((?:\\.|(?!\1).)*)\1\)/g)].map((m) => m[2].replace(/\\n/g, '\n').replace(/\\u([0-9a-f]{4})/g, (_, c) => String.fromCharCode(parseInt(c, 16))).replace(/\\(.)/g, '$1'));
   for (const m of code.matchAll(/\btr`/g)) {
     let key = '', n = 0, i = m.index + 3;
     while (code[i] !== '`') {

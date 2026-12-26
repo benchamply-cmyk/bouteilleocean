@@ -1,10 +1,11 @@
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { DefaultTheme, NavigationContainer, type LinkingOptions } from '@react-navigation/native';
+import { DefaultTheme, NavigationContainer, useIsFocused, type LinkingOptions } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import * as Notifications from 'expo-notifications';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { Pressable, Text, View } from 'react-native';
+import { SafeAreaInsetsContext, SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { refreshMap } from './carte';
 import { Accueil, welcomed } from './ecrans/Accueil';
@@ -23,6 +24,7 @@ import { startSending, waiting } from './envoi';
 import { nav, type Pages, type Props, type Tabs } from './nav';
 import { passages, words } from './passages';
 import { freshNews } from './nouvelles';
+import { session } from './stock';
 import { registerWake, watchAround } from './taches';
 import { C, F, useStock } from './ui';
 import { ICONS } from '../../core/affiche.ts';
@@ -37,18 +39,39 @@ const icon = (name: keyof Tabs) => ({ color, size }: { color: string; size: numb
   </Svg>
 );
 
+/** Barre du haut, comme sur le site : « Connexion » tant que personne n'est connecté. */
+function Entree() {
+  const inset = useSafeAreaInsets(), focused = useIsFocused();
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: inset.top, paddingLeft: 20, backgroundColor: C.nuit }}>
+      {focused ? <StatusBar style="light" /> : null}
+      <Text maxFontSizeMultiplier={1.2} style={{ fontFamily: F.titre, fontSize: 17, letterSpacing: -0.8, color: C.blanc }}>{tr('Bouteille Ocean')}</Text>
+      <Pressable accessibilityRole="button" onPress={() => nav.navigate('connexion')} style={({ pressed }) => ({ minHeight: 48, justifyContent: 'center', paddingHorizontal: 20, opacity: pressed ? 0.6 : 1 })}>
+        <Text maxFontSizeMultiplier={1.4} style={{ fontFamily: F.gras, fontSize: 16, color: C.jaune }}>{tr('Connexion')}</Text>
+      </Pressable>
+    </View>
+  );
+}
+
 function Onglets({ navigation }: Props<'onglets'>) {
   useStock();
   const [seen, setSeen] = useState(welcomed);
   const left = waiting().length + passages().length + words().length + Object.keys(freshNews()).length;
+  const inset = useSafeAreaInsets(), signedOut = !session.get();
   if (!seen) return <Accueil done={(screen) => { navigation.navigate('onglets', { screen }); setSeen(true); }} />;
+  // Les écrans restent en place quand la barre du haut disparaît, une fois connecté.
   return (
-    <Tab.Navigator screenOptions={{ headerShown: false, tabBarActiveTintColor: C.jaune, tabBarInactiveTintColor: C.blanc, tabBarLabelStyle: { fontFamily: F.gras, fontSize: 11 }, tabBarStyle: { backgroundColor: C.nuit, borderTopWidth: 0 } }}>
-      <Tab.Screen name="carte" component={Carte} options={{ title: tr('Carte'), tabBarIcon: icon('carte') }} />
-      <Tab.Screen name="ecrire" component={Ecrire} options={{ title: tr('Écrire'), tabBarIcon: icon('ecrire') }} />
-      <Tab.Screen name="miennes" component={Miennes} options={{ title: tr('Mes bouteilles'), tabBarIcon: icon('miennes'), tabBarBadge: left || undefined, tabBarBadgeStyle: { backgroundColor: C.jaune, color: C.nuit } }} />
-      <Tab.Screen name="passeport" component={Passeport} options={{ title: tr('Carnet de bord'), tabBarIcon: icon('passeport') }} />
-    </Tab.Navigator>
+    <View style={{ flex: 1 }}>
+      {signedOut ? <Entree /> : null}
+      <SafeAreaInsetsContext.Provider value={signedOut ? { ...inset, top: 0 } : inset}>
+        <Tab.Navigator screenOptions={{ headerShown: false, tabBarActiveTintColor: C.jaune, tabBarInactiveTintColor: C.blanc, tabBarLabelStyle: { fontFamily: F.gras, fontSize: 11 }, tabBarStyle: { backgroundColor: C.nuit, borderTopWidth: 0 } }}>
+          <Tab.Screen name="carte" component={Carte} options={{ title: tr('Carte'), tabBarIcon: icon('carte') }} />
+          <Tab.Screen name="ecrire" component={Ecrire} options={{ title: tr('Écrire'), tabBarIcon: icon('ecrire') }} />
+          <Tab.Screen name="miennes" component={Miennes} options={{ title: tr('Mes bouteilles'), tabBarIcon: icon('miennes'), tabBarBadge: left || undefined, tabBarBadgeStyle: { backgroundColor: C.jaune, color: C.nuit } }} />
+          <Tab.Screen name="passeport" component={Passeport} options={{ title: tr('Carnet de bord'), tabBarIcon: icon('passeport') }} />
+        </Tab.Navigator>
+      </SafeAreaInsetsContext.Provider>
+    </View>
   );
 }
 
