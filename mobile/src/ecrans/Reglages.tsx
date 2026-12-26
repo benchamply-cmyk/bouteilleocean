@@ -9,6 +9,8 @@ import { api, SITE } from '../api';
 import { refreshMap } from '../carte';
 import { forget, save, session } from '../stock';
 import { newsOn, setNewsOn } from '../nouvelles';
+import { forgetTrace } from '../trace';
+import { MaTrace } from '../tracevue';
 import { alertsOn, allowNotifications, turnAlerts } from '../taches';
 import { Button, C, Confirm, Link, Page, S, Status, T, useSay, useStock } from '../ui';
 import { tr } from '../../../core/langue.ts';
@@ -30,7 +32,7 @@ export function Reglages() {
   const token = session.get(), [blocks, setBlocks] = useState<Block[]>([]);
   const loadBlocks = async () => setBlocks((await api<{ blocks: Block[] }>('GET', '/blocks')).blocks);
   useEffect(() => { if (token) api<{ email: string; terms?: boolean; mail_news?: boolean }>('GET', '/me').then((m) => { setEmail(m.email); setMail(!!m.mail_news); setTerms(m.terms !== false); }).catch(() => {}); if (token) void loadBlocks().catch(() => {}); else setBlocks([]); }, [token]);
-  const leave = () => { session.set(null); forget('miennes'); forget('nouvelles-vues'); forget('nouvelles-dites'); forget('passeport'); save('signature', ''); };
+  const leave = () => { session.set(null); forget('miennes'); forget('nouvelles-vues'); forget('nouvelles-dites'); forget('passeport'); forgetTrace(); save('signature', ''); };
   return (
     <Page>
       <View style={S.bloc}>
@@ -69,6 +71,7 @@ export function Reglages() {
           <Status say={mine} />
         </> : <Button label={tr("Me connecter")} onPress={() => navigate('connexion')} />}
       </View>
+      {token ? <MaTrace /> : null}
       {blocks.length ? <View style={S.bloc}>
         <Text accessibilityRole="header" style={T.h2}>{tr('Personnes bloquées')}</Text>
         {blocks.map((k) => <View key={k.id} style={[S.ligne, { justifyContent: 'space-between' }]}>

@@ -11,7 +11,7 @@ type GLayer = { setMap(m: GMap | null): void; addListener(e: string, f: () => vo
 type Google = { maps: {
   importLibrary(name: 'maps3d'): Promise<unknown>;
   Map: new (el: HTMLElement, o: object) => GMap;
-  Marker: new (o: object) => GLayer; Circle: new (o: object) => GLayer;
+  Marker: new (o: object) => GLayer; Polyline: new (o: object) => GLayer; Circle: new (o: object) => GLayer;
   Size: new (w: number, h: number) => object; Point: new (x: number, y: number) => object;
   SymbolPath: { CIRCLE: number };
 } };
@@ -63,7 +63,7 @@ export async function googleMap(key: string, ev: MapEvents, type: Flat): Promise
   el.append(box, controls([['+', tr('Zoomer'), () => map.setZoom(map.getZoom() + 1)], ['−', tr('Dézoomer'), () => map.setZoom(map.getZoom() - 1)]]));
   const map = new g.Map(box, { center: { lat: 30, lng: 10 }, zoom: 3, minZoom: 2, mapTypeId: type, disableDefaultUI: true, clickableIcons: false, gestureHandling: 'greedy' });
   map.addListener('click', (e) => ev.onPick?.({ lat: e.latLng.lat(), lon: e.latLng.lng() }));
-  let layers: GLayer[] = [], me: GLayer | null = null;
+  let layers: GLayer[] = [], me: GLayer | null = null, trace: GLayer[] = [];
   let markers: Marker[] = [], selected: string | undefined, drawn: unknown = null, tall = 0;
   const grouped = grouper<Marker>(), images = new Map<string, string>();
   const icon = (m: Marker, width: number, height: number) => {
@@ -103,6 +103,12 @@ export async function googleMap(key: string, ev: MapEvents, type: Flat): Promise
     setUser(p) {
       me?.setMap(null);
       me = p ? new g.Marker({ map, position: at(p), title: tr('Toi'), icon: { path: g.SymbolPath.CIRCLE, scale: 7, fillColor: '#063A4F', fillOpacity: 1, strokeColor: '#fff', strokeWeight: 3 } }) : null;
+    },
+    setTrace(lines) {
+      trace.forEach((l) => l.setMap(null));
+      trace = lines.flatMap((l) => ([['#063A4F', 6], ['#fff', 3]] as const).map(([color, width], z) => new g.Polyline({ map, clickable: false, zIndex: z, path: l.points.map(([lat, lng]) => ({ lat, lng })), strokeColor: color, strokeWeight: width,
+        // Google n'a pas de pointillé : le trait disparaît, un petit tiret se répète à sa place.
+        ...(l.estimated ? { strokeOpacity: 0, icons: [{ icon: { path: 'M 0,-5 0,5', strokeColor: color, strokeOpacity: 1, strokeWeight: width, scale: 1 }, offset: '0', repeat: '18px' }] } : {}) })));
     },
     setType(t) { map.setMapTypeId(t); },
     sight() { const c = map.getCenter(), lat = c.lat(); return { p: { lat, lon: c.lng() }, km: (Math.max(el.clientHeight, 1) * kmPerPixel(lat)) / 2 ** map.getZoom() }; },

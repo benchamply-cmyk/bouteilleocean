@@ -3,6 +3,7 @@ import { h } from './dom.ts';
 import { globe } from './globe.ts';
 import { googleMap, type Flat, type FlatView } from './google.ts';
 import { CoastMap, type MapEvents, type MapView, type Marker } from './map.ts';
+import type { TraceLine } from '../../core/trace.ts';
 import type { Point } from '../../core/geo.ts';
 import { tr } from '../../core/langue.ts';
 
@@ -17,7 +18,7 @@ export function chooseMap(ev: MapEvents): MapView {
   const el = h('div.fond');
   const coast = new CoastMap(ev);
   let view: MapView = coast, flat: FlatView | null = null, relief: Promise<MapView> | null = null, shown: Kind = 'simple', asked = 0;
-  const state = { markers: [] as Marker[], selected: undefined as string | undefined, user: null as Point | null };
+  const state = { markers: [] as Marker[], selected: undefined as string | undefined, user: null as Point | null, trace: [] as TraceLine[] };
   const note = h('p.avis', { role: 'status', hidden: true });
   const bar = h('div.choix-carte', { hidden: true });
   el.append(view.el, bar, note);
@@ -35,6 +36,7 @@ export function chooseMap(ev: MapEvents): MapView {
     if (sight) view.look(sight);
     view.setMarkers(state.markers, state.selected);
     view.setUser(state.user);
+    view.setTrace?.(state.trace);
   };
   const offer = (key: string) => {
     bar.classList.remove('fait');
@@ -112,6 +114,7 @@ export function chooseMap(ev: MapEvents): MapView {
     el,
     setMarkers(m, s) { state.markers = m; state.selected = s; view.setMarkers(m, s); },
     setUser(p) { state.user = p; view.setUser(p); },
+    setTrace(l) { state.trace = l; view.setTrace?.(l); },
     center(p, z) { view.center(p, z); },
     sight: () => view.sight(),
     look(s) { view.look(s); },

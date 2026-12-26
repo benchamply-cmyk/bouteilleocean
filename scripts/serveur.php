@@ -8,7 +8,7 @@ if (str_starts_with($path, '/api') || str_starts_with($path, '/bouteille/') || $
 }
 $file = realpath(__DIR__ . '/../dist' . $path);
 if ($path === '/' || $path === '/en/') $file = realpath(__DIR__ . "/../dist{$path}index.html");
-if (!$file || !is_file($file) || !str_starts_with($file, realpath(__DIR__ . '/../dist'))) $file = __DIR__ . '/../dist/' . (preg_match('#^/(b|carte)/.#', (string)$path, $m) ? ($m[1] === 'b' ? 'partage-lettre' : 'partage-carte') : 'app') . '.html';
+if (!$file || !is_file($file) || !str_starts_with($file, realpath(__DIR__ . '/../dist'))) $file = __DIR__ . '/../dist/' . (preg_match('#^/(b|carte|trace)/.#', (string)$path, $m) ? ['b' => 'partage-lettre', 'carte' => 'partage-carte', 'trace' => 'partage-trace'][$m[1]] : 'app') . '.html';
 $types = ['js' => 'text/javascript', 'css' => 'text/css', 'svg' => 'image/svg+xml', 'png' => 'image/png', 'webp' => 'image/webp', 'txt' => 'text/plain', 'woff2' => 'font/woff2', 'webmanifest' => 'application/manifest+json'];
 header('Content-Type: ' . ($types[pathinfo($file, PATHINFO_EXTENSION)] ?? 'text/html') . '; charset=utf-8');
 // Même politique de sécurité qu'en ligne, lue dans netlify.toml.

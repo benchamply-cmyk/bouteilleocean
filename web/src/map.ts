@@ -1,6 +1,7 @@
 import { JAUNE, NUIT, pinSize, TOUCH } from '../../core/affiche.ts';
 import { grouper, opening, stacked, type Group } from '../../core/grappes.ts';
 import { parseCoasts, wrapLon, type Point, type Ring } from '../../core/geo.ts';
+import { unrolled, type TraceLine } from '../../core/trace.ts';
 import { tr } from '../../core/langue.ts';
 
 export type Marker = Point & { id: string; label: string; /** Rayon en km d'une position approximative, 0 si elle est exacte. */ radius: number; /** Déjà trouvée par la personne : repère aux couleurs inversées. */ done?: boolean; };
@@ -16,6 +17,8 @@ export interface MapView {
   el: HTMLElement;
   setMarkers(markers: Marker[], selected?: string): void;
   setUser(p: Point | null): void;
+  /** Trace d'un bateau. Absente de la vue 3D. */
+  setTrace?(lines: TraceLine[]): void;
   center(p: Point, zoom?: number): void;
   sight(): Sight;
   look(s: Sight): void;
@@ -70,6 +73,7 @@ export class CoastMap implements MapView {
   private markers: Marker[] = [];
   private selected?: string;
   private user: Point | null = null;
+  private trace: { path: Path2D; dash: boolean; x0: number; x1: number }[] = [];
   private cx = mercX(10);
   private cy = mercY(30);
   private scale = 0;
@@ -102,6 +106,14 @@ export class CoastMap implements MapView {
 
   setMarkers(markers: Marker[], selected?: string) { this.markers = markers; this.selected = selected; this.draw(); }
   setUser(p: Point | null) { this.user = p; this.draw(); }
+  setTrace(lines: TraceLine[]) {
+    this.trace = lines.filter((l) => l.points.length > 1).map((l) => {
+      const path = new Path2D(), pts = unrolled(l), xs = pts.map((p) => mercX(p.lon));
+      pts.forEach((p, i) => (i ? path.lineTo(xs[i], mercY(p.lat)) : path.moveTo(xs[i], mercY(p.lat))));
+      return { path, dash: l.estimated, x0: Math.min(...xs), x1: Math.max(...xs) };
+    });
+    this.draw();
+  }
   center(p: Point, zoom = 40) {
     this.cx = mercX(p.lon); this.cy = mercY(p.lat);
     this.scale = Math.max(this.scale, this.min() * Math.min(zoom, 150));
@@ -224,6 +236,18 @@ export class CoastMap implements MapView {
         g.fill(s.path); g.stroke(s.path);
       }
     }
+    // Trait blanc bordé de nuit : lisible sur la mer comme sur la terre.
+    for (const [color, width] of [[NUIT, 6], ['#fff', 3]] as const) {
+      g.strokeStyle = color; g.lineWidth = width / this.scale;
+      for (const t of this.trace) for (const world of [-2, -1, 0, 1, 2]) {
+        if (t.x0 + world > x1 || t.x1 + world < x0) continue;
+        const k = this.scale * dpr;
+        g.setTransform(k, 0, 0, k, (world - x0) * k, -y0 * k);
+        g.setLineDash(t.dash ? [10 / this.scale, 8 / this.scale] : []);
+        g.stroke(t.path);
+      }
+    }
+    g.setLineDash([]);
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     if (this.user) {
       const s = this.toScreen(this.user);

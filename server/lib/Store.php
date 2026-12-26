@@ -13,7 +13,7 @@ final class Store
     }
 
     /** Version de la base attendue par ce code. Chaque évolution ajoute une étape à la fin de migrate(), sans toucher aux précédentes. */
-    public const VERSION = 7;
+    public const VERSION = 8;
 
     /**
      * Amène la base à la version du code, sans perdre de ligne. Appelé à chaque demande : une seule lecture quand il n'y a rien à faire.
@@ -35,6 +35,7 @@ final class Store
             if ($from < 5) $this->nouvelles();
             if ($from < 6) $this->lieu();
             if ($from < 7) $this->column('users', 'lang', "VARCHAR(2) NOT NULL DEFAULT 'fr'");
+            if ($from < 8) $this->trace();
             if ($from < self::VERSION) $this->remember('version', (string)self::VERSION);
         } finally {
             if ($mysql) $this->one("SELECT RELEASE_LOCK(CONCAT(DATABASE(), '-evolution')) AS n");
@@ -96,6 +97,19 @@ final class Store
             label VARCHAR(120) NOT NULL,
             created_at VARCHAR(20) NOT NULL,
             UNIQUE (user_id, blocked_id)
+        )');
+    }
+
+    /** Étape 8 : trace d'un bateau, une par compte, privée. */
+    private function trace(): void
+    {
+        // lines_json : tronçons [estimé, [[lat, lon, heure Unix], …]]. secret : lien de partage, créé seulement à la demande. delay_days : jours récents que ce lien ne montre pas.
+        $this->db->exec('CREATE TABLE IF NOT EXISTS traces (
+            user_id VARCHAR(32) PRIMARY KEY,
+            lines_json MEDIUMTEXT NOT NULL,
+            updated_at VARCHAR(20) NOT NULL,
+            secret VARCHAR(64) NULL UNIQUE,
+            delay_days INT NOT NULL DEFAULT 3
         )');
     }
 

@@ -15,6 +15,8 @@ import { countryOf, Recherche } from '../recherche';
 import { Hints } from '../indices';
 import { LiensGoogle } from '../lieu';
 import { foundIds } from '../trouvailles';
+import { pointsOf } from '../../../core/trace.ts';
+import { knownTrace, refreshTrace } from '../trace';
 import { alertsOn } from '../taches';
 import { Titre } from '../affiche';
 import { away, Button, C, Link, moment, S, Status, T, useSay, useStock } from '../ui';
@@ -29,6 +31,7 @@ export function Carte() {
   const [fresh, setFresh] = useState(0), [loading, setLoading] = useState(false), [me, setMe] = useState<Fix | null>(null);
   const [say, setSay, run] = useSay();
   const all = useMemo(knownBottles, [fresh, stock]), found = useMemo(foundIds, [fresh, stock]);
+  const trace = useMemo(knownTrace, [stock]), route = useMemo(() => (trace ? pointsOf(trace) : []), [trace]);
   const [query, setQuery] = useState<Search>(ALL), [countries, setCountries] = useState<Country[]>([]), [stack, setStack] = useState<string[] | null>(null), [shown, setShown] = useState(100);
   const bottles = useMemo(() => search(all, query, (id) => found.has(id), countryOf(countries)), [all, found, query, countries]);
   const filter = (q: Search) => {
@@ -52,7 +55,7 @@ export function Carte() {
     });
     setLoading(false);
   }, [run, setSay]);
-  useFocusEffect(useCallback(() => { void refresh(); }, [refresh]));
+  useFocusEffect(useCallback(() => { void refresh(); void refreshTrace().catch(() => {}); }, [refresh]));
 
   const near = useMemo(() => {
     const list = stack ? all.filter((b) => stack.includes(b.id)) : bottles;
@@ -69,7 +72,7 @@ export function Carte() {
 
   return (
     <View style={{ flex: 1, backgroundColor: C.jaune }}>
-      <Plan ref={map} pins={pins} onPin={(id) => navigate('bouteille', { id })} onStack={setStack} showsUserLocation={me !== null}
+      <Plan ref={map} pins={pins} trace={trace?.lines} onPin={(id) => navigate('bouteille', { id })} onStack={setStack} showsUserLocation={me !== null}
         mapPadding={{ top: inset.top, left: 0, right: 0, bottom: 0 }} initialRegion={{ latitude: 30, longitude: -10, latitudeDelta: 110, longitudeDelta: 110 }} />
       <FlatList style={{ flex: 1 }} contentContainerStyle={{ padding: 20, paddingBottom: 30 }} data={near} keyExtractor={(b) => b.id} refreshing={loading} onRefresh={refresh} onEndReached={() => setShown((n) => (n < (stack ?? bottles).length ? n + 100 : n))} keyboardShouldPersistTaps="handled"
         ListHeaderComponent={
@@ -77,6 +80,7 @@ export function Carte() {
             {me ? <Text accessibilityRole="header" style={T.h2}>{tr('Les plus proches de toi')}</Text> : <Titre text={tr("Va les chercher")} />}
             {me ? null : <Text style={T.doux}>{tr('Des messages sont cachés dans le monde. Leur aperçu se lit ici, le reste seulement sur place.')}</Text>}
             <View style={S.actions}><Button kind="contour" label={me ? tr('Actualiser ma position') : tr('Voir les plus proches de moi')} onPress={find} /></View>
+            {route.length ? <Link label={tr('Voir la trace de mon bateau')} onPress={() => { const f = frame(route); map.current?.animateToRegion(around(f.p, Math.min(f.km, 9000))); }} /> : null}
             {alertsOn() ? null : <Link label={tr("Me prévenir quand je passe près d'une bouteille")} onPress={() => navigate('reglages')} />}
             {all.length > 1 ? <Recherche all={all} value={query} onChange={filter} countries={countries} setCountries={setCountries} /> : null}
             {stack ? <><Text style={T.p}>{near.length}{tr(' bouteilles au même endroit.')}</Text><Link label={tr("Voir toutes les bouteilles")} onPress={() => setStack(null)} /></>

@@ -11,6 +11,8 @@ import { pinSize, TOUCH } from '../../core/affiche.ts';
 import { useOffline } from './reseau';
 import { C, F } from './ui';
 import { ChoixVue, useVue } from './vues';
+import type { TraceLine } from '../../core/trace.ts';
+import { Trajet } from './tracevue';
 import { tr } from '../../core/langue.ts';
 
 /** Rayon affiché, en mètres, autour d'une position approximative. */
@@ -93,7 +95,7 @@ function Grappe({ at, n, size, onPress }: { at: Point; n: number; size: number; 
   );
 }
 
-export const Plan = forwardRef<MapView, Omit<MapViewProps, 'style'> & { pins: Pin[]; onPin?: (id: string) => void; /** Bouteilles au même endroit : zoomer ne les sépare pas. */ onStack?: (ids: string[]) => void; style?: StyleProp<ViewStyle> }>(function Plan({ pins, onPin, onStack, style, ...more }, ref) {
+export const Plan = forwardRef<MapView, Omit<MapViewProps, 'style'> & { pins: Pin[]; onPin?: (id: string) => void; /** Bouteilles au même endroit : zoomer ne les sépare pas. */ onStack?: (ids: string[]) => void; /** Trace du bateau. */ trace?: TraceLine[]; style?: StyleProp<ViewStyle> }>(function Plan({ pins, onPin, onStack, trace, style, ...more }, ref) {
   const off = useOffline(), [region, setRegion] = useState(more.initialRegion);
   const [vue, vues] = useVue(GOOGLE), last = useRef(more.initialRegion);
   const map = useRef<MapView>(null), { width, height } = useWindowDimensions();
@@ -109,6 +111,7 @@ export const Plan = forwardRef<MapView, Omit<MapViewProps, 'style'> & { pins: Pi
     <View style={[{ flex: 1 }, style]}>
       <MapView ref={map} provider={GOOGLE ? PROVIDER_GOOGLE : undefined} mapType={vue} style={{ flex: 1 }} rotateEnabled={false} pitchEnabled={false} onRegionChangeComplete={(next) => { last.current = next; setScale(world(next)); setRegion((old) => (!old || moved(old, next) ? next : old)); }} {...more}>
         {off && region && Math.max(region.latitudeDelta, region.longitudeDelta) > NEAR ? <Coasts region={region} /> : null}
+        {trace ? <Trajet lines={trace} /> : null}
         {grouped(pins, scale).map(({ items: [p, ...others], lat, lon }) => others.length ? <Grappe key={`${p.id} ${others.length}`} at={{ lat, lon }} n={others.length + 1} size={size.group} onPress={() => enter({ lat, lon, items: [p, ...others] })} /> : (
           <Fragment key={`${p.id}${p.done ? ' vue' : ''}`}>
             {RADIUS[p.place] ? <Circle center={{ latitude: p.lat, longitude: p.lon }} radius={RADIUS[p.place]} fillColor="rgba(255,212,71,0.35)" strokeColor={C.nuit} strokeWidth={3} zIndex={3} /> : null}
