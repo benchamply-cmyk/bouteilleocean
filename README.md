@@ -62,14 +62,14 @@ cd mobile && npm ci && npm run check
 EXPO_PUBLIC_SITE=http://localhost:8080 npx expo run:ios
 ```
 
-- À chaque PR, « App iPhone » compile l'app et l'essaie dans un simulateur avec le serveur du dépôt (`mobile/essai/`). Les captures sont jointes au passage.
+- À chaque PR qui touche l'app, « App iPhone » contrôle les types et le paquet JavaScript, sans Mac. La compilation et les essais dans un simulateur (`mobile/essai/`) se lancent seulement à la main : Actions › App iPhone › Run workflow. Les captures sont jointes au passage, 7 jours.
 - « TestFlight » se lance à la main. Il lui faut une clé App Store Connect propre à cette app : `BO_ASC_KEY_P8`, `BO_ASC_KEY_ID`, `BO_ASC_ISSUER_ID`, `BO_APPLE_TEAM`, et une clé Google Maps limitée à l'app iPhone : `BO_GOOGLE_MAPS_IOS_KEY`.
 
 - Un lien `/b/…` ou `/carte/…` s'ouvre dans l'app iPhone installée. Il faut `BO_APPLE_TEAM` sur le serveur et le droit « Associated Domains » sur l'identifiant de l'app, dans le compte développeur Apple.
 
 ## App Android
 
-Même code que l'iPhone. À chaque PR, « App Android » la compile et l'essaie dans un émulateur.
+Même code que l'iPhone. « App Android » la compile et l'essaie dans un émulateur, seulement à la demande : poser l'étiquette `essai-android` sur la PR, ou Actions › App Android › Run workflow. Pour relancer l'essai après un nouvel envoi de code, retirer l'étiquette puis la remettre. Aucun essai mobile n'est exigé pour fusionner.
 
 - « Google Play » se lance à la main et construit le fichier signé (`.aab`) à déposer dans la Play Console. Il reste un jour dans les artefacts, visibles de toute personne connectée à GitHub. Le numéro de version suit celui du passage. Dans une PR, il se construit avec une clé jetable.
 - « Captures Google Play » prend les écrans de la fiche dans un émulateur. À la main, avec le vrai fond de carte.

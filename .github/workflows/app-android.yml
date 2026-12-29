@@ -1,13 +1,18 @@
 name: App Android
 # Vérifie que l'app Android se compile et démarre dans un émulateur, avec le serveur du dépôt. Rien n'est publié.
+# Jamais tout seul : Ben le lance avant de fusionner, s'il le veut, en posant l'étiquette « essai-android » sur la PR
+# (ou Actions › App Android › Run workflow). Pour le relancer : retirer l'étiquette, puis la remettre.
 on:
   pull_request:
-    paths: ['mobile/**', 'core/**', '.github/workflows/app-android.yml']
+    types: [labeled]
+  workflow_dispatch:
 permissions:
   contents: read
-concurrency: { group: 'app-android-${{ github.ref }}', cancel-in-progress: true }
+# L'étiquette est dans le nom du groupe : en poser une autre n'arrête pas l'essai en cours.
+concurrency: { group: 'app-android-${{ github.ref }}-${{ github.event.label.name }}', cancel-in-progress: true }
 jobs:
   emulateur:
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'essai-android'
     runs-on: ubuntu-latest
     timeout-minutes: 75
     env:
@@ -36,4 +41,4 @@ jobs:
         run: mobile/essai/emulateur.sh mobile/android/app/build/outputs/apk/release/app-release.apk
       - uses: actions/upload-artifact@v7
         if: always()
-        with: { name: captures-android, path: mobile/essai/vues, if-no-files-found: ignore }
+        with: { name: captures-android, path: mobile/essai/vues, if-no-files-found: ignore, retention-days: 7 }

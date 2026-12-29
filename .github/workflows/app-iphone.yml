@@ -1,8 +1,10 @@
 name: App iPhone
-# Vérifie l'app mobile sans compte Apple : types, paquet JavaScript, puis compilation et essai dans un simulateur.
+# À chaque PR qui touche l'app : types et paquet JavaScript, sans Mac (1 à 2 min).
+# Compilation et essais dans un simulateur : seulement à la main (Actions › App iPhone › Run workflow). Ben essaie l'app sur son iPhone.
 on:
   pull_request:
-    paths: ['mobile/**', 'core/**', 'server/**', '.github/workflows/app-iphone.yml']
+    paths: ['mobile/**', 'core/**', '.github/workflows/app-iphone.yml']
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency: { group: 'app-iphone-${{ github.ref }}', cancel-in-progress: true }
@@ -16,8 +18,10 @@ jobs:
         with: { node-version: 22, cache: npm, cache-dependency-path: mobile/package-lock.json }
       - run: npm ci
       - run: npm run check
+  # « simulateur » et « alertes » attendent ce travail : sans lui, ils ne partent pas non plus.
   compiler:
     needs: code
+    if: github.event_name == 'workflow_dispatch'
     runs-on: xcode-27
     timeout-minutes: 60
     env:
@@ -68,7 +72,7 @@ jobs:
         run: mobile/essai/simulateur.sh "$RUNNER_TEMP/BouteilleOcean.app"
       - uses: actions/upload-artifact@v7
         if: always()
-        with: { name: captures-iphone, path: mobile/essai/vues, if-no-files-found: ignore }
+        with: { name: captures-iphone, path: mobile/essai/vues, if-no-files-found: ignore, retention-days: 7 }
   # Les simulateurs iOS 27 refusent toute surveillance de zone (kCLErrorDomain 5) : l'alerte à 300 m s'essaie sur iOS 26.
   alertes:
     needs: compiler
@@ -92,4 +96,4 @@ jobs:
         run: mobile/essai/simulateur.sh "$RUNNER_TEMP/BouteilleOcean.app" alertes
       - uses: actions/upload-artifact@v7
         if: always()
-        with: { name: captures-alertes, path: mobile/essai/vues, if-no-files-found: ignore }
+        with: { name: captures-alertes, path: mobile/essai/vues, if-no-files-found: ignore, retention-days: 7 }
