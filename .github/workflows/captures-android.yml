@@ -1,10 +1,8 @@
 name: Captures Google Play
 # Écrans de la fiche Google Play, avec des bouteilles inventées. Les images se lisent dans le journal.
-# À la main : avec la clé Google de l'app, donc le vrai fond de carte. Dans une PR : sans clé, les écrans sans carte seulement.
+# À la main seulement : avec la clé Google de l'app, donc le vrai fond de carte.
 on:
   workflow_dispatch:
-  pull_request:
-    paths: ['.github/workflows/captures-android.yml', 'mobile/essai/captures-*']
 permissions:
   contents: read
 concurrency: { group: 'captures-android-${{ github.ref }}', cancel-in-progress: true }
@@ -24,10 +22,10 @@ jobs:
       - run: npm ci && npm run build
       - run: npm ci && npx expo prebuild --platform android --no-install
         working-directory: mobile
-        env: { GOOGLE_MAPS_ANDROID: "${{ github.event_name == 'workflow_dispatch' && secrets.BO_GOOGLE_MAPS_ANDROID_KEY || '' }}" }
+        env: { GOOGLE_MAPS_ANDROID: '${{ secrets.BO_GOOGLE_MAPS_ANDROID_KEY }}' }
       # Google n'accepte sa clé que d'une app signée avec la clé d'envoi.
       - name: Préparer la signature
-        env: { CLE: "${{ github.event_name == 'workflow_dispatch' && secrets.BO_ANDROID_CLE || '' }}" }
+        env: { CLE: '${{ secrets.BO_ANDROID_CLE }}' }
         run: mobile/essai/signature.sh "$RUNNER_TEMP"
       - name: Compiler
         working-directory: mobile/android
