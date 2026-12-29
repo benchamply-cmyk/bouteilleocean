@@ -10,8 +10,10 @@ import { tr } from '../../core/langue.ts';
 /** Bouteilles publiques de l'auteur, gardées pour composer un parcours même sans réseau. */
 const TRAIL = 'mes-publiques';
 const title = (b: MyBottle) => b.title || (b.num ? tr`Bouteille n° ${b.num}` : tr('Sans titre'));
-export const myTrail = (): [string, string][] => JSON.parse(localStorage.getItem(TRAIL) ?? '[]');
-export const keepTrail = (bottles: MyBottle[]) => localStorage.setItem(TRAIL, JSON.stringify(bottles.filter((b) => b.visibility === 'publique' && b.thrown_at && b.status !== 'finie').map((b) => [b.id, title(b)])));
+/** [identifiant, titre, bouteille unique ou non]. Le dernier manque dans une copie plus ancienne. */
+export type Before = [string, string, boolean?];
+export const myTrail = (): Before[] => JSON.parse(localStorage.getItem(TRAIL) ?? '[]');
+export const keepTrail = (bottles: MyBottle[]) => localStorage.setItem(TRAIL, JSON.stringify(bottles.filter((b) => b.visibility === 'publique' && b.thrown_at && b.status !== 'finie').map((b) => [b.id, title(b), b.once])));
 
 /** Liste des parcours, dans « Mes bouteilles ». */
 export function trailList(bottles: MyBottle[]): HTMLElement | null {
@@ -35,7 +37,7 @@ export function trailPage(id?: string): HTMLElement {
     fill(page, h('h1', {}, title(steps[0].b)), h('p.doux', {}, tr('Chaque étape se dévoile à qui a ouvert la précédente. Toi seul vois cette page.')),
       h('div.carte-lettre', {}, map.el), h('ol.miennes.etapes', {}, ...steps.map(row)),
       h('div.actions', {}, last ? h('a.bouton', { href: `/ecrire?apres=${last.b.id}` }, tr('Ajouter une étape à la fin')) : null, h('a.contour', { href: '/mes-bouteilles' }, tr('Mes bouteilles'))));
-    map.setMarkers(placed.map(({ b, rank }) => ({ id: b.id, lat: b.lat!, lon: b.lon!, label: tr`Étape ${rank} : ${title(b)}`, radius: RADIUS[b.place] })));
+    map.setMarkers(placed.map(({ b, rank }) => ({ id: b.id, lat: b.lat!, lon: b.lon!, label: tr`Étape ${rank} : ${title(b)}`, radius: RADIUS[b.place!] })));
     if (placed.length) map.look(frame(placed.map(({ b }) => ({ lat: b.lat!, lon: b.lon! }))));
   }).catch((e: Error) => fill(page, h('p.erreur', { role: 'alert' }, e.message)));
   return page;

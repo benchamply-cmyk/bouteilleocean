@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Image, Linking, Share, Text, View } from 'react-native';
-import { EARTH_KM, formatPos, googleDirectionsUrl, googleEarthUrl, googleMapsUrl, plusCode, type Point } from '../../core/geo.ts';
+import { formatPos, googleDirectionsUrl, plusCode, type Point } from '../../core/geo.ts';
 import type { Place, Spot } from '../../core/types.ts';
 import { fileUrl, SITE } from './api';
 import { Button, C, S, T } from './ui';
@@ -27,17 +27,17 @@ export function FicheLieu({ b }: { b: Spot & Point & { place?: Place } }) {
   );
 }
 
-/** Liens vers Google, sur la position publique. `name` : dans une liste, VoiceOver dit de quelle bouteille il s'agit. */
-export function LiensGoogle({ b, name }: { b: Point & { place: Place }; name?: string }) {
-  const links = [[tr('Voir dans Google Maps'), googleMapsUrl(b)], [tr('Voir dans Google Earth'), googleEarthUrl(b, EARTH_KM[b.place])]] as const;
-  return <View style={S.actions}>{links.map(([label, url]) => <Button key={label} small kind="contour" label={label} spoken={name && `${label} : ${name}`} onPress={() => Linking.openURL(url)} />)}</View>;
+/** Itinéraire dans Google Maps. `name` : dans une liste, VoiceOver dit de quelle bouteille il s'agit. */
+export function Itineraire({ b, name }: { b: Point & { place: Place }; name?: string }) {
+  const label = b.place === 'exacte' ? tr('Itinéraire') : tr('Itinéraire vers la zone');
+  return <Button small kind="contour" label={label} spoken={name && `${label} : ${name}`} onPress={() => Linking.openURL(googleDirectionsUrl(b))} />;
 }
 
 export function ActionsLieu({ b }: { b: Point & { id: string; place: Place } }) {
   return (
-    <View style={{ gap: 10 }}><View style={S.actions}>
-      <Button small kind="contour" label={b.place === 'exacte' ? tr('Itinéraire') : tr('Itinéraire vers la zone')} onPress={() => Linking.openURL(googleDirectionsUrl(b))} />
+    <View style={S.actions}>
+      <Itineraire b={b} />
       <Button small kind="contour" label={tr("Partager")} onPress={() => Share.share({ message: `${SITE}/carte/${b.id}` }).catch(() => {})} />
-    </View><LiensGoogle b={b} /></View>
+    </View>
   );
 }

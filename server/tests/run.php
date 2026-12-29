@@ -145,6 +145,10 @@ check($doc !== false && count($doc->Document->Placemark) === 5, 'KML valide, 5 r
 check(str_contains($raw, 'Trésor &amp; exacte') && str_contains($raw, '-4.4952,48.3846,0'), 'KML : texte échappé, longitude avant latitude');
 $link = simplexml_load_string($call('GET', '/google-earth.kml')[1]['__raw']);
 check((string)$link->NetworkLink->Link->href === 'https://bouteilleocean.com/api/carte.kml', 'Google Earth : lien vers la carte, relu tout seul');
+check(!str_contains($raw, 'TimeStamp') && str_contains($raw, '/images/repere.png') && (string)$doc->Document->Placemark[0]->styleUrl === '#bouteille', 'Google Earth : repère bouteille, aucune date qui masquerait un repère');
+$rings = array_map(fn($p) => explode(' ', (string)$p->Polygon->outerBoundaryIs->LinearRing->coordinates), iterator_to_array($doc->Document->Folder->Placemark, false));
+check(count($rings) === 3 && array_unique(array_map('count', $rings)) === [37] && $rings[0][0] === $rings[0][36], 'Google Earth : un cercle fermé par zone, aucun pour un point exact');
+check(str_contains($raw, 'ouvre à partir du'), 'Google Earth : une bouteille pas encore ouvrable le dit');
 
 // ---------- Ouverture sur place ----------
 $open = fn(string $id, float $lat, float $lon, float $acc = 5, string $ip = '9.9.9.9') => $call('POST', "/carte/$id/open", null, ['lat' => $lat, 'lon' => $lon, 'accuracy' => $acc], $ip);
@@ -633,15 +637,65 @@ $store->run("UPDATE bottles SET suspended = 0 WHERE id = 'a-corriger'");
 $call('PUT', '/bottles/un-brouillon', $rex, $draft);
 check($call('PATCH', '/bottles/un-brouillon', $rex, ['preview' => 'x'])[0] === 409, 'correction : un brouillon s\'enregistre autrement');
 
+// Après le jet : précision, fiche du lieu, indices et présence sur Google.
+$now += 90_000;
+@mkdir($dir);
+$open_at = fn(string $id, float $lat): array => $call('POST', "/carte/$id/open", $ana, ['lat' => $lat, 'lon' => -4.49521, 'accuracy' => 5]);
+$sea('a-reprendre', $rex, ['place' => 'exacte', 'spot' => 'Chez moi', 'city' => 'Brest', 'hints' => [['m' => 500, 'text' => 'Faute']]]);
+$redo = fn(array $x) => $call('PATCH', '/bottles/a-reprendre', $rex, $x);
+$store->run("UPDATE bottles SET reviewed_at = 'x' WHERE id = 'a-reprendre'");
+[$c, $x] = $redo(['place' => 'region', 'spot' => 'Le port', 'city' => 'Le Conquet', 'hints' => [['m' => 1000, 'text' => 'Juste']], 'google' => false, 'lat' => 1, 'lon' => 2, 'body' => 'x', 'reach' => 10000]);
+check($c === 200 && [$x['place'], $x['spot'], $x['city'], $x['google'], $x['hints']] === ['region', 'Le port', 'Le Conquet', false, [['m' => 1000, 'text' => 'Juste']]], 'correction : précision, fiche du lieu, indices et Google');
+check([$x['lat'], $x['lon'], $x['body'], $x['reach']] === [48.38456, -4.49521, 'Bonjour', 50], 'correction : jamais le vrai point, le message ni la distance');
+check($store->one("SELECT reviewed_at FROM bottles WHERE id = 'a-reprendre'")['reviewed_at'] === null, 'correction : un indice nouveau peut de nouveau être signalé');
+$x = $card('a-reprendre');
+check([$x['lat'], $x['spot'], $x['city']] === [48.4, '', ''], 'correction : la carte suit la nouvelle précision');
+check($redo(['hints' => [['m' => 500, 'text' => 'porno']]])[0] === 422 && $redo(['spot' => 'www.exemple.fr'])[0] === 422 && $redo(['place' => 'autre'])[0] === 422 && $redo(['place' => null])[1]['place'] === 'region', 'correction : mêmes refus qu\'au jet');
+[$c, $a] = $send('/bottles/a-reprendre/media', 'photo', $jpeg, ['cover' => true], $rex);
+$held = $store->one("SELECT held FROM bottles WHERE id = 'a-reprendre'")['held'];
+check($c === 200 && (int)$held === 1 && str_contains(end($mails)[2], 'photo du lieu'), 'correction : photo du lieu acceptée, vue avant de paraître quand l\'inscription est ouverte');
+check($call('POST', '/bottles/a-reprendre/media', $rex, ['id' => 'fichier-cache', 'kind' => 'photo', 'size' => 100])[0] === 409, 'correction : aucun autre fichier après le jet');
+$cover = $store->one("SELECT id FROM media WHERE bottle_id = 'a-reprendre'")['id'];
+$call('POST', '/bottles/a-reprendre/media', $rex, ['id' => 'photo-en-route', 'kind' => 'photo', 'size' => 100, 'cover' => true]);
+check($store->one('SELECT ready FROM media WHERE id = ?', [$cover]) !== null, 'correction : l\'ancienne photo reste tant que la nouvelle n\'est pas arrivée');
+check($call('DELETE', "/bottles/a-reprendre/media/$cover", $rex)[0] === 200 && $store->one('SELECT id FROM media WHERE id = ?', [$cover]) === null, 'correction : photo du lieu retirée');
+$call('DELETE', '/bottles/a-reprendre', $rex);
+
+// Distance d'ouverture et présence sur Google.
+$sea('ouvre-de-loin', $rex, ['reach' => 1000]);
+check($open_at('ouvre-de-loin', 48.3926)[0] === 200 && $open_at('ouvre-de-loin', 48.3946)[0] === 403 && $card('ouvre-de-loin')['reach'] === 1000, 'distance d\'ouverture : 1 km choisi par l\'auteur');
+check(str_contains($call('GET', '/bouteille/ouvre-de-loin')[1]['__raw'], 'à moins de 1 km'), 'distance d\'ouverture : annoncée sur la page publique');
+check($call('PUT', '/bottles/un-brouillon', $rex, ['reach' => 200] + $draft)[0] === 422 && $call('PUT', '/bottles/un-brouillon', $rex, ['google' => 'non'] + $draft)[0] === 422, 'distance et Google : valeurs contrôlées');
+$sea('hors-google', $rex, ['google' => false]);
+$public = $call('GET', '/sitemap.xml')[1]['__raw'] . $call('GET', '/carte.kml')[1]['__raw'];
+check(!str_contains($public, 'hors-google') && str_contains($public, 'ouvre-de-loin') && $call('GET', '/bouteille/hors-google')[0] === 404 && $card('hors-google')['num'] > 0, 'hors de Google : ni recherche ni Google Earth, mais sur la carte');
+$sea('unique-prise', $rex, ['once' => true]); $open_at('unique-prise', 48.38456);
+check(str_contains($call('GET', '/carte.kml')[1]['__raw'], 'Bouteille unique, déjà ouverte'), 'Google Earth : une bouteille unique déjà prise le dit');
+
+// Brouillon sans choix, et réglages sans effet.
+$x = $call('PUT', '/bottles/sans-choix', $rex, ['visibility' => null, 'place' => null, 'google' => false, 'reach' => 10000] + $draft)[1];
+check($x['visibility'] === null && $x['place'] === null, 'brouillon : un choix pas encore fait le reste');
+$x = $call('PUT', '/bottles/sans-choix', $rex, ['visibility' => null, 'place' => null] + $draft)[1];
+check($x['google'] === false && $x['reach'] === 10000, 'brouillon : une app plus ancienne n\'efface pas les nouveaux réglages');
+check($call('POST', '/bottles/sans-choix/throw', $rex, [])[0] === 422, 'jet refusé sans savoir pour qui');
+$call('PUT', '/bottles/sans-choix', $rex, ['visibility' => 'publique', 'place' => null] + $draft);
+check($call('POST', '/bottles/sans-choix/throw', $rex, [])[0] === 422, 'jet refusé sans position montrée choisie');
+$x = $sea('devenue-privee', $rex, ['visibility' => 'privee', 'once' => true, 'preview' => 'x', 'hints' => [['m' => 500, 'text' => 'Rien']]])[1];
+check([$x['once'], $x['preview'], $x['hints']] === [false, '', []], 'privée : ni indice, ni aperçu, ni unique gardés sans effet');
+check($sea('tout-visible', $rex, ['shown' => ['body'], 'preview' => 'oublié'])[1]['preview'] === '', 'tout le message visible : l\'aperçu masqué ne part pas');
+foreach (['ouvre-de-loin', 'hors-google', 'unique-prise', 'sans-choix', 'devenue-privee', 'tout-visible'] as $id) $call('DELETE', "/bottles/$id", $rex);
+@rmdir($dir);
+$now += 90_000;
+
 [$c, $all] = $call('GET', '/me/export', $rex);
 check($c === 200 && $all['account']['email'] === 'rex@exemple.fr' && count($all['bottles']) === 2 && !str_contains(json_encode($all), 'token'), 'copie des données : compte et bouteilles');
 check($call('GET', '/me/export')[0] === 401 && !str_contains(json_encode($all), 'auteur@exemple.fr'), 'copie des données : seulement les siennes');
 
-for ($i = 1; $i < 30; $i++) { $call('PUT', "/bottles/en-nombre-$i", $rex, $draft); $last = $call('POST', "/bottles/en-nombre-$i/throw", $rex, [])[0]; }
-$call('PUT', '/bottles/en-nombre-30', $rex, $draft);
-check($last === 200 && $call('POST', '/bottles/en-nombre-30/throw', $rex, [])[0] === 429 && $call('POST', '/bottles/en-nombre-1/throw', $rex, [])[0] === 200, 'limite : 30 bouteilles par jour, une demande répétée ne compte pas');
+for ($i = 1; $i <= 30; $i++) { $call('PUT', "/bottles/en-nombre-$i", $rex, $draft); $last = $call('POST', "/bottles/en-nombre-$i/throw", $rex, [])[0]; }
+$call('PUT', '/bottles/en-nombre-31', $rex, $draft);
+check($last === 200 && $call('POST', '/bottles/en-nombre-31/throw', $rex, [])[0] === 429 && $call('POST', '/bottles/en-nombre-1/throw', $rex, [])[0] === 200, 'limite : 30 bouteilles par jour, une demande répétée ne compte pas');
 $now += 86401;
-check($call('POST', '/bottles/en-nombre-30/throw', $rex, [])[0] === 200, 'limite : elle part le lendemain');
+check($call('POST', '/bottles/en-nombre-31/throw', $rex, [])[0] === 200, 'limite : elle part le lendemain');
 for ($i = 1; $i < 100; $i++) $call('PUT', "/bottles/brouillon-$i", $rex, $draft);
 check($call('PUT', '/bottles/brouillon-100', $rex, $draft)[0] === 422 && $call('PUT', '/bottles/brouillon-1', $rex, $draft)[0] === 200, 'limite : 100 brouillons, ceux d\'avant se modifient');
 $store->run("INSERT INTO media (id, bottle_id, find_id, user_id, kind, mime, size, received, ready, rank_no) SELECT 'gros-fichier', 'brouillon-1', NULL, id, 'video', '', 199999000, 0, 0, 0 FROM users WHERE email = 'rex@exemple.fr'");

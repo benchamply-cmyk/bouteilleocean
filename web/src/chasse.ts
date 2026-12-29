@@ -1,7 +1,8 @@
 import { SEA_ADVICE } from '../../core/textes.ts';
 import { atSea } from '../../core/passeport.ts';
 import { loadCountries } from './recherche.ts';
-import { distanceKm, EARTH_KM, frame, googleEarthUrl, googleMapsUrl } from '../../core/geo.ts';
+import { distanceKm, frame, read3d } from '../../core/geo.ts';
+import { metres, reachOf, ZONE_M } from '../../core/recap.ts';
 import { api, session, type Attached, type FileView, type Hint, type Opened, type Place, type PublicBottle } from './api.ts';
 import { contents, filesView, keepFile, shrinkPhoto, upload } from './fichiers.ts';
 import { day, fill, h, sureButton } from './dom.ts';
@@ -16,7 +17,7 @@ import { locate, type Fix } from './position.ts';
 import { LOCALE, tr } from '../../core/langue.ts';
 
 /** Rayon affiché, en km, autour d'une position approximative. */
-export const RADIUS: Record<Place, number> = { exacte: 0, quartier: 0.8, region: 8 };
+export const RADIUS: Record<Place, number> = { exacte: 0, quartier: ZONE_M.quartier / 1000, region: ZONE_M.region / 1000 };
 
 const away = (d: number) => (d < 1 ? `${Math.round(d * 1000)} m` : `${d.toLocaleString(LOCALE, { maximumFractionDigits: d < 10 ? 1 : 0 })} km`);
 
@@ -65,8 +66,6 @@ function blockBox(id: string): HTMLElement {
   return box;
 }
 
-export const metres = (m: number) => (m < 1000 ? `${m} m` : `${(m / 1000).toLocaleString(LOCALE)} km`);
-
 /** Suivi en cours, un seul à la fois. Il s'arrête avant une demande précise, que certains navigateurs font sinon attendre. */
 let watch = 0, follow: (() => void) | null = null;
 const stopWatch = () => { if (watch) navigator.geolocation.clearWatch(watch); watch = 0; };
@@ -108,10 +107,6 @@ function hintBox(b: PublicBottle, moved: (p: Fix) => void, short = false): HTMLE
   return box;
 }
 
-/** Liens vers Google, sur la position publique : celle d'une bouteille approximative l'est déjà. */
-const googleLinks = (b: PublicBottle, short = false) => ([[tr('Voir dans Google Maps'), googleMapsUrl(b)], [tr('Voir dans Google Earth'), googleEarthUrl(b, EARTH_KM[b.place])]] as const)
-  .map(([label, href]) => h('a.contour', { href, target: '_blank', rel: 'noopener', 'aria-label': short ? `${label} : ${name(b)}` : null }, label));
-
 /** Prise par une autre personne : bouteille unique, déjà ouverte ailleurs. */
 const taken = (b: PublicBottle) => b.once && b.found > 0 && !findOf(b.id);
 
@@ -121,7 +116,10 @@ export function mapPage(wanted?: string): HTMLElement {
   const panel = h('section.panneau', { 'aria-label': tr('Bouteilles') });
   /** Bouteilles d'un même endroit, touchées ensemble sur la carte. */
   let stack: string[] | null = null, shown = 100, partial = false;
-  const map = chooseMap({ onSelect: (id) => select(id), onStack: (ids) => { stack = ids; list(); panel.scrollTo(0, 0); } });
+  // L'app ouvre ici la vue 3D sur un endroit. L'adresse s'efface : recharger la page ne la relance pas.
+  const relief = wanted ? null : read3d(location.hash);
+  if (relief) history.replaceState(null, '', '/carte');
+  const map = chooseMap({ onSelect: (id) => select(id), onStack: (ids) => { stack = ids; list(); panel.scrollTo(0, 0); } }, relief);
   let seen = foundIds();
   /** Trace du bateau de la personne connectée : elle seule la reçoit. */
   const boat = h('button.lien', { type: 'button', hidden: true }, tr('Voir la trace de mon bateau'));
@@ -155,7 +153,7 @@ export function mapPage(wanted?: string): HTMLElement {
       near.length ? h('ul.liste', {}, ...near.slice(0, shown).map((b) => h('li', {}, h('button', { type: 'button', onclick: () => select(b.id) },
         h('strong', {}, name(b)), h('em', {}, me ? away(distanceKm(me, b)) : ''), h('span.extrait', {}, teaser(b)),
         seen.has(b.id) ? h('span.etiquette', {}, tr('Trouvée')) : b.parcours ? h('span.etiquette', {}, tr('Parcours')) : null),
-        h('div.gestes', {}, b.hints && !seen.has(b.id) && !taken(b) ? hintBox(b, walked, true) : null, ...googleLinks(b, true))))) : null,
+        h('div.gestes', {}, b.hints && !seen.has(b.id) && !taken(b) ? hintBox(b, walked, true) : null, directions(b, name(b)))))) : null,
       near.length > shown ? h('button.contour', { type: 'button', onclick: () => { shown += 100; drawList(); } }, tr('En voir plus')) : null);
   };
 
@@ -216,7 +214,7 @@ export function mapPage(wanted?: string): HTMLElement {
       h('div', {}, h('h1', { tabIndex: -1 }, name(b)), me ? h('p.distance', {}, away(distanceKm(me, b))) : null),
       h('p.doux', {}, [b.from && tr`Par ${b.from}`, tr`jetée le ${day(b.thrown_at)}`, b.found ? tr`trouvée ${b.found} fois` : tr('jamais trouvée')].filter(Boolean).join(', ')),
       placeSheet(b),
-      h('p.indice', {}, teaser(b)), b.body ? null : h('p.suite', {}, tr('Le reste du message se lit sur place, à moins de 50 m.')),
+      h('p.indice', {}, teaser(b)), b.body ? null : h('p.suite', {}, tr`Le reste du message se lit sur place, à moins de ${metres(reachOf(b))}.`),
       Object.keys(b.contents).length ? h('p', {}, tr`Dedans : ${contents(b.contents)}.`) : null,
       b.parcours && !known ? h('p', {}, tr('Elle fait partie d\'un parcours : en l\'ouvrant, tu découvres la suite.')) : null,
       b.once ? h('p', {}, gone ? tr('Bouteille unique : une personne l\'a déjà ouverte.') : tr('Bouteille unique : seule la première personne sur place pourra l\'ouvrir.')) : null,
@@ -224,7 +222,7 @@ export function mapPage(wanted?: string): HTMLElement {
       sea,
       b.place === 'exacte' ? null : h('p.doux', {}, tr('Le point est approximatif. La bouteille est quelque part dans la zone entourée.')),
       b.hints && !known && !gone ? hintBox(b, walked) : null,
-      h('div.actions', {}, open, directions(b), shareButton(name(b), `${location.origin}/carte/${id}`), ...googleLinks(b)),
+      h('div.actions', {}, open, directions(b), shareButton(name(b), `${location.origin}/carte/${id}`)),
       status);
     panel.scrollTo(0, 0);
   };

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { circlePoints, clipRing, distanceKm, formatPos, googleDirectionsUrl, googleEarthUrl, googleMapsUrl, parseCoasts, parsePos, plusCode, wrapLon } from '../core/geo.ts';
+import { circlePoints, clipRing, distanceKm, formatPos, googleDirectionsUrl, googleMapsUrl, parseCoasts, parsePos, plusCode, read3d, view3d, wrapLon } from '../core/geo.ts';
 
 const rings = parseCoasts(readFileSync(new URL('../web/public/cotes.txt', import.meta.url), 'utf8'));
 
@@ -17,7 +17,13 @@ test('positions lues et écrites', () => {
   assert.equal(parsePos('Brest'), null);
   assert.equal(formatPos({ lat: 48.3846, lon: -4.4952 }), '48,3846° N, 4,4952° O');
   assert.equal(googleMapsUrl({ lat: 1, lon: 2 }), 'https://www.google.com/maps/search/?api=1&query=1.0000,2.0000');
-  assert.equal(googleEarthUrl({ lat: 48.3846, lon: -4.4952 }, 20), 'https://earth.google.com/web/@48.3846,-4.4952,0a,20000d,35y,0h,45t,0r');
+});
+
+test('vue 3D : une adresse que le site relit', () => {
+  assert.equal(view3d({ lat: 48.3846, lon: -4.4952 }, 1.234), '/carte#3d=48.385,-4.495,1.2');
+  assert.deepEqual(read3d('#3d=48.385,-4.495,1.2'), { p: { lat: 48.385, lon: -4.495 }, km: 1.2 });
+  assert.deepEqual(read3d(view3d({ lat: 0, lon: 0 }, 99_999).slice(6)), { p: { lat: 0, lon: 0 }, km: 20_000 });
+  for (const x of ['', '#3d=95,0,1', '#3d=1,2', '#3d=1,2,0', '#3d=a,b,c']) assert.equal(read3d(x), null);
 });
 
 test('code plus et itinéraire', () => {

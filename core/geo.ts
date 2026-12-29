@@ -87,11 +87,16 @@ export function circlePoints({ lat, lon }: Point, km: number, n = 48): Point[] {
 export const EARTH_PROJECT = 'https://earth.google.com/earth/d/1_lKIoqsLWP-JwZWv2CmPoP6py6DT7aNe?usp=sharing';
 /** Flèche des liens externes, en texte : sans le second caractère, l'iPhone la dessine en emoji. */
 export const OUT = '↗\uFE0E';
-/** Hauteur de vue de Google Earth, en km, assez large pour la zone montrée. */
-export const EARTH_KM = { exacte: 1, quartier: 4, region: 25 } as const;
-/** Ouvre Google Earth sur le lieu, vu de biais depuis `km` kilomètres. Sans clé ni facturation. */
-export const googleEarthUrl = ({ lat, lon }: Point, km = 1): string =>
-  `https://earth.google.com/web/@${lat.toFixed(4)},${lon.toFixed(4)},0a,${Math.round(km * 1000)}d,35y,0h,45t,0r`;
+
+/** Vue 3D du site sur un endroit. Il suit un « # » : le navigateur ne l'envoie pas au serveur. */
+export const view3d = ({ lat, lon }: Point, km: number): string =>
+  `/carte#3d=${lat.toFixed(3)},${lon.toFixed(3)},${Number(Math.min(20_000, Math.max(0.5, km)).toPrecision(2))}`;
+export function read3d(hash: string): { p: Point; km: number } | null {
+  const m = /^#3d=(-?\d{1,2}(?:\.\d+)?),(-?\d{1,3}(?:\.\d+)?),(\d{1,5}(?:\.\d+)?)$/.exec(hash);
+  if (!m) return null;
+  const p = { lat: Number(m[1]), lon: Number(m[2]) }, km = Number(m[3]);
+  return Math.abs(p.lat) <= 90 && Math.abs(p.lon) <= 180 && km > 0 ? { p, km: Math.min(20_000, km) } : null;
+}
 
 export const googleMapsUrl = ({ lat, lon }: Point): string =>
   `https://www.google.com/maps/search/?api=1&query=${lat.toFixed(4)},${lon.toFixed(4)}`;

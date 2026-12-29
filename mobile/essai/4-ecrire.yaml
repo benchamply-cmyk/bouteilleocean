@@ -42,11 +42,19 @@ appId: com.bouteilleocean.app
 - tapOn: "Ici, où je suis"
 - extendedWaitUntil: { visible: 'Position trouvée.*', timeout: 60000 }
 - takeScreenshot: vues/8-lieu
-# Le doigt passe à gauche de la carte, qui garde sinon le geste pour elle.
+# Aucune précision n'est choisie d'avance. Le doigt passe à gauche de la carte, qui garde sinon le geste pour elle.
+- repeat:
+    times: 10
+    while: { notVisible: 'Le point exact.*' }
+    commands:
+      - swipe: { start: '3%,60%', end: '3%,40%' }
+- scrollUntilVisible: { element: 'Le point exact.*', centerElement: true, timeout: 120000 }
+- tapOn: 'Le point exact.*'
 - repeat:
     times: 16
     commands:
       - swipe: { start: '3%,75%', end: '3%,30%' }
+- takeScreenshot: vues/8b-avant-de-jeter
 - tapOn: 'Jeter la bouteille'
 # Machine lente : un envoi trop long passe en attente et l'app réessaie seule. 6-retour vérifie que plus rien n'attend.
 - extendedWaitUntil: { visible: 'Elle est partie\.|Elle attend le réseau', timeout: 90000 }

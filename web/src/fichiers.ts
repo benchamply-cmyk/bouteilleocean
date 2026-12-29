@@ -78,7 +78,7 @@ function show(kind: Kind, url: string): HTMLElement {
 export const filesView = (files: FileView[] | undefined): HTMLElement | null => (files?.length ? h('div.fichiers', {}, ...files.map((f) => show(f.kind, f.url))) : null);
 
 /** Photo du lieu, facultative et unique. Elle attend le réseau avec les autres fichiers, dans la même `list`. */
-export function coverPicker(bottle: string, list: Attached[], sent: FileView | null, changed: () => void): HTMLElement {
+export function coverPicker(bottle: string, list: Attached[], sent: FileView | null, changed: (has: boolean) => void): HTMLElement {
   const shown = h('div'), error = h('p.erreur', { role: 'alert' });
   let url = '';
   const mine = () => list.find((a) => a.cover);
@@ -94,7 +94,7 @@ export function coverPicker(bottle: string, list: Attached[], sent: FileView | n
     const src = a ? url : sent?.url;
     fill(shown, src ? h('img.photo-lieu', { src, alt: tr('Photo du lieu') }) : null, src ? h('button.lien', { type: 'button', onclick: async () => {
       error.textContent = '';
-      try { if (a) forget(); else { await api('DELETE', `/bottles/${bottle}/media/${sent!.id}`); sent = null; } changed(); void draw(); } catch (e) { error.textContent = (e as Error).message; }
+      try { if (a) forget(); else { await api('DELETE', `/bottles/${bottle}/media/${sent!.id}`); sent = null; } changed(!!(mine() || sent)); void draw(); } catch (e) { error.textContent = (e as Error).message; }
     } }, tr('Retirer la photo du lieu')) : null);
     pick.textContent = src ? tr('Changer la photo du lieu') : tr('Ajouter une photo du lieu');
   };
@@ -102,7 +102,7 @@ export function coverPicker(bottle: string, list: Attached[], sent: FileView | n
     const f = input.files?.[0];
     input.value = ''; error.textContent = '';
     if (!f) return;
-    try { const a = await keepFile('photo', await shrinkPhoto(f)); forget(); list.push({ ...a, cover: true }); changed(); void draw(); } catch (e) { error.textContent = (e as Error).message; }
+    try { const a = await keepFile('photo', await shrinkPhoto(f)); forget(); list.push({ ...a, cover: true }); changed(!!(mine() || sent)); void draw(); } catch (e) { error.textContent = (e as Error).message; }
   } });
   const pick = h('button.contour', { type: 'button', onclick: () => input.click() });
   void draw();

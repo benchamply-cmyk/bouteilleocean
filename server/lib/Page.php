@@ -36,7 +36,7 @@ final class Page
             . ($where === '' ? '' : '<p class="lieu">' . self::e($where) . '</p>')
             . ($exact ? sprintf('<p class="doux">%.4F, %.4F</p>', $b['lat'], $b['lon']) : '<p class="doux">La position est approximative.</p>')
             . ($text === '' ? '' : '<p class="indice">' . self::e($text) . '</p>')
-            . ($b['body'] !== '' ? '' : '<p>Le reste du message se lit sur place, à moins de 50 m.</p>')
+            . ($b['body'] !== '' ? '' : '<p>Le reste du message se lit sur place, à moins de ' . Api::metres($b['reach']) . '.</p>')
             . '<p class="doux">Jetée le ' . gmdate('d/m/Y', (int)strtotime($b['thrown_at'])) . ', ' . ($found ? "trouvée $found fois" : 'jamais trouvée') . '.</p>'
             . "<p class=\"actions\"><a class=\"bouton grand\" href=\"/carte/{$b['id']}\">Voir la bouteille sur la carte</a><a class=\"contour grand\" href=\"/ecrire\">Jeter une bouteille</a></p>");
     }
