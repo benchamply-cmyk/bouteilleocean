@@ -1,10 +1,7 @@
 name: Vérifier les secrets
-# Dit si Google connaît encore la clé de l'iPhone et quels secrets facultatifs sont posés. N'affiche aucune valeur.
+# Dit si Google connaît encore la clé de l'iPhone et quels secrets facultatifs sont posés. N'affiche aucune valeur. À la main seulement.
 on:
   workflow_dispatch:
-  push:
-    branches: ['claude/project-thread-oabas9']
-    paths: ['.github/workflows/cles.yml']
 permissions: {}
 jobs:
   cles:

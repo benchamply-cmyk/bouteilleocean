@@ -1,10 +1,7 @@
 name: Fiche App Store
-# Remplit le brouillon de la fiche chez Apple (textes, images, âge, notes) avec mobile/store. Ne soumet jamais l'app.
+# Remplit le brouillon de la fiche chez Apple (textes, images, âge, notes) avec mobile/store. Ne soumet jamais l'app. À la main seulement.
 on:
   workflow_dispatch:
-  push:
-    branches: ['claude/project-thread-oabas9']
-    paths: ['mobile/store/**', '.github/workflows/fiche-app-store.yml']
 permissions:
   contents: read
 concurrency: { group: fiche-app-store, cancel-in-progress: false }
