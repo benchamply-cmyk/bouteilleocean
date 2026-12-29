@@ -13,12 +13,14 @@ export type PublicBottle = Point & Spot & {
   once: boolean; expires_at: string | null; hints: number; contents: Partial<Record<Kind, number>>;
   id: string; num: number; title: string; from: string; preview: string; body: string; found: number;
   place: Place; thrown_at: string; arrives_at: string; /** Départ ou étape d'un parcours. */ parcours?: boolean;
+  /** Distance d'ouverture en mètres, absente des copies plus anciennes : voir reachOf. */ reach?: number;
 };
 export type Opened = Point & Spot & { id: string; signed: boolean; next: PublicBottle[]; files: FileView[]; num: number; title: string; body: string; from: string; thrown_at: string; receipt: string };
 export type Hint = { m: number; text: string };
 export type Draft = {
   id: string; title: string; body: string; preview: string; shown: Shown[]; recipient: string;
-  lat: number | null; lon: number | null; visibility: 'publique' | 'privee' | null; place: Place; once: boolean; hints: Hint[]; after_id: string; media: Attached[];
+  lat: number | null; lon: number | null; visibility: 'publique' | 'privee' | null; /** Null : pas encore choisie. */ place: Place | null; once: boolean; hints: Hint[]; after_id: string; media: Attached[];
+  /** Visible aussi sur Google : recherche et Google Earth. */ google: boolean; /** Distance d'ouverture, en mètres. */ reach: number;
   /** Nom du lieu et ville, écrits par l'auteur. */
   spot: string; city: string;
   /** Dates choisies par l'auteur ; null : tout de suite, ou jamais. */

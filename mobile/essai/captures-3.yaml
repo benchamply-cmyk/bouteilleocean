@@ -20,6 +20,14 @@ appId: com.bouteilleocean.app
 - scrollUntilVisible: { element: "Ici, où je suis", centerElement: true, timeout: 120000 }
 - tapOn: "Ici, où je suis"
 - extendedWaitUntil: { visible: 'Position trouvée.*', timeout: 60000 }
+# Aucune précision n'est choisie d'avance. Le doigt passe à gauche de la carte, qui garde sinon le geste pour elle.
+- repeat:
+    times: 10
+    while: { notVisible: 'Le point exact.*' }
+    commands:
+      - swipe: { start: '3%,60%', end: '3%,40%' }
+- scrollUntilVisible: { element: 'Le point exact.*', centerElement: true, timeout: 120000 }
+- tapOn: 'Le point exact.*'
 - repeat:
     times: 16
     commands:

@@ -13,7 +13,7 @@ final class Store
     }
 
     /** Version de la base attendue par ce code. Chaque évolution ajoute une étape à la fin de migrate(), sans toucher aux précédentes. */
-    public const VERSION = 8;
+    public const VERSION = 9;
 
     /**
      * Amène la base à la version du code, sans perdre de ligne. Appelé à chaque demande : une seule lecture quand il n'y a rien à faire.
@@ -36,6 +36,7 @@ final class Store
             if ($from < 6) $this->lieu();
             if ($from < 7) $this->column('users', 'lang', "VARCHAR(2) NOT NULL DEFAULT 'fr'");
             if ($from < 8) $this->trace();
+            if ($from < 9) $this->reglages();
             if ($from < self::VERSION) $this->remember('version', (string)self::VERSION);
         } finally {
             if ($mysql) $this->one("SELECT RELEASE_LOCK(CONCAT(DATABASE(), '-evolution')) AS n");
@@ -98,6 +99,13 @@ final class Store
             created_at VARCHAR(20) NOT NULL,
             UNIQUE (user_id, blocked_id)
         )');
+    }
+
+    /** Étape 9 : présence sur Google (recherche et Google Earth) et distance d'ouverture, choisies pour chaque bouteille. Celles d'avant gardent leurs 50 m. */
+    private function reglages(): void
+    {
+        $this->column('bottles', 'google', 'INT NOT NULL DEFAULT 1');
+        $this->column('bottles', 'reach', 'INT NOT NULL DEFAULT 50');
     }
 
     /** Étape 8 : trace d'un bateau, une par compte, privée. */

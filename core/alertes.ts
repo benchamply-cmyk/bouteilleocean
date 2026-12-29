@@ -1,12 +1,16 @@
 import { distanceKm, type Point } from './geo.ts';
-import type { Place, PublicBottle } from './types.ts';
+import { metres, reachOf, ZONE_M } from './recap.ts';
+import type { PublicBottle } from './types.ts';
 import { tr } from './langue.ts';
 
 /** Zone surveillée par le téléphone lui-même : l'app est réveillée en y entrant ou en la quittant. */
 export type Zone = Point & { id: string; radius: number };
 
-/** Distance d'alerte en mètres. Une position approximative ajoute sa propre incertitude. */
-export const ALERT_M: Record<Place, number> = { exacte: 300, quartier: 1100, region: 8300 };
+/** Distance d'alerte la plus courte, en mètres. */
+export const ALERT_M = 300;
+/** Une bouteille qui s'ouvre de loin prévient de plus loin. Une position approximative ajoute sa propre incertitude. */
+const near = (b: PublicBottle): number => Math.max(ALERT_M, reachOf(b) + 200);
+export const alertRadius = (b: PublicBottle): number => ZONE_M[b.place] + near(b);
 
 /** Zone autour de la personne : la quitter veut dire qu'il faut choisir de nouvelles bouteilles à surveiller. */
 export const HERE = 'ici';
@@ -23,18 +27,18 @@ export const canOpen = (b: PublicBottle, now: number): boolean =>
  * Le rayon de cette dernière s'arrête avant la première bouteille laissée de côté : aucune n'est atteinte sans nouveau choix.
  */
 export function planZones(bottles: PublicBottle[], me: Point, skip: Set<string>, now: number): Zone[] {
-  const near = bottles.filter((b) => !skip.has(b.id) && canOpen(b, now))
-    .map((b) => ({ b, edge: distanceKm(me, b) * 1000 - ALERT_M[b.place] })).sort((x, y) => x.edge - y.edge);
-  const next = near[MAX_BOTTLES]?.edge ?? HERE_MAX;
+  const sorted = bottles.filter((b) => !skip.has(b.id) && canOpen(b, now))
+    .map((b) => ({ b, edge: distanceKm(me, b) * 1000 - alertRadius(b) })).sort((x, y) => x.edge - y.edge);
+  const next = sorted[MAX_BOTTLES]?.edge ?? HERE_MAX;
   return [
-    ...near.slice(0, MAX_BOTTLES).map(({ b }) => ({ id: b.id, lat: b.lat, lon: b.lon, radius: ALERT_M[b.place] })),
+    ...sorted.slice(0, MAX_BOTTLES).map(({ b }) => ({ id: b.id, lat: b.lat, lon: b.lon, radius: alertRadius(b) })),
     { id: HERE, lat: me.lat, lon: me.lon, radius: Math.round(Math.max(HERE_MIN, Math.min(HERE_MAX, next))) },
   ];
 }
 
 export function alertText(b: PublicBottle): { title: string; body: string } {
   return {
-    title: b.place === 'exacte' ? tr`Une bouteille à moins de ${ALERT_M.exacte} m` : tr('Une bouteille se cache dans le coin'),
+    title: b.place === 'exacte' ? tr`Une bouteille à moins de ${metres(near(b))}` : tr('Une bouteille se cache dans le coin'),
     body: [b.title, b.preview].filter(Boolean).join('. ') || tr('Va la chercher : elle se lit seulement sur place.'),
   };
 }

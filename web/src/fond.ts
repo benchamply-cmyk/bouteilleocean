@@ -4,7 +4,7 @@ import { globe } from './globe.ts';
 import { googleMap, type Flat, type FlatView } from './google.ts';
 import { CoastMap, type MapEvents, type MapView, type Marker } from './map.ts';
 import type { TraceLine } from '../../core/trace.ts';
-import { EARTH_PROJECT, OUT, type Point } from '../../core/geo.ts';
+import { EARTH_PROJECT, OUT, read3d, type Point } from '../../core/geo.ts';
 import { tr } from '../../core/langue.ts';
 
 const CONSENT = 'carte-google', CHOICE = 'carte-affichage';
@@ -16,7 +16,7 @@ const EARTH = 'earth';
 const lastFlat = (): Flat => { const k = localStorage.getItem(CHOICE); return k === 'satellite' || k === 'hybrid' || k === 'terrain' ? k : 'roadmap'; };
 
 /** Carte du site, remplacée par Google Maps si la personne l'accepte. L'affichage choisi est retenu. */
-export function chooseMap(ev: MapEvents): MapView {
+export function chooseMap(ev: MapEvents, wanted: ReturnType<typeof read3d> = null): MapView {
   const el = h('div.fond');
   const coast = new CoastMap(ev);
   let view: MapView = coast, flat: FlatView | null = null, relief: Promise<MapView> | null = null, shown: Kind = 'simple', asked = 0;
@@ -40,10 +40,12 @@ export function chooseMap(ev: MapEvents): MapView {
     view.setUser(state.user);
     view.setTrace?.(state.trace);
   };
+  /** Endroit demandé en 3D par l'app, une seule fois. */
+  const open3d = (key: string) => { const s = wanted!; wanted = null; view.look(s); return show(key, '3d'); };
   const offer = (key: string) => {
     bar.classList.remove('fait');
     bar.replaceChildren(h('p', {}, tr('Voir les bouteilles sur Google Maps ? Google recevra ton adresse IP et tes déplacements sur la carte.')),
-      h('button', { type: 'button', onclick: () => { localStorage.setItem(CONSENT, '1'); void show(key, lastFlat()); } }, tr('Ouvrir Google Maps')));
+      h('button', { type: 'button', onclick: () => { localStorage.setItem(CONSENT, '1'); void (wanted ? open3d(key) : show(key, lastFlat())); } }, wanted ? tr('Ouvrir la vue 3D') : tr('Ouvrir Google Maps')));
   };
   const unavailable = () => say(tr('Google Maps est indisponible. Voici la carte simple.'));
   /** Google Maps manque : la carte simple reste, le choix de la personne aussi, et un bouton relance. */
@@ -57,7 +59,7 @@ export function chooseMap(ev: MapEvents): MapView {
   const earth = (ask: boolean) => {
     const tab = ask ? null : window.open(EARTH_PROJECT, '_blank');
     if (tab) { tab.opener = null; return say(''); }
-    note.replaceChildren(h('a', { href: EARTH_PROJECT, target: '_blank', rel: 'noopener', onclick: () => say('') }, `${tr('Ouvrir Google Earth')} ${OUT}`), h('br'), tr('Toutes les bouteilles publiques, dans un autre onglet.'));
+    note.replaceChildren(h('a', { href: EARTH_PROJECT, target: '_blank', rel: 'noopener', onclick: () => say('') }, `${tr('Ouvrir Google Earth')} ${OUT}`), h('br'), tr('Les bouteilles publiques que leur auteur laisse voir sur Google, dans un autre onglet.'));
     note.hidden = false;
   };
   const picker = (key: string) => {
@@ -119,9 +121,10 @@ export function chooseMap(ev: MapEvents): MapView {
     say('');
     bar.hidden = false;
     offer(key);
-    if (localStorage.getItem(CONSENT)) return show(key, lastFlat());
+    if (localStorage.getItem(CONSENT)) return wanted ? open3d(key) : show(key, lastFlat());
     // Hors ligne, la carte simple est prévue : pas de message de panne.
   }).catch(() => { if (navigator.onLine) broken(() => void start()); });
+  requestAnimationFrame(() => { if (wanted) view.look(wanted); });
   void start();
 
   return {

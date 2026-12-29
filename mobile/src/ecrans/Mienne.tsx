@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { Image, Share, Text, View } from 'react-native';
 import { formatPos } from '../../../core/geo.ts';
 import { motifLabel } from '../../../core/textes.ts';
-import type { MyBottle } from '../../../core/types.ts';
+import { PLACES } from '../../../core/recap.ts';
+import type { Attached, MyBottle, Place } from '../../../core/types.ts';
 import { Signaler } from '../accord';
 import { api, fileUrl, SITE } from '../api';
 import { block } from '../blocage';
@@ -12,8 +13,9 @@ import { sawNews } from '../nouvelles';
 import { PhotoLieu, placeText } from '../lieu';
 import type { Props } from '../nav';
 import { Depart } from '../affiche';
-import { Moment } from './Ecrire';
-import { Button, C, Confirm, day, Field, Link, Page, Paper, S, Status, T, useSay } from '../ui';
+import { dropFiles, sendFiles } from '../envoi';
+import { Cover, Indices, Moment, SurGoogle } from './Ecrire';
+import { Button, C, Confirm, day, Field, Link, Options, Page, Paper, S, Status, T, useSay } from '../ui';
 import { tr } from '../../../core/langue.ts';
 
 type Entry = { id: string; name: string; note: string; photo: string | null; found_at: string; account: boolean };
@@ -40,19 +42,42 @@ function LogBook({ id }: { id: string }) {
   );
 }
 
-/** Aperçu et date de fin d'une bouteille déjà jetée. */
+/** Ce qui se corrige encore après le jet : tout ce qui entoure la bouteille, jamais son message ni son vrai point. */
 function Corriger({ b, done }: { b: MyBottle; done: () => Promise<void> }) {
-  const [on, setOn] = useState(false), [preview, setPreview] = useState(b.preview), [ends, setEnds] = useState(b.expires_at), [say, , run] = useSay();
-  if (!on) return <Link label={tr("Corriger cette bouteille")} onPress={() => { setPreview(b.preview); setEnds(b.expires_at); setOn(true); }} />;
+  const [on, setOn] = useState(false);
+  return on ? <Correction b={b} done={done} close={() => setOn(false)} /> : <Link label={tr("Corriger cette bouteille")} onPress={() => setOn(true)} />;
+}
+
+function Correction({ b, done, close }: { b: MyBottle; done: () => Promise<void>; close: () => void }) {
+  const pub = b.visibility === 'publique', [say, setSay, run] = useSay();
+  const [d, setD] = useState({ preview: b.preview, place: b.place!, spot: b.spot, city: b.city, hints: b.hints, google: b.google, expires_at: b.expires_at });
+  const [media, setMedia] = useState<Attached[]>([]), [cover, setCover] = useState(b.cover ?? null);
+  const put = (more: Partial<typeof d>) => setD((x) => ({ ...x, ...more }));
+  const save = () => run(async () => {
+    const { preview, hints, google, ...both } = d;
+    await api('PATCH', `/bottles/${b.id}`, pub ? d : both);
+    await sendFiles({ id: b.id, media }, (text) => setSay({ text }));
+    dropFiles({ media });
+    await done();
+    close();
+  });
   return (
     <View style={S.bloc}>
       <Text accessibilityRole="header" style={T.h2}>{tr('Corriger cette bouteille')}</Text>
-      <Text style={T.doux}>{tr('Son message ne change plus.')}</Text>
-      {b.visibility === 'publique' ? <Field label={tr("Aperçu sur la carte")} multiline maxLength={280} value={preview} onChangeText={setPreview} /> : null}
-      <Moment label={tr("Disparaît")} empty={tr("Jamais. Choisir une date")} value={ends ? new Date(ends) : null} onChange={(t) => setEnds(t?.toISOString() ?? null)} />
+      <Text style={T.doux}>{tr('Son message et son vrai point ne changent plus.')}</Text>
+      {pub && !b.shown.includes('body') ? <Field label={tr("Aperçu sur la carte")} multiline maxLength={280} value={d.preview} onChangeText={(preview) => put({ preview })} /> : null}
+      <Text style={T.label}>{tr('Position montrée')}</Text>
+      <Options<Place> value={d.place} onPick={(place) => put({ place })} list={PLACES} />
+      {b.place === 'exacte' && d.place !== 'exacte' ? <Text style={T.p}>{tr('Le point exact était visible jusqu\'ici : quelqu\'un a pu le garder.')}</Text> : null}
+      <Field label={tr("Nom du lieu (facultatif)")} maxLength={80} value={d.spot} onChangeText={(spot) => put({ spot })} />
+      <Field label={tr("Ville (facultatif)")} maxLength={80} value={d.city} onChangeText={(city) => put({ city })} />
+      <Cover bottle={b.id} media={media} setMedia={setMedia} sent={cover} setSent={setCover} />
+      {pub ? <><Text style={T.label}>{tr('Indices')}</Text><Indices hints={d.hints} onChange={(hints) => put({ hints })} /></> : null}
+      <Moment label={tr("Disparaît")} empty={tr("Jamais. Choisir une date")} value={d.expires_at ? new Date(d.expires_at) : null} onChange={(t) => put({ expires_at: t?.toISOString() ?? null })} />
+      {pub ? <SurGoogle on={d.google} onChange={(google) => put({ google })} /> : null}
       <Status say={say} />
-      <Button kind="contour" label={tr("Enregistrer")} onPress={() => run(async () => { await api('PATCH', `/bottles/${b.id}`, { ...(b.visibility === 'publique' ? { preview } : {}), expires_at: ends }); await done(); setOn(false); })} />
-      <Link label={tr("Annuler")} onPress={() => setOn(false)} />
+      <Button kind="contour" label={tr("Enregistrer")} onPress={save} />
+      <Link label={tr("Annuler")} onPress={() => { dropFiles({ media }); close(); }} />
     </View>
   );
 }

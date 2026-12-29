@@ -146,7 +146,7 @@ export function Curl({ width, height, back = false }: { width: number | `${numbe
 
 export const day = (iso: string): string => new Date(iso).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long', year: 'numeric' });
 export const moment = (iso: string): string => new Date(iso).toLocaleString(LOCALE, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
-export const metres = (m: number): string => (m < 1000 ? `${m} m` : `${(m / 1000).toLocaleString(LOCALE)} km`);
+export { metres } from '../../core/recap.ts';
 export const away = (km: number): string => (km < 1 ? `${Math.round(km * 1000)} m` : `${km.toLocaleString(LOCALE, { maximumFractionDigits: km < 10 ? 1 : 0 })} km`);
 
 /** Redessine l'écran quand une donnée de l'appareil change. */

@@ -7,10 +7,12 @@ Application indépendante, prévue pour [bouteilleocean.com](https://bouteilleoc
 
 - **Écrire** : un message, un endroit, et ce que les autres verront avant de l'ouvrir.
 - **Fiche du lieu** : nom, ville et photo, facultatifs, avec les coordonnées et le code plus calculés sur l'appareil. Publics si la position est exacte ; avec une zone de 1 km, seule la ville l'est ; avec une zone de 10 km, rien ne l'est avant l'ouverture (`Api::shownPlace`). Aucun service extérieur n'est appelé.
-- **Chercher** : une carte de toutes les bouteilles publiques. Chacune s'ouvre aussi dans Google Maps ou Google Earth.
-- **Recherche Google** : `/bouteille/…` et `/sitemap.xml`, écrits par l'API (`server/lib/Page.php`), donnent à lire ce que la carte montre à tous, sans la signature. Le lien partagé reste `/carte/…`, dont l'aperçu ne dit rien de la bouteille.
+- **Chercher** : une carte de toutes les bouteilles publiques. Dans la liste, chacune donne l'itinéraire dans Google Maps.
+- **Recherche Google** : `/bouteille/…` et `/sitemap.xml`, écrits par l'API (`server/lib/Page.php`), donnent à lire ce que la carte montre à tous, sans la signature. L'auteur peut l'éteindre, bouteille par bouteille (« Visible aussi sur Google ») : elle quitte alors aussi `/api/carte.kml`, lu par Google Earth. Le lien partagé reste `/carte/…`, dont l'aperçu ne dit rien de la bouteille.
 - **Filtrer** : par mot, pays, bouteilles trouvées ou non, parcours, bouteilles uniques. Les bouteilles trop proches se groupent.
-- **Ouvrir** : le serveur ne donne la partie cachée qu'à moins de 50 m du vrai point (jusqu'à 50 m de plus si le GPS est imprécis).
+- **Ouvrir** : le serveur ne donne la partie cachée qu'à la distance choisie par l'auteur : 100 m, 1 km ou 10 km du vrai point (jusqu'à 50 m de plus si le GPS est imprécis). Les bouteilles jetées avant ce choix gardent 50 m.
+- **Avant de jeter** : l'essentiel d'abord, le reste dans « Plus d'options », puis un récapitulatif qui signale les réglages contradictoires (`core/recap.ts`, commun au site et à l'app). Aucune précision n'est choisie d'avance.
+- **Corriger** : après le jet, l'auteur change l'aperçu, la position montrée, la fiche du lieu, les indices, la date de fin et la présence sur Google. Jamais le message ni le vrai point. Une nouvelle photo du lieu repasse par la vérification.
 - **Bouteille unique** : seule la première personne sur place l'ouvre.
 - **Photo, voix, vidéo** : cinq fichiers au plus par bouteille. Le lieu de prise de vue est effacé par le serveur.
 - **Indices** : jusqu'à cinq, dévoilés à mesure qu'on approche.
@@ -81,8 +83,8 @@ Même code que l'iPhone. À chaque PR, « App Android » la compile et l'essaie 
 | | Site | App |
 |---|---|---|
 | Plan, satellite, satellite et noms, relief | Google Maps | Google Maps (sans relief avec Apple Plans) |
-| Vue 3D avec les bouteilles | Google Maps 3D, dans la page | non : bouton vers Google Earth |
-| « Voir sur Google Earth » : projet partagé, toutes les bouteilles publiques | lien externe dans le menu | lien externe dans le menu |
+| Vue 3D avec les bouteilles | Google Maps 3D, dans la page | bouton vers la vue 3D du site (`/carte#3d=lat,lon,km`) |
+| « Voir sur Google Earth » : projet partagé, bouteilles publiques visibles sur Google | lien externe dans le menu | lien externe dans le menu |
 | Sans clé ni réseau | contour des côtes | contour des côtes |
 
 La carte montre au plus les 5 000 bouteilles les plus récentes (`Api::MAP_MAX`). Recherche, filtres et groupes se calculent sur l'appareil (`core/recherche.ts`, `core/grappes.ts`).
@@ -108,7 +110,7 @@ Ajouter une étape à la fin de `Store::migrate()` et augmenter `Store::VERSION`
 
 ## Surveiller et restaurer
 
-- « Surveiller le site » vérifie toutes les heures le site, le serveur, la base et l'envoi des e-mails, y compris un mot de passe refusé par la boîte contact@. En cas de panne, il ouvre une issue assignée au propriétaire du dépôt, puis la ferme au retour. GitHub arrête ce contrôle après 60 jours sans activité dans un dépôt public.
+- « Surveiller le site » vérifie plusieurs fois par jour (GitHub retarde ou saute des passages prévus chaque heure) le site, le serveur, la base et l'envoi des e-mails, y compris un mot de passe refusé par la boîte contact@. En cas de panne, il ouvre une issue assignée au propriétaire du dépôt, puis la ferme au retour. GitHub arrête ce contrôle après 60 jours sans activité dans un dépôt public.
 - OVH sauvegarde seul la base et les fichiers de l'hébergement. La restauration se fait dans l'espace client OVH.
 
 ## Mettre en ligne

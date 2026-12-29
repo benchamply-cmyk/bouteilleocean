@@ -2,6 +2,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { distanceKm } from '../../../core/geo.ts';
+import { reachOf } from '../../../core/recap.ts';
 import type { Attached, Opened } from '../../../core/types.ts';
 import { api, ApiError } from '../api';
 import { block } from '../blocage';
@@ -20,7 +21,7 @@ import { unreachable } from '../reseau';
 import { session } from '../stock';
 import { findOf, proof, receiptFor } from '../trouvailles';
 import { Titre } from '../affiche';
-import { away, Button, C, Confirm, day, moment, Field, Link, Page, S, Status, T, useSay, useStock } from '../ui';
+import { away, Button, C, Confirm, day, metres, moment, Field, Link, Page, S, Status, T, useSay, useStock } from '../ui';
 import { atSea } from '../../../core/passeport.ts';
 import { SEA_ADVICE } from '../../../core/textes.ts';
 import { loadCountries } from '../pays';
@@ -96,8 +97,8 @@ export function Bouteille({ route, navigation }: Props<'bouteille'>) {
       if (copy) return;
       if (!p || !unreachable(e)) throw e;
       const km = b?.place === 'exacte' ? distanceKm(p, b) : 0;
-      // Même règle que le serveur (50 m, plus l'imprécision du GPS), avec 15 m de marge pour l'arrondi de la carte.
-      if (km * 1000 > 65 + Math.min(p.accuracy, 50)) throw new Error(tr`Pas de réseau, et tu es encore à ${away(km)} de la bouteille.`);
+      // Même règle que le serveur (distance choisie par l'auteur, plus l'imprécision du GPS), avec 15 m de marge pour l'arrondi de la carte.
+      if (b && km * 1000 > reachOf(b) + 15 + Math.min(p.accuracy, 50)) throw new Error(tr`Pas de réseau, et tu es encore à ${away(km)} de la bouteille.`);
       keepPassage(id, b ? nameOf(b) : '', p);
     }
   });
@@ -136,7 +137,7 @@ export function Bouteille({ route, navigation }: Props<'bouteille'>) {
       </View>
       <FicheLieu b={b} />
       <Text style={T.lettre}>{teaser(b)}</Text>
-      {b.body ? null : <Text style={T.p}>{tr('Le reste du message se lit sur place, à moins de 50 m.')}</Text>}
+      {b.body ? null : <Text style={T.p}>{tr`Le reste du message se lit sur place, à moins de ${metres(reachOf(b))}.`}</Text>}
       {Object.keys(b.contents).length ? <Text style={T.p}>{tr`Dedans : ${contents(b.contents)}.`}</Text> : null}
       {b.parcours && !known ? <Text style={T.p}>{tr('Elle fait partie d\'un parcours : en l\'ouvrant, tu découvres la suite.')}</Text> : null}
       {b.once ? <Text style={T.p}>{gone ? tr('Bouteille unique : une personne l\'a déjà ouverte.') : tr('Bouteille unique : seule la première personne sur place pourra l\'ouvrir.')}</Text> : null}

@@ -38,7 +38,7 @@ export function Reglages() {
           <Switch testID="alertes" accessibilityLabel={tr("Alertes de proximité")} value={alertsOn()} disabled={busy} trackColor={{ true: C.nuit }}
             onValueChange={(v) => { setBusy(true); void run(() => turnAlerts(v)).finally(() => setBusy(false)); }} />
         </View>
-        <Text style={T.doux}>{tr`Une notification quand tu passes à moins de ${ALERT_M.exacte} m d'une bouteille, même si l'app est fermée. Le calcul se fait sur ton téléphone : ta position n'est envoyée à personne pour ces alertes.`}</Text>
+        <Text style={T.doux}>{tr`Une notification quand tu passes à moins de ${ALERT_M} m d'une bouteille, ou de plus loin si elle s'ouvre de plus loin, même si l'app est fermée. Le calcul se fait sur ton téléphone : ta position n'est envoyée à personne pour ces alertes.`}</Text>
         <Status say={say} />
         {say?.bad ? <Button kind="contour" label={tr("Ouvrir les réglages du téléphone")} onPress={() => Linking.openSettings()} /> : null}
       </View>

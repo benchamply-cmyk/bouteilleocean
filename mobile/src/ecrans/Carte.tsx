@@ -13,7 +13,7 @@ import { locate, type Fix } from '../position';
 import { unreachable } from '../reseau';
 import { countryOf, Recherche } from '../recherche';
 import { Hints } from '../indices';
-import { LiensGoogle } from '../lieu';
+import { Itineraire } from '../lieu';
 import { foundIds } from '../trouvailles';
 import { pointsOf } from '../../../core/trace.ts';
 import { knownTrace, refreshTrace } from '../trace';
@@ -101,7 +101,7 @@ export function Carte() {
             </View>
           </Pressable>
           {b.hints && !found.has(b.id) && !(b.once && b.found) ? <Hints b={b} name={nameOf(b)} /> : null}
-          <LiensGoogle b={b} name={nameOf(b)} /></View>
+          <View style={S.actions}><Itineraire b={b} name={nameOf(b)} /></View></View>
         )} />
     </View>
   );

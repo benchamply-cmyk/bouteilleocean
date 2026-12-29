@@ -31,8 +31,9 @@ final class Api
     private const VISIBILITY = ['privee', 'publique'];
     /** Précision publiée, choisie par l'auteur : nombre de décimales (4 = le point exact, 2 = environ 1 km, 1 = environ 11 km). */
     private const SHOWN = ['title', 'from', 'body'];
-    /** Distance d'ouverture en mètres, et part de l'imprécision du GPS acceptée en plus. */
-    private const RADIUS = 50;
+    /** Distances d'ouverture en mètres, les mêmes que dans core/reglages.ts. 50 : bouteilles d'avant ce choix, et apps qui ne l'envoient pas. */
+    private const REACH = [50, 100, 1000, 10_000];
+    /** Part de l'imprécision du GPS acceptée en plus. */
     private const MAX_ACCURACY = 50;
     /** Version des conditions d'utilisation, la même que dans core/textes.ts. */
     public const TERMS = '2026-12-24';
@@ -128,7 +129,7 @@ final class Api
             };
         }
         // Pages pour les moteurs de recherche, relayées à la racine du site.
-        if ($method === 'GET' && $path === '/sitemap.xml') return ['__type' => 'application/xml; charset=utf-8', '__raw' => Page::sitemap($this->publicBottles(), $this->site)];
+        if ($method === 'GET' && $path === '/sitemap.xml') return ['__type' => 'application/xml; charset=utf-8', '__raw' => Page::sitemap($this->publicBottles(google: true), $this->site)];
         if ($method === 'GET' && preg_match('#^/bouteille/([A-Za-z0-9-]{8,64})$#', $path, $m)) return $this->publicPage($m[1]);
         if ($method === 'GET' && $path === '/carte.kml') return self::kml($this->placemarks());
         if ($method === 'GET' && $path === '/google-earth.kml') return self::kml($this->networkLink());
@@ -211,7 +212,12 @@ final class Api
         }
         if (preg_match('#^/bottles/([A-Za-z0-9-]{8,64})/media(?:/([A-Za-z0-9-]{8,64}))?$#', $path, $m)) {
             $b = $this->own($user, $m[1]);
-            if ($b['thrown_at'] !== null) throw new ApiError(409, 'jetee', 'Cette bouteille est à la mer : son contenu ne change plus.');
+            if ($b['thrown_at'] !== null) {
+                // Après le jet, seule la photo du lieu se change encore : elle n'est pas dans la bouteille.
+                $cover = isset($m[2]) ? $this->store->one('SELECT id FROM media WHERE id = ? AND bottle_id = ? AND cover = 1', [$m[2], $b['id']]) !== null : ($in['cover'] ?? false) === true;
+                if (!$cover) throw new ApiError(409, 'jetee', 'Cette bouteille est à la mer : son contenu ne change plus.');
+                $this->stillMine($b);
+            }
             if ($method === 'POST' && !isset($m[2])) return $this->announce($b, $user['id'], $in, null, 5);
             if ($method === 'DELETE' && isset($m[2])) {
                 $this->dropMedia('id = ? AND bottle_id = ? AND find_id IS NULL', [$m[2], $b['id']]);
@@ -354,15 +360,23 @@ final class Api
         $lat = self::coord($in, 'lat', 90);
         $lon = self::coord($in, 'lon', 180);
         if (($lat === null) !== ($lon === null)) throw new ApiError(422, 'position', 'Position incomplète.');
-        $visibility = $in['visibility'] ?? 'privee';
-        $place = $in['place'] ?? 'exacte';
-        if (!in_array($visibility, self::VISIBILITY, true)) throw new ApiError(422, 'visibilite', 'Visibilité inconnue.');
-        if (!is_string($place) || !isset(self::PLACE[$place])) throw new ApiError(422, 'precision', 'Précision inconnue.');
+        // Null : pas encore choisi. Le brouillon le garde tel quel, et ne se jette pas ainsi. Absent : réglage d'une app plus ancienne.
+        $visibility = array_key_exists('visibility', $in) ? $in['visibility'] ?? '' : 'privee';
+        $place = array_key_exists('place', $in) ? $in['place'] ?? '' : 'exacte';
+        if ($visibility !== '' && !in_array($visibility, self::VISIBILITY, true)) throw new ApiError(422, 'visibilite', 'Visibilité inconnue.');
+        if ($place !== '' && (!is_string($place) || !isset(self::PLACE[$place]))) throw new ApiError(422, 'precision', 'Précision inconnue.');
         $shown = $in['shown'] ?? ['title', 'from'];
         if (!is_array($shown) || array_diff($shown, self::SHOWN)) throw new ApiError(422, 'apercu', 'Aperçu inconnu.');
         $once = $in['once'] ?? false;
         if (!is_bool($once)) throw new ApiError(422, 'unique', 'Réglage illisible.');
         $hints = self::hints($in);
+        $cur = $this->store->one('SELECT user_id, thrown_at, google, reach FROM bottles WHERE id = ?', [$id]);
+        if ($cur !== null && $cur['user_id'] !== $user['id']) throw new ApiError(404, 'introuvable', 'Bouteille introuvable.');
+        // Une app plus ancienne n'envoie pas ces deux réglages : ceux du brouillon restent.
+        $google = $in['google'] ?? (bool)($cur['google'] ?? true);
+        $reach = $in['reach'] ?? (int)($cur['reach'] ?? self::REACH[0]);
+        if (!is_bool($google)) throw new ApiError(422, 'google', 'Réglage illisible.');
+        if (!in_array($reach, self::REACH, true)) throw new ApiError(422, 'distance', "Distance d'ouverture inconnue.");
         $after = self::text($in, 'after_id', 64);
         if ($after !== '' && ($after === $id || !$this->store->one("SELECT id FROM bottles WHERE id = ? AND user_id = ? AND visibility = 'publique' AND thrown_at IS NOT NULL", [$after, $user['id']]))) {
             throw new ApiError(422, 'parcours', "L'étape précédente doit être une de tes bouteilles déjà sur la carte.");
@@ -370,15 +384,13 @@ final class Api
         if ($after !== '' && $visibility !== 'publique') $after = '';
         $shown = implode(',', array_values(array_intersect(self::SHOWN, $shown)));
         $v = [self::text($in, 'title', 120), self::text($in, 'body', 5000), self::text($in, 'preview', 280), $shown, self::text($in, 'recipient', 60), $lat, $lon, $visibility, $place, (int)$once, json_encode($hints, JSON_UNESCAPED_UNICODE), $after === '' ? null : $after, self::text($in, 'spot', 80), self::text($in, 'city', 80),
-            ...array_map(fn(?int $t): ?string => $t === null ? null : self::iso($t), [self::date($in, 'opens_at', $clock), self::date($in, 'expires_at', $clock)])];
-        $cur = $this->store->one('SELECT user_id, thrown_at FROM bottles WHERE id = ?', [$id]);
-        if ($cur !== null && $cur['user_id'] !== $user['id']) throw new ApiError(404, 'introuvable', 'Bouteille introuvable.');
+            ...array_map(fn(?int $t): ?string => $t === null ? null : self::iso($t), [self::date($in, 'opens_at', $clock), self::date($in, 'expires_at', $clock)]), (int)$google, $reach];
         if ($cur === null) {
             if ((int)$this->store->one('SELECT COUNT(*) AS n FROM bottles WHERE user_id = ? AND thrown_at IS NULL', [$user['id']])['n'] >= self::DRAFTS) throw new ApiError(422, 'brouillons', 'Tu as déjà ' . self::DRAFTS . ' brouillons. Supprimes-en un avant de continuer.');
-            $this->store->run('INSERT INTO bottles (title, body, preview, shown, recipient, lat, lon, visibility, place, once, hints, after_id, spot, city, arrives_at, expires_at, id, user_id, created_at, updated_at, contents, found, suspended) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0)', [...$v, $id, $user['id'], $now, $now, '{}']);
+            $this->store->run('INSERT INTO bottles (title, body, preview, shown, recipient, lat, lon, visibility, place, once, hints, after_id, spot, city, arrives_at, expires_at, google, reach, id, user_id, created_at, updated_at, contents, found, suspended) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0)', [...$v, $id, $user['id'], $now, $now, '{}']);
         } else {
             if ($cur['thrown_at'] !== null) throw new ApiError(409, 'jetee', 'Cette bouteille est à la mer : son message ne change plus.');
-            $this->store->run('UPDATE bottles SET title = ?, body = ?, preview = ?, shown = ?, recipient = ?, lat = ?, lon = ?, visibility = ?, place = ?, once = ?, hints = ?, after_id = ?, spot = ?, city = ?, arrives_at = ?, expires_at = ?, updated_at = ? WHERE id = ? AND thrown_at IS NULL', [...$v, $now, $id]);
+            $this->store->run('UPDATE bottles SET title = ?, body = ?, preview = ?, shown = ?, recipient = ?, lat = ?, lon = ?, visibility = ?, place = ?, once = ?, hints = ?, after_id = ?, spot = ?, city = ?, arrives_at = ?, expires_at = ?, google = ?, reach = ?, updated_at = ? WHERE id = ? AND thrown_at IS NULL', [...$v, $now, $id]);
         }
         return $this->mine($this->own($user, $id));
     }
@@ -407,6 +419,11 @@ final class Api
             $inside = array_filter($parts, fn(array $p): bool => !$p['cover']);
             if (trim($b['body']) === '' && !$inside) throw new ApiError(422, 'vide', 'Écris un message avant de la jeter.');
             if ($b['lat'] === null) throw new ApiError(422, 'position', 'Choisis un point de départ.');
+            if ($b['visibility'] === '') throw new ApiError(422, 'visibilite', 'Choisis pour qui est cette bouteille.');
+            if ($b['place'] === '') throw new ApiError(422, 'precision', 'Choisis la position montrée.');
+            // Réglages sans effet : ils ne restent pas dans la bouteille, où ils tromperaient son auteur.
+            if ($b['visibility'] === 'privee') $b = ['hints' => '[]', 'once' => 0, 'preview' => '', 'after_id' => null] + $b;
+            elseif (in_array('body', self::shown($b), true)) $b['preview'] = '';
             if ($b['visibility'] === 'publique') {
                 self::refuse($b['title'], $b['body'], $b['preview'], $b['spot'], $b['city'], $user['name'], ...array_column(json_decode($b['hints'], true), 'text'));
                 // Pendant la bêta, les auteurs sont connus. Une fois l'inscription ouverte, photos, voix et vidéos sont vues avant d'aller sur la carte.
@@ -414,32 +431,47 @@ final class Api
             }
             if (!$this->store->allow('jet:' . $user['id'], self::THROWS_A_DAY, 86400, $now)) throw new ApiError(429, 'trop_de_bouteilles', self::THROWS_A_DAY . ' bouteilles par jour au plus. Celle-ci pourra partir demain.');
             $num = (int)$this->store->one('SELECT next_num FROM users WHERE id = ?', [$user['id']])['next_num'] - 1;
-            $this->store->run('UPDATE bottles SET held = ?, contents = ?, num = ?, secret = ?, thrown_at = ?, arrives_at = ?, expires_at = ?, updated_at = ? WHERE id = ?',
-                [(int)$held, json_encode((object)array_count_values(array_column($inside, 'kind'))), $num, self::secret(), self::iso($dropped), self::iso($opens), $expires === null ? null : self::iso($expires), self::iso($now), $id]);
+            $this->store->run('UPDATE bottles SET hints = ?, once = ?, preview = ?, after_id = ?, held = ?, contents = ?, num = ?, secret = ?, thrown_at = ?, arrives_at = ?, expires_at = ?, updated_at = ? WHERE id = ?',
+                [$b['hints'], (int)$b['once'], $b['preview'], $b['after_id'], (int)$held, json_encode((object)array_count_values(array_column($inside, 'kind'))), $num, self::secret(), self::iso($dropped), self::iso($opens), $expires === null ? null : self::iso($expires), self::iso($now), $id]);
         });
         if ($held) $this->tellModerator('Bouteille à vérifier', 'Une bouteille avec un fichier attend ton accord avant de paraître sur la carte.');
         return $this->mine($this->own($user, $id));
     }
 
-    /** Change l'aperçu ou la date de fin d'une bouteille déjà jetée. Son message, lui, reste celui que les autres ont trouvé. */
+    /** Corrige une bouteille déjà jetée : aperçu, précision montrée, fiche du lieu, indices, présence sur Google et date de fin. Son message et son vrai point, eux, restent ceux que les autres ont trouvés. */
     private function amend(array $user, string $id, array $in): array
     {
         $now = ($this->clock)();
         $b = $this->own($user, $id);
         if ($b['thrown_at'] === null) throw new ApiError(409, 'brouillon', 'Cette bouteille est encore un brouillon.');
-        if ($b['suspended']) throw new ApiError(409, 'signalee', 'Cette bouteille est retirée en attendant une vérification.');
-        if ($this->status($b) === 'finie') throw new ApiError(409, 'finie', 'Cette bouteille a disparu : elle ne change plus.');
-        $preview = array_key_exists('preview', $in) ? self::text($in, 'preview', 280) : $b['preview'];
-        if ($b['visibility'] === 'publique') self::refuse($preview);
+        $this->stillMine($b);
+        $public = $b['visibility'] === 'publique';
+        $text = fn(string $k, int $max): string => array_key_exists($k, $in) ? self::text($in, $k, $max) : $b[$k];
+        $new = ['preview' => $text('preview', 280), 'spot' => $text('spot', 80), 'city' => $text('city', 80),
+            'hints' => $public && array_key_exists('hints', $in) ? json_encode(self::hints($in), JSON_UNESCAPED_UNICODE) : $b['hints']];
+        $place = $in['place'] ?? $b['place'];
+        if (!is_string($place) || !isset(self::PLACE[$place])) throw new ApiError(422, 'precision', 'Précision inconnue.');
+        $google = $in['google'] ?? (bool)$b['google'];
+        if (!is_bool($google)) throw new ApiError(422, 'google', 'Réglage illisible.');
+        if ($public) self::refuse($new['preview'], $new['spot'], $new['city'], ...array_column(json_decode($new['hints'], true), 'text'));
         $ends = $b['expires_at'];
         if (array_key_exists('expires_at', $in)) {
             $t = self::date($in, 'expires_at', $now);
             if ($t !== null && $t <= max($now, (int)strtotime($b['arrives_at']))) throw new ApiError(422, 'fin', "La date de fin doit être à venir et suivre la date d'ouverture.");
             $ends = $t === null ? null : self::iso($t);
         }
-        // Un aperçu nouveau n'a pas été vu par la modération : il peut de nouveau être retiré après un signalement.
-        $this->store->run('UPDATE bottles SET preview = ?, expires_at = ?, reviewed_at = ?, updated_at = ? WHERE id = ?', [$preview, $ends, $preview === $b['preview'] ? $b['reviewed_at'] : null, self::iso($now), $id]);
+        // Un texte nouveau n'a pas été vu par la modération : la bouteille peut de nouveau être retirée après un signalement.
+        $same = $new == array_intersect_key($b, $new);
+        $this->store->run('UPDATE bottles SET preview = ?, spot = ?, city = ?, hints = ?, place = ?, google = ?, expires_at = ?, reviewed_at = ?, updated_at = ? WHERE id = ?',
+            [...array_values($new), $place, (int)$google, $ends, $same ? $b['reviewed_at'] : null, self::iso($now), $id]);
         return $this->mine($this->own($user, $id));
+    }
+
+    /** Une bouteille retirée ou finie ne se corrige plus. */
+    private function stillMine(array $b): void
+    {
+        if ($b['suspended']) throw new ApiError(409, 'signalee', 'Cette bouteille est retirée en attendant une vérification.');
+        if ($this->status($b) === 'finie') throw new ApiError(409, 'finie', 'Cette bouteille a disparu : elle ne change plus.');
     }
 
     /** Copie des données d'une personne, telle qu'elle peut la demander. Les adresses des fichiers marchent quelques heures. */
@@ -479,7 +511,8 @@ final class Api
             'title' => $b['title'], 'body' => $b['body'], 'recipient' => $b['recipient'],
             'lat' => $b['lat'] === null ? null : (float)$b['lat'], 'lon' => $b['lon'] === null ? null : (float)$b['lon'],
             'preview' => $b['preview'], 'shown' => self::shown($b), 'found' => (int)$b['found'],
-            'visibility' => $b['visibility'], 'place' => $b['place'],
+            'visibility' => $b['visibility'] === '' ? null : $b['visibility'], 'place' => $b['place'] === '' ? null : $b['place'],
+            'google' => (bool)$b['google'], 'reach' => (int)$b['reach'],
             'secret' => $b['secret'], 'status' => $this->status($b), 'suspended' => (bool)$b['suspended'], 'motif' => $b['motif'],
             'created_at' => $b['created_at'], 'thrown_at' => $b['thrown_at'], 'arrives_at' => $b['arrives_at'], 'opened_at' => $b['opened_at'],
             'held' => (bool)$b['held'], 'opens_at' => $b['arrives_at'], 'expires_at' => $b['expires_at'], 'once' => (bool)$b['once'],
@@ -654,7 +687,7 @@ final class Api
         $this->checkStep($b, $in, $user);
         if ($b['arrives_at'] > self::iso($now)) throw new ApiError(409, 'pas_encore', "Cette bouteille n'est pas encore ouvrable.");
         $d = self::distance($lat, $lon, (float)$b['lat'], (float)$b['lon']);
-        if ($d > self::RADIUS + min((float)$acc, self::MAX_ACCURACY)) {
+        if ($d > (int)$b['reach'] + min((float)$acc, self::MAX_ACCURACY)) {
             throw new ApiError(403, 'trop_loin', $b['place'] === 'exacte'
                 ? 'Tu es encore à ' . ($d < 1000 ? round($d) . ' m' : number_format($d / 1000, 1, ',', ' ') . ' km') . ' de la bouteille.'
                 : "La bouteille n'est pas à cet endroit. Cherche encore dans la zone.");
@@ -795,11 +828,11 @@ final class Api
         return 2 * 6371000 * asin(min(1, sqrt($a)));
     }
 
-    /** Bouteilles publiques, avec seulement ce que l'auteur laisse voir. */
-    private function publicBottles(?array $user = null): array
+    /** Bouteilles publiques, avec seulement ce que l'auteur laisse voir. $google : seulement celles qu'il veut aussi sur Google. */
+    private function publicBottles(?array $user = null, bool $google = false): array
     {
         // Les étapes suivantes d'un parcours restent hors de la carte : on les découvre en ouvrant la précédente.
-        return array_map($this->card(...), $this->seen($user, 'AND b.after_id IS NULL ORDER BY b.thrown_at DESC, b.id LIMIT ' . self::MAP_MAX));
+        return array_map($this->card(...), $this->seen($user, 'AND b.after_id IS NULL ' . ($google ? 'AND b.google = 1 ' : '') . 'ORDER BY b.thrown_at DESC, b.id LIMIT ' . self::MAP_MAX));
     }
 
     /** La carte. `partial` : il y a plus de bouteilles que ce qui est donné. */
@@ -817,7 +850,7 @@ final class Api
             $see = fn(string $k, string $v): string => in_array($k, self::shown($b), true) ? $v : '';
             return ['id' => $b['id'], 'parcours' => $b['after_id'] !== null, 'num' => (int)$b['num'], 'title' => $see('title', $b['title']), 'from' => $see('from', $b['name']),
                 'preview' => $b['preview'], 'body' => $see('body', $b['body']), 'found' => (int)$b['found'],
-                'thrown_at' => $b['thrown_at'], 'arrives_at' => $b['arrives_at'], 'expires_at' => $b['expires_at'], 'once' => (bool)$b['once'],
+                'thrown_at' => $b['thrown_at'], 'arrives_at' => $b['arrives_at'], 'expires_at' => $b['expires_at'], 'once' => (bool)$b['once'], 'reach' => (int)$b['reach'],
                 'google_maps' => sprintf('https://www.google.com/maps/search/?api=1&query=%.4F,%.4F', $p['lat'], $p['lon']), 'hints' => count(json_decode($b['hints'], true)), 'contents' => (object)json_decode($b['contents'], true)] + self::shownPlace($b) + $p;
     }
 
@@ -826,28 +859,60 @@ final class Api
     {
         $b = $this->onMap($id, null);
         if ($b['after_id'] !== null) throw new ApiError(404, 'introuvable', "Cette bouteille n'est plus sur la carte.");
+        if (!$b['google']) throw new ApiError(404, 'introuvable', "Cette bouteille se lit seulement sur la carte de Bouteille Ocean.");
         return self::page(Page::bottle($this->card($b), $this->site));
     }
 
     private static function page(string $html): array { return ['__type' => 'text/html; charset=utf-8', '__raw' => $html]; }
 
+    /**
+     * Carte pour Google Earth. Aucune balise de date : elle ferait dépendre l'affichage du curseur de temps.
+     * Une zone a son cercle, rangé à part, pour que le repère ne passe pas pour le vrai point.
+     */
     private function placemarks(): string
     {
-        $out = '<Document><name>Bouteille Ocean</name><open>1</open>';
-        foreach ($this->publicBottles() as $b) {
+        $now = self::iso(($this->clock)());
+        $day = fn(string $iso): string => gmdate('d/m/Y', (int)strtotime($iso));
+        $icon = fn(string $id, string $file): string => "<Style id=\"$id\"><IconStyle><scale>1.2</scale><Icon><href>{$this->site}/images/$file.png</href></Icon><hotSpot x=\"0.5\" y=\"0\" xunits=\"fraction\" yunits=\"fraction\"/></IconStyle></Style>";
+        $out = '<Document><name>Bouteille Ocean</name><open>1</open>' . $icon('bouteille', 'repere') . $icon('prise', 'repere-trouve')
+            . '<Style id="zone"><LineStyle><color>ff4f3a06</color><width>3</width></LineStyle><PolyStyle><color>4d47d4ff</color></PolyStyle></Style>';
+        $zones = '';
+        foreach ($this->publicBottles(google: true) as $b) {
             $name = 'Bouteille n°' . $b['num'] . ($b['title'] !== '' ? ' · ' . $b['title'] : '');
-            // Google Earth et Google My Maps lisent cette bulle comme du HTML : chaque texte d'auteur y est échappé une fois de plus.
-            $lines = array_filter([$b['body'] !== '' ? $b['body'] : $b['preview'], implode(', ', array_filter([$b['spot'], $b['city']], fn(string $t): bool => $t !== '')),
-                ($b['from'] !== '' ? "Jetée par {$b['from']}" : 'Jetée') . ' le ' . gmdate('d/m/Y', (int)strtotime($b['thrown_at'])) . ($b['place'] === 'exacte' ? '' : '. Position approximative') . '.'], fn(string $t): bool => $t !== '');
+            $gone = $b['once'] && $b['found'] > 0;
+            $state = $gone ? 'Bouteille unique, déjà ouverte.' : ($b['arrives_at'] > $now ? "S'ouvre à partir du " . $day($b['arrives_at']) . '.' : ($b['once'] ? 'Bouteille unique : seule la première personne sur place pourra l\'ouvrir.' : ''));
+            // Google Earth lit cette bulle comme du HTML : chaque texte d'auteur y est échappé une fois de plus.
+            $lines = array_filter([$b['body'] !== '' ? $b['body'] : $b['preview'], implode(', ', array_filter([$b['spot'], $b['city']], fn(string $t): bool => $t !== '')), $state,
+                $b['body'] !== '' || $gone ? '' : 'Le reste du message se lit sur place, à moins de ' . self::metres($b['reach']) . '.',
+                $b['expires_at'] === null ? '' : 'Elle disparaît le ' . $day($b['expires_at']) . '.',
+                ($b['from'] !== '' ? "Jetée par {$b['from']}" : 'Jetée') . ' le ' . $day($b['thrown_at']) . ($b['place'] === 'exacte' ? '' : '. Position approximative : la bouteille est quelque part dans le cercle') . '.'], fn(string $t): bool => $t !== '');
             $about = ($b['cover'] === null ? '' : "<p><img src=\"{$this->site}{$b['cover']}\" alt=\"\" width=\"320\"></p>")
                 . implode('', array_map(fn(string $t): string => '<p>' . nl2br(self::xml($t), false) . '</p>', $lines))
                 . sprintf('<p><a href="%s/carte/%s">Ouvrir la bouteille</a><br><a href="%s">%s</a></p>', $this->site, $b['id'],
                     self::xml(sprintf('https://www.google.com/maps/dir/?api=1&destination=%.4F,%.4F', $b['lat'], $b['lon'])), $b['place'] === 'exacte' ? 'Itinéraire' : 'Itinéraire vers la zone');
-            $out .= '<Placemark><name>' . self::xml($name) . '</name><description>' . self::xml($about) . '</description>'
-                . "<TimeStamp><when>{$b['thrown_at']}</when></TimeStamp>" . sprintf('<Point><coordinates>%.4F,%.4F,0</coordinates></Point></Placemark>', $b['lon'], $b['lat']);
+            $out .= '<Placemark><name>' . self::xml($name) . '</name><description>' . self::xml($about) . '</description><styleUrl>#' . ($gone ? 'prise' : 'bouteille') . '</styleUrl>'
+                . sprintf('<Point><coordinates>%.4F,%.4F,0</coordinates></Point></Placemark>', $b['lon'], $b['lat']);
+            if (self::ZONE[$b['place']]) $zones .= '<Placemark><name>' . self::xml("Zone de la bouteille n°{$b['num']}") . '</name><styleUrl>#zone</styleUrl><Polygon><tessellate>1</tessellate><outerBoundaryIs><LinearRing><coordinates>'
+                . self::circle($b['lat'], $b['lon'], self::ZONE[$b['place']]) . '</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark>';
         }
-        return $out . '</Document>';
+        return $out . ($zones === '' ? '' : "<Folder><name>Zones approximatives</name>$zones</Folder>") . '</Document>';
     }
+
+    /** Cercle au sol, fermé, en coordonnées KML. */
+    private static function circle(float $lat, float $lon, float $m): string
+    {
+        $a = deg2rad($lat);
+        $d = $m / 6371000;
+        $out = [];
+        for ($i = 0; $i <= 36; $i++) {
+            $t = 2 * M_PI * ($i % 36) / 36;
+            $b = asin(sin($a) * cos($d) + cos($a) * sin($d) * cos($t));
+            $out[] = sprintf('%.5F,%.5F,0', $lon + rad2deg(atan2(sin($t) * sin($d) * cos($a), cos($d) - sin($a) * sin($b))), rad2deg($b));
+        }
+        return implode(' ', $out);
+    }
+
+    public static function metres(int $m): string { return $m < 1000 ? "$m m" : intdiv($m, 1000) . ' km'; }
 
     /** Fichier à ouvrir une seule fois dans Google Earth pour ordinateur, qui relit ensuite la carte toutes les 10 minutes. */
     private function networkLink(): string
@@ -1160,8 +1225,8 @@ final class Api
         $cur = $this->store->one('SELECT * FROM media WHERE id = ?', [$id]);
         if ($cur !== null && ($cur['bottle_id'] !== $b['id'] || $cur['find_id'] !== $find)) throw new ApiError(409, 'fichier', 'Fichier déjà utilisé.');
         if ($cur === null) {
-            // Une seule photo du lieu : la nouvelle remplace l'ancienne.
-            if ($cover) $this->dropMedia('bottle_id = ? AND cover = 1', [$b['id']]);
+            // Une seule photo du lieu : la nouvelle remplace l'ancienne, mais seulement une fois reçue en entier.
+            if ($cover) $this->dropMedia('bottle_id = ? AND cover = 1 AND ready = 0', [$b['id']]);
             $n = $cover ? 0 : (int)$this->store->one('SELECT COUNT(*) AS n FROM media WHERE bottle_id = ? AND ' . ($find === null ? 'find_id IS NULL AND cover = 0' : 'find_id = ?'), $find === null ? [$b['id']] : [$b['id'], $find])['n'];
             if ($n >= $max) throw new ApiError(422, 'fichier', $max === 1 ? 'Une seule photo par mot.' : "$max fichiers au plus par bouteille.");
             $used = (int)$this->store->one('SELECT COALESCE(SUM(size), 0) AS n FROM media WHERE user_id = ?', [$b['user_id']])['n'];
@@ -1197,7 +1262,19 @@ final class Api
             throw new ApiError(422, 'fichier', $m['kind'] === 'video' ? 'Vidéo refusée : format inconnu, ou trace GPS impossible à retirer. Utilise une vidéo MP4 ou MOV de téléphone.' : 'Format de fichier refusé.');
         }
         $this->store->run('UPDATE media SET mime = ?, ready = 1 WHERE id = ?', [$mime, $id]);
+        if ($m['cover']) $this->coverChanged($m);
         return ['received' => $size, 'ready' => true];
+    }
+
+    /** Nouvelle photo du lieu : l'ancienne s'efface. Sur une bouteille déjà publique, elle suit la même règle qu'au jet : vue avant de paraître, une fois l'inscription ouverte. */
+    private function coverChanged(array $m): void
+    {
+        $this->dropMedia('bottle_id = ? AND cover = 1 AND id <> ?', [$m['bottle_id'], $m['id']]);
+        $b = $this->store->one('SELECT b.visibility, b.thrown_at, u.email FROM bottles b JOIN users u ON u.id = b.user_id WHERE b.id = ?', [$m['bottle_id']]);
+        if ($b === null || $b['thrown_at'] === null || $b['visibility'] !== 'publique') return;
+        $held = $this->betaEmails === [] && !$this->isAdmin($b);
+        $this->store->run('UPDATE bottles SET ' . ($held ? 'held = 1, ' : '') . 'reviewed_at = NULL WHERE id = ?', [$m['bottle_id']]);
+        if ($held) $this->tellModerator('Bouteille à vérifier', 'La photo du lieu d\'une bouteille a changé. La bouteille attend ton accord avant de revenir sur la carte.');
     }
 
     /** Adresse signée valable de 6 à 12 heures, donnée seulement avec le contenu ouvert. Elle change peu, ce qui laisse le navigateur garder le fichier. */

@@ -6,6 +6,7 @@ import MapView, { Circle, Marker, Polygon, PROVIDER_GOOGLE, type MapViewProps, t
 import { grouper, opening, stacked } from '../../core/grappes.ts';
 import { clipRing, parseCoasts, type Point, type Ring } from '../../core/geo.ts';
 import coastsFile from '../../web/public/cotes.txt';
+import { ZONE_M } from '../../core/recap.ts';
 import type { Place } from '../../core/types.ts';
 import { pinSize, TOUCH } from '../../core/affiche.ts';
 import { useOffline } from './reseau';
@@ -16,14 +17,14 @@ import { Trajet } from './tracevue';
 import { tr } from '../../core/langue.ts';
 
 /** Rayon affiché, en mètres, autour d'une position approximative. */
-const RADIUS: Record<Place, number> = { exacte: 0, quartier: 800, region: 8000 };
+const zone = (p: Pin): number => (p.place ? ZONE_M[p.place] : 0);
 /** `done` : déjà trouvée par la personne, repère aux couleurs inversées. */
-export type Pin = Point & { id: string; label: string; place: Place; done?: boolean };
+export type Pin = Point & { id: string; label: string; /** Null : pas encore choisie par l'auteur. */ place: Place | null; done?: boolean };
 const REPERE = require('../assets/images/repere.png') as ImageRequireSource, TROUVE = require('../assets/images/repere-trouve.png') as ImageRequireSource;
 
 /** Zone de carte autour d'un point, large de `km` kilomètres. */
 export const around = (p: Point, km: number) => ({ latitude: p.lat, longitude: p.lon, latitudeDelta: km / 111, longitudeDelta: km / (111 * Math.max(0.1, Math.cos((p.lat * Math.PI) / 180))) });
-export const span = (place: Place): number => (place === 'exacte' ? 2 : place === 'quartier' ? 5 : 40);
+export const span = (place: Place | null): number => (place === 'region' ? 40 : place === 'quartier' ? 5 : 2);
 
 /** Google Maps, ou Apple Plans dans une app iPhone compilée sans clé Google. */
 const GOOGLE = Platform.OS === 'android' || !!process.env.EXPO_PUBLIC_GOOGLE_MAPS_IOS;
@@ -114,7 +115,7 @@ export const Plan = forwardRef<MapView, Omit<MapViewProps, 'style'> & { pins: Pi
         {trace ? <Trajet lines={trace} /> : null}
         {grouped(pins, scale).map(({ items: [p, ...others], lat, lon }) => others.length ? <Grappe key={`${p.id} ${others.length}`} at={{ lat, lon }} n={others.length + 1} size={size.group} onPress={() => enter({ lat, lon, items: [p, ...others] })} /> : (
           <Fragment key={`${p.id}${p.done ? ' vue' : ''}`}>
-            {RADIUS[p.place] ? <Circle center={{ latitude: p.lat, longitude: p.lon }} radius={RADIUS[p.place]} fillColor="rgba(255,212,71,0.35)" strokeColor={C.nuit} strokeWidth={3} zIndex={3} /> : null}
+            {zone(p) ? <Circle center={{ latitude: p.lat, longitude: p.lon }} radius={zone(p)} fillColor="rgba(255,212,71,0.35)" strokeColor={C.nuit} strokeWidth={3} zIndex={3} /> : null}
             <Repere p={p} width={size.width} height={size.height} onPress={onPin && (() => onPin(p.id))} />
           </Fragment>
         ))}

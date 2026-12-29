@@ -26,8 +26,11 @@ export function placeSheet(b: Spot & Point & { place?: Place }): HTMLElement | n
     exact ? h('p.doux', {}, tr`Code plus : ${code} `, copyButton(tr('Copier'), code)) : null);
 }
 
-export const directions = (b: Point & { place: Place }): HTMLElement =>
-  h('a.contour', { href: googleDirectionsUrl(b), target: '_blank', rel: 'noopener' }, b.place === 'exacte' ? tr('Itinéraire') : tr('Itinéraire vers la zone'));
+/** Itinéraire dans Google Maps. `name` : dans une liste, un lecteur d'écran dit de quelle bouteille il s'agit. */
+export const directions = (b: Point & { place: Place }, name?: string): HTMLElement => {
+  const label = b.place === 'exacte' ? tr('Itinéraire') : tr('Itinéraire vers la zone');
+  return h('a.contour', { href: googleDirectionsUrl(b), target: '_blank', rel: 'noopener', 'aria-label': name ? `${label} : ${name}` : null }, label);
+};
 
 /** Feuille de partage du téléphone, ou lien copié sur un ordinateur qui n'en a pas. */
 export function shareButton(title: string, url: string): HTMLButtonElement {

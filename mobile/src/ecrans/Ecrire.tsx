@@ -11,7 +11,8 @@ import type MapView from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatPos, googleMapsUrl, parsePos, plusCode, type Point } from '../../../core/geo.ts';
 import { enqueue, publish, type Waiting } from '../../../core/outbox.ts';
-import type { Attached, Draft, FileView, Kind, MyBottle, Place, Shown } from '../../../core/types.ts';
+import { HINT_M, metres, missing, optionCount, PLACES, REACH, recap, upToDate, warnings } from '../../../core/recap.ts';
+import type { Attached, Draft, FileView, Hint, Kind, MyBottle, Place, Shown } from '../../../core/types.ts';
 import { api, ApiError, fileUrl } from '../api';
 import { myKnown, refreshMine } from '../carte';
 import { dropFiles, sendFiles, waiting } from '../envoi';
@@ -23,13 +24,12 @@ import { around, Plan, span } from '../plan';
 import { locate } from '../position';
 import { changed, forget, load, save, session, store } from '../stock';
 import { Bandeau, Depart, Titre } from '../affiche';
-import { Button, C, Check, day, Field, Link, metres, Options, Page, Paper, S, Status, SurNuit, T, T_NUIT, useSay, useT } from '../ui';
+import { Button, C, Check, day, Field, Link, Options, Page, Paper, S, Status, SurNuit, T, T_NUIT, useSay, useT } from '../ui';
 import { RollUp, SHEET, SMALL_BOTTLE, SmallBottle, ThrowAway, useCalm, type Box } from '../voyage';
 import { LOCALE, tr } from '../../../core/langue.ts';
 
 const LOCAL = 'brouillon', SIGN = 'signature', VOICE_MAX = 180;
-const DISTANCES = [50_000, 10_000, 5000, 2000, 1000, 500, 200, 100];
-const blank = (): Draft => ({ id: randomUUID(), title: '', body: '', preview: '', shown: ['title', 'from'], recipient: '', lat: null, lon: null, visibility: null, place: 'exacte', once: false, hints: [], after_id: '', media: [], spot: '', city: '', opens_at: null, expires_at: null });
+const blank = (): Draft => ({ id: randomUUID(), title: '', body: '', preview: '', shown: ['title', 'from'], recipient: '', lat: null, lon: null, visibility: null, place: null, once: false, hints: [], after_id: '', media: [], spot: '', city: '', opens_at: null, expires_at: null, google: true, reach: REACH[0] });
 
 /** Date facultative. L'iPhone montre son sélecteur dans la page, Android ouvre le sien. */
 export function Moment({ label, empty, value, onChange }: { label: string; empty: string; value: Date | null; onChange: (d: Date | null) => void }) {
@@ -118,7 +118,7 @@ function Picker({ bottle, media, setMedia, sent, setSent }: { bottle: string; me
 }
 
 /** Photo du lieu, facultative et unique. Elle attend le réseau avec les autres fichiers. */
-function Cover({ bottle, media, setMedia, sent, setSent }: { bottle: string; media: Attached[]; setMedia: (m: Attached[]) => void; sent: FileView | null; setSent: (s: FileView | null) => void }) {
+export function Cover({ bottle, media, setMedia, sent, setSent }: { bottle: string; media: Attached[]; setMedia: (m: Attached[]) => void; sent: FileView | null; setSent: (s: FileView | null) => void }) {
   const [say, , run] = useSay();
   const mine = media.find((a) => a.cover), uri = mine ? localFile(mine).uri : sent ? fileUrl(sent.url) : null;
   const without = () => {
@@ -145,9 +145,38 @@ function Cover({ bottle, media, setMedia, sent, setSent }: { bottle: string; med
   );
 }
 
+/** Indices, avec leur distance. */
+export function Indices({ hints, onChange }: { hints: Hint[]; onChange: (h: Hint[]) => void }) {
+  return <>
+    {hints.map((x, i) => {
+      const change = (more: Partial<Hint>) => onChange(hints.map((y, j) => (j === i ? { ...y, ...more } : y)));
+      const turn = (by: number) => change({ m: HINT_M[(HINT_M.indexOf(x.m) + by + HINT_M.length) % HINT_M.length] });
+      return <View key={i} style={[E.apercu, { gap: 8 }]}>
+        <View style={[S.ligne, { justifyContent: 'space-between' }]}>
+          <Text style={T.label}>{tr`À moins de ${metres(x.m)}`}</Text>
+          <View style={S.ligne}>{([[tr('Plus loin'), '+', -1], [tr('Plus près'), '−', 1]] as const).map(([label, sign, by]) =>
+            <Pressable key={label} accessibilityRole="button" accessibilityLabel={label} disabled={x.m === HINT_M.at(by === 1 ? -1 : 0)} onPress={() => turn(by)} style={E.rond}><Text style={T.h2}>{sign}</Text></Pressable>)}</View>
+        </View>
+        <Field label={tr`Indice ${i + 1}`} maxLength={280} value={x.text} onChangeText={(text) => change({ text })} />
+        <Link label={tr("Retirer cet indice")} onPress={() => onChange(hints.filter((_, j) => j !== i))} />
+      </View>;
+    })}
+    {hints.length < 5 ? <Button kind="contour" label={hints.length ? tr('Ajouter un indice') : tr('Ajouter un indice qui se dévoile en approchant')}
+      onPress={() => { const nearest = Math.min(...hints.map((x) => x.m), HINT_M[0] + 1); onChange([...hints, { m: HINT_M.find((v) => v < nearest) ?? HINT_M.at(-1)!, text: '' }]); }} /> : null}
+  </>;
+}
+
+/** Présence sur Google, avec ce qu'elle change. */
+export function SurGoogle({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
+  return <View>
+    <Check label={tr("Visible aussi sur Google")} on={on} onPress={() => onChange(!on)} />
+    <Text style={T.doux}>{tr('Dans la recherche et dans Google Earth. Si tu l\'éteins plus tard, Google peut la montrer encore quelque temps.')}</Text>
+  </View>;
+}
+
 function Editor({ start, fresh, reset }: { start: Draft & { files?: FileView[]; cover?: FileView | null }; fresh: boolean; reset: () => void }) {
   const { navigate } = useNavigation(), map = useRef<MapView>(null);
-  const [d, setD] = useState<Draft>(() => ({ ...blank(), ...start })), [sent, setSent] = useState(start.files ?? []), [cover, setCover] = useState(start.cover ?? null);
+  const [d, setD] = useState<Draft>(() => upToDate({ ...blank(), ...start })), [sent, setSent] = useState(start.files ?? []), [cover, setCover] = useState(start.cover ?? null);
   const [name, setName] = useState(() => load(SIGN, ''));
   // Titre et signature sont facultatifs : chacun arrive sur la feuille quand on le demande.
   const [titled, setTitled] = useState(!!d.title), [signed, setSigned] = useState(!!name);
@@ -172,7 +201,7 @@ function Editor({ start, fresh, reset }: { start: Draft & { files?: FileView[]; 
     setCoords(`${lat.toFixed(5)}, ${lon.toFixed(5)}`);
     if (move) map.current?.animateToRegion(around(p, span(d.place)));
   };
-  const seenPlace = placeText({ spot: d.place === 'exacte' ? d.spot : '', city: d.place === 'region' ? '' : d.city });
+  const seenPlace = placeText({ spot: d.place === 'exacte' ? d.spot : '', city: d.place === 'exacte' || d.place === 'quartier' ? d.city : '' });
   const typed = () => {
     if (!coords.trim()) return;
     const p = parsePos(coords);
@@ -181,9 +210,13 @@ function Editor({ start, fresh, reset }: { start: Draft & { files?: FileView[]; 
   const here = () => runWhere(async () => { setWhere({ text: tr('Recherche de ta position…') }); const f = await locate(); setPoint(f, true); setWhere({ text: tr`Position trouvée, à ${Math.round(f.accuracy)} m près.` }); });
 
   /** Étapes possibles avant celle-ci : mes bouteilles publiques, même encore en attente de réseau. */
-  const before: [string, string][] = [
-    ...myKnown().filter((b) => b.visibility === 'publique' && b.thrown_at && b.status !== 'finie').map((b): [string, string] => [b.id, b.title || tr`Bouteille n° ${b.num}`]),
-    ...waiting().filter((w) => w.draft.visibility === 'publique').map((w): [string, string] => [w.draft.id, w.draft.title || tr('Sans titre')])].filter(([id]) => id !== d.id);
+  const before: [string, string, boolean][] = [
+    ...myKnown().filter((b) => b.visibility === 'publique' && b.thrown_at && b.status !== 'finie').map((b): [string, string, boolean] => [b.id, b.title || tr`Bouteille n° ${b.num}`, b.once]),
+    ...waiting().filter((w) => w.draft.visibility === 'publique').map((w): [string, string, boolean] => [w.draft.id, w.draft.title || tr('Sans titre'), w.draft.once])].filter(([id]) => id !== d.id);
+
+  const filled = d.media.some((m) => !m.cover) || sent.length > 0, hasCover = !!cover || d.media.some((m) => m.cover);
+  const [more, setMore] = useState(false), options = optionCount(d, hasCover);
+  const alerts = warnings(d, { afterOnce: before.some(([id, , once]) => id === d.after_id && once) });
 
   // Deux temps : la feuille, puis le voyage. `rolling` est la place de la feuille pendant qu'elle se roule.
   const [rolled, setRolled] = useState(false), [rolling, setRolling] = useState<Box | null>(null), [landed, setLanded] = useState<(() => void) | null>(null);
@@ -192,7 +225,7 @@ function Editor({ start, fresh, reset }: { start: Draft & { files?: FileView[]; 
   const light = useIsFocused() && fresh ? <StatusBar style="light" /> : null, { width: wide } = useWindowDimensions();
   const turn = (on: boolean) => { setSay(null); setRolled(on); };
   const roll = () => {
-    if (!d.body.trim() && !d.media.some((m) => !m.cover) && !sent.length) return setSay({ text: tr('Écris un mot, ou ajoute un fichier, avant de rouler la feuille.'), bad: true });
+    if (!d.body.trim() && !filled) return setSay({ text: tr('Écris un mot, ou ajoute un fichier, avant de rouler la feuille.'), bad: true });
     if (calm) return turn(true);
     root.current?.measureInWindow((x0, y0) => sheet.current?.measureInWindow((x, y, width, height) => setRolling({ x: x - x0, y: y - y0, width, height })));
   };
@@ -200,10 +233,8 @@ function Editor({ start, fresh, reset }: { start: Draft & { files?: FileView[]; 
 
   const finish = () => { done.current = true; if (fresh) forget(LOCAL); };
   const cast = () => run(async () => {
-    if (!d.body.trim() && !d.media.some((m) => !m.cover) && !sent.length) throw new Error(tr('Mets un message ou un fichier dans ta bouteille.'));
-    if (!d.visibility) throw new Error(tr('Choisis pour qui est cette bouteille.'));
-    if (!point) throw new Error(tr('Choisis un endroit sur la carte.'));
-    if (ends && ends.getTime() <= Math.max(Date.now(), opens?.getTime() ?? 0)) throw new Error(tr('La date de fin doit suivre la date d\'ouverture.'));
+    const wrong = missing(d, filled);
+    if (wrong) throw new Error(wrong);
     // Le lieu et l'heure sont ceux du dépôt, même si l'envoi attend le réseau.
     const w: Waiting<Draft> = { draft: d, opens_at: d.opens_at, expires_at: d.expires_at, name, dropped_at: new Date().toISOString() };
     try {
@@ -229,7 +260,7 @@ function Editor({ start, fresh, reset }: { start: Draft & { files?: FileView[]; 
   const later = () => run(async () => {
     if (!session.get()) return navigate('connexion');
     if (name.trim()) await api('PATCH', '/me', { name });
-    await api('PUT', `/bottles/${d.id}`, { ...d, visibility: d.visibility ?? 'privee' });
+    await api('PUT', `/bottles/${d.id}`, d);
     await sendFiles(d, (text) => setSay({ text }));
     finish();
     dropFiles(d);
@@ -280,20 +311,6 @@ function Editor({ start, fresh, reset }: { start: Draft & { files?: FileView[]; 
         <Text accessibilityRole="header" style={T.h2}>{tr('Pour qui ?')}</Text>
         <Options value={d.visibility} onPick={(visibility) => put({ visibility })} list={[['publique', tr('À trouver sur la carte'), tr('Visible de tous. Il faut aller sur place pour l\'ouvrir.')], ['privee', tr('Pour quelqu\'un, par un lien'), tr('Absente de la carte. Seul le lien permet de la lire.')]]} />
         {d.visibility === 'privee' ? <Field label={tr("Son prénom")} maxLength={60} value={d.recipient} onChangeText={(recipient) => put({ recipient })} /> : null}
-        {pub ? <>
-          <Field label={tr("Un aperçu à lire sur la carte (facultatif)")} multiline maxLength={280} editable={!shows('body')} placeholder={tr("Un indice, le début de l'histoire…")} value={d.preview} onChangeText={(preview) => put({ preview })} />
-          <Text style={T.label}>{tr('Montrer aussi sur la carte')}</Text>
-          {([['title', tr('Le titre')], ['from', tr('Ma signature')], ['body', tr('Tout le message')]] as [Shown, string][]).filter(([k]) => k === 'body' || (k === 'title' ? d.title : name).trim()).map(([k, label]) =>
-            <Check key={k} label={label} on={shows(k)} onPress={() => put({ shown: shows(k) ? d.shown.filter((x) => x !== k) : [...d.shown, k] })} />)}
-          <Text style={T.label}>{tr('Ce que verront les chasseurs')}</Text>
-          <SurNuit.Provider value><View style={[E.apercu, { backgroundColor: C.nuit }]}>
-            <Text style={T_NUIT.nom}>{(shows('title') && d.title) || tr('Bouteille n° …')}</Text>
-            {seenPlace ? <Text style={T_NUIT.label}>{seenPlace}</Text> : null}
-            {shows('from') && name ? <Text style={T_NUIT.doux}>{tr`Par ${name}`}</Text> : null}
-            <Text numberOfLines={6} style={[T.lettre, { color: C.blanc }]}>{(shows('body') ? d.body : d.preview) || tr('Aucun aperçu')}</Text>
-            {shows('body') ? null : <Text style={T_NUIT.doux}>{tr('La suite se lit sur place.')}</Text>}
-          </View></SurNuit.Provider>
-        </> : null}
       </View>
 
       <View style={S.bloc}>
@@ -308,47 +325,65 @@ function Editor({ start, fresh, reset }: { start: Draft & { files?: FileView[]; 
           : <Text style={T.doux}>{tr('Touche la carte, ou colle des coordonnées copiées depuis Google Maps.')}</Text>}
         <Field label={tr("Coordonnées")} placeholder="48.3846, -4.4952" keyboardType="numbers-and-punctuation" autoCorrect={false} value={coords} onChangeText={setCoords} onBlur={typed} onSubmitEditing={typed} />
         <Text style={T.label}>{tr('Position montrée')}</Text>
-        <Options<Place> value={d.place} onPick={(place) => put({ place })} list={[['exacte', tr('Le point exact')], ['quartier', tr('Une zone d\'environ 1 km')], ['region', tr('Une zone d\'environ 10 km')]]} />
-        <Text style={T.doux}>{pub ? tr`Elle s'ouvrira à moins de 50 m du vrai point${d.place === 'exacte' ? '' : tr(', même si la carte montre seulement une zone')}. ${PLACE_ADVICE}` : tr('La personne qui reçoit le lien verra cet endroit, avec la précision choisie.')}</Text>
-        <Text accessibilityRole="header" style={T.nom}>{tr('La fiche du lieu')}</Text>
-        <Field label={tr("Nom du lieu (facultatif)")} maxLength={80} placeholder={tr("Plage du Moulin Blanc")} value={d.spot} onChangeText={(spot) => put({ spot })} />
-        <Field label={tr("Ville (facultatif)")} maxLength={80} placeholder={tr("Brest")} value={d.city} onChangeText={(city) => put({ city })} />
-        <Cover bottle={d.id} media={d.media} setMedia={(media) => put({ media })} sent={cover} setSent={setCover} />
-        <Text style={T.doux}>{!pub ? tr('La personne qui reçoit le lien les verra en ouvrant la bouteille.')
-          : d.place === 'exacte' ? tr('Visibles de tous sur la carte. Google peut aussi les montrer dans ses résultats.')
-          : d.place === 'quartier' ? tr('La carte montre une zone : seule la ville est visible de tous. Le nom et la photo se découvrent à l\'ouverture.')
-          : tr('La carte montre une grande zone : le nom, la ville et la photo se découvrent à l\'ouverture.')}</Text>
-      </View>
-
-      <View style={S.bloc}>
-        <Text accessibilityRole="header" style={T.h2}>{tr('Quand ?')}</Text>
-        <Moment label={tr("S'ouvre")} empty={tr("Tout de suite. Choisir une date")} value={opens} onChange={(t) => put({ opens_at: t?.toISOString() ?? null })} />
-        <Moment label={tr("Disparaît")} empty={tr("Jamais. Choisir une date")} value={ends} onChange={(t) => put({ expires_at: t?.toISOString() ?? null })} />
+        <Options<Place> value={d.place} onPick={(place) => put({ place })} list={PLACES} />
+        <Text style={T.doux}>{pub ? tr`Elle s'ouvrira à moins de ${metres(d.reach)} du vrai point${!d.place || d.place === 'exacte' ? '' : tr(', même si la carte montre seulement une zone')}. ${PLACE_ADVICE}` : tr('La personne qui reçoit le lien verra cet endroit, avec la précision choisie.')}</Text>
       </View>
 
       {pub ? <View style={S.bloc}>
-        <Text accessibilityRole="header" style={T.h2}>{tr('Le jeu')}</Text>
-        {d.hints.map((x, i) => {
-          const change = (more: Partial<typeof x>) => put({ hints: d.hints.map((y, j) => (j === i ? { ...y, ...more } : y)) });
-          const turn = (by: number) => change({ m: DISTANCES[(DISTANCES.indexOf(x.m) + by + DISTANCES.length) % DISTANCES.length] });
-          return <View key={i} style={[E.apercu, { gap: 8 }]}>
-            <View style={[S.ligne, { justifyContent: 'space-between' }]}>
-              <Text style={T.label}>{tr`À moins de ${metres(x.m)}`}</Text>
-              <View style={S.ligne}>{([[tr('Plus loin'), '+', -1], [tr('Plus près'), '−', 1]] as const).map(([label, sign, by]) =>
-                <Pressable key={label} accessibilityRole="button" accessibilityLabel={label} disabled={x.m === DISTANCES.at(by === 1 ? -1 : 0)} onPress={() => turn(by)} style={E.rond}><Text style={T.h2}>{sign}</Text></Pressable>)}</View>
-            </View>
-            <Field label={tr`Indice ${i + 1}`} maxLength={280} value={x.text} onChangeText={(text) => change({ text })} />
-            <Link label={tr("Retirer cet indice")} onPress={() => put({ hints: d.hints.filter((_, j) => j !== i) })} />
-          </View>;
-        })}
-        {d.hints.length < 5 ? <Button kind="contour" label={d.hints.length ? tr('Ajouter un indice') : tr('Ajouter un indice qui se dévoile en approchant')}
-          onPress={() => { const nearest = Math.min(...d.hints.map((x) => x.m), DISTANCES[0] + 1); put({ hints: [...d.hints, { m: DISTANCES.find((v) => v < nearest) ?? DISTANCES.at(-1)!, text: '' }] }); }} /> : null}
-        {d.place !== 'exacte' && d.hints.length ? <Text style={T.doux}>{tr('La carte montre une zone : les distances des indices se comptent depuis son bord, et tous sont dévoilés à l\'intérieur.')}</Text> : null}
-        {before.length ? <><Text style={T.label}>{tr('Elle apparaît')}</Text>
-          <Options value={before.some(([id]) => id === d.after_id) ? d.after_id : ''} onPick={(after_id) => put({ after_id })} list={[['', tr('Tout de suite, sur la carte')], ...before.map(([id, t]): [string, string] => [id, tr`Seulement après avoir ouvert « ${t} »`])]} /></> : null}
-        <Check label={tr("Bouteille unique : seule la première personne sur place l'ouvre")} on={d.once} onPress={() => put({ once: !d.once })} />
+        <Text accessibilityRole="header" style={T.h2}>{tr('Ce que verront les chasseurs')}</Text>
+        <Field label={tr("Un aperçu à lire sur la carte (facultatif)")} multiline maxLength={280} editable={!shows('body')} placeholder={tr("Un indice, le début de l'histoire…")} value={d.preview} onChangeText={(preview) => put({ preview })} />
+        <SurNuit.Provider value><View style={[E.apercu, { backgroundColor: C.nuit }]}>
+            <Text style={T_NUIT.nom}>{(shows('title') && d.title) || tr('Bouteille n° …')}</Text>
+            {seenPlace ? <Text style={T_NUIT.label}>{seenPlace}</Text> : null}
+            {shows('from') && name ? <Text style={T_NUIT.doux}>{tr`Par ${name}`}</Text> : null}
+            <Text numberOfLines={6} style={[T.lettre, { color: C.blanc }]}>{(shows('body') ? d.body : d.preview) || tr('Aucun aperçu')}</Text>
+            {shows('body') ? null : <Text style={T_NUIT.doux}>{tr('La suite se lit sur place.')}</Text>}
+        </View></SurNuit.Provider>
       </View> : null}
 
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: more }} onPress={() => setMore(!more)} style={E.plus}>
+        <Text style={[T.nom, { flex: 1 }]}>{options ? tr`Plus d'options (${options})` : tr('Plus d\'options')}</Text><Text style={T.h2}>{more ? '−' : '+'}</Text>
+      </Pressable>
+      {more ? <>
+        {pub ? <View style={S.bloc}>
+          <Text style={T.label}>{tr('Montrer aussi sur la carte')}</Text>
+          {([['title', tr('Le titre')], ['from', tr('Ma signature')], ['body', tr('Tout le message')]] as [Shown, string][]).filter(([k]) => k === 'body' || (k === 'title' ? d.title : name).trim()).map(([k, label]) =>
+            <Check key={k} label={label} on={shows(k)} onPress={() => put({ shown: shows(k) ? d.shown.filter((x) => x !== k) : [...d.shown, k] })} />)}
+        </View> : null}
+        <View style={S.bloc}>
+          <Text accessibilityRole="header" style={T.nom}>{tr('La fiche du lieu')}</Text>
+          <Field label={tr("Nom du lieu (facultatif)")} maxLength={80} placeholder={tr("Plage du Moulin Blanc")} value={d.spot} onChangeText={(spot) => put({ spot })} />
+          <Field label={tr("Ville (facultatif)")} maxLength={80} placeholder={tr("Brest")} value={d.city} onChangeText={(city) => put({ city })} />
+          <Cover bottle={d.id} media={d.media} setMedia={(media) => put({ media })} sent={cover} setSent={setCover} />
+          <Text style={T.doux}>{!pub ? tr('La personne qui reçoit le lien les verra en ouvrant la bouteille.')
+            : !d.place ? tr('Ce qui se voit sur la carte dépend de la position montrée.')
+            : d.place === 'exacte' ? !d.google ? tr('Visibles de tous sur la carte.') : tr('Visibles de tous sur la carte. Google peut aussi les montrer dans ses résultats.')
+            : d.place === 'quartier' ? tr('La carte montre une zone : seule la ville est visible de tous. Le nom et la photo se découvrent à l\'ouverture.')
+            : tr('La carte montre une grande zone : le nom, la ville et la photo se découvrent à l\'ouverture.')}</Text>
+        </View>
+        <View style={S.bloc}>
+          <Text accessibilityRole="header" style={T.nom}>{tr('Quand ?')}</Text>
+          <Moment label={tr("S'ouvre")} empty={tr("Tout de suite. Choisir une date")} value={opens} onChange={(t) => put({ opens_at: t?.toISOString() ?? null })} />
+          <Moment label={tr("Disparaît")} empty={tr("Jamais. Choisir une date")} value={ends} onChange={(t) => put({ expires_at: t?.toISOString() ?? null })} />
+        </View>
+        {pub ? <View style={S.bloc}>
+          <Text accessibilityRole="header" style={T.nom}>{tr('Le jeu')}</Text>
+          <Text style={T.label}>{tr('Elle s\'ouvre')}</Text>
+          <Options value={String(d.reach)} onPick={(m) => put({ reach: Number(m) })} list={REACH.map((m): [string, string] => [String(m), tr`À moins de ${metres(m)}`])} />
+          <Indices hints={d.hints} onChange={(hints) => put({ hints })} />
+          {d.place !== 'exacte' && d.hints.length ? <Text style={T.doux}>{tr('La carte montre une zone : les distances des indices se comptent depuis son bord, et tous sont dévoilés à l\'intérieur.')}</Text> : null}
+          {before.length ? <><Text style={T.label}>{tr('Elle apparaît')}</Text>
+            <Options value={before.some(([id]) => id === d.after_id) ? d.after_id : ''} onPick={(after_id) => put({ after_id })} list={[['', tr('Tout de suite, sur la carte')], ...before.map(([id, t]): [string, string] => [id, tr`Seulement après avoir ouvert « ${t} »`])]} /></> : null}
+          <Check label={tr("Bouteille unique : seule la première personne sur place l'ouvre")} on={d.once} onPress={() => put({ once: !d.once })} />
+        </View> : null}
+        {pub ? <SurGoogle on={d.google} onChange={(google) => put({ google })} /> : null}
+      </> : null}
+
+      <View style={[E.apercu, { gap: 8 }]}>
+        <Text accessibilityRole="header" style={T.h2}>{tr('Avant de jeter')}</Text>
+        {recap(d, { name, cover: hasCover }, day).map(([k, v]) => <Text key={k} style={T.p}><Text style={T.doux}>{k}{'\n'}</Text><Text style={T.fort}>{v}</Text></Text>)}
+        {alerts.map((t) => <Text key={t} style={[T.p, E.alerte]}>{t}</Text>)}
+      </View>
       <Status say={say} />
       <Button big label={opens ? tr`Jeter, ouverture le ${day(opens.toISOString())}` : tr('Jeter la bouteille')} onPress={cast} />
       <Button kind="contour" label={tr("Garder en brouillon")} onPress={later} />
@@ -360,6 +395,8 @@ function Editor({ start, fresh, reset }: { start: Draft & { files?: FileView[]; 
 }
 const E = StyleSheet.create({
   apercu: { backgroundColor: C.blanc, padding: 16, gap: 4 },
+  plus: { flexDirection: 'row', alignItems: 'center', minHeight: 56, borderTopWidth: 3, borderBottomWidth: 3, borderColor: C.nuit },
+  alerte: { paddingLeft: 12, borderLeftWidth: 4, borderLeftColor: C.nuit },
   rond: { width: 44, height: 44, borderRadius: 22, borderWidth: 2.5, borderColor: C.nuit, alignItems: 'center', justifyContent: 'center' },
 });
 
