@@ -27,7 +27,7 @@ Application indépendante, prévue pour [bouteilleocean.com](https://bouteilleoc
 - **Dates** : une bouteille s'ouvre tout de suite, ou à une date choisie. Une date de fin ne se choisit plus ; celles qui en ont une la gardent, et leur auteur peut la changer.
 - **Mots laissés** : qui trouve une bouteille peut laisser un mot, lu par son auteur seulement.
 - **Carnet de bord** (`/passeport`) : bouteilles trouvées, pays, distance et badges.
-- **Nouvelles** : une bouteille trouvée ou un nouveau mot sont signalés sur « Carnet ». L'auteur peut demander un e-mail, au plus un par jour et par bouteille, et une notification dans l'app.
+- **Nouvelles** : une bouteille trouvée ou un nouveau mot sont signalés sur « Carnet ». L'auteur peut demander un e-mail, au plus un par jour et par bouteille, et une notification dans l'app, proposée juste après le jet. Sur iPhone, le serveur l'envoie aussitôt par Apple (`server/lib/Push.php`) si `BO_APNS_KEY_P8` et `BO_APNS_KEY_ID` existent ; sinon, et sur Android, l'app cherche les nouvelles à ses réveils, parfois des heures après.
 - **Mes bouteilles dans Google Earth** : l'auteur connecté enregistre un fichier KML de ses bouteilles jetées, privées comprises (titre, date, position exacte, jamais le message). Il est composé sur l'appareil (`core/kml.ts`) : aucune adresse ne le donne. Sur Android, l'app ouvre le site pour cela.
 - **Bouteille privée** : absente de la carte, elle a un lien secret et les mêmes réglages qu'une publique. L'auteur choisit : lisible de partout avec le lien, ou seulement sur place (`onsite`), avec indices, distance et « Unique ». Sur place, le destinataire n'a pas besoin de compte. Ni parcours ni présence sur Google. Son lien est fait de mots lisibles et d'un code (`/b/pour-lea-…`) : seul le code compte, donc les mots se changent sans couper un lien déjà envoyé. Les liens d'avant marchent toujours.
 - **Partager** : une feuille en bas de l'écran, avec WhatsApp, Instagram, Facebook, Telegram, SMS, Gmail et e-mail (`core/canaux.ts`), puis le menu du téléphone. L'app ne montre que les apps installées. Un lien privé ne se propose pas sur Facebook. « Voir l'endroit » ouvre Google Maps ou Plans si l'auteur montre le point exact.
@@ -182,6 +182,7 @@ Ajouter une étape à la fin de `Store::migrate()` et augmenter `Store::VERSION`
 | `BO_GOOGLE_ROUTES_KEY` | facultatif, clé Google à part, limitée à « Routes API » et gardée sur le serveur ; sans elle, l'app montre la bouteille et ouvre Google Maps pour l'itinéraire |
 | `BO_ADMIN_EMAILS` | adresses qui ont accès à la page `/moderation` et au code d'invitation ; sans elles, personne n'y entre |
 | `BO_SMTP_PASSWORD` | mot de passe de la boîte contact@bouteilleocean.com ; les e-mails partent par elle, signés, et arrivent mieux. Absent ou refusé, l'envoi simple d'OVH prend le relais et la surveillance prévient |
+| `BO_APNS_KEY_P8`, `BO_APNS_KEY_ID` | facultatif, clé « Apple Push Notifications service » du compte développeur (tout le fichier .p8, et son identifiant à 10 signes) ; demande aussi « Push Notifications » sur l'identifiant com.bouteilleocean.app, avant l'envoi TestFlight |
 | `BO_REVIEW_EMAIL`, `BO_REVIEW_CODE` | facultatif, compte d'essai à code fixe (6 chiffres) pour l'examen d'Apple ; à retirer après l'examen |
 
 Ce dépôt est public : aucun secret, aucune adresse personnelle et aucune vraie bouteille n'y entrent.

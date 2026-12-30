@@ -376,6 +376,7 @@ function thrown(page: HTMLElement, b: MyBottle, justNow = false) {
     b.suspended ? h('p.erreur', {}, tr`Cette bouteille a été signalée. Elle est retirée en attendant une vérification. Motif : ${motifLabel(b.motif ?? '')}.`) : null,
     h('p.grand-texte', {}, `${b.held ? tr('Elle est bien arrivée') : pub ? tr('Elle est sur la carte') : b.onsite ? tr('Elle s\'ouvre sur place, avec son lien') : tr('Elle se lit avec son lien')}. ${b.held ? tr('Elle contient un fichier : elle paraîtra sur la carte après une vérification.') : open ? tr('Elle peut déjà être ouverte.') : tr`Elle s'ouvrira le ${day(b.arrives_at!)}.`}`),
     pub ? h('div.partage', {}, link, shareButton(() => bottleThing(location.origin, { id: b.id, lat: b.lat!, lon: b.lon!, place: b.place ?? '' }), tr('Partager'), 'button.bouton'), copy) : b.suspended || b.status === 'finie' ? null : sendBox(b),
+    justNow ? tellMe() : null,
     b.body || justNow && b.title ? h(papier(b), {}, justNow && b.title ? said('h2', b.title) : null, b.phrase ? h('p.phrase.ecrit', {}, b.phrase.text) : null, moving(b.body)) : null,
     filesView(b.files) ?? (Object.keys(count).length ? h('p', {}, tr`Avec ${contents(count)}.`) : null),
     placeLine(b), b.cover ? h('img.photo-lieu', { src: b.cover.url, alt: tr('Photo du lieu') }) : null,
@@ -389,6 +390,18 @@ function thrown(page: HTMLElement, b: MyBottle, justNow = false) {
     h('div.actions', {}, b.suspended ? null : keepButton({ id: b.id }), h('a.contour', { href: '/mes-bouteilles' }, tr('Voir mes bouteilles jetées')), h('a.contour', { href: '/ecrire' }, tr('En écrire une autre'))));
   scrollTo(0, 0);
   if (justNow) offerCopy({ id: b.id });
+}
+
+/** Juste après le jet : un e-mail quand quelqu'un la trouve, si ce n'est pas déjà demandé. */
+function tellMe(): HTMLElement {
+  const box = h('section', { hidden: true }), error = h('p.erreur', { role: 'alert' });
+  const yes = h('button.contour', { type: 'button', onclick: async () => {
+    yes.disabled = true; error.textContent = '';
+    try { await api('PATCH', '/me', { mail_news: true }); fill(box, h('p', { role: 'status' }, tr('C\'est noté. Tu peux changer d\'avis dans « Carnet ».'))); } catch (e) { yes.disabled = false; error.textContent = (e as Error).message; }
+  } }, tr('Me prévenir par e-mail'));
+  fill(box, h('h2', {}, tr('Être prévenu')), h('p.doux', {}, tr('Un e-mail quand quelqu\'un ouvre une de tes bouteilles, ou te répond. Au plus un par jour et par bouteille.')), yes, error);
+  void api<{ email: string; mail_news?: boolean }>('GET', '/me').then((m) => { box.hidden = !!m.mail_news || !m.email.includes('@'); }).catch(() => {});
+  return box;
 }
 
 /** Jeter à nouveau : la même bouteille en brouillon, à compléter et à poser ici ou ailleurs. */

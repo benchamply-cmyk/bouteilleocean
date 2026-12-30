@@ -13,7 +13,7 @@ import { api, SITE } from '../api';
 import { refreshMap } from '../carte';
 import { shareText } from '../fichiers';
 import { forget, save, session } from '../stock';
-import { newsOn, setNewsOn } from '../nouvelles';
+import { newsOn, pushed, setNewsOn } from '../nouvelles';
 import { forgetTrace } from '../trace';
 import { MaTrace } from '../tracevue';
 import { alertsOn, allowNotifications, turnAlerts } from '../taches';
@@ -35,7 +35,7 @@ export function Reglages() {
   const token = session.get(), [blocks, setBlocks] = useState<Block[]>([]);
   const loadBlocks = async () => setBlocks((await api<{ blocks: Block[] }>('GET', '/blocks')).blocks);
   useEffect(() => { if (token) api<{ email: string; moderator?: boolean; terms?: boolean; mail_news?: boolean; password?: boolean; simple?: boolean; proof?: string }>('GET', '/me').then((m) => { setEmail(m.email); setChief(!!m.moderator); setSecret(!!m.password); setSimple(!!m.simple); setProof(m.proof ?? ''); setMail(!!m.mail_news); setTerms(m.terms !== false); }).catch(() => {}); if (token) void loadBlocks().catch(() => {}); else setBlocks([]); }, [token]);
-  const leave = () => { session.set(null); forget('miennes'); forget('nouvelles-vues'); forget('nouvelles-dites'); forget(SENDS); forget('passeport'); forgetTrace(); save('signature', ''); };
+  const leave = () => { session.set(null); forget('miennes'); forget('nouvelles-vues'); forget('nouvelles-dites'); forget('nouvelles-serveur'); forget(SENDS); forget('passeport'); forgetTrace(); save('signature', ''); };
   return (
     <Page>
       <View style={S.bloc}>
@@ -60,7 +60,7 @@ export function Reglages() {
           <Switch accessibilityLabel={tr("E-mail quand on trouve une de mes bouteilles")} value={mail} trackColor={{ true: P.plein }}
             onValueChange={(v) => void runTold(async () => { await api('PATCH', '/me', { mail_news: v }); setMail(v); })} />
         </View>}
-        <Text style={T.doux}>{tr('Le téléphone vérifie de temps en temps, au moment qu\'il choisit : la notification peut arriver plusieurs heures après.')}</Text>
+        <Text style={T.doux}>{pushed() ? tr('La notification arrive aussitôt, si le téléphone a du réseau.') : tr('Le téléphone vérifie de temps en temps, au moment qu\'il choisit : la notification peut arriver plusieurs heures après.')}</Text>
         <Status say={told} />
       </View> : null}
       <View style={S.bloc}>

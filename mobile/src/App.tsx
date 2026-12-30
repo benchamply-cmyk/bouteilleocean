@@ -6,7 +6,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo, useState } from 'react';
 import { Text } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { refreshMap } from './carte';
+import { refreshMap, refreshMine } from './carte';
 import { Accueil, welcomed } from './ecrans/Accueil';
 import { Bouteille } from './ecrans/Bouteille';
 import { Brouillon, Ecrire } from './ecrans/Ecrire';
@@ -22,7 +22,8 @@ import { Reglages } from './ecrans/Reglages';
 import { startSending, waiting } from './envoi';
 import { nav, type Pages, type Props, type Tabs } from './nav';
 import { passages, words } from './passages';
-import { freshNews } from './nouvelles';
+import { freshNews, joinPush } from './nouvelles';
+import { onChange, session } from './stock';
 import { registerWake, watchAround } from './taches';
 import { C, F, Icone, useStock, useLook } from './ui';
 import { ICONS } from '../../core/affiche.ts';
@@ -82,7 +83,12 @@ export function App() {
     // Les alertes suivent la carte la plus récente à chaque ouverture.
     void refreshMap().catch(() => {}).then(watchAround).catch(() => {});
     const stop = startSending(() => { void refreshMap().then(watchAround).catch(() => {}); }), tap = Notifications.addNotificationResponseReceivedListener(follow);
-    return () => { stop(); tap.remove(); };
+    // Prévenu pendant que l'app est ouverte : « Carnet » se met à jour aussitôt.
+    const got = Notifications.addNotificationReceivedListener((n) => { if ((n.request.content.data as { page?: string } | null)?.page === 'mienne') void refreshMine().catch(() => {}); });
+    let known = session.get();
+    void joinPush();
+    const joined = onChange(() => { const now = session.get(); if (now !== known) { known = now; void joinPush(); } });
+    return () => { stop(); tap.remove(); got.remove(); joined(); };
   }, []);
   const theme = useMemo(() => ({ ...DefaultTheme, dark: sombre, colors: { ...DefaultTheme.colors, primary: P.titre, background: P.fond, card: P.fond, text: P.encre, border: P.trait } }), [P, sombre]);
   return (

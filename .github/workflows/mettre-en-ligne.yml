@@ -41,6 +41,8 @@ jobs:
           BO_REVIEW_EMAIL: ${{ secrets.BO_REVIEW_EMAIL }}
           BO_REVIEW_CODE: ${{ secrets.BO_REVIEW_CODE }}
           BO_APPLE_TEAM: ${{ secrets.BO_APPLE_TEAM }}
+          BO_APNS_KEY_P8: ${{ secrets.BO_APNS_KEY_P8 }}
+          BO_APNS_KEY_ID: ${{ secrets.BO_APNS_KEY_ID }}
           BO_SMTP_PASSWORD: ${{ secrets.BO_SMTP_PASSWORD }}
           BO_PROXY_KEY: ${{ secrets.BO_PROXY_KEY }}
           BO_GOOGLE_MAPS_KEY: ${{ secrets.BO_GOOGLE_MAPS_KEY }}
