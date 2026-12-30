@@ -8,6 +8,7 @@ require_once $priv . '/lib/Api.php';
 require_once $priv . '/lib/Relay.php';
 require_once $priv . '/lib/Smtp.php';
 require_once $priv . '/lib/Trajet.php';
+require_once $priv . '/lib/Plan.php';
 
 /** Clé secrète du serveur, tirée au premier démarrage puis conservée hors du dossier public. */
 function server_key(string $file): string
@@ -42,7 +43,8 @@ try {
     }, time(...));
     $mail = $config['mail'] ?? $box->send(...);
     $api = new Api($store, $config['key'] ?? server_key($priv . '/cle'), $mail, time(...), new Media($config['media'] ?? $priv . '/fichiers'), $config['beta_emails'] ?? [], $config['contact'] ?? '', $config['site'] ?? 'https://bouteilleocean.com', $config['google_maps_key'] ?? '', $config['admin_emails'] ?? [], $config['review'] ?? [], $config['apple_team'] ?? '',
-        ($config['google_routes_key'] ?? '') === '' ? null : (new Trajet($config['google_routes_key']))->find(...));
+        ($config['google_routes_key'] ?? '') === '' ? null : (new Trajet($config['google_routes_key']))->find(...),
+        plan: (($config['plan'] ?? null) ? $config['plan']() : new Plan())->draw(...));
     $headers = array_change_key_case(getallheaders(), CASE_LOWER);
     $uri = (string)preg_replace('#^/api(?=/|$)#', '', $_SERVER['REQUEST_URI'] ?? '/');
     $ip = Relay::clientIp($config['proxy_key'] ?? '', $headers, $_SERVER['REMOTE_ADDR'] ?? '', time());

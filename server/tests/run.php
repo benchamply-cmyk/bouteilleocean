@@ -3,6 +3,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../lib/Api.php';
 require_once __DIR__ . '/../lib/Smtp.php';
 require_once __DIR__ . '/../lib/Trajet.php';
+require_once __DIR__ . '/../lib/Plan.php';
 
 $fails = 0; $n = 0;
 function check(bool $ok, string $label): void { global $fails, $n; $n++; if (!$ok) $fails++; echo ($ok ? 'ok : ' : 'ÉCHEC : ') . $label . "\n"; }
@@ -29,10 +30,10 @@ $mails = [];
 $mailUp = true;
 $dir = sys_get_temp_dir() . '/bo-essais-' . bin2hex(random_bytes(4));
 $media = new Media($dir);
-$make = function (array $beta = [], array $more = [], ?Closure $route = null) use ($store, $media, &$mails, &$mailUp, &$now): Api {
+$make = function (array $beta = [], array $more = [], ?Closure $route = null, ?Closure $plan = null) use ($store, $media, &$mails, &$mailUp, &$now): Api {
     return new Api($store, str_repeat('k', 32),
         function (string $to, string $s, string $b, ?array $file = null) use (&$mails, &$mailUp): bool { $mails[] = [$to, $s, $b, $file]; return $mailUp; },
-        function () use (&$now): int { return $now; }, $media, $beta, 'contact@exemple.fr', adminEmails: ['modo@exemple.fr'], review: $more, itinerary: $route);
+        function () use (&$now): int { return $now; }, $media, $beta, 'contact@exemple.fr', adminEmails: ['modo@exemple.fr'], review: $more, itinerary: $route, plan: $plan);
 };
 $api = $make();
 $call = function (string $m, string $p, ?string $token = null, ?array $in = null, string $ip = '1.1.1.1') use (&$api): array {
@@ -1242,6 +1243,74 @@ $r = $call('POST', '/bottles/plume-surplace/throw', $plume)[1];
 check($call('GET', "/b/{$r['secret']}/fiche")[1]['card']['phrase'] === $phrase, 'privée sur place : sa fiche donne la phrase');
 $r = $call('POST', '/bottles/plume-surplace/again', $plume, ['id' => 'plume-encore'])[1];
 check($r['phrase'] === $phrase && $r['paper'] === 'nuit' && $r['motion'] === 'maree', 'jetée à nouveau : phrase, papier et mouvement suivent');
+
+// ---------- « Guidez-moi » : carte des environs, tracé et accusé de réception ----------
+// Tuiles inventées, écrites par une autre bibliothèque (vt-pbf) : une côte, une rue, un sentier, des maisons.
+$tiles = json_decode((string)file_get_contents(__DIR__ . '/tuiles.json'), true);
+$asked = [];
+$net = function (string $url) use (&$asked, $tiles): string {
+    $asked[] = $url;
+    if (!str_ends_with($url, '.pbf')) return '{"tiles":["https://tiles.openfreemap.org/planet/essai/{z}/{x}/{y}.pbf"]}';
+    return base64_decode($tiles[substr($url, strlen('https://tiles.openfreemap.org/planet/essai/'), -4)] ?? '');
+};
+$plan = (new Plan($net))->draw(47.4735, -3.0967, 1000, ['chemins', 'batiments', 'noms']);
+$names = array_column($plan['names'], null, 't');
+check(abs($names['Port-Navalo']['x'] - 60) <= 2 && abs($names['Port-Navalo']['y'] + 330) <= 2, 'un point tombe au bon endroit, au mètre près');
+check(count(array_filter($plan['names'], fn(array $q): bool => $q['t'] === 'Rue du Phare')) === 1 && $plan['water'] && $plan['sand'] && $plan['green'] && $plan['streams'], 'eau, sable, verdure, ruisseau, et une rue nommée une seule fois');
+check(count($plan['buildings']) >= 150 && array_unique(array_column($plan['roads'], 'c')) !== [1] && strlen(json_encode($plan)) < 60_000, 'maisons et chemins, en moins de 60 Ko');
+$bare = (new Plan($net))->draw(47.4735, -3.0967, 1000, []);
+check($bare['roads'] === [] && $bare['buildings'] === [] && $bare['names'] === [] && $bare['water'] !== [], 'seul ce que l\'auteur a choisi est gardé, avec l\'eau');
+$asked = [];
+(new Plan($net))->draw(47.4735, -3.0967, 10_000, []);
+check(count($asked) <= 17, 'une grande zone se lit en seize tuiles au plus');
+foreach (['pas du json', '{"tiles":["https://ailleurs.exemple/{z}/{x}/{y}.pbf"]}'] as $bad) {
+    try { (new Plan(fn(string $u): string => $bad))->draw(47.4, -3.0, 500, []); $ok = false; } catch (RuntimeException) { $ok = true; }
+    check($ok, 'sommaire refusé : ' . $bad);
+}
+$drawn = [];
+$works = true;
+$api = $make([], [], null, function (float $lat, float $lon, float $r, array $show) use (&$drawn, &$works, $net): array { $drawn[] = [$lat, $lon, $r, $show]; return $works ? (new Plan($net))->draw($lat, $lon, $r, $show) : throw new RuntimeException('coupée'); });
+$secret = ['visibility' => 'privee', 'onsite' => true, 'lat' => 47.47352, 'lon' => -3.09668] + $look;
+check($call('PUT', '/bottles/guide-un', $plume, $secret)[1]['guide'] === ['r' => 1000, 'show' => ['chemins', 'batiments', 'noms']], 'carte des environs : 1 km avec tout au départ');
+foreach ([['r' => 3, 'show' => []], ['r' => 500, 'show' => ['x']], ['r' => 500], 'x'] as $bad) check($call('PUT', '/bottles/guide-un', $plume, ['guide' => $bad] + $secret)[0] === 422, 'carte refusée : ' . json_encode($bad));
+$call('PUT', '/bottles/guide-un', $plume, ['guide' => ['r' => 500, 'show' => ['noms', 'chemins']]] + $secret);
+check($call('PUT', '/bottles/guide-un', $plume, $secret)[1]['guide'] === ['r' => 500, 'show' => ['chemins', 'noms']], 'réglage gardé si une app plus ancienne ne l\'envoie pas');
+$r = $call('POST', '/bottles/guide-un/throw', $plume)[1];
+$s = $r['secret'];
+$call('GET', "/b/$s/fiche", $plume);
+$mine = fn(): array => array_column($call('GET', '/bottles', $plume)[1]['bottles'], null, 'id')['guide-un'];
+check($mine()['received_at'] === null, 'l\'auteur qui regarde son lien ne compte pas comme réception');
+$call('GET', "/b/$s/fiche");
+$first = $mine()['received_at'];
+$now += 60;
+$call('GET', "/b/$s/fiche");
+check($first !== null && $mine()['received_at'] === $first, 'accusé de réception : première ouverture du lien');
+$works = false;
+check($call('GET', "/b/$s/plan")[0] === 503, 'fournisseur en panne : réponse claire');
+$works = true;
+$r = $call('GET', "/b/$s/plan");
+check($r[0] === 200 && $r[1]['plan']['r'] === 500 && $r[1]['plan']['buildings'] === [] && end($drawn) === [47.4735, -3.0967, 500.0, ['chemins', 'noms']], 'carte dessinée autour du point montré');
+$call('GET', "/b/$s/plan");
+check(count($drawn) === 2, 'dessinée une seule fois, puis gardée');
+$call('PATCH', '/bottles/guide-un', $plume, ['place' => 'quartier']);
+$r = $call('GET', "/b/$s/plan");
+check($r[1]['plan']['r'] === 1300 && end($drawn)[0] === 47.47, 'zone choisie ensuite : la carte se refait autour d\'elle, sans le vrai point');
+$call('PATCH', '/bottles/guide-un', $plume, ['place' => 'exacte']);
+$walk = [[47.6, -3.09], [47.476, -3.0967], [47.4745, -3.0966], [47.4736, -3.0967]];
+$seal = str_repeat('g', 32);
+check($call('POST', "/b/$s/trail", null, ['receipt' => $seal, 'points' => $walk])[0] === 403, 'pas de tracé avant l\'ouverture');
+$call('POST', "/b/$s/open", null, ['lat' => 47.4735, 'lon' => -3.0967, 'accuracy' => 5, 'receipt' => $seal]);
+check($call('GET', '/bottles/guide-un/trails', $plume)[1]['trails'] === [], 'rien n\'est montré à l\'auteur sans le choix de la personne');
+foreach (['x', [[1]], [['a', 2]], [[91, 2]], array_fill(0, 2001, [47.4735, -3.0967])] as $bad) check($call('POST', "/b/$s/trail", null, ['receipt' => $seal, 'points' => $bad])[0] === 422, 'tracé refusé : ' . substr(json_encode($bad), 0, 30));
+check($call('POST', "/b/$s/trail", null, ['receipt' => $seal, 'points' => $walk])[1] === ['points' => 3], 'le tracé loin des environs n\'est pas gardé');
+check($call('GET', '/bottles/guide-un/trails', $plume)[1]['trails'][0]['points'] == array_slice($walk, 1) && $call('GET', '/bottles/guide-un/trails', $login('curieux@exemple.fr'))[0] === 404, 'l\'auteur voit le tracé, personne d\'autre');
+$call('POST', "/b/$s/trail", null, ['receipt' => $seal, 'points' => []]);
+check($call('GET', '/bottles/guide-un/trails', $plume)[1]['trails'] === [], 'la personne peut le retirer');
+$call('POST', "/b/$s/trail", null, ['receipt' => $seal, 'points' => $walk]);
+$redo = $call('POST', '/bottles/guide-un/again', $plume, ['id' => 'guide-deux'])[1];
+check($redo['received_at'] === null && $redo['guide'] === ['r' => 500, 'show' => ['chemins', 'noms']] && $call('GET', '/bottles/guide-deux/trails', $plume)[1]['trails'] === [], 'jetée à nouveau : la carte suit, pas l\'accusé de réception ni les tracés');
+$call('DELETE', '/bottles/guide-un', $plume);
+check($store->one('SELECT COUNT(*) AS n FROM plans')['n'] == 0 && $store->one("SELECT COUNT(*) AS n FROM finds WHERE trail IS NOT NULL")['n'] == 0, 'bouteille supprimée : carte et tracés effacés');
 
 echo "\n$n tests, $fails échec(s)\n";
 exit($fails ? 1 : 0);

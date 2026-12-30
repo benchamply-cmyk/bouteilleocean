@@ -17,7 +17,7 @@ export function globePage(): HTMLElement {
   let view: Promise<MapView> | null = null;
   const fail = () => tell({ t: 'echec' });
   w.boGlobe = (s) => {
-    if (view) return void view.then((v) => v.setMarkers(s.markers)).catch(() => {});
+    if (view) return void view.then((v) => { v.setMarkers(s.markers); v.setTrace?.(s.trace ?? []); }).catch(() => {});
     view = getConfig().then(({ google_maps_key: key }) => {
       if (!key) throw new Error('clé absente');
       return globe(key, {
@@ -26,7 +26,7 @@ export function globePage(): HTMLElement {
       }, s.sight, fail);
     });
     (window as unknown as { gm_authFailure: () => void }).gm_authFailure = fail;
-    view.then((v) => { page.replaceChildren(v.el); v.setMarkers(s.markers); tell({ t: 'affiche' }); }).catch(fail);
+    view.then((v) => { page.replaceChildren(v.el); v.setMarkers(s.markers); v.setTrace?.(s.trace ?? []); tell({ t: 'affiche' }); }).catch(fail);
   };
   tell({ t: 'pret' });
   return page;
