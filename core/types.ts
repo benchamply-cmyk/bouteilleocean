@@ -41,6 +41,8 @@ export type Config = { contact: string; google_maps_key: string; beta: boolean; 
 
 /** Invitation à partager pendant la bêta, donnée aux seuls comptes de modération. */
 export type Invite = { code: string; url: string; /** Comptes créés depuis ce code, et sa limite. */ accounts: number; max: number };
+/** `codes` : demandes de code des sept derniers jours, sans aucune adresse. `sans` : il manquait l'invitation. */
+export type Invited = { invitation: Invite; codes: { code: number; sans: number; panne: number } } | { invitation: null; codes?: undefined };
 
 /** Réponse à une connexion, par code ou par mot de passe. */
 export interface Entered { token: string; terms?: boolean; password?: boolean }

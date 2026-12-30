@@ -23,7 +23,8 @@ final class ApiError extends RuntimeException
  */
 final class Api
 {
-    private const CODE_TTL = 600;
+    /** Une demi-heure : certaines messageries retardent le premier e-mail d'un expéditeur inconnu. */
+    private const CODE_TTL = 1800;
     private const CODE_TRIES = 5;
     /** Durée d'une connexion inutilisée. Chaque jour d'usage la fait repartir pour autant. */
     private const SESSION_TTL = 180 * 86400;
@@ -285,19 +286,53 @@ final class Api
         if (!$this->store->allow('code:' . $this->hash('email', $email), 4, 900, $now)) throw $slow;
         // Même réponse pour une adresse non admise : on ne révèle pas qui participe à la bêta. Un compte déjà créé reste ouvert, même si l'invitation a changé.
         $fixed = $this->reviewCode($email);
+        $en = self::lang($in) === 'en';
         if ($fixed === null && $this->betaEmails && !$invited && !in_array($email, [...$this->betaEmails, ...$this->adminEmails], true)
-            && $this->store->one('SELECT id FROM users WHERE email = ?', [$email]) === null) return ['ok' => true];
-        $code = $fixed ?? str_pad((string)random_int(0, 999999), 6, '0', STR_PAD_LEFT);
-        $this->store->run('DELETE FROM login_codes WHERE email = ?', [$email]);
-        $this->store->run('INSERT INTO login_codes (email, code_hash, expires_at, attempts) VALUES (?, ?, ?, 0)',
-            [$email, $this->hash('code', $email . $code), self::iso($now + self::CODE_TTL)]);
+            && $this->store->one('SELECT id FROM users WHERE email = ?', [$email]) === null) {
+            // La personne attendrait un code qui ne viendra pas : l'e-mail lui dit pourquoi, à elle seule.
+            if (!$this->store->allow('sans-invitation:' . $this->hash('email', $email), 2, 86400, $now)) return ['ok' => true];
+            return $this->mailed('sans', $now, $en
+                ? ($this->mail)($email, 'Your invitation is missing', "You asked for a sign-in code, but there is no Bouteille Ocean account for this address yet.\n\nDuring the beta, an account is created with an invitation. Open the invitation link you were sent, then enter this same address. No link? Ask the person inviting you for it.\n\nYou can then sign in on the site and in the app. If you didn't ask for anything, ignore this message.\n")
+                : ($this->mail)($email, 'Il manque ton invitation', "Tu as demandé un code de connexion, mais aucun compte Bouteille Ocean n'existe encore à cette adresse.\n\nPendant la bêta, un compte se crée avec une invitation. Ouvre le lien d'invitation que tu as reçu, puis donne cette même adresse. Pas de lien ? Demande-le à la personne qui t'invite.\n\nTu pourras ensuite te connecter sur le site et dans l'app. Si tu n'as rien demandé, ignore ce message.\n"));
+        }
+        // Redemandé, le même code repart : le premier e-mail, arrivé en retard, marche encore. Les essais faux restent comptés.
+        $row = $this->store->one('SELECT code_hash FROM login_codes WHERE email = ? AND attempts < ? AND expires_at > ?', [$email, self::CODE_TRIES, self::iso($now)]);
+        $seed = $row['code_hash'] ?? bin2hex(random_bytes(32));
+        if ($row !== null) $this->store->run('UPDATE login_codes SET expires_at = ? WHERE email = ? AND code_hash = ?', [self::iso($now + self::CODE_TTL), $email, $seed]);
+        else {
+            $this->store->run('DELETE FROM login_codes WHERE email = ?', [$email]);
+            $this->store->run('INSERT INTO login_codes (email, code_hash, expires_at, attempts) VALUES (?, ?, ?, 0)', [$email, $seed, self::iso($now + self::CODE_TTL)]);
+        }
         if ($fixed !== null) return ['ok' => true];
-        $sent = self::lang($in) === 'en'
-            ? ($this->mail)($email, 'Your Bouteille Ocean code', "Your sign-in code: $code\n\nIt is valid for 10 minutes. If you didn't ask for it, ignore this message.\n")
-            : ($this->mail)($email, 'Ton code Bouteille Ocean', "Ton code de connexion : $code\n\nIl est valable 10 minutes. Si tu n'as rien demandé, ignore ce message.\n");
+        $code = $this->codeFrom($email, $seed);
+        // Le code est aussi dans l'objet : il se lit dans la notification, sans quitter la page.
+        return $this->mailed('code', $now, $en
+            ? ($this->mail)($email, "$code is your Bouteille Ocean code", "Your sign-in code: $code\n\nIt is valid for 30 minutes. If you didn't ask for it, ignore this message.\n")
+            : ($this->mail)($email, "$code : ton code Bouteille Ocean", "Ton code de connexion : $code\n\nIl est valable 30 minutes. Si tu n'as rien demandé, ignore ce message.\n"));
+    }
+
+    /** La base garde un tirage au hasard, pas le code : sans la clé du serveur, il ne se retrouve pas. */
+    private function codeFrom(string $email, string $seed): string { return str_pad((string)(hexdec(substr($this->hash('code', "$email|$seed"), 0, 12)) % 1000000), 6, '0', STR_PAD_LEFT); }
+
+    /** Suite d'un envoi, compté par jour sans aucune adresse : la modération voit ainsi pourquoi un proche n'a rien reçu. */
+    private function mailed(string $kind, int $now, bool $sent): array
+    {
+        $days = $this->codesAsked($now);
+        $day = (int)gmdate('ymd', $now);
+        // Codes partis, invitations manquantes, pannes. Court : la base garde 200 caractères.
+        $days[$day] ??= [0, 0, 0];
+        $days[$day][$sent ? ['code' => 0, 'sans' => 1][$kind] : 2]++;
+        $this->store->remember('codes', (string)json_encode($days));
         $this->store->remember('mail', $sent ? '' : self::iso($now));
         if (!$sent) throw new ApiError(502, 'mail', "L'e-mail n'est pas parti. Réessaie.");
         return ['ok' => true];
+    }
+
+    /** Demandes de code des sept derniers jours. */
+    private function codesAsked(int $now): array
+    {
+        $days = json_decode((string)$this->store->recall('codes'), true);
+        return array_filter(is_array($days) ? $days : [], fn($d) => (int)$d > (int)gmdate('ymd', $now - 7 * 86400), ARRAY_FILTER_USE_KEY);
     }
 
     // ---------- Invitation : un code partagé qui ouvre la création de compte pendant la bêta ----------
@@ -318,7 +353,7 @@ final class Api
         $code = preg_replace('/[^A-Z0-9]/', '', strtoupper($code));
         if ($code === '') return false;
         $now = $this->invitation();
-        if ($now === null || !hash_equals($now[0], $code)) throw new ApiError(403, 'invitation', 'Ce code d\'invitation n\'est pas valable. Déjà un compte ? Laisse ce champ vide.');
+        if ($now === null || !hash_equals($now[0], $code)) throw new ApiError(403, 'invitation', 'Ce code d\'invitation n\'est pas valable. Vérifie-le, ou demande le lien à la personne qui t\'invite.');
         if ($this->joined($now[1]) >= self::INVITE_MAX) throw new ApiError(403, 'invitation', 'Ce code d\'invitation a servi trop de fois. Demande le nouveau à la personne qui t\'invite.');
         return true;
     }
@@ -335,7 +370,9 @@ final class Api
         }
         [$code, $since] = $this->invitation();
         $code = substr($code, 0, 4) . '-' . substr($code, 4);
-        return ['invitation' => ['code' => $code, 'url' => "{$this->site}/invitation/$code", 'accounts' => $this->joined($since), 'max' => self::INVITE_MAX]];
+        $days = $this->codesAsked(($this->clock)());
+        return ['invitation' => ['code' => $code, 'url' => "{$this->site}/invitation/$code", 'accounts' => $this->joined($since), 'max' => self::INVITE_MAX],
+            'codes' => array_map(fn($k) => array_sum(array_column($days, $k)), ['code' => 0, 'sans' => 1, 'panne' => 2])];
     }
 
     /** Faux si le dernier code n'est pas parti, dans les deux dernières heures : la surveillance prévient alors. */
@@ -359,7 +396,7 @@ final class Api
         if ($n !== 1) throw $bad;
         $row = $this->store->one('SELECT code_hash FROM login_codes WHERE email = ?', [$email]);
         $code = preg_replace('/\D/', '', self::text($in, 'code', 20));
-        if ($row === null || !hash_equals($row['code_hash'], $this->hash('code', $email . $code))) throw $bad;
+        if ($row === null || !hash_equals($this->reviewCode($email) ?? $this->codeFrom($email, $row['code_hash']), $code)) throw $bad;
         // Un code ne sert qu'une fois.
         if ($this->store->run('DELETE FROM login_codes WHERE email = ? AND code_hash = ?', [$email, $row['code_hash']]) !== 1) throw $bad;
         $user = $this->store->one('SELECT * FROM users WHERE email = ?', [$email]);
