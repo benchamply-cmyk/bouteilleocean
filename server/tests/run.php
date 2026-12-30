@@ -60,14 +60,26 @@ $good = $code();
 for ($i = 0; $i < 5; $i++) $call('POST', '/auth/verify', null, ['email' => 'essais@exemple.fr', 'code' => $good === '000000' ? '111111' : '000000']);
 check($call('POST', '/auth/verify', null, ['email' => 'essais@exemple.fr', 'code' => $good])[0] === 401, 'après 5 essais, même le bon code est refusé');
 $call('POST', '/auth/code', null, ['email' => 'tard@exemple.fr']);
-$now += 601;
-check($call('POST', '/auth/verify', null, ['email' => 'tard@exemple.fr', 'code' => $code()])[0] === 401, 'code expiré après 10 minutes');
+$first = $code();
+$now += 1200;
+$call('POST', '/auth/code', null, ['email' => 'tard@exemple.fr']);
+check($code() === $first && str_contains(end($mails)[1], $first), 'code redemandé : le même repart, lisible dès l\'objet');
+$now += 1200;
+check($call('POST', '/auth/verify', null, ['email' => 'tard@exemple.fr', 'code' => " $first "])[0] === 200, 'code redemandé : le premier e-mail, en retard, marche encore');
+$call('POST', '/auth/code', null, ['email' => 'tard@exemple.fr']);
+check($code() !== $first, 'code utilisé : le suivant est un autre');
+$now += 1801;
+check($call('POST', '/auth/verify', null, ['email' => 'tard@exemple.fr', 'code' => $code()])[0] === 401, 'code expiré après 30 minutes');
+$call('POST', '/auth/code', null, ['email' => 'essais@exemple.fr'], '2.2.2.1');
+check($code() !== $good && $call('POST', '/auth/verify', null, ['email' => 'essais@exemple.fr', 'code' => $code()])[0] === 200, 'après trop d\'essais, un nouveau code repart');
 for ($i = 0; $i < 4; $i++) $call('POST', '/auth/code', null, ['email' => 'spam@exemple.fr'], '2.2.2.2');
 check($call('POST', '/auth/code', null, ['email' => 'spam@exemple.fr'], '3.3.3.3')[0] === 429, 'envois limités par adresse');
 
 $api = $make(['proche@exemple.fr']);
 $before = count($mails);
-check($call('POST', '/auth/code', null, ['email' => 'inconnu@exemple.fr'])[0] === 200 && count($mails) === $before, 'bêta : adresse non admise, aucun e-mail et aucune indication');
+for ($i = 0; $i < 3; $i++) $answer = $call('POST', '/auth/code', null, ['email' => 'inconnu@exemple.fr']);
+check($answer === [200, ['ok' => true]] && count($mails) === $before + 2 && end($mails)[1] === 'Il manque ton invitation' && !preg_match('/\d{6}/', end($mails)[2]), 'bêta : adresse non admise, aucun code ; l\'e-mail dit qu\'il manque l\'invitation, deux fois par jour au plus');
+$before = count($mails);
 $call('POST', '/auth/code', null, ['email' => 'proche@exemple.fr']);
 check(count($mails) === $before + 1, 'bêta : adresse admise');
 
@@ -82,12 +94,15 @@ $now++;
 $invite = $call('GET', '/moderation/invitation', $chef)[1]['invitation'];
 check(preg_match('/^[A-HJKMNP-Z2-9]{4}-[A-HJKMNP-Z2-9]{4}$/', $invite['code']) === 1 && $invite['url'] === "https://bouteilleocean.com/invitation/{$invite['code']}" && $invite['accounts'] === 0, 'invitation : code créé tout seul, avec son lien');
 check($call('GET', '/moderation/invitation', $chef)[1]['invitation'] === $invite, 'invitation : le code ne change pas tout seul');
+check($call('GET', '/moderation/invitation', $chef)[1]['codes']['sans'] === 2 && !str_contains((string)$store->recall('codes'), '@'), 'invitation : demandes de code comptées, sans adresse');
 $before = count($mails);
 foreach (range(1, 6) as $i) $wrong = $ask('ami@exemple.fr', 'ZZZZ-ZZZZ');
 check($wrong[0] === 403 && $wrong[1]['error'] === 'invitation' && $ask('modo@exemple.fr', 'ZZZZ-ZZZZ')[1] === $wrong[1] && count($mails) === $before, 'invitation : code faux refusé, même réponse pour un compte connu');
 check($ask('ami@exemple.fr', ' ' . strtolower(str_replace('-', ' ', $invite['code'])))[0] === 200 && count($mails) === $before + 1, 'invitation : minuscules et espaces acceptés, et les fautes de frappe ne bloquent pas l\'adresse');
 $ami = $call('POST', '/auth/verify', null, ['email' => 'ami@exemple.fr', 'code' => $code()])[1]['token'];
 check($call('GET', '/me', $ami)[0] === 200 && $call('GET', '/moderation/invitation', $chef)[1]['invitation']['accounts'] === 1, 'invitation : compte créé et compté');
+check($call('PUT', '/moderation/invitation', $ami, ['install' => 'https://testflight.apple.com/join/Abc12345'])[0] === 404 && $call('PUT', '/moderation/invitation', $chef, ['install' => 'https://exemple.fr/join/Abc12345'])[0] === 422
+    && $call('PUT', '/moderation/invitation', $chef, ['install' => 'https://testflight.apple.com/join/Abc12345'])[0] === 200 && $call('GET', '/me', $ami)[1]['install'] === 'https://testflight.apple.com/join/Abc12345', 'invitation : lien TestFlight posé par la modération, proposé aux comptes');
 $now += 100 * 86400;
 $api = $make(['proche@exemple.fr']);
 check($call('GET', '/moderation/invitation', $chef)[1]['invitation']['code'] === $invite['code'], 'invitation : toujours valable des mois après, sur un serveur relancé');
@@ -500,9 +515,9 @@ check($call('POST', '/me/acces/telephone', $mix, ['email' => '0700000001', 'code
 $api = $make(['invite@exemple.fr'], [], login: $login3);
 $k = count($sms);
 $call('POST', '/auth/code', null, ['email' => '0700000099'], '4.0.0.4');
-check(count($sms) === $k, 'bêta : numéro non invité, aucun SMS');
+check(count($sms) === $k + 1 && !preg_match('/\d{6}/', end($sms)[1]) && !str_contains(end($sms)[1], '.com'), 'bêta : numéro non invité, un SMS dit qu\'il manque l\'invitation, sans code ni lien');
 $call('POST', '/auth/code', null, ['email' => '0700000001'], '4.0.0.4');
-check(count($sms) === $k + 1 && $call('GET', '/me', $call('POST', '/auth/verify', null, ['email' => '0700000001', 'code' => $smsCode()], '4.0.0.4')[1]['token'])[1]['email'] === 'mixte@exemple.fr', 'le numéro ajouté ouvre le même compte, même en bêta');
+check(count($sms) === $k + 2 && $call('GET', '/me', $call('POST', '/auth/verify', null, ['email' => '0700000001', 'code' => $smsCode()], '4.0.0.4')[1]['token'])[1]['email'] === 'mixte@exemple.fr', 'le numéro ajouté ouvre le même compte, même en bêta');
 $api = $make([], [], login: $login3);
 $got = []; for ($i = 10; $i < 14; $i++) $got[] = $call('POST', '/auth/code', null, ['email' => "07000000$i"], "4.0.1.$i")[0];
 check(end($got) === 429 && count($sms) === 6, 'plafond de SMS par jour pour tout le service');
@@ -550,7 +565,15 @@ check($call('GET', '/me/acces', $a)[1]['linked'] === ['apple'], 'accès retiré'
 $call('DELETE', '/me', $a);
 check(end($forms)[0] === 'https://appleid.apple.com/auth/revoke' && end($forms)[1]['token'] === 'a-garder' && $store->all("SELECT * FROM identites WHERE provider = 'apple'") === [], 'compte supprimé : autorisation retirée aussi chez Apple');
 $api = $make(['invite@exemple.fr'], [], login: $login3);
-check($swap($trip3('google', ['sub' => 'g5', 'email' => 'inconnu@gmail.com']))[1]['error'] === 'beta', 'bêta : pas de nouveau compte par Google sans invitation');
+$r = $trip3('google', ['sub' => 'g5', 'email' => 'inconnu@gmail.com']);
+check($swap($r)[1] === ['need' => 'invitation', 'email' => ''] && $store->one("SELECT id FROM users WHERE email = 'inconnu@gmail.com'") === null, 'bêta : Google demande l\'invitation avant de créer un compte');
+$code5 = $call('GET', '/moderation/invitation', $login('modo@exemple.fr'))[1]['invitation']['code'];
+check($swap($r, ['invitation' => 'ZZZZ-ZZZZ'])[1]['error'] === 'invitation' && $call('GET', '/me', $swap($r, ['invitation' => $code5])[1]['token'])[1]['email'] === 'inconnu@gmail.com', 'bêta : invitation fausse refusée, puis bonne, avec le même billet');
+$r = $trip3('apple', ['sub' => 'a5', 'email' => 'q@privaterelay.appleid.com', 'is_private_email' => 'true', 'email_verified' => 'true']);
+check($swap($r)[1]['need'] === 'choix' && $swap($r, ['create' => true])[1]['need'] === 'invitation' && isset($swap($r, ['create' => true, 'invitation' => $code5])[1]['token']), 'bêta : Apple aussi, après le choix');
+$api = $make(['invite@exemple.fr'], [], login: ['sms_a_day' => 99] + $login3);
+$call('POST', '/auth/code', null, ['email' => '0700000098', 'invitation' => $code5], '4.0.0.5');
+check(isset($call('POST', '/auth/verify', null, ['email' => '0700000098', 'code' => $smsCode()], '4.0.0.5')[1]['token']), 'bêta : compte par téléphone avec l\'invitation');
 $api = $make();
 
 // ---------- Fin de compte ----------

@@ -32,14 +32,14 @@ trait Acces
 
     private static function isPhone(string $id): bool { return str_starts_with($id, '+'); }
 
-    private function sendSms(string $phone, string $code, string $lang, string $ip): bool
+    private function sendSms(string $phone, string $text, string $ip): bool
     {
         $now = ($this->clock)();
         // Un SMS est payant : limites plus basses que pour un e-mail, et un plafond pour tout le service.
         if (!$this->store->allow('sms:' . $this->hash('email', $phone), 5, 86400, $now) || !$this->store->allow('sms-ip:' . $this->hash('ip', $ip), 10, 86400, $now) || !$this->store->allow('sms-tous', $this->login['sms_a_day'] ?? 100, 86400, $now)) {
             throw new ApiError(429, 'trop_de_demandes', 'Trop de SMS demandés. Réessaie demain, ou utilise une autre façon de te connecter.');
         }
-        return ($this->login['sms'])($phone, $lang === 'en' ? "Your Bouteille Ocean code: $code" : "Ton code Bouteille Ocean : $code");
+        return ($this->login['sms'])($phone, $text);
     }
 
     /** Avant l'effacement d'un compte inutilisé qui n'a qu'un téléphone. */
@@ -147,7 +147,8 @@ trait Acces
             // Adresse masquée et inconnue : la personne a peut-être déjà un compte sous sa vraie adresse.
             if ($user === null && $t['masked'] && ($in['create'] ?? false) !== true) return ['need' => 'choix', 'email' => ''];
             if ($user === null) {
-                if (!$this->admitted($t['email'])) throw new ApiError(403, 'beta', 'Pendant la bêta, un compte se crée avec une adresse invitée. Si tu as déjà un compte, relie-le avec son adresse e-mail.');
+                // Bêta fermée : l'invitation est demandée ici aussi. Le billet reste valable en attendant.
+                if (!$this->admitted($t['email']) && !$this->invited(self::text($in, 'invitation', 100))) return ['need' => 'invitation', 'email' => ''];
                 $user = $this->account($t['email']);
             }
         }

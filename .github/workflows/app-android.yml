@@ -14,7 +14,7 @@ jobs:
   emulateur:
     if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'essai-android'
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 100
     env:
       EXPO_PUBLIC_SITE: 'http://localhost:8080'
       # Les essais lisent les textes français, quelle que soit la langue du simulateur.

@@ -1,8 +1,8 @@
 import { openAuthSessionAsync } from 'expo-web-browser';
 import { useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Image, Pressable, Text, useColorScheme, View } from 'react-native';
 import type { Access, Mode, Ticket } from '../../core/types.ts';
-import { api } from './api';
+import { api, SITE } from './api';
 import { DEVICE } from './appareils';
 import { Button, Field, Link, S, Status, useLook, useSay } from './ui';
 import { LANG, tr } from '../../core/langue.ts';
@@ -11,6 +11,18 @@ export type Outside = 'apple' | 'google';
 export type Swap = (more?: object) => Promise<Ticket>;
 export const withLabel = (m: Outside): string => (m === 'apple' ? tr('Continuer avec Apple') : tr('Continuer avec Google'));
 const nameOf = (m: Mode): string => ({ telephone: tr('Téléphone'), apple: tr('Apple'), google: tr('Google') })[m];
+
+/** Bouton aux couleurs et proportions imposées par Apple et Google. Leur logo officiel vient du site (web/public/logos), jamais redessiné. */
+export function BoutonOfficiel({ who, onPress }: { who: Outside; onPress: () => void }) {
+  const night = useColorScheme() === 'dark', apple = who === 'apple', side = apple ? 44 : 20, [seen, setSeen] = useState(true);
+  const [fill, line, ink] = apple ? (night ? ['#FFFFFF', '#FFFFFF', '#000000'] : ['#000000', '#000000', '#FFFFFF']) : ['#FFFFFF', '#747775', '#1F1F1F'];
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={withLabel(who)} onPress={onPress} style={({ pressed }) => ({ height: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: apple ? 0 : 12, paddingHorizontal: 16, backgroundColor: fill, borderWidth: 1, borderColor: line, opacity: pressed ? 0.8 : 1 })}>
+      {seen ? <Image source={{ uri: `${SITE}/logos/${apple ? (night ? 'apple-noir' : 'apple-blanc') : 'google'}.png` }} style={{ width: side, height: side }} onError={() => setSeen(false)} /> : null}
+      <Text style={{ color: ink, fontSize: apple ? 19 : 16, fontWeight: '500' }}>{withLabel(who)}</Text>
+    </Pressable>
+  );
+}
 
 /** Ouvre Google ou Apple dans le navigateur du téléphone, puis revient avec un billet. Null si la personne a fermé la page. */
 export async function outside(who: Outside, link = false): Promise<Swap | null> {
