@@ -54,7 +54,7 @@ function Feuille({ what, step, yes, close }: { what: What; step: 'question' | 'a
   useEffect(() => { if (what.book) preview(name?.trim(), title.trim()); }, [name, title]);
   useEffect(() => { if (what.book && name === undefined) api<{ name: string }>('GET', '/me').then((m) => setAccount(m.name)).catch(() => {}); }, []);
   const [done, setDone] = useState(''), [say, , run] = useSay(), ref = useRef(randomUUID());
-  useEffect(() => { if (!email && session.get()) api<{ email: string }>('GET', '/me').then((m) => setEmail((e) => e || m.email)).catch(() => {}); }, []);
+  useEffect(() => { if (!email && session.get()) api<{ email: string }>('GET', '/me').then((m) => setEmail((e) => e || (m.email.includes('@') ? m.email : ''))).catch(() => {}); }, []);
   const send = () => run(async () => {
     const to = email.trim();
     const r = await askCopy(store, api, { ...what, email: to, format: what.book ? 'epub' : format, ...(what.book ? { style, title: title.trim(), ...(name === undefined ? {} : { name: name.trim() }) } : {}), lang: LANG, ref: ref.current }, waiting().some((w) => what.book || w.draft.id === what.id));

@@ -35,7 +35,9 @@ import { away, Button, C, Confirm, day, metres, moment, Link, Page, Rond, S, Sta
 import { atSea } from '../../../core/passeport.ts';
 import { SEA_ADVICE } from '../../../core/textes.ts';
 import { loadCountries } from '../pays';
-import { nameOf, teaser } from './Carte';
+import { nameOf } from './Carte';
+import { PhraseFloue } from '../papier';
+import { teaser } from '../../../core/papier.ts';
 import { tr } from '../../../core/langue.ts';
 
 /** La fiche, et par-dessus, une seule fois, la bouteille qui se casse. */
@@ -127,12 +129,12 @@ function Fiche({ route, navigation, playing, breakOpen }: Props<'bouteille'> & {
       {light}
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1 }}>
         <View style={{ padding: 20, paddingTop: 4, gap: 8, backgroundColor: P.barre }}>
-          <Titre text={title} color={C.jaune} />
+          <Titre ecrit={!!b.title} text={title} color={C.jaune} />
           <Text style={T_NUIT.doux}>{[b.from && tr`Par ${b.from}`, tr`jetée le ${day(b.thrown_at)}`, b.found ? tr`trouvée ${b.found} fois` : tr('jamais trouvée')].filter(Boolean).join(', ')}</Text>
         </View>
         <View style={S.page}>
           <View style={S.bloc}>
-            {text.length ? <TexteFerme parts={text} /> : <Text style={T.lettre}>{teaser(b)}</Text>}
+            {text.length ? <TexteFerme parts={text} /> : <Text style={T.p}>{teaser(b).text}</Text>}
             <Files files={b.files} />
             {b.body ? null : <Text style={T.doux}>{tr`La suite se lit là-bas, à moins de ${metres(reachOf(b))}.`}</Text>}
           </View>
@@ -141,6 +143,7 @@ function Fiche({ route, navigation, playing, breakOpen }: Props<'bouteille'> & {
             {passage.error ? null : <Text style={T.doux}>{tr`Relevé le ${moment(passage.spots.at(-1)!.at)}. Elle s'ouvrira au retour du réseau, où que tu sois.${b.once ? tr(' Elle est unique : si quelqu\'un l\'ouvre avant, elle sera prise.') : ''}${b.place === 'exacte' ? '' : tr(' Tu peux faire d\'autres relevés dans la zone.')}`}</Text>}
             <Link label={tr("Oublier ce passage")} onPress={() => forgetPassage(id)} />
           </View> : null}
+          {b.phrase && !known && !gone ? <PhraseFloue b={b} phrase={b.phrase} me={marche.me} /> : null}
           {b.hints && !known && !gone ? <Indices b={b} marche={marche} /> : null}
           {left ? <Text style={T.p}>{tr`Dedans, à découvrir : ${left}.`}</Text> : null}
           {b.parcours && !known ? <Text style={T.p}>{tr('Elle fait partie d\'un parcours : en l\'ouvrant, tu découvres la suite.')}</Text> : null}

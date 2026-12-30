@@ -19,7 +19,7 @@ import type { Props } from '../nav';
 import { Ouverture } from '../ouverture';
 import { around, Plan } from '../plan';
 import { Depart } from '../affiche';
-import { Button, day, Page, S, Status, useSay, useLook } from '../ui';
+import { Button, day, Page, S, Status, useSay, useLook, Nom } from '../ui';
 import { tr } from '../../../core/langue.ts';
 
 /** Bouteille reçue par lien : son départ, puis le message une fois la date passée. */
@@ -56,7 +56,7 @@ export function LettrePrivee({ route, navigation }: Props<'lettre'>) {
       {open ? null : <Depart text={tr`${(card ?? b).from || tr('Quelqu\'un')} t'a envoyé une bouteille`} max={70} />}
       {open ? <Letter heading={b.to ? tr`${b.to}, cette bouteille est pour toi` : tr('Cette bouteille est pour toi')} o={b} report={(r) => api('POST', `/b/${encodeURIComponent(secret)}/report`, r)} /> : here ? null : <Text style={T.p}>{tr`Elle est encore en mer. Reviens l'ouvrir le ${day(b.arrives_at)}.`}</Text>}
       {!open && card ? <View style={S.bloc}>
-        {card.title ? <Text style={T.h2}>{card.title}</Text> : null}
+        {card.title ? <Nom said={card.title} or="" /> : null}
         {text.length ? <TexteFerme parts={text} /> : null}
         <Files files={card.files} />
         {left ? <Text style={T.p}>{tr`Dedans, à découvrir : ${left}.`}</Text> : null}

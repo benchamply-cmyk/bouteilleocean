@@ -10,7 +10,7 @@ const Ligne = ({ m, text, strong = false }: { m: number; text: string; strong?: 
   const { P, T } = useLook();
   return (
   <View style={{ flexDirection: 'row', gap: 14, paddingVertical: 12, borderTopWidth: 2, borderTopColor: P.trait }}>
-    <Text style={[T.label, { width: 68 }]}>{metres(m)}</Text><Text style={[strong ? T.label : T.doux, { flex: 1 }]}>{text}</Text>
+    <Text style={[T.label, { width: 68 }]}>{metres(m)}</Text><Text style={[strong ? T.signature : T.doux, { flex: 1 }]}>{text}</Text>
   </View>
   );
 };

@@ -39,8 +39,8 @@ export function Reponse(o: To) {
   return (
     <View style={[S.bloc, { gap: 14, paddingTop: 18, borderTopWidth: 3, borderTopColor: P.bord }]}>
       <View><Text accessibilityRole="header" style={T.h2}>{o.from ? tr`Réponds à ${o.from}` : tr('Réponds à l\'auteur')}</Text><Text style={T.doux}>{tr('Seule la personne qui a écrit la bouteille le lira.')}</Text></View>
-      <Field label={tr("Ton mot")} multiline maxLength={280} value={note} onChangeText={setNote} />
-      <Field label={tr("Ton prénom")} maxLength={60} textContentType="givenName" value={who} onChangeText={setWho} />
+      <Field ecrit label={tr("Ton mot")} multiline maxLength={280} value={note} onChangeText={setNote} />
+      <Field ecrit label={tr("Ton prénom")} maxLength={60} textContentType="givenName" value={who} onChangeText={setWho} />
       <Status say={say} />
       <View style={S.actions}><Button kind="contour" label={photo ? tr('Changer la photo') : tr('Joindre une photo')} onPress={pick} /><Button label={tr("Envoyer ma réponse")} onPress={send} /></View>
       {photo ? <Text style={T.doux}>{tr('Une photo est jointe.')}</Text> : null}

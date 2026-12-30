@@ -13,7 +13,7 @@ export function MotDePasse({ email, old = false, done }: { email: string; old?: 
   const save = () => run(async () => { await api('PUT', '/me/password', { password: next, ...(old ? { old: now } : {}) }); done(); });
   return (
     <View style={{ gap: 14 }}>
-      <Field label={tr('Ton adresse e-mail')} value={email} editable={false} textContentType="username" autoComplete="username" />
+      <Field label={tr('E-mail ou numéro de téléphone')} value={email} editable={false} textContentType="username" autoComplete="username" />
       {old ? <Field label={tr('Mot de passe actuel')} value={now} onChangeText={setNow} secureTextEntry autoCapitalize="none" autoCorrect={false} textContentType="password" autoComplete="current-password" /> : null}
       <Field testID="nouveau-mot-de-passe" label={tr`Nouveau mot de passe, ${MIN} caractères au moins`} value={next} onChangeText={setNext} secureTextEntry autoCapitalize="none" autoCorrect={false} textContentType="newPassword" autoComplete="new-password" passwordRules={`minlength: ${MIN};`} />
       <Status say={say} />
@@ -22,13 +22,19 @@ export function MotDePasse({ email, old = false, done }: { email: string; old?: 
   );
 }
 
-/** Dans les réglages. Sans mot de passe, ou s'il est oublié, un code par e-mail permet d'en choisir un. */
-export function MonMotDePasse({ email, has }: { email: string; has: boolean }) {
+/** Dans les réglages. Un compte simple choisit tout de suite son mot de passe ; sinon, ou s'il est oublié, un code par e-mail le permet. */
+export function MonMotDePasse({ email, has, simple }: { email: string; has: boolean; simple: boolean }) {
   const { T } = useLook();
   const { navigate } = useNavigation();
   const [open, setOpen] = useState(false), [changed, setChanged] = useState(false);
-  const byCode = <Link label={has ? tr('Mot de passe oublié') : tr('Choisir un mot de passe')} onPress={() => navigate('connexion', { code: true })} />;
-  if (changed) return <Text style={T.p}>{tr('Mot de passe changé. Tes autres appareils sont déconnectés.')}</Text>;
-  if (!has) return byCode;
-  return open ? <><MotDePasse email={email} old done={() => setChanged(true)} />{byCode}</> : <Link label={tr('Changer de mot de passe')} onPress={() => setOpen(true)} />;
+  const phone = !email.includes('@'), byCode = phone ? null : <Link label={has ? tr('Mot de passe oublié') : tr('Choisir un mot de passe')} onPress={() => navigate('connexion', { code: true })} />;
+  if (changed) return <Text style={T.p}>{tr('Mot de passe enregistré. Tes autres appareils sont déconnectés.')}</Text>;
+  if (!has && !simple) return byCode;
+  if (open) return <>{phone ? <Text style={T.doux}>{tr('Avec un numéro seul, un mot de passe oublié ne se retrouve pas : note-le bien.')}</Text> : null}<MotDePasse email={email} old={has} done={() => setChanged(true)} />{has ? byCode : null}</>;
+  return (
+    <>
+      {has ? null : <Text style={T.doux}>{tr('Ton compte s\'ouvre avec ton e-mail ou ton numéro, sans rien d\'autre. Un mot de passe le protège.')}</Text>}
+      <Link label={has ? tr('Changer de mot de passe') : tr('Ajouter un mot de passe')} onPress={() => setOpen(true)} />
+    </>
+  );
 }

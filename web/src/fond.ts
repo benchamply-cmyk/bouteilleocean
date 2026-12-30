@@ -1,5 +1,5 @@
 import { getConfig } from './api.ts';
-import { h } from './dom.ts';
+import { h, menuIcon } from './dom.ts';
 import { globe } from './globe.ts';
 import { googleMap } from './google.ts';
 import { CoastMap, type MapEvents, type MapView, type Marker } from './map.ts';
@@ -13,6 +13,11 @@ const CONSENT = 'carte-google';
 const agreed = () => localStorage.getItem(CONSENT);
 
 export type Ground = MapView & { /** La personne cherche : Google Maps prend le relais, comme après un mouvement. */ wake(): void; /** Montre un endroit, large de `km`, y compris si la carte de Google ne s'ouvre qu'ensuite. */ goTo(p: Point, km: number): void };
+
+/** Attentes entre deux essais quand il y a du réseau mais que Google ou le serveur ne répond pas. */
+const PAUSES = [5_000, 20_000, 60_000, 300_000];
+/** Vrai si quelque chose répond, même une erreur : `navigator.onLine` reste vrai sur un wifi de bord sans liaison. */
+const connected = async (): Promise<boolean> => navigator.onLine && fetch('/api/config', { cache: 'no-store', signal: AbortSignal.timeout(8_000) }).then(() => true, () => false);
 
 /** Carte du site. Elle s'ouvre sur le dessin de Bouteille Ocean, puis passe à Google Maps au premier mouvement si la personne l'accepte. */
 export function chooseMap(ev: MapEvents, wanted: ReturnType<typeof read3d> = null): Ground {
@@ -34,7 +39,9 @@ export function chooseMap(ev: MapEvents, wanted: ReturnType<typeof read3d> = nul
   /** Projet partagé, dans Google Earth lui-même. */
   const project = h('a', { href: EARTH_PROJECT, target: '_blank', rel: 'noopener', hidden: true }, `${tr('Ouvrir Google Earth')} ${OUT}`);
   const bar = h('div.choix-carte.fait', { hidden: true }, select, project);
-  el.append(view.el, bar, note, offer);
+  /** Sans connexion, et seulement alors : une petite icône sur la carte. */
+  const off = h('button.sans-reseau', { type: 'button', hidden: true, title: tr('Sans connexion. Appuie pour réessayer.'), 'aria-label': tr('Sans connexion. Appuie pour réessayer.') }, menuIcon('coupe'));
+  el.append(view.el, bar, note, off, offer);
 
   const say = (text: string) => { note.textContent = text; note.hidden = !text; };
   const mark = (v: Vue) => { shown = v; select.value = v; project.hidden = v !== 'earth'; };
@@ -64,22 +71,36 @@ export function chooseMap(ev: MapEvents, wanted: ReturnType<typeof read3d> = nul
   };
   const choose = (v: Vue) => {
     if (v === shown) return;
-    if (v === 'ocean') { asked++; busy = false; answer(false); say(''); mark(v); return swap(coast); }
+    if (v === 'ocean') { asked++; busy = false; retry = null; answer(false); say(''); mark(v); return swap(coast); }
     if (agreed() === '1') return void show(v);
     select.value = shown;
     propose(v);
   };
-  /** Google manque : la carte dessinée reste, l'accord aussi, et un bouton relance. */
-  const broken = (retry: () => void) => {
-    say(tr('Google Maps est indisponible. Voici la carte simple.'));
-    offer.replaceChildren(h('button', { type: 'button', onclick: () => { offer.hidden = true; retry(); } }, tr('Réessayer Google Maps')));
-    offer.hidden = false;
+  /** Ce qui reste à relancer. Google ou le serveur en panne : la carte dessinée reste, sans rien afficher, et l'essai se refait seul, de plus en plus rarement. */
+  let retry: (() => void) | null = null, timer = 0, tries = 0, turn = 0;
+  const sense = async (): Promise<void> => {
+    const mine = ++turn;
+    clearTimeout(timer);
+    const up = await connected();
+    if (mine !== turn) return;
+    if (!el.isConnected) { removeEventListener('online', sense); removeEventListener('offline', sense); return; }
+    const back = up && !off.hidden;
+    off.hidden = up;
+    if (!up) { timer = window.setTimeout(sense, 10_000); return; }
+    if (back) tries = 0;
+    if (retry) timer = window.setTimeout(() => { const r = retry; retry = null; r?.(); }, back ? 0 : PAUSES[Math.min(tries++, PAUSES.length - 1)]);
   };
+  off.onclick = () => void sense();
+  addEventListener('online', sense);
+  addEventListener('offline', sense);
+  /** L'accord donné reste. */
+  const broken = (again: (() => void) | null) => { say(''); retry = again; void sense(); };
 
   const show = async (v: 'maps' | 'earth'): Promise<void> => {
     const mine = ++asked;
     busy = true;
     offer.hidden = true;
+    retry = null;
     say(v === 'earth' && !relief ? tr('La vue 3D se charge…') : '');
     // Google n'annonce une clé refusée qu'après avoir affiché la carte. Il garde son refus jusqu'au prochain chargement de la page.
     (window as unknown as { gm_authFailure: () => void }).gm_authFailure = () => {
@@ -87,7 +108,7 @@ export function chooseMap(ev: MapEvents, wanted: ReturnType<typeof read3d> = nul
       swap(coast, false);
       mark('ocean');
       bar.hidden = true;
-      broken(() => location.reload());
+      broken(null);
     };
     try {
       if (v === 'earth') {
@@ -108,25 +129,24 @@ export function chooseMap(ev: MapEvents, wanted: ReturnType<typeof read3d> = nul
       mark(v);
       say('');
       busy = false;
+      tries = 0;
     } catch (e) {
       if (mine !== asked) return;
       select.value = shown;
       if (v === 'earth') { relief = null; busy = false; return say(tr('La vue 3D ne se charge pas. Réessaie plus tard.')); }
       // `busy` reste vrai : sans cela, chaque mouvement relancerait un chargement qui échoue.
       broken(() => void show(v));
-      say((e as Error).message);
     }
   };
   const start = (): Promise<void> => getConfig().then((c) => {
-    if (!c.google_maps_key) return say(tr('Google Maps est indisponible. Voici la carte simple.'));
+    if (!c.google_maps_key) return say('');
     key = c.google_maps_key;
     say('');
     bar.hidden = false;
     // Endroit demandé en 3D par une adresse du site.
     if (wanted) return agreed() === '1' ? show('earth') : propose('earth');
     if (stirred) wake();
-    // Hors ligne, la carte dessinée est prévue : pas de message de panne.
-  }).catch(() => { if (navigator.onLine) broken(() => void start()); });
+  }).catch(() => broken(() => void start()));
   requestAnimationFrame(() => { if (wanted) view.look(wanted); });
   void start();
 

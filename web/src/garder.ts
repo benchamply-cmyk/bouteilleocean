@@ -18,7 +18,7 @@ function show(what: What, asked: boolean, back?: HTMLElement): void {
     const last = lastChoice(localStorage), ref = crypto.randomUUID();
     let format: Format = last.format, style = last.style;
     const email = h('input', { type: 'email', required: true, autocomplete: 'email', maxLength: 254, value: last.email });
-    if (!last.email && session.get()) api<{ email: string }>('GET', '/me').then((m) => { if (!email.value) email.value = m.email; }).catch(() => {});
+    if (!last.email && session.get()) api<{ email: string }>('GET', '/me').then((m) => { if (!email.value && m.email.includes('@')) email.value = m.email; }).catch(() => {});
     const heading = h('input', { maxLength: 60, value: last.title, placeholder: tr('Celui du style'), oninput: () => draw() }), who = h('input', { maxLength: 60, autocomplete: 'given-name', value: last.name ?? '', oninput: () => { named = true; draw(); } });
     let named = last.name !== undefined;
     if (what.book && !named) api<{ name: string }>('GET', '/me').then((m) => { if (!named) who.value = m.name; }).catch(() => {});

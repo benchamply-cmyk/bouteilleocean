@@ -4,13 +4,15 @@ import { loadCountries } from './recherche.ts';
 import { distanceKm, frame, read3d } from '../../core/geo.ts';
 import { etapeOf } from '../../core/etape.ts';
 import { metres, reachOf, ZONE_M } from '../../core/recap.ts';
-import { api, session, type FileView, type Hint, type Opened, type Place, type PublicBottle } from './api.ts';
+import { api, session, type FileView, type Hint, type Look, type Opened, type Phrase, type Place, type PublicBottle } from './api.ts';
 import { closedLines } from './voile.ts';
 import { closedText, hiddenFiles } from '../../core/voile.ts';
 import { contents, filesView } from './fichiers.ts';
 import { afterFind } from './reponse.ts';
 import { footLinks } from './pied.ts';
-import { day, fill, h, sureButton } from './dom.ts';
+import { day, fill, h, said, sureButton } from './dom.ts';
+import { moving, papier, phraseBox } from './papier.ts';
+import { teaser } from '../../core/papier.ts';
 import { chooseMap } from './fond.ts';
 import { findOf, forgetSteps, foundIds, syncFound, proof, receiptFor, remember, steps } from './trouvailles.ts';
 import { closeKeep, keepButton, offerCopy } from './garder.ts';
@@ -30,15 +32,14 @@ export const RADIUS: Record<Place, number> = { exacte: 0, quartier: ZONE_M.quart
 
 const away = (d: number) => (d < 1 ? `${Math.round(d * 1000)} m` : `${d.toLocaleString(LOCALE, { maximumFractionDigits: d < 10 ? 1 : 0 })} km`);
 
-const teaser = (b: PublicBottle) => b.body || b.preview || (b.hints ? tr`${b.hints} indice${b.hints > 1 ? 's' : ''} à découvrir en approchant` : tr('Aucun indice'));
 const name = (b: PublicBottle) => b.title || tr`Bouteille n° ${b.num}`;
 
 /** Bouteille ouverte : son titre en grand sur la photo, sa feuille et le signalement. Commune à la chasse et au lien privé. `found` est la date de découverte, si elle compte. */
-export function opened(title: string, o: { title?: string; body?: string; from: string; num: number; thrown_at: string; files?: FileView[] }, report: Parameters<typeof reportZone>[2], found?: string): HTMLElement {
+export function opened(title: string, o: Look & { title?: string; body?: string; phrase?: Phrase | null; from: string; num: number; thrown_at: string; files?: FileView[] }, report: Parameters<typeof reportZone>[2], found?: string): HTMLElement {
   const zone = reportZone(tr('Signaler ce message'), 'message', report);
-  return h('div.ouverte', {}, h('header.affiche.plage.nuit', { tabIndex: -1 }, o.title ? h('p.trouvee', {}, title) : null, h('h1', {}, o.title || title)),
-    h('article.papier.deplie', {}, o.body ? h('p.texte', {}, o.body) : null, filesView(o.files),
-      h('p.signature', {}, o.from || tr('Sans signature')), h('p.cachet', {}, tr`Bouteille n° ${o.num}, jetée le ${day(o.thrown_at)}${found ? tr`, trouvée le ${day(found)}` : ''}`)), zone);
+  return h('div.ouverte', {}, h('header.affiche.plage.nuit', { tabIndex: -1 }, o.title ? h('p.trouvee', {}, title) : null, said('h1', o.title, title)),
+    h(`${papier(o)}.deplie`, { role: 'article' }, o.phrase ? h('p.phrase.ecrit', {}, o.phrase.text) : null, o.body ? moving(o.body, o.motion) : null, filesView(o.files),
+      said('p.signature', o.from, tr('Sans signature')), h('p.cachet', {}, tr`Bouteille n° ${o.num}, jetée le ${day(o.thrown_at)}${found ? tr`, trouvée le ${day(found)}` : ''}`)), zone);
 }
 
 /** Bloquer l'auteur : ses bouteilles quittent ma carte, et les miennes quittent la sienne. */
@@ -58,13 +59,16 @@ const stopWatch = () => { if (watch) navigator.geolocation.clearWatch(watch); wa
 /** Rend la main au bouton d'indices qui suivait la marche, quand un autre prend le relais. */
 let release: (() => void) | null = null;
 
-/** Indices dévoilés en marchant. Le suivi s'arrête dès que la page affichée change. */
+/** Phrase et indices dévoilés en marchant. Le suivi s'arrête dès que la page affichée change. */
 function hintBox(b: PublicBottle, base: string, moved: (p: Fix) => void): HTMLElement {
-  const list = h('ol.indices'), status = h('p.doux', { role: 'status' }, tr`${b.hints > 1 ? tr`${b.hints} indices se dévoilent` : tr('Un indice se dévoile')} quand tu approches.`);
+  const list = h('ol.indices'), status = h('p.doux', { role: 'status' }, !b.hints ? '' : tr`${b.hints > 1 ? tr`${b.hints} indices se dévoilent` : tr('Un indice se dévoile')} quand tu approches.`);
+  const phrase = b.phrase ? phraseBox(b, b.phrase) : null;
   let last: { p: Fix; at: number } | null = null;
   const ask = async (p: Fix) => {
     if (!box.isConnected) return stopWatch();
     moved(p);
+    phrase?.draw(p);
+    if (!b.hints) { status.textContent = ''; return; }
     // Une demande au plus toutes les 10 secondes, et seulement après un vrai déplacement.
     if (last && (Date.now() - last.at < 10_000 || distanceKm(last.p, p) < 0.02)) return;
     last = { p, at: Date.now() };
@@ -74,7 +78,7 @@ function hintBox(b: PublicBottle, base: string, moved: (p: Fix) => void): HTMLEl
       status.textContent = r.next === null ? tr('Tu as tous les indices.') : tr`Prochain indice à moins de ${metres(r.next)}.`;
     } catch (e) { status.textContent = (e as Error).message; }
   };
-  const label = tr('Chercher les indices');
+  const label = b.hints ? tr('Chercher les indices') : tr('Suivre mon approche');
   const go = h('button.contour', { type: 'button', onclick: async () => {
     release?.();
     const mine = release = () => { go.disabled = false; go.textContent = label; };
@@ -83,12 +87,12 @@ function hintBox(b: PublicBottle, base: string, moved: (p: Fix) => void): HTMLEl
     try {
       await ask(await locate());
       if (release !== mine) return;
-      go.textContent = tr('Indices suivis pendant que tu marches');
+      go.textContent = b.hints ? tr('Indices suivis pendant que tu marches') : tr('Phrase suivie pendant que tu marches');
       follow = () => { if (box.isConnected && !watch) watch = navigator.geolocation.watchPosition((q) => void ask({ lat: q.coords.latitude, lon: q.coords.longitude, accuracy: q.coords.accuracy }), () => {}, { enableHighAccuracy: true }); };
       follow();
     } catch (e) { go.disabled = false; status.textContent = (e as Error).message; }
   } }, label);
-  const box = h('section.jeu', {}, h('h2', {}, tr('Indices')), list, status, go);
+  const box = h('section.jeu', {}, phrase?.el, ...(b.hints ? [h('h2', {}, tr('Indices')), list, status] : [status]), go);
   return box;
 }
 
@@ -99,7 +103,7 @@ const taken = (b: PublicBottle) => b.once && b.found > 0 && !findOf(b.id);
 export function closedView(b: PublicBottle, more: string): (HTMLElement | null)[] {
   const text = closedText(b), left = contents(hiddenFiles(b)), files = filesView(b.files);
   files?.classList.add('fermee');
-  return [text.length ? closedLines(text) : h('p.indice', {}, teaser(b)), files, b.body ? null : h('p.suite', {}, more), left ? h('p', {}, tr`Dedans, à découvrir : ${left}.`) : null];
+  return [text.length ? closedLines(text) : said('p.indice', teaser(b).said ? teaser(b).text : '', teaser(b).text), files, b.body ? null : h('p.suite', {}, more), left ? h('p', {}, tr`Dedans, à découvrir : ${left}.`) : null];
 }
 
 type Approach = {
@@ -154,7 +158,7 @@ export function approach(b: PublicBottle, { panel, back, base, url, me, moved, o
     const sea = h('p.conseil', { hidden: true }, SEA_ADVICE);
     if (!known) void loadCountries().then((c) => { sea.hidden = !atSea(c, b); });
     fill(panel, back,
-      h('div', {}, h('h1', { tabIndex: -1 }, name(b)), far),
+      h('div', {}, h(b.title ? 'h1.ecrit' : 'h1', { tabIndex: -1 }, name(b)), far),
       h('p.doux', {}, [b.from && tr`Par ${b.from}`, tr`jetée le ${day(b.thrown_at)}`, b.found ? tr`trouvée ${b.found} fois` : tr('jamais trouvée')].filter(Boolean).join(', ')),
       ...closedView(b, tr`La suite se lit là-bas, à moins de ${metres(reachOf(b))}.`),
       actions, status,
@@ -164,7 +168,7 @@ export function approach(b: PublicBottle, { panel, back, base, url, me, moved, o
       b.expires_at ? h('p', {}, tr`Elle disparaît le ${day(b.expires_at)}.`) : null,
       sea,
       b.place === 'exacte' ? null : h('p.doux', {}, tr('Le point est approximatif. La bouteille est quelque part dans la zone entourée.')),
-      b.hints && !known && !gone ? hintBox(b, base, (p) => { moved(p); gesture(); }) : null);
+      (b.hints || b.phrase) && !known && !gone ? hintBox(b, base, (p) => { moved(p); gesture(); }) : null);
     panel.scrollTo(0, 0);
 }
 
@@ -214,7 +218,7 @@ export function mapPage(wanted?: string): HTMLElement {
       h('p.doux', { role: 'status' }, stack ? tr`${near.length} bouteilles au même endroit.` : box.on() ? (near.length > 1 ? tr`${near.length} bouteilles trouvées.` : near.length ? tr('1 bouteille trouvée.') : tr('Aucune bouteille ne correspond.')) : partial ? tr`La carte montre les ${bottles.length.toLocaleString(LOCALE)} bouteilles les plus récentes.` : ''),
       stack || box.on() ? all : null,
       near.length ? h('ul.liste', {}, ...near.slice(0, shown).map((b) => h('li', {}, h('button', { type: 'button', onclick: () => select(b.id) },
-        h('strong', {}, name(b)), h('em', {}, me ? away(distanceKm(me, b)) : ''), h('span.extrait', {}, teaser(b)),
+        said('strong', b.title, name(b)), h('em', {}, me ? away(distanceKm(me, b)) : ''), h(teaser(b).said ? 'span.extrait.ecrit' : 'span.extrait', {}, teaser(b).text),
         seen.has(b.id) ? h('span.etiquette', {}, tr('Trouvée')) : b.parcours ? h('span.etiquette', {}, tr('Parcours')) : null)))) : null,
       near.length > shown ? h('button.contour', { type: 'button', onclick: () => { shown += 100; drawList(); } }, tr('En voir plus')) : null);
   };

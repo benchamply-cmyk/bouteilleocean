@@ -37,15 +37,18 @@ const sprite = (name: string, width: number, height: number) => { const el = h('
 /** Roule `sheet`, la glisse dans la bouteille, la bouche, puis `settle` montre la suite et rend l'endroit où la bouteille se pose. */
 export async function rollUp(page: HTMLElement, sheet: HTMLElement, settle: () => HTMLElement): Promise<void> {
   if (calm()) { settle(); return; }
+  // Bouton touché tout en bas : la feuille revient à l'écran avant de se rouler.
+  if (sheet.getBoundingClientRect().bottom < 200) sheet.scrollIntoView({ block: 'center' });
   const { stage, w, h: height } = stageOn(page, 'houle');
   const box = sheet.getBoundingClientRect(), base = stage.getBoundingClientRect();
   const left = box.left - base.left, top = box.top - base.top, from = Math.min(top + box.height, height), head = Math.max(top, 0);
   // Copie de la feuille : des textes simples, à la même place que les champs.
-  const copy = h('div.papier.feuille.copie', {}, ...[...sheet.querySelectorAll<HTMLTextAreaElement | HTMLInputElement>('textarea, input')].filter((f) => !f.hidden && f.value).map((f) => {
-    const at = f.getBoundingClientRect(), t = h(`p.${f.className || 'corps'}`, {}, f.value);
+  const copy = h('div.copie', {}, ...[...sheet.querySelectorAll<HTMLTextAreaElement | HTMLInputElement>('textarea, input')].filter((f) => !f.hidden && f.value).map((f) => {
+    const at = f.getBoundingClientRect(), t = h(`p.${[...f.classList].join('.') || 'corps'}`, {}, f.value);
     t.style.cssText = `position:absolute;left:${at.left - box.left}px;top:${at.top - box.top}px;width:${at.width}px`;
     return t;
   }));
+  copy.classList.add(...sheet.classList);
   copy.style.cssText = `left:${left}px;top:${top}px;width:${box.width}px;height:${box.height}px`;
   const edge = h('div.bourrelet');
   edge.style.cssText = `left:${left}px;width:${box.width}px`;
