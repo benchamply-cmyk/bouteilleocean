@@ -51,3 +51,14 @@ test('copie : la question ne vient qu\'une fois par bouteille', () => {
   assert.equal(firstOffer(s, { id: 'a', receipt: 'r' }), false);
   assert.equal(firstOffer(s, { secret: 'b' }), true);
 });
+
+test('carnet : il attend toutes les bouteilles et la connexion, sans changer le format préféré', async () => {
+  const s = memory(), calls: unknown[] = [];
+  const ok = async (_m: string, _p: string, b: unknown) => { calls.push((b as Ask).book); };
+  await askCopy(s, ok, ask('1', { format: 'pdf' }));
+  assert.equal(await askCopy(s, ok, ask('2', { id: undefined, book: true }), true), 'attente');
+  assert.equal(lastChoice(s).format, 'pdf');
+  assert.equal(await flushCopies(s, ok, ['a'], true) + await flushCopies(s, ok, [], false), 0);
+  assert.equal(await flushCopies(s, ok, [], true), 1);
+  assert.deepEqual(calls, [undefined, true]);
+});

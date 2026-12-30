@@ -21,16 +21,16 @@ function show(what: What, asked: boolean, back?: HTMLElement): void {
     if (!last.email && session.get()) api<{ email: string }>('GET', '/me').then((m) => { if (!email.value) email.value = m.email; }).catch(() => {});
     const pick = (v: Format, name: string, hint: string) => h('label', {}, h('input', { type: 'radio', name: 'format-copie', checked: v === format, onchange: () => { format = v; } }), h('span', {}, h('strong', {}, name), ' ', h('small', {}, hint)));
     const error = h('p.erreur', { role: 'alert' }), send = h('button.bouton', { type: 'submit' }, tr('Envoyer'));
-    fill(box, title(tr('Où envoyer la copie ?')), h('form', { onsubmit: async (e: Event) => {
+    fill(box, title(what.book ? tr('Où envoyer ton atlas ?') : tr('Où envoyer la copie ?')), h('form', { onsubmit: async (e: Event) => {
       e.preventDefault();
       send.disabled = true; error.textContent = '';
       try {
-        const done = await askCopy(localStorage, api, { ...what, email: email.value.trim(), format, lang: LANG, ref }, waiting().some((w) => w.draft.id === what.id));
-        fill(box, h('p', { role: 'status', tabIndex: -1 }, done === 'envoyee' ? tr`Copie envoyée à ${email.value.trim()}. Si elle n'arrive pas, regarde dans les indésirables.` : tr('La copie est notée. Elle partira au retour du réseau, après la bouteille.')), h('button.lien', { type: 'button', onclick: leave }, tr('Fermer')));
+        const done = await askCopy(localStorage, api, { ...what, email: email.value.trim(), format: what.book ? 'epub' : format, lang: LANG, ref }, waiting().some((w) => what.book || w.draft.id === what.id));
+        fill(box, h('p', { role: 'status', tabIndex: -1 }, done === 'envoyee' ? what.book ? tr`Atlas envoyé à ${email.value.trim()}. S'il n'arrive pas, regarde dans les indésirables.` : tr`Copie envoyée à ${email.value.trim()}. Si elle n'arrive pas, regarde dans les indésirables.` : what.book ? tr('C\'est noté. Ton atlas partira au retour du réseau, après tes bouteilles.') : tr('La copie est notée. Elle partira au retour du réseau, après la bouteille.')), h('button.lien', { type: 'button', onclick: leave }, tr('Fermer')));
         box.querySelector('p')!.focus();
       } catch (x) { send.disabled = false; error.textContent = (x as Error).message; }
     } }, h('label.champ', {}, tr('Adresse e-mail, la tienne ou une autre'), email),
-      h('div.garder-formats', { role: 'radiogroup', 'aria-label': tr('Format') }, pick('pdf', 'PDF', tr('à imprimer')), pick('epub', 'ePub', tr('pour une liseuse'))),
+      what.book ? h('p.doux', {}, tr('C\'est un ePub : il s\'ouvre dans Livres, ou dans une liseuse.')) : h('div.garder-formats', { role: 'radiogroup', 'aria-label': tr('Format') }, pick('pdf', 'PDF', tr('à imprimer')), pick('epub', 'ePub', tr('pour une liseuse'))),
       error, h('div.garder-gestes', {}, send, h('button.lien', { type: 'button', onclick: leave }, tr('Annuler')))));
     box.querySelector<HTMLElement>('#garder-titre')!.focus({ preventScroll: true });
   };
@@ -48,6 +48,18 @@ export function keepButton(what: What): HTMLButtonElement {
 }
 /** Question posée une seule fois par bouteille, après un jet ou une ouverture. */
 export function offerCopy(what: What): void { if (firstOffer(localStorage, what)) show(what, false); }
+
+/** L'atlas de toutes ses bouteilles, sous le carnet de bord. Il demande un compte avec un mot de passe. */
+export function atlasBox(): HTMLElement {
+  const box = h('section', { hidden: true });
+  if (session.get()) api<{ password?: boolean }>('GET', '/me').then((m) => {
+    const b = h('button.contour', { type: 'button', onclick: () => show({ book: true }, true, b) }, tr('Recevoir mon atlas'));
+    fill(box, h('h2', {}, tr('Atlas de mes bouteilles')), h('p.doux', {}, tr('Un livre à garder : une carte ancienne par bouteille, jetée ou trouvée. Redemande-le quand tu veux, il grandit avec ton voyage.')),
+      m.password ? b : h('p', {}, tr('Il est réservé aux comptes avec un mot de passe. '), h('a', { href: '/connexion?code=1&retour=/passeport' }, tr('Choisir un mot de passe'))));
+    box.hidden = false;
+  }).catch(() => {});
+  return box;
+}
 
 /** Envoie les copies demandées sans réseau, après les bouteilles. */
 export const sendCopies = async (): Promise<void> => {

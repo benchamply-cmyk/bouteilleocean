@@ -5,8 +5,8 @@
 import type { Send, Store } from './outbox.ts';
 
 export type Format = 'pdf' | 'epub';
-/** La bouteille à copier : la sienne (`id`), une trouvée (`id` et reçu), ou une reçue par lien (`secret`). */
-export type What = { id?: string; secret?: string; receipt?: string };
+/** La bouteille à copier : la sienne (`id`), une trouvée (`id` et reçu), ou une reçue par lien (`secret`). `book` : le carnet entier, pour un compte avec un mot de passe. */
+export type What = { book?: true; id?: string; secret?: string; receipt?: string };
 /** `ref` : le serveur n'envoie qu'une fois la même demande, même si l'appareil la répète. */
 export type Ask = What & { email: string; format: Format; lang: string; ref: string };
 type Later = Ask & { at: string };
@@ -31,7 +31,8 @@ const statusOf = (e: unknown): number => (e as { status?: number }).status ?? 0;
 
 /** Demande la copie. Sans réseau, ou si la bouteille n'est pas encore partie, elle attend : « attente ». Un refus du serveur est renvoyé tel quel. */
 export async function askCopy(s: Store, send: Send, a: Ask, bottleWaits = false, now = Date.now()): Promise<'envoyee' | 'attente'> {
-  write(s, LAST, { email: a.email, format: a.format });
+  // Le carnet est toujours un ePub : il ne change pas le format préféré pour une bouteille.
+  write(s, LAST, { email: a.email, format: a.book ? lastChoice(s).format : a.format });
   if (!bottleWaits) {
     try { await send('POST', '/copie', a); return 'envoyee'; } catch (e) { if (statusOf(e) !== 0) throw e; }
   }
@@ -48,6 +49,8 @@ export async function flushCopies(s: Store, send: Send, held: string[], signedIn
   const drop = (ref: string) => write(s, QUEUE, waitingCopies(s).filter((q) => q.ref !== ref));
   for (const { at, ...a } of waitingCopies(s)) {
     if (now - Date.parse(at) > DAYS * 86_400_000) { drop(a.ref); continue; }
+    // Le carnet part en dernier, une fois toutes les bouteilles jetées.
+    if (a.book && (held.length || !signedIn)) continue;
     if (a.id && (held.includes(a.id) || (!a.receipt && !signedIn))) continue;
     try { await send('POST', '/copie', a); drop(a.ref); sent++; } catch (e) {
       const status = statusOf(e);

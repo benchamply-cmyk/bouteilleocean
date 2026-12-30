@@ -26,35 +26,54 @@ final class Souvenir
      * Terres autour d'un point, coupées au cadre, en coordonnées du cadre (0, 0 en haut à gauche).
      * @return array{land: float[][][], x: float, y: float, zone: float} contours, puis centre et rayon de la zone montrée
      */
-    public static function chart(float $lat, float $lon, float $w, float $h, int $zone): array
+    public static function chart(float $lat, float $lon, float $w, float $h, int $zone): array { return self::charts([[$lat, $lon, $zone]], $w, $h, 2.4)[0]; }
+
+    /**
+     * Plusieurs cartes, en lisant les côtes une seule fois. $deg : largeur montrée, en degrés.
+     * @param array<int, array{float, float, int}> $points latitude, longitude, rayon de la zone en mètres
+     */
+    public static function charts(array $points, float $w, float $h, float $deg): array
     {
-        $deg = 2.4;
         $s = $w / $deg;
-        $k = 1 / max(0.05, cos(deg2rad($lat)));
-        // Un degré de plus tout autour : le trait de coupe reste hors du cadre.
-        [$dx, $dy] = [$deg / 2 + .1, $h / $s / $k / 2 + .1];
-        $land = [];
+        $frames = $out = [];
+        foreach ($points as $i => [$lat, $lon, $zone]) {
+            $k = 1 / max(0.05, cos(deg2rad($lat)));
+            // Un peu plus large tout autour : le trait de coupe reste hors du cadre.
+            $frames[$i] = [$lat, $lon, $k, $deg * .54, $h / $s / $k / 2 + $deg * .04];
+            $out[$i] = ['land' => [], 'x' => $w / 2, 'y' => $h / 2, 'zone' => $zone / 111_320 * $s * $k];
+        }
+        if ($points === []) return [];
         $file = gzopen(self::DIR . 'cotes.gz', 'rb');
         while (($line = gzgets($file, 4_000_000)) !== false) {
             $bar = (int)strpos($line, '|');
             [$x1, $y1, $x2, $y2] = array_map(floatval(...), explode(' ', substr($line, 0, $bar)));
-            if ($y1 > $lat + $dy || $y2 < $lat - $dy) continue;
-            // De part et d'autre du 180e méridien, la même terre se lit à 360 degrés près.
-            foreach ([-360, 0, 360] as $turn) {
-                if ($x1 + $turn > $lon + $dx || $x2 + $turn < $lon - $dx) continue;
-                $ring = array_map(static function (string $p) use ($turn, $lon, $lat): array { [$a, $b] = explode(',', $p); return [(float)$a + $turn - $lon, (float)$b - $lat]; }, explode(' ', rtrim(substr($line, $bar + 1))));
-                $ring = self::cut($ring, $dx, $dy);
-                if (count($ring) > 2) $land[] = array_map(static fn(array $p): array => [round($w / 2 + $p[0] * $s, 1), round($h / 2 - $p[1] * $s * $k, 1)], $ring);
+            // Une île plus petite que le trait ne se voit pas.
+            if (max($x2 - $x1, $y2 - $y1) * $s < 1) continue;
+            $all = null;
+            foreach ($frames as $i => [$lat, $lon, $k, $dx, $dy]) {
+                if ($y1 > $lat + $dy || $y2 < $lat - $dy) continue;
+                // De part et d'autre du 180e méridien, la même terre se lit à 360 degrés près.
+                foreach ([-360, 0, 360] as $turn) {
+                    if ($x1 + $turn > $lon + $dx || $x2 + $turn < $lon - $dx) continue;
+                    $all ??= array_map(static fn(string $p): array => array_map(floatval(...), explode(',', $p)), explode(' ', rtrim(substr($line, $bar + 1))));
+                    $land = [];
+                    foreach (self::cut($all, $lon - $turn - $dx, $lon - $turn + $dx, $lat - $dy, $lat + $dy) as [$a, $b]) {
+                        $p = [round($w / 2 + ($a + $turn - $lon) * $s, 1), round($h / 2 - ($b - $lat) * $s * $k, 1)];
+                        // Deux points au même pixel n'en font qu'un.
+                        if ($land === [] || abs($p[0] - $last[0]) + abs($p[1] - $last[1]) >= .8) $land[] = $last = $p;
+                    }
+                    if (count($land) > 2) $out[$i]['land'][] = $land;
+                }
             }
         }
         gzclose($file);
-        return ['land' => $land, 'x' => $w / 2, 'y' => $h / 2, 'zone' => $zone / 111_320 * $s * $k];
+        return $out;
     }
 
-    /** Coupe un contour au rectangle [-dx, dx] x [-dy, dy], un bord après l'autre (Sutherland et Hodgman). */
-    private static function cut(array $ring, float $dx, float $dy): array
+    /** Coupe un contour à un rectangle, un bord après l'autre (Sutherland et Hodgman). */
+    private static function cut(array $ring, float $west, float $east, float $south, float $north): array
     {
-        foreach ([[0, 1, $dx], [0, -1, $dx], [1, 1, $dy], [1, -1, $dy]] as [$axis, $sign, $max]) {
+        foreach ([[0, 1, $east], [0, -1, -$west], [1, 1, $north], [1, -1, -$south]] as [$axis, $sign, $max]) {
             $out = [];
             $before = end($ring);
             foreach ($ring as $p) {
@@ -79,7 +98,7 @@ final class Souvenir
     private static function epub(array $f, string $name, int $now): string
     {
         $en = $f['lang'] === 'en';
-        $x = static fn(string $t): string => htmlspecialchars((string)preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F]/', '', $t), ENT_QUOTES | ENT_XML1 | ENT_SUBSTITUTE, 'UTF-8');
+        $x = self::xml(...);
         $m = self::chart($f['lat'], $f['lon'], 600, 360, $f['zone']);
         $d = implode('', array_map(static fn(array $r): string => 'M' . implode('L', array_map(static fn(array $p): string => "$p[0] $p[1]", $r)) . 'Z', $m['land']));
         $mark = $f['zone'] > 0 ? sprintf('<circle cx="%.1F" cy="%.1F" r="%.1F" fill="#ffd447" fill-opacity=".35" stroke="#ffd447" stroke-width="2"/>', $m['x'], $m['y'], max(9, $m['zone']))
@@ -110,8 +129,14 @@ final class Souvenir
         ] + $files);
     }
 
+    /** Texte sûr dans une page de livre : balises neutralisées, signes interdits retirés. */
+    public static function xml(string $t): string
+    {
+        return htmlspecialchars((string)preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F]/', '', $t), ENT_QUOTES | ENT_XML1 | ENT_SUBSTITUTE, 'UTF-8');
+    }
+
     /** Archive ZIP. Le premier fichier n'est pas compressé : la norme ePub le demande pour « mimetype ». */
-    private static function zip(array $files): string
+    public static function zip(array $files): string
     {
         $out = $index = '';
         foreach ($files as $name => $data) {
@@ -212,12 +237,12 @@ final class Souvenir
     }
 
     /** Photo ramenée à 1400 pixels : cinq photos tiennent dans un e-mail. @return array{string, int, int} */
-    private static function jpeg(string $path): array
+    public static function jpeg(string $path, int $max = 1400): array
     {
         $img = imagecreatefromjpeg($path);
         [$w, $h] = [imagesx($img), imagesy($img)];
-        if (max($w, $h) > 1400) {
-            $s = 1400 / max($w, $h);
+        if (max($w, $h) > $max) {
+            $s = $max / max($w, $h);
             [$w, $h] = [max(1, (int)round($w * $s)), max(1, (int)round($h * $s))];
             $img = imagescale($img, $w, $h);
         }
@@ -294,15 +319,17 @@ final class Police
     private function width(string $t, float $size): float
     {
         $w = 0;
-        foreach (mb_str_split($t, 1, 'UTF-8') as $c) $w += $this->advance($this->glyph((int)mb_ord($c, 'UTF-8')));
+        // Un signe absent est compté large : il vient d'une autre police.
+        foreach (mb_str_split($t, 1, 'UTF-8') as $c) $w += ($g = $this->glyph((int)mb_ord($c, 'UTF-8'))) === 0 ? $this->em : $this->advance($g);
         return $w * $size / $this->em;
     }
 
-    /** Coupe un texte en lignes. Un mot plus large que la page est coupé lui aussi. @return string[] */
-    public function wrap(string $t, float $size, float $max): array
+    /** Coupe un texte en lignes. Un mot plus large que la page est coupé lui aussi. $all garde les signes absents de la police, qu'un livre sait écrire autrement. @return string[] */
+    public function wrap(string $t, float $size, float $max, bool $all = false): array
     {
         $lines = [];
-        foreach (explode("\n", $this->known(class_exists(Normalizer::class) ? (Normalizer::normalize($t) ?: $t) : $t)) as $para) {
+        $t = class_exists(Normalizer::class) ? (Normalizer::normalize($t) ?: $t) : $t;
+        foreach (explode("\n", $all ? strtr($t, ["\r" => '', "\t" => ' ']) : $this->known($t)) as $para) {
             $line = '';
             foreach (explode(' ', $para) as $word) {
                 if ($this->width(ltrim("$line $word"), $size) <= $max) { $line = $line === '' ? $word : "$line $word"; continue; }

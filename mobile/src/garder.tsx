@@ -1,6 +1,7 @@
 import { randomUUID } from 'expo-crypto';
-import { useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text } from 'react-native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { askCopy, firstOffer, lastChoice, type Format, type What } from '../../core/garder.ts';
 import { LANG, tr } from '../../core/langue.ts';
@@ -20,12 +21,28 @@ export function Garder({ what, ask = false }: { what: What; ask?: boolean }) {
     return () => clearTimeout(t);
   }, [ask]);
   return <>
-    <Button kind="contour" label={tr('Garder une copie')} onPress={() => setStep('adresse')} />
+    <Button kind="contour" label={what.book ? tr('Recevoir mon atlas') : tr('Garder une copie')} onPress={() => setStep('adresse')} />
     <Modal visible={!!step} transparent animationType="slide" onRequestClose={() => setStep('')}>
       <SurNuit.Provider value={false}>{step ? <Feuille what={what} step={step} yes={() => setStep('adresse')} close={() => setStep('')} /> : null}</SurNuit.Provider>
     </Modal>
   </>;
 }
+
+/** L'atlas de toutes ses bouteilles, sous le carnet de bord. Il demande un compte avec un mot de passe. */
+export function Atlas() {
+  const { T } = useLook(), { navigate } = useNavigation();
+  const [secret, setSecret] = useState<boolean | null>(null);
+  useFocusEffect(useCallback(() => { if (session.get()) api<{ password?: boolean }>('GET', '/me').then((m) => setSecret(!!m.password)).catch(() => {}); else setSecret(null); }, []));
+  if (secret === null) return null;
+  return (
+    <View style={S.bloc}>
+      <Text accessibilityRole="header" style={T.h2}>{tr('Atlas de mes bouteilles')}</Text>
+      <Text style={T.doux}>{tr('Un livre à garder : une carte ancienne par bouteille, jetée ou trouvée. Redemande-le quand tu veux, il grandit avec ton voyage.')}</Text>
+      {secret ? <Garder what={BOOK} /> : <><Text style={T.p}>{tr('Il est réservé aux comptes avec un mot de passe. ')}</Text><Link label={tr('Choisir un mot de passe')} onPress={() => navigate('reglages')} /></>}
+    </View>
+  );
+}
+const BOOK: What = { book: true };
 
 function Feuille({ what, step, yes, close }: { what: What; step: 'question' | 'adresse'; yes: () => void; close: () => void }) {
   const { P, T } = useLook(), inset = useSafeAreaInsets();
@@ -34,8 +51,8 @@ function Feuille({ what, step, yes, close }: { what: What; step: 'question' | 'a
   useEffect(() => { if (!email && session.get()) api<{ email: string }>('GET', '/me').then((m) => setEmail((e) => e || m.email)).catch(() => {}); }, []);
   const send = () => run(async () => {
     const to = email.trim();
-    const r = await askCopy(store, api, { ...what, email: to, format, lang: LANG, ref: ref.current }, waiting().some((w) => w.draft.id === what.id));
-    setDone(r === 'envoyee' ? tr`Copie envoyée à ${to}. Si elle n'arrive pas, regarde dans les indésirables.` : tr('La copie est notée. Elle partira au retour du réseau, après la bouteille.'));
+    const r = await askCopy(store, api, { ...what, email: to, format: what.book ? 'epub' : format, lang: LANG, ref: ref.current }, waiting().some((w) => what.book || w.draft.id === what.id));
+    setDone(r === 'envoyee' ? what.book ? tr`Atlas envoyé à ${to}. S'il n'arrive pas, regarde dans les indésirables.` : tr`Copie envoyée à ${to}. Si elle n'arrive pas, regarde dans les indésirables.` : what.book ? tr('C\'est noté. Ton atlas partira au retour du réseau, après tes bouteilles.') : tr('La copie est notée. Elle partira au retour du réseau, après la bouteille.'));
   });
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -48,9 +65,10 @@ function Feuille({ what, step, yes, close }: { what: What; step: 'question' | 'a
             <Button big label={tr('Oui')} onPress={yes} />
             <Link label={tr('Non merci')} onPress={close} />
           </> : <>
-            <Text accessibilityRole="header" style={T.h2}>{tr('Où envoyer la copie ?')}</Text>
+            <Text accessibilityRole="header" style={T.h2}>{what.book ? tr('Où envoyer ton atlas ?') : tr('Où envoyer la copie ?')}</Text>
             <Field label={tr('Adresse e-mail, la tienne ou une autre')} value={email} onChangeText={setEmail} keyboardType="email-address" textContentType="emailAddress" autoComplete="email" autoCapitalize="none" autoCorrect={false} maxLength={254} />
-            <Options<Format> value={format} onPick={setFormat} list={[['pdf', 'PDF', tr('à imprimer')], ['epub', 'ePub', tr('pour une liseuse')]]} />
+            {what.book ? <Text style={T.doux}>{tr('C\'est un ePub : il s\'ouvre dans Livres, ou dans une liseuse.')}</Text>
+              : <Options<Format> value={format} onPick={setFormat} list={[['pdf', 'PDF', tr('à imprimer')], ['epub', 'ePub', tr('pour une liseuse')]]} />}
             <Status say={say} />
             <Button big label={tr('Envoyer')} onPress={send} />
             <Link label={tr('Annuler')} onPress={close} />
