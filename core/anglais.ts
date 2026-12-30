@@ -4,6 +4,7 @@ export const EN: Record<string, string> = {
   'Le serveur ne répond pas. Réessaie plus tard.': 'The server isn\'t responding. Try again later.',
   '{0} indice{1} à découvrir en approchant': '{0} hint{1} to uncover as you get closer',
   'Aucun indice': 'No hints',
+  'Passer': 'Skip',
   'Bouteille n° {0}': 'Bottle no. {0}',
   'Signaler ce message': 'Report this message',
   'Sans signature': 'Unsigned',
