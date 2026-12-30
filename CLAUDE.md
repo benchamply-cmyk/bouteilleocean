@@ -18,9 +18,11 @@ Site, app iPhone et Android, et API de bouteilleocean.com. **À lire d'abord** :
 - **OdyssAI** utilisera l'API de connexion, de brouillon, de fichiers et de trace, et le lien `bouteilleocean://ecrire/<id>` : ne pas les changer sans vérifier sa PR 155.
 - **Textes** : le français et l'anglais (`core/anglais.ts`) changent ensemble.
 
-## Lancés à la main, par Ben
+## Seulement avec l'accord de Ben
 
-TestFlight, Google Play, Fiche App Store, essais dans un simulateur ou un émulateur.
+TestFlight, Google Play, Fiche App Store, essais dans un simulateur ou un émulateur : un accord vaut pour un seul lancement.
+
+Les PR en attente listées dans `docs/ETAT.md` ne se fusionnent pas sans lui. La PR 53 ouvre l'inscription à tous dès sa fusion.
 
 ## Documentation
 

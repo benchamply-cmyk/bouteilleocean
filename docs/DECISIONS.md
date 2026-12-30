@@ -2,7 +2,7 @@
 
 Registre des décisions **en vigueur**, relevé le 30/12/2026 dans les PR, le `README.md` et le code. Une décision = un numéro, jamais réutilisé. Une décision remplacée reste ici avec « remplacée par NNN ». État et reste à faire : `docs/ETAT.md`. Fonctionnement détaillé : `README.md`.
 
-Prochain numéro libre : 024.
+Prochain numéro libre : 026.
 
 | N° | Décision | Source |
 |---|---|---|
@@ -25,10 +25,12 @@ Prochain numéro libre : 024.
 | 017 | Accueil : « Explorer la carte » en bouton principal, sans promesse de sortie ni demande d'invitation | PR 47, 30/12 |
 | 018 | Bêta fermée : un code d'invitation partagé, 100 comptes par code, plus la liste d'adresses | PR 50, 30/12 |
 | 019 | Connexion par code ou mot de passe facultatif, valable six mois après le dernier usage | PR 45, 30/12 |
-| 020 | Essais mobiles à la demande seulement. TestFlight, Google Play et Fiche App Store lancés par Ben | PR 39, 29/12 |
+| 020 | Essais mobiles à la demande seulement. TestFlight, Google Play et Fiche App Store : un accord de Ben par envoi | PR 39, 29/12 |
 | 021 | Conditions du 24/12/2026, 15 ans et plus. Les changer redemande l'accord de tous | PR 17 |
 | 022 | Trace d'un bateau : privée ; lien à la demande, avec 3 jours de retard ou aucun | PR 33, 26/12 |
 | 023 | La base n'évolue que par ajout | README |
+| 024 | Avancer par étapes : essais avec un petit cercle de proches d'abord, ouverture à tous plus tard. La PR 53 attend | Ben, 30/12 |
+| 025 | Téléphone, Google et Apple pour se connecter : dans une version suivante. La PR 46 reste en brouillon | Ben, 30/12 |
 
 ## Remplacées
 
@@ -45,4 +47,3 @@ Prochain numéro libre : 024.
 ## À trancher par Ben
 
 1. Âge : 15 ans dans les conditions, 16 ans et plus demandés sur la fiche App Store, 17 et plus attribués par Apple le 26/12. Quelle règle écrire ?
-2. Connexion Google, Apple et SMS (PR 46) : la garder en brouillon, la reprendre ou l'abandonner ?
