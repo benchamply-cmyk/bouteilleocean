@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Text } from 'react-native';
 import { Accord } from '../accord';
+import { DEVICE } from '../appareils';
 import { api } from '../api';
 import { sendWaiting } from '../envoi';
 import type { Props } from '../nav';
@@ -15,7 +16,7 @@ export function Connexion({ navigation }: Props<'connexion'>) {
   const [say, , run] = useSay();
   const ask = () => run(async () => { await api('POST', '/auth/code', { email: email.trim(), lang: LANG }); setSent(true); });
   const verify = () => run(async () => {
-    const r = await api<{ token: string; terms?: boolean }>('POST', '/auth/verify', { email: email.trim(), code, lang: LANG });
+    const r = await api<{ token: string; terms?: boolean }>('POST', '/auth/verify', { email: email.trim(), code, lang: LANG, device: DEVICE });
     session.set(r.token);
     void sendWaiting().catch(() => {});
     void claimFinds().catch(() => {});
@@ -34,7 +35,7 @@ export function Connexion({ navigation }: Props<'connexion'>) {
   ) : (
     <Page>
       <Bandeau photo="houle" height={150}><Titre text={tr("Connexion")} color={C.jaune} /></Bandeau>
-      <Text style={T.doux}>{tr('On t\'envoie un code par e-mail. Pas de mot de passe à retenir. Ton compte est le même que sur bouteilleocean.com.')}</Text>
+      <Text style={T.doux}>{tr('On t\'envoie un code par e-mail. Pas de mot de passe à retenir. Ton compte est le même que sur bouteilleocean.com.')} {tr('Cet appareil reste ensuite connecté, sauf si tu ne l\'utilises pas pendant 6 mois.')}</Text>
       <Field key="email" testID="email" label={tr("Ton adresse e-mail")} value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" textContentType="emailAddress" onSubmitEditing={ask} />
       <Status say={say} />
       <Button big label={tr("Continuer")} onPress={ask} />

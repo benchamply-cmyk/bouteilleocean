@@ -38,3 +38,6 @@ export type Letter = Point & Spot & {
 /** Personne bloquée, avec le nom sous lequel on l'a connue. */
 export type Block = { id: string; label: string; created_at: string };
 export type Config = { contact: string; google_maps_key: string; beta: boolean };
+
+/** Appareil connecté au compte. seen_at est au jour près ; null : connexion d'avant ce suivi. */
+export interface Device { id: string; device: string; created_at: string | null; seen_at: string | null; current: boolean }

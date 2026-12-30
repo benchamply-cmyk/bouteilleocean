@@ -51,6 +51,8 @@ try {
     [$code, $out] = [500, ['error' => 'serveur', 'message' => 'Le serveur a un problème. Réessaie plus tard.']];
 }
 http_response_code($code);
+// Connexion du site : illisible par les scripts, envoyée à ce site seulement. Un an : c'est le serveur qui décide de la vraie fin.
+if (isset($api) && $api->cookie !== null) setcookie(Api::COOKIE, $api->cookie, ['expires' => $api->cookie === '' ? 1 : time() + 365 * 86400, 'path' => '/api', 'secure' => true, 'httponly' => true, 'samesite' => 'Strict']);
 if (isset($out['__file'])) {
     if ($out['partial']) {
         http_response_code(206);

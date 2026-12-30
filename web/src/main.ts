@@ -10,7 +10,8 @@ import { tracePage } from './trace.ts';
 import { trailPage } from './parcours.ts';
 import { writePage } from './ecrire.ts';
 import { markMenu } from './nouvelles.ts';
-import { setRouter } from './nav.ts';
+import { again, go, setRouter } from './nav.ts';
+import { recover } from './appareils.ts';
 import { keepLang } from './accueil.ts';
 import { startOffline } from './horsligne.ts';
 import { LANG, tr } from '../../core/langue.ts';
@@ -75,3 +76,8 @@ document.addEventListener('click', (e) => {
   render();
 });
 render();
+// La mémoire de la page a été vidée par le navigateur, mais la connexion tient toujours.
+void recover().then((back) => {
+  if (!back) return;
+  if (location.pathname === '/connexion') go(new URLSearchParams(location.search).get('retour') ?? '/mes-bouteilles'); else again();
+});

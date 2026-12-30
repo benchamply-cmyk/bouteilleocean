@@ -4,6 +4,7 @@ import { Linking, Platform, Switch, Text, View } from 'react-native';
 import { ALERT_M } from '../../../core/alertes.ts';
 import type { Block } from '../../../core/types.ts';
 import { Accord } from '../accord';
+import { Appareils } from '../appareils';
 import { api, SITE } from '../api';
 import { refreshMap } from '../carte';
 import { shareText } from '../fichiers';
@@ -62,6 +63,7 @@ export function Reglages() {
         {token ? <>
           {email ? <Text style={T.doux}>{email}</Text> : null}
           {terms ? null : <Accord done={() => setTerms(true)} />}
+          <Appareils />
           <Link label={tr("Me déconnecter")} onPress={async () => { await api('POST', '/logout').catch(() => {}); leave(); }} />
           <Link label={tr("Télécharger mes données")} onPress={() => runMine(copyData)} />
           <Confirm label={tr("Supprimer mon compte")} sure={tr("Supprimer le compte et toutes ses bouteilles ?")} act={() => runMine(async () => { await api('DELETE', '/me'); leave(); })} />

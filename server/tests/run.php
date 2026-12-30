@@ -382,6 +382,40 @@ check(end($mails)[0] === 'contact@exemple.fr', 'le contact est prévenu');
 $call('DELETE', '/bottles/publique-region', $auteur);
 check(count(array_filter($call('GET', '/bottles', $auteur)[1]['bottles'], fn($q) => $q['suspended'])) === 2, 'une bouteille signalée ne peut pas être effacée par son auteur');
 
+// ---------- Appareils connectés ----------
+$here = $login('appareils@exemple.fr');
+$call('POST', '/auth/code', null, ['email' => 'appareils@exemple.fr']);
+$there = $call('POST', '/auth/verify', null, ['email' => 'appareils@exemple.fr', 'code' => $code(), 'device' => 'Safari · Mac<script>'])[1]['token'];
+$list = fn(string $t): array => $call('GET', '/me/sessions', $t)[1]['sessions'];
+check(in_array('Safari · Macscript', array_column($list($here), 'device'), true) && count(array_filter($list($here), fn($s) => $s['current'])) === 1, 'appareils connectés : nom nettoyé, appareil courant reconnu');
+check(!str_contains(json_encode($list($here)), $there) && !str_contains(json_encode($call('GET', '/me/export', $here)[1]), 'token'), 'appareils connectés : aucune clé donnée');
+$other = array_values(array_filter($list($there), fn($s) => $s['current']))[0]['id'];
+$call('DELETE', "/me/sessions/$other", $auteur);
+check($call('GET', '/me', $there)[0] === 200, 'appareil d\'un autre compte : intouchable');
+$call('DELETE', "/me/sessions/$other", $here);
+$gone = $call('GET', '/me', $there);
+check($gone[0] === 401 && $gone[1]['error'] === 'session' && $call('GET', '/me', $here)[0] === 200, 'appareil déconnecté à distance, les autres restent');
+check($call('GET', '/me')[1]['error'] === 'connexion', 'sans clé reçue : l\'appareil garde la sienne');
+
+$web = fn(string $m, string $p, string $t, array $more = ['x-bo' => '1']): array => $api->handle($m, $p, ['cookie' => "autre=1; bo_session=$t"] + $more, '');
+$call('POST', '/auth/cookie', $here, ['device' => 'Safari · Mac']);
+check($api->cookie === $here, 'cookie posé à partir de la clé du site');
+check($web('GET', '/auth/session', $here)[1]['member'] === true && $web('GET', '/me', $here)[1]['email'] === 'appareils@exemple.fr', 'site connecté par le cookie');
+check($web('GET', '/me', $here, [])[0] === 401 && $web('GET', '/auth/session', $here, [])[1]['member'] === false, 'cookie seul, sans l\'en-tête du site : refusé');
+check($api->cookie === null, 'cookie inchangé le même jour');
+
+$start = $now;
+$late = $login('tardif@exemple.fr');
+for ($i = 0; $i < 4; $i++) { $now += 100 * 86400; $web('GET', '/me', $here); }
+check($api->cookie === $here && $web('GET', '/me', $here)[0] === 200, 'connexion prolongée par l\'usage, cookie renouvelé');
+check($call('GET', '/me', $late)[0] === 401, 'connexion inutilisée pendant 6 mois : finie');
+$web('POST', '/logout', $here);
+check($api->cookie === '' && $web('GET', '/auth/session', $here)[1]['member'] === false, 'déconnexion : cookie effacé');
+$now = $start;
+$one = $login('tardif@exemple.fr'); $two = $login('tardif@exemple.fr');
+$call('DELETE', '/me/sessions', $two);
+check($call('GET', '/me', $one)[0] === 401 && $call('GET', '/me', $two)[0] === 200, 'tous les autres appareils déconnectés d\'un coup');
+
 // ---------- Fin de compte ----------
 $tmp = $login('proche@exemple.fr');
 $call('POST', '/logout', $tmp);

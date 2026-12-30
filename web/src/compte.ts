@@ -8,6 +8,7 @@ import { claimFinds } from './trouvailles.ts';
 import { motifLabel } from '../../core/textes.ts';
 import { termsForm } from './textes.ts';
 import { traceBox } from './trace.ts';
+import { deviceName, devicesBox, protect } from './appareils.ts';
 import { trailList } from './parcours.ts';
 import { forgetNews, freshNews } from './nouvelles.ts';
 import { again, go } from './nav.ts';
@@ -41,7 +42,7 @@ export function loginPage(back: string): HTMLElement {
   };
   const askEmail = (value = '') => {
     const email = h('input', { type: 'email', required: true, autocomplete: 'email', value });
-    fill(page, h('header.affiche.houle.nuit', {}, h('h1', {}, tr('Connexion'))), waitingList(), h('p.doux', {}, tr('On t\'envoie un code par e-mail. Pas de mot de passe à retenir.')),
+    fill(page, h('header.affiche.houle.nuit', {}, h('h1', {}, tr('Connexion'))), waitingList(), h('p.doux', {}, tr('On t\'envoie un code par e-mail. Pas de mot de passe à retenir.'), ' ', tr('Cet appareil reste ensuite connecté, sauf si tu ne l\'utilises pas pendant 6 mois.')),
       form(async () => { await api('POST', '/auth/code', { email: email.value, lang: LANG }); askCode(email.value); }, h('label.champ', {}, tr('Ton adresse e-mail'), email)));
     email.focus();
   };
@@ -49,8 +50,9 @@ export function loginPage(back: string): HTMLElement {
     const code = h('input.code', { inputMode: 'numeric', autocomplete: 'one-time-code', required: true, maxLength: 7 });
     fill(page, h('h1', {}, tr('Ton code')), h('p.doux', {}, tr`Si ${email} fait partie des testeurs, un code à 6 chiffres vient d'arriver. Regarde aussi dans les indésirables.`),
       form(async () => {
-        const r = await api<{ token: string; terms?: boolean }>('POST', '/auth/verify', { email, code: code.value, lang: LANG });
+        const r = await api<{ token: string; terms?: boolean }>('POST', '/auth/verify', { email, code: code.value, lang: LANG, device: deviceName() });
         session.set(r.token);
+        await protect();
         void sendWaiting();
         void claimFinds().catch(() => {});
         if (r.terms === false) fill(page, h('h1', {}, tr('Avant de commencer')), termsForm(() => go(back)));
@@ -125,7 +127,7 @@ export function accountPage(): HTMLElement {
       h('button.lien', { type: 'button', onclick: () => void api('DELETE', `/blocks/${k.id}`).then(loadBlocked).catch(fail) }, tr('Débloquer'))))) : null);
   });
   void loadBlocked().catch(() => {});
-  return h('main.page', {}, h('h1', {}, tr('Mes bouteilles')), accord, waitingList(), error, list, paths, earth, traceBox(), blocked, h('section.compte', {}, h('h2', {}, tr('Mon compte')), who, h('label.coche', {}, mail, tr('M\'écrire quand on trouve une de mes bouteilles, au plus une fois par jour et par bouteille')), manage,
+  return h('main.page', {}, h('h1', {}, tr('Mes bouteilles')), accord, waitingList(), error, list, paths, earth, traceBox(), blocked, h('section.compte', {}, h('h2', {}, tr('Mon compte')), who, h('label.coche', {}, mail, tr('M\'écrire quand on trouve une de mes bouteilles, au plus une fois par jour et par bouteille')), manage, devicesBox(),
     h('button.lien', { type: 'button', onclick: async () => { await api('POST', '/logout').catch(() => {}); session.set(null); localStorage.removeItem('mes-publiques'); forgetNews(); go('/carte'); } }, tr('Me déconnecter')),
     h('button.lien', { type: 'button', onclick: () => void api<object>('GET', '/me/export').then((all) => download('bouteille-ocean-mes-donnees.json', 'application/json', JSON.stringify(all, null, 2))).catch(fail) }, tr('Télécharger mes données')),
     confirm(tr('Supprimer mon compte'), tr('Supprimer le compte et toutes ses bouteilles ?'), async () => { await api('DELETE', '/me'); session.set(null); go('/carte'); })));
