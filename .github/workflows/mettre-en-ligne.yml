@@ -36,6 +36,7 @@ jobs:
           BO_DB_NAME: ${{ secrets.BO_DB_NAME }}
           BO_DB_USER: ${{ secrets.BO_DB_USER }}
           BO_DB_PASSWORD: ${{ secrets.BO_DB_PASSWORD }}
+          # Lu seulement par les versions d'avant l'ouverture : sans lui, impossible d'y revenir pour refermer l'inscription.
           BO_BETA_EMAILS: ${{ secrets.BO_BETA_EMAILS }}
           BO_ADMIN_EMAILS: ${{ secrets.BO_ADMIN_EMAILS }}
           BO_REVIEW_EMAIL: ${{ secrets.BO_REVIEW_EMAIL }}

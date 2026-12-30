@@ -100,7 +100,7 @@ La vue 3D du site compte à part chez Google (« Immersive Maps »). Elle ne se 
 ## Modération
 
 - Un texte visible des autres est refusé s'il contient un lien ou un mot de `server/lib/mots-refuses.txt`. Une bouteille privée n'est pas filtrée.
-- Quand l'inscription est ouverte à tous, une bouteille publique avec un fichier attend un accord avant de paraître. Pendant la bêta, elle paraît tout de suite.
+- L'inscription est ouverte à tous : une bouteille publique avec un fichier attend un accord avant de paraître. Pendant la bêta, elle paraît tout de suite.
 - `/moderation` montre ce qui est signalé ou en attente : garder, supprimer, bloquer un compte. Un e-mail prévient à chaque fois.
 - Un signalement a un motif. Une bouteille est retirée en attendant la décision si une personne l'a ouverte et donne un motif grave (trois fois par jour au plus par connexion), ou si trois personnes l'ont ouverte et signalée. Une bouteille reçue par lien secret l'est dès le premier signalement. Gardée par la modération, elle n'est plus retirée sans décision.
 - L'auteur reçoit par e-mail la mesure, son motif et comment la contester. Une personne connectée qui signale reçoit la décision.
@@ -109,7 +109,7 @@ La vue 3D du site compte à part chez Google (« Immersive Maps »). Elle ne se 
 ## Compte et connexion
 
 - Un compte est une adresse e-mail. Un code à 6 chiffres la vérifie à la création, et permet toujours d'entrer. Le mot de passe est facultatif : le gestionnaire du téléphone ou du navigateur l'enregistre et le remplit. Seule son empreinte est gardée (bcrypt, mêlée à la clé du serveur).
-- Pendant la bêta, un compte se crée avec un code d'invitation, ou avec une adresse de `BO_BETA_EMAILS`. Le code est dans la base, pas dans une version : il ne périme pas, et sert jusqu'à 100 comptes. Les comptes de `BO_ADMIN_EMAILS` le partagent et le changent dans « Mon compte », sur le site et dans l'app. Le lien `/invitation/…` le remplit d'avance. Il s'ouvre toujours sur le site : les versions 11 et précédentes de l'app ne le connaissent pas. Un compte créé reste ouvert quand le code change.
+- Quand l'inscription est fermée (bêta), un compte se crée avec un code d'invitation, ou avec une adresse de `BO_BETA_EMAILS`. Le code est dans la base, pas dans une version : il ne périme pas, et sert jusqu'à 100 comptes. Les comptes de `BO_ADMIN_EMAILS` le partagent et le changent dans « Mon compte », sur le site et dans l'app. Le lien `/invitation/…` le remplit d'avance. Il s'ouvre toujours sur le site : les versions 11 et précédentes de l'app ne le connaissent pas. Un compte créé reste ouvert quand le code change.
 - Une connexion dure six mois après le dernier usage. « Mon compte » liste les appareils connectés et permet de les déconnecter. Changer de mot de passe déconnecte les autres.
 - Sur le site, la connexion est dans un cookie que les scripts ne lisent pas (`web/src/session.ts`). Le serveur ne l'accepte qu'avec l'en-tête `X-BO`, qu'un autre site ne peut pas envoyer. Dans l'app, elle est dans le trousseau.
 - iOS propose d'enregistrer le mot de passe dans l'app grâce au domaine associé `webcredentials`, le même droit « Associated Domains » que pour les liens.
@@ -132,17 +132,18 @@ Ajouter une étape à la fin de `Store::migrate()` et augmenter `Store::VERSION`
 - **Site et app web** : Netlify construit `dist/` à chaque arrivée sur `main` (`netlify.toml`), et un aperçu pour chaque PR.
 - **API et base** : chez OVH, sur `api.bouteilleocean.com`. GitHub vérifie puis envoie le serveur, si les secrets existent.
 - **Revenir en arrière** : pour le site, republier un déploiement précédent dans Netlify (Deploys, « Publish deploy »). Pour le serveur, lancer « Mettre le serveur en ligne » à la main avec le numéro d'un commit précédent. La base ne recule pas, et n'en a pas besoin : ses évolutions ne font qu'ajouter.
+- **Refermer l'inscription** : lancer « Mettre le serveur en ligne » à la main avec le numéro du dernier commit d'avant l'ouverture, puis annuler l'ouverture sur `main`, sinon la prochaine mise en ligne rouvre. Les comptes et les bouteilles restent. Le site et l'app suivent seuls.
 - Netlify relaie `/api/*` vers OVH et signe chaque demande avec `BO_PROXY_KEY`, la même valeur des deux côtés.
 
 | Secret GitHub | Valeur |
 |---|---|
 | `BO_SFTP_USER`, `BO_SFTP_PASSWORD` | accès SFTP |
 | `BO_DB_HOST`, `BO_DB_NAME`, `BO_DB_PASSWORD` | base MySQL (`BO_DB_USER` seulement si l'utilisateur ne porte pas le nom de la base) |
-| `BO_BETA_EMAILS` | adresses admises pendant la bêta sans code d'invitation ; la laisser remplie garde l'inscription fermée |
+| `BO_BETA_EMAILS` | adresses admises pendant la bêta sans code d'invitation. L'inscription est ouverte : il ne sert plus qu'à revenir à une version fermée, à garder pour cela |
 | `BO_PROXY_KEY` | longue phrase au hasard, aussi dans les variables Netlify |
 | `BO_GOOGLE_MAPS_KEY` | facultatif, clé Google limitée au domaine et à l'API « Maps JavaScript » ; sans elle, le site garde sa carte simple |
 | `BO_GOOGLE_ROUTES_KEY` | facultatif, clé Google à part, limitée à « Routes API » et gardée sur le serveur ; sans elle, l'app montre la bouteille et ouvre Google Maps pour l'itinéraire |
-| `BO_ADMIN_EMAILS` | adresses qui ont accès à la page `/moderation` et au code d'invitation ; sans elles, personne n'y entre |
+| `BO_ADMIN_EMAILS` | obligatoire, adresses qui ont accès à la page `/moderation` ; sans elles, la mise en ligne s'arrête |
 | `BO_SMTP_PASSWORD` | mot de passe de la boîte contact@bouteilleocean.com ; les e-mails partent par elle, signés, et arrivent mieux. Absent ou refusé, l'envoi simple d'OVH prend le relais et la surveillance prévient |
 | `BO_REVIEW_EMAIL`, `BO_REVIEW_CODE` | facultatif, compte d'essai à code fixe (6 chiffres) pour l'examen d'Apple ; à retirer après l'examen |
 
