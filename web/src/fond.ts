@@ -57,8 +57,8 @@ export function chooseMap(ev: MapEvents, wanted: ReturnType<typeof read3d> = nul
 
   const answer = (yes: boolean) => { localStorage.setItem(CONSENT, yes ? '1' : '0'); offer.hidden = true; };
   const propose = (v: 'maps' | 'earth') => {
-    offer.replaceChildren(h('p', {}, tr('Voir les bouteilles sur Google Maps ? Google recevra ton adresse IP et tes déplacements sur la carte.')),
-      h('button', { type: 'button', onclick: () => { answer(true); void show(v); } }, v === 'earth' ? tr('Ouvrir la vue 3D') : tr('Ouvrir Google Maps')),
+    offer.replaceChildren(h('p', {}, ev.onPick && v === 'maps' ? tr('Voir les rues sur cette carte ? Elles viennent de Google Maps : Google recevra ton adresse IP et tes déplacements sur la carte.') : tr('Voir les bouteilles sur Google Maps ? Google recevra ton adresse IP et tes déplacements sur la carte.')),
+      h('button', { type: 'button', onclick: () => { answer(true); void show(v); } }, v === 'earth' ? tr('Ouvrir la vue 3D') : ev.onPick ? tr('Voir les rues ici') : tr('Ouvrir Google Maps')),
       h('button', { type: 'button', onclick: () => { answer(false); wanted = null; } }, tr('Garder cette carte')));
     offer.hidden = false;
   };

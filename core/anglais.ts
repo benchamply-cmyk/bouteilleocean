@@ -879,4 +879,6 @@ export const EN: Record<string, string> = {
   'Trop de recherches pour le moment. Touche la carte, ou colle des coordonnées.': 'Too many searches for now. Tap the map, or paste coordinates.',
   'La recherche d\'adresse ne répond pas. Touche la carte, ou colle un lien Google Maps.': 'The address search isn\'t responding. Tap the map, or paste a Google Maps link.',
   'Quand tu cherches une adresse, notre serveur transmet les mots tapés à Photon, un service de komoot, en Allemagne, sans ton nom, ton compte ni ton adresse IP. Si tu colles un lien court de Google Maps, il demande à Google où ce lien mène. Nous ne gardons pas ces recherches.': 'When you search for an address, our server passes the words you typed to Photon, a service run by komoot in Germany, without your name, account or IP address. If you paste a short Google Maps link, it asks Google where that link leads. We don\'t keep these searches.',
+  'Voir les rues sur cette carte ? Elles viennent de Google Maps : Google recevra ton adresse IP et tes déplacements sur la carte.': 'See the streets on this map? They come from Google Maps: Google will receive your IP address and your moves on the map.',
+  'Voir les rues ici': 'See the streets here',
 };
