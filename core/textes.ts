@@ -51,14 +51,15 @@ const CONFIDENTIALITE: Doc = { title: tr('Confidentialité'), path: '/confidenti
   ] },
   { title: tr('Ce que les autres voient'), items: [
     tr('Une bouteille publique montre à tous l\'aperçu et les éléments que tu as choisis, sa position avec la précision choisie, et sa date.'),
-    tr('Le nom et la ville du lieu sont publics si la position est exacte. Avec une zone de 1 km, seule la ville l\'est. Avec une zone de 10 km, rien ne l\'est avant l\'ouverture. La photo du lieu reste cachée jusque-là, sauf si tu choisis de la montrer avec un point exact.'),
+    tr('Le nom et la ville du lieu sont publics si la position est exacte, sauf si tu les caches. Avec une zone de 1 km, seule la ville l\'est. Avec une zone de 10 km, rien ne l\'est avant l\'ouverture. La photo du lieu reste cachée jusque-là, sauf si tu choisis de la montrer avec un point exact.'),
     tr('Sa partie cachée est donnée aux personnes dont l\'appareil indique qu\'elles sont sur place. Un appareil peut mentir sur sa position : n\'y mets rien de confidentiel.'),
     tr('Une bouteille publique a une page que les moteurs de recherche comme Google peuvent montrer, avec ce que la carte montre à tous, sauf ta signature. Après une suppression, un moteur peut la citer encore quelque temps.'),
     tr('Tu peux refuser cette présence dans les moteurs de recherche et dans Google Earth, bouteille par bouteille, avec « Visible aussi sur Google ».'),
     tr('La carte publique peut être téléchargée. Une copie déjà téléchargée ne disparaît pas quand tu supprimes ta bouteille.'),
     tr('Une bouteille privée se lit avec son lien. Toute personne qui a ce lien peut la lire.'),
+    tr('Le contact de la personne à qui tu l\'envoies reste sur ton appareil. Un compte Instagram n\'est gardé avec la bouteille que si tu l\'écris dedans.'),
     tr('La trace de ton bateau n\'est vue que de toi. Si tu crées un lien, toute personne qui l\'a peut la voir avec ta signature, jusqu\'à ce que tu arrêtes le partage.'),
-    tr('Le mot, le prénom et la photo laissés dans une bouteille trouvée sont lus par la personne qui l\'a écrite. Elle peut les retirer.'),
+    tr('Le mot, le prénom et la photo laissés dans une bouteille trouvée ou reçue sont lus par la personne qui l\'a écrite. Elle peut les retirer.'),
     tr('Une personne chargée de la modération peut lire une bouteille ou un mot signalé, et une bouteille publique qui contient un fichier.'),
     tr('Ton adresse e-mail et ton numéro ne sont jamais montrés. Une personne bloquée n\'est pas prévenue.'),
   ] },
@@ -70,7 +71,7 @@ const CONFIDENTIALITE: Doc = { title: tr('Confidentialité'), path: '/confidenti
   ] },
   { title: tr('Photos, voix et vidéos'), items: [
     tr('Le lieu et la date de prise de vue des photos sont effacés, comme le lieu des vidéos. Ce qu\'on voit ou entend peut quand même révéler un endroit.'),
-    tr('Sauf une photo du lieu que son auteur choisit de montrer, seules les personnes qui ouvrent la bouteille y ont accès. Rien ne les empêche d\'en garder une copie.'),
+    tr('Sauf les fichiers que leur auteur choisit de montrer, seules les personnes qui ouvrent la bouteille y ont accès. Rien ne les empêche d\'en garder une copie.'),
     tr('app: En attendant le réseau, les fichiers restent sur ton téléphone. Ils en sont effacés après l\'envoi.'),
     tr('app: Les bouteilles que tu as ouvertes restent aussi sur ton téléphone, avec leurs photos et messages vocaux, pour être relues sans réseau.'),
   ] },
@@ -78,6 +79,7 @@ const CONFIDENTIALITE: Doc = { title: tr('Confidentialité'), path: '/confidenti
     tr('OVH, en France, héberge le serveur, la base et les e-mails.'),
     tr('Netlify, aux États-Unis, publie le site et relaie les échanges de l\'app avec le serveur. OVH et Netlify tiennent leurs propres journaux techniques.'),
     tr('site: Google, si tu choisis ses vues de la carte, 3D comprise. Il reçoit alors ton adresse IP et ce que tu regardes sur la carte.'),
+    tr('Quand tu cherches une adresse, notre serveur transmet les mots tapés à Photon, un service de komoot, en Allemagne, sans ton nom, ton compte ni ton adresse IP. Si tu colles un lien court de Google Maps, il demande à Google où ce lien mène. Nous ne gardons pas ces recherches.'),
     tr('app: Quand tu demandes un itinéraire, notre serveur transmet ta position à Google, qui calcule le chemin, sans ton nom ni ton compte. Nous ne la gardons pas.'),
     tr('app: La carte vient de Google Maps, ou d\'Apple Plans si l\'app est compilée sans Google. Le fournisseur reçoit ton adresse IP et la zone regardée.'),
   ] },
@@ -132,7 +134,7 @@ const MENTIONS: Doc = { title: tr('Mentions légales'), path: '/mentions-legales
     tr('Pour un contenu illicite, le plus rapide est le lien « Signaler ce message », sous chaque bouteille ouverte. Sinon, écris-nous avec l\'adresse de la page et le motif.'),
   ] },
   { title: tr('Crédits'), items: [
-    tr('Côtes et pays : Natural Earth, domaine public. Photos : Ryan McGilchrist, Quino Al et Atlantios, sous licence CC0. Police Archivo, sous licence OFL.'),
+    tr('Côtes et pays : Natural Earth, domaine public. Recherche d\'adresse : données © les contributeurs d\'OpenStreetMap, licence ODbL. Photos : Ryan McGilchrist, Quino Al et Atlantios, sous licence CC0. Police Archivo, sous licence OFL.'),
   ] },
 ] };
 

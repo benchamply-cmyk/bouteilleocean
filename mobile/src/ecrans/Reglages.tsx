@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react';
 import { Linking, Platform, Switch, Text, View } from 'react-native';
 import { ALERT_M } from '../../../core/alertes.ts';
 import type { Block } from '../../../core/types.ts';
+import { INSTAGRAM, instagramUrl, MAIL, SITE_URL } from '../../../core/liens.ts';
+import { SENDS } from '../envoyer';
 import { Accord } from '../accord';
 import { Appareils } from '../appareils';
 import { MonInvitation } from '../invitation';
@@ -33,7 +35,7 @@ export function Reglages() {
   const token = session.get(), [blocks, setBlocks] = useState<Block[]>([]);
   const loadBlocks = async () => setBlocks((await api<{ blocks: Block[] }>('GET', '/blocks')).blocks);
   useEffect(() => { if (token) api<{ email: string; moderator?: boolean; terms?: boolean; mail_news?: boolean; password?: boolean; simple?: boolean }>('GET', '/me').then((m) => { setEmail(m.email); setChief(!!m.moderator); setSecret(!!m.password); setSimple(!!m.simple); setMail(!!m.mail_news); setTerms(m.terms !== false); }).catch(() => {}); if (token) void loadBlocks().catch(() => {}); else setBlocks([]); }, [token]);
-  const leave = () => { session.set(null); forget('miennes'); forget('nouvelles-vues'); forget('nouvelles-dites'); forget('passeport'); forgetTrace(); save('signature', ''); };
+  const leave = () => { session.set(null); forget('miennes'); forget('nouvelles-vues'); forget('nouvelles-dites'); forget(SENDS); forget('passeport'); forgetTrace(); save('signature', ''); };
   return (
     <Page>
       <View style={S.bloc}>
@@ -89,7 +91,9 @@ export function Reglages() {
         <Link label={tr("Conditions d'utilisation")} onPress={() => navigate('conditions')} />
         <Link label={tr("Confidentialité")} onPress={() => navigate('confidentialite')} />
         <Link label={tr("Mentions légales")} onPress={() => navigate('mentions')} />
-        <Link label={tr("Le site bouteilleocean.com")} onPress={() => Linking.openURL('https://bouteilleocean.com')} />
+        <Link label={tr("Le site bouteilleocean.com")} onPress={() => Linking.openURL(SITE_URL)} />
+        <Link label={tr('Nous écrire')} onPress={() => Linking.openURL(`mailto:${MAIL}`).catch(() => {})} />
+        {INSTAGRAM ? <Link label={tr('Instagram')} onPress={() => Linking.openURL(instagramUrl(INSTAGRAM))} /> : null}
       </View>
     </Page>
   );
