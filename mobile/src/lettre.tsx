@@ -7,6 +7,7 @@ import { fileUrl } from './api';
 import { Signaler } from './accord';
 import { Bandeau, Titre } from './affiche';
 import { TexteAnime } from './papier';
+import { OPENING } from '../../core/ouverture.ts';
 import { Button, C, day, Paper, S, T_NUIT, useLook } from './ui';
 import { tr } from '../../core/langue.ts';
 
@@ -47,7 +48,7 @@ export function Files({ files }: { files?: FileView[] }) {
 /** Phrase et message, dans les couleurs et l'écriture du papier qui les porte. */
 export function Feuille({ o }: { o: Look & { body?: string; phrase?: Phrase | null } }) {
   const { T } = useLook();
-  return <>{o.phrase ? <Text selectable style={T.phrase}>{o.phrase.text}</Text> : null}{o.body ? <TexteAnime text={o.body} motion={o.motion} /> : null}</>;
+  return <>{o.phrase ? <Text selectable style={T.phrase}>{o.phrase.text}</Text> : null}{o.body ? <TexteAnime text={o.body} motion={o.motion} wait={OPENING.film - OPENING.full} /> : null}</>;
 }
 function Cachet({ from, text }: { from: string; text: string }) {
   const { T } = useLook();

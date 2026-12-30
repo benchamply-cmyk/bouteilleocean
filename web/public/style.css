@@ -154,6 +154,11 @@ strong.ecrit { font-family: var(--ecrit) !important; font-size: 1.6rem !importan
 .copie { position: absolute; margin: 0 !important; } .copie::after { display: none; } .copie p { font-family: var(--ecrit); margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 1.25rem; line-height: 1.6; } .copie p.signature { font-weight: 700; }
 .piece { position: absolute; left: 0; top: 0; will-change: transform; } .piece img { display: block; width: 100%; height: 100%; }
 .partie { font: 900 21cqw/.82 var(--titre); letter-spacing: -.055em; text-transform: uppercase; color: var(--jaune); } .partie span { display: inline; }
+.bris { position: fixed; inset: 0; z-index: 50; overflow: hidden; cursor: pointer; transition: opacity .35s, backdrop-filter .45s, -webkit-backdrop-filter .45s, background-color .45s; backdrop-filter: blur(0); -webkit-backdrop-filter: blur(0); }
+.bris.trouble { backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px); background: #063A4F8C; } .bris.joue { background: #063A4F; } .bris.feuille-pleine { background: #FFD447; transition-duration: .3s; }
+.bris video { position: absolute; left: 50%; top: 0; height: 100%; width: auto; min-width: 100%; aspect-ratio: 9 / 16; translate: -50% 0; object-fit: cover; opacity: 0; transition: opacity .25s; } .bris.joue video { opacity: 1; } .bris.feuille-pleine video { opacity: 0; transition-duration: .3s; }
+.bris button { position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 14px); translate: -50% 0; min-height: 44px; padding: 0 18px; border: 0; background: none; color: #fff; font: 700 1rem var(--corps, inherit); cursor: pointer; } .bris.feuille-pleine button { opacity: 0; } .bris.fini { opacity: 0; pointer-events: none; }
+@media (min-aspect-ratio: 3 / 4) { .bris video { min-width: 0; mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); } }
 .voyage .partie { position: absolute; left: 3cqw; top: 9cqh; }
 
 /* Pages */

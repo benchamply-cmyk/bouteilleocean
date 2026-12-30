@@ -4,6 +4,7 @@ import { FlatList, Pressable, Text, View } from 'react-native';
 import type MapView from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { distanceKm, frame } from '../../../core/geo.ts';
+import { isBroken } from '../../../core/ouverture.ts';
 import type { Country } from '../../../core/passeport.ts';
 import { ALL, filtering, search, type Search } from '../../../core/recherche.ts';
 import { teaser } from '../../../core/papier.ts';
@@ -71,7 +72,7 @@ export function Carte() {
     const list = stack ? all.filter((b) => stack.includes(b.id)) : bottles;
     return (me ? [...list].sort((a, b) => distanceKm(me, a) - distanceKm(me, b)) : list).slice(0, shown);
   }, [all, bottles, stack, shown, me]);
-  const pins = useMemo(() => bottles.map((b) => ({ id: b.id, lat: b.lat, lon: b.lon, label: nameOf(b), place: b.place, done: found.has(b.id) })), [bottles, found]);
+  const pins = useMemo(() => bottles.map((b) => ({ id: b.id, lat: b.lat, lon: b.lon, label: nameOf(b), place: b.place, done: isBroken(b, found) })), [bottles, found]);
   const find = () => run(async () => {
     const p = await locate();
     setMe(p); setSay(null); setAt((c) => (c === 'bas' ? c : 'milieu'));

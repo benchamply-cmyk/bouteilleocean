@@ -1,5 +1,5 @@
-import { JAUNE, NUIT, pinSize, TOUCH } from '../../core/affiche.ts';
-import { grouper, opening, stacked, type Group } from '../../core/grappes.ts';
+import { brokenSize, JAUNE, NUIT, pinSize, TOUCH } from '../../core/affiche.ts';
+import { apart, grouper, opening, stacked, type Group } from '../../core/grappes.ts';
 import { parseCoasts, wrapLon, type Point, type Ring } from '../../core/geo.ts';
 import { unrolled, type TraceLine } from '../../core/trace.ts';
 import { tr } from '../../core/langue.ts';
@@ -7,10 +7,9 @@ import { tr } from '../../core/langue.ts';
 /** Mode nuit de l'appareil. */
 const DARK = matchMedia('(prefers-color-scheme: dark)');
 
-export type Marker = Point & { id: string; label: string; /** Rayon en km d'une position approximative, 0 si elle est exacte. */ radius: number; /** Déjà trouvée par la personne : repère aux couleurs inversées. */ done?: boolean; };
+export type Marker = Point & { id: string; label: string; /** Rayon en km d'une position approximative, 0 si elle est exacte. */ radius: number; /** Déjà ouverte : une petite bouteille cassée, sans épingle ni groupe. */ done?: boolean; };
 /** Image du repère, à trois fois sa taille pour les écrans fins. */
-export const PIN_URL = '/images/repere.png', DONE_URL = '/images/repere-trouve.png';
-export const pinUrl = (m: Marker): string => (m.done ? DONE_URL : PIN_URL);
+export const PIN_URL = '/images/repere.png', DONE_URL = '/images/repere-ouvert.png';
 /** Rond qui remplace des bouteilles trop proches : son texte, et la taille de son nombre. */
 export const groupFont = (n: number, size: number): number => Math.round(size * (n > 999 ? 0.3 : 0.4));
 export const groupName = (n: number): string => tr`${n} bouteilles, zoomer pour les voir`;
@@ -76,6 +75,7 @@ export class CoastMap implements MapView {
   private canvas = document.createElement('canvas');
   private shapes: { x: number; y: number; w: number; h: number; path: Path2D }[] = [];
   private markers: Marker[] = [];
+  private broken: Marker[] = [];
   private selected?: string;
   private user: Point | null = null;
   private trace: { path: Path2D; dash: boolean; x0: number; x1: number }[] = [];
@@ -115,7 +115,7 @@ export class CoastMap implements MapView {
     });
   }
 
-  setMarkers(markers: Marker[], selected?: string) { this.markers = markers; this.selected = selected; this.draw(); }
+  setMarkers(markers: Marker[], selected?: string) { ({ whole: this.markers, broken: this.broken } = apart(markers)); this.selected = selected; this.draw(); }
   setUser(p: Point | null) { this.user = p; this.draw(); }
   setTrace(lines: TraceLine[]) {
     this.trace = lines.filter((l) => l.points.length > 1).map((l) => {
@@ -207,6 +207,7 @@ export class CoastMap implements MapView {
 
   private tap(x: number, y: number) {
     const size = pinSize(this.scale, sideOf(this.el));
+    const small = this.broken.map((m) => { const s = this.toScreen(m), d = Math.hypot(s.x - x, s.y - y); return { m, d }; }).filter((q) => q.d <= TOUCH / 2).sort((a, b) => a.d - b.d)[0];
     const near = this.groups().map((g) => {
       const s = this.toScreen(g), many = g.items.length > 1, k = g.items[0].id === this.selected ? 1.4 : 1;
       const w = Math.max(TOUCH, many ? size.group : size.width * k), h = Math.max(TOUCH, many ? size.group : size.height * k);
@@ -215,6 +216,7 @@ export class CoastMap implements MapView {
     }).filter((q) => q.hit).sort((a, b) => a.d - b.d)[0];
     if (near && near.g.items.length > 1) { openGroup(near.g, this, this.ev); this.ev.onMove?.(); }
     else if (near && this.ev.onSelect) this.ev.onSelect(near.g.items[0].id);
+    else if (small && this.ev.onSelect) this.ev.onSelect(small.m.id);
     else if (this.ev.onPick) { const p = this.at(x, y); this.ev.onPick(unmerc(p.x, p.y)); }
   }
 
@@ -267,7 +269,11 @@ export class CoastMap implements MapView {
       const s = this.toScreen(this.user);
       g.beginPath(); g.arc(s.x, s.y, 7, 0, 7); g.fillStyle = NUIT; g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 3; g.stroke();
     }
-    const size = pinSize(this.scale, sideOf(this.el));
+    const size = pinSize(this.scale, sideOf(this.el)), side = brokenSize(this.scale, sideOf(this.el)), glass = this.broken.length ? picture(DONE_URL, () => this.draw()) : null;
+    for (const m of glass ? this.broken : []) {
+      const s = this.toScreen(m), d = m.id === this.selected ? Math.max(28, side * 1.4) : side;
+      if (s.x > -d && s.x < w + d && s.y > -d && s.y < hgt + d) g.drawImage(glass!, s.x - d / 2, s.y - d / 2, d, d);
+    }
     for (const { items, ...p } of [...this.groups()].sort((a, b) => Number(a.items[0].id === this.selected) - Number(b.items[0].id === this.selected))) {
       const s = this.toScreen(p), m = items[0], on = m.id === this.selected;
       if (s.x < -200 || s.x > w + 200 || s.y < -200 || s.y > hgt + 200) { if (!m.radius) continue; }
@@ -280,7 +286,7 @@ export class CoastMap implements MapView {
         const r = (m.radius / (40075 * Math.cos((m.lat * Math.PI) / 180))) * this.scale;
         g.beginPath(); g.arc(s.x, s.y, r, 0, 7); g.fillStyle = 'rgba(6,58,79,.3)'; g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 3; g.stroke();
       }
-      const k = on ? 1.4 : 1, { width, height } = size, img = picture(pinUrl(m), () => this.draw());
+      const k = on ? 1.4 : 1, { width, height } = size, img = picture(PIN_URL, () => this.draw());
       if (img) g.drawImage(img, s.x - (width * k) / 2, s.y - height * k, width * k, height * k);
     }
   }

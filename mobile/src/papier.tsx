@@ -8,11 +8,16 @@ import type { Draft, Motion, Phrase, PublicBottle } from '../../core/types.ts';
 import type { Fix } from './position';
 import { Field, Link, metres, Options, Paper, S, useLook } from './ui';
 
-/** Texte d'un membre, qui arrive selon son mouvement. Tout de suite entier si la personne a demandé moins de mouvement. */
-export function TexteAnime({ text, motion = 'pose' }: { text: string; motion?: Motion }) {
+/** Texte d'un membre, qui arrive selon son mouvement, après `wait` millisecondes. Tout de suite entier si la personne a demandé moins de mouvement. */
+export function TexteAnime({ text, motion = 'pose', wait = 0 }: { text: string; motion?: Motion; wait?: number }) {
   const { T } = useLook();
   const [moves, setMoves] = useState<boolean | null>(motion === 'pose' ? false : null);
-  useEffect(() => { if (motion !== 'pose') AccessibilityInfo.isReduceMotionEnabled().then((calm) => setMoves(!calm), () => setMoves(false)); }, [motion]);
+  useEffect(() => {
+    if (motion === 'pose') return;
+    let timer: ReturnType<typeof setTimeout> | undefined, live = true;
+    AccessibilityInfo.isReduceMotionEnabled().catch(() => true).then((calm) => { if (!live) return; if (calm) setMoves(false); else timer = setTimeout(() => setMoves(true), wait); });
+    return () => { live = false; clearTimeout(timer); };
+  }, [motion, wait]);
   if (moves && motion === 'mots') return <Mots text={text} />;
   if (moves && motion === 'maree') return <Maree text={text} done={() => setMoves(false)} />;
   return <Text selectable style={[T.lettre, moves === null && { opacity: 0 }]}>{text}</Text>;

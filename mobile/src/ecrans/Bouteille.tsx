@@ -20,6 +20,7 @@ import { useMarche, type Marche } from '../marche';
 import { Files, Letter } from '../lettre';
 import { FicheLieu } from '../lieu';
 import type { Props } from '../nav';
+import { Ouverture } from '../ouverture';
 import { forgetPassage, keepOpened, keepPassage, passageOf } from '../passages';
 import { locate, type Fix } from '../position';
 import { isPrivate, linkOf, pathOf, privateCard } from '../privees';
@@ -38,7 +39,12 @@ import { PhraseFloue } from '../papier';
 import { teaser } from '../../../core/papier.ts';
 import { tr } from '../../../core/langue.ts';
 
-export function Bouteille({ route, navigation }: Props<'bouteille'>) {
+/** La fiche, et par-dessus, une seule fois, la bouteille qui se casse. */
+export function Bouteille(props: Props<'bouteille'>) {
+  const [film, setFilm] = useState<(() => void) | null>(null);
+  return <><Fiche {...props} breakOpen={(show) => setFilm(() => show)} />{film ? <Ouverture onFull={film} onDone={() => setFilm(null)} /> : null}</>;
+}
+function Fiche({ route, navigation, breakOpen }: Props<'bouteille'> & { /** Joue l'ouverture, puis montre le message. */ breakOpen: (show: () => void) => void }) {
   const { P, T } = useLook();
   const { id } = route.params;
   const [b, setB] = useState(() => knownBottles().find((q) => q.id === id) ?? privateCard(id)), prive = isPrivate(id), [missing, setMissing] = useState('');
@@ -55,7 +61,8 @@ export function Bouteille({ route, navigation }: Props<'bouteille'>) {
   const known = findOf(id), passage = passageOf(id), waited = useRef(false);
   // Passage validé pendant que la fiche est affichée : la bouteille s'ouvre d'elle-même.
   useEffect(() => {
-    if (waited.current && !passage && !o) setO(copyOf<Opened>(id));
+    const read = waited.current && !passage && !o ? copyOf<Opened>(id) : null;
+    if (read) breakOpen(() => setO(read));
     waited.current = !!passage;
   }, [passage, o, id]);
   const open = () => run(async () => {
@@ -67,7 +74,9 @@ export function Bouteille({ route, navigation }: Props<'bouteille'>) {
     try {
       const r = await api<Opened>('POST', `${pathOf(id)}/open`, { ...(p ?? {}), ...proof(id), receipt: receiptFor(id) });
       keepOpened(r);
-      setO(copyOf<Opened>(id) ?? r);
+      const read = copyOf<Opened>(id) ?? r;
+      // Relire ne rejoue pas l'ouverture.
+      if (known) setO(read); else breakOpen(() => setO(read));
     } catch (e) {
       // Supprimée ou signalée depuis : la copie disparaît aussi.
       if (copy && e instanceof ApiError && e.status === 404) { dropCopy(id); setO(null); throw e; }
