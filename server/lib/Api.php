@@ -194,7 +194,7 @@ final class Api
             }
         }
         if ($path === '/me') {
-            if ($method === 'GET') return ['email' => $user['email'], 'name' => $user['name'], 'moderator' => $this->isAdmin($user), 'terms' => $user['terms'] === self::TERMS, 'mail_news' => (bool)$user['mail_news'], 'password' => $user['password'] !== ''];
+            if ($method === 'GET') return ['email' => $user['email'], 'name' => $user['name'], 'moderator' => $this->isAdmin($user), 'terms' => $user['terms'] === self::TERMS, 'mail_news' => (bool)$user['mail_news'], 'password' => $user['password'] !== '', 'install' => $this->betaEmails === [] ? '' : (string)$this->store->recall('testflight')];
             if ($method === 'PATCH') return is_bool($in['mail_news'] ?? null) ? $this->wantNews($user, $in['mail_news']) : $this->rename($user, $in);
             if ($method === 'DELETE') return $this->deleteAccount($user);
         }
@@ -372,7 +372,16 @@ final class Api
         $code = substr($code, 0, 4) . '-' . substr($code, 4);
         $days = $this->codesAsked(($this->clock)());
         return ['invitation' => ['code' => $code, 'url' => "{$this->site}/invitation/$code", 'accounts' => $this->joined($since), 'max' => self::INVITE_MAX],
-            'codes' => array_map(fn($k) => array_sum(array_column($days, $k)), ['code' => 0, 'sans' => 1, 'panne' => 2])];
+            'install' => (string)$this->store->recall('testflight'), 'codes' => array_map(fn($k) => array_sum(array_column($days, $k)), ['code' => 0, 'sans' => 1, 'panne' => 2])];
+    }
+
+    /** Lien TestFlight proposé une fois le compte créé : l'invitation reste ainsi le seul lien à envoyer. Vide, il n'est plus proposé. */
+    private function setInstall(array $in): array
+    {
+        $url = self::text($in, 'install', 100);
+        if ($url !== '' && !preg_match('#^https://testflight\.apple\.com/join/[A-Za-z0-9]{4,20}$#D', $url)) throw new ApiError(422, 'install', 'Colle le lien public de TestFlight, qui commence par https://testflight.apple.com/join/.');
+        $this->store->remember('testflight', $url);
+        return $this->shareInvitation(false);
     }
 
     /** Faux si le dernier code n'est pas parti, dans les deux dernières heures : la surveillance prévient alors. */
@@ -1231,6 +1240,7 @@ final class Api
         if (!$this->isAdmin($user)) throw new ApiError(404, 'introuvable', 'Adresse inconnue.');
         if ($method === 'GET' && $path === '/moderation') return $this->toModerate();
         if ($path === '/moderation/invitation' && in_array($method, ['GET', 'POST'], true)) return $this->shareInvitation($method === 'POST');
+        if ($path === '/moderation/invitation' && $method === 'PUT') return $this->setInstall($in);
         if ($method === 'POST' && preg_match('#^/moderation/(bouteilles|mots)/([A-Za-z0-9-]{8,64})$#', $path, $m)) {
             $this->decide($m[1] === 'mots', $m[2], $in);
             return ['ok' => true];

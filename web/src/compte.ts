@@ -109,14 +109,21 @@ export function loginPage(back: string, byCode = false, invitation = localStorag
       resend.disabled = false;
     } }, tr('Renvoyer l\'e-mail'));
     fill(page, h('h1', {}, tr('Ton code')), h('p', {}, tr`Un e-mail part vers ${email}. Le code à 6 chiffres est dans son objet. Tu peux quitter cette page pour le lire, puis revenir.`),
-      form(async () => enter(await api<Entered>('POST', '/auth/verify', { email, code: code.value, lang: LANG, device: deviceName() }), () => (byCode || !localStorage.getItem(NO_PASSWORD) ? choose(email) : go(back))), h('label.champ', {}, tr('Code à 6 chiffres'), code)),
+      form(async () => enter(await api<Entered>('POST', '/auth/verify', { email, code: code.value, lang: LANG, device: deviceName() }), () => (byCode || !localStorage.getItem(NO_PASSWORD) ? choose(email, fresh) : go(back))), h('label.champ', {}, tr('Code à 6 chiffres'), code)),
       h('p.doux', {}, tr('Rien reçu ? Vérifie l\'adresse ci-dessus, puis les indésirables et l\'onglet « Promotions ». L\'e-mail peut mettre quelques minutes.')), resend, told,
       other(tr('Changer d\'adresse'), () => askEmail(email, fresh)),
       fresh ? null : ifBeta(h('div', {}, h('p.doux', {}, tr('Pas encore de compte ? Il se crée avec ton invitation.')), other(tr('Créer mon compte'), () => askEmail(email, true)))));
     code.focus();
   };
-  const choose = (email: string) => fill(page, h('h1', {}, tr('Mot de passe')), h('p.doux', {}, tr('C\'est facultatif. Avec un mot de passe enregistré sur ton appareil, tu n\'attends plus de code la prochaine fois.')),
-    passwordForm(email, false, () => go(back)), h('button.contour.grand', { type: 'button', onclick: () => { localStorage.setItem(NO_PASSWORD, '1'); go(back); } }, tr('Continuer sans mot de passe')));
+  /** Compte créé : l'app se propose ici, pour que l'invitation soit le seul lien à recevoir. */
+  const ready = async (email: string) => {
+    const install = await api<{ install?: string }>('GET', '/me').then((m) => m.install, () => '');
+    if (!install) { go(back); return; }
+    fill(page, h('h1', {}, tr('Ton compte est prêt')), h('p', {}, tr`Sur iPhone, installe l'app, puis connecte-toi avec la même adresse : ${email}.`),
+      h('a.bouton.grand', { href: install, target: '_blank', rel: 'noopener' }, tr('Installer l\'app iPhone')), h('a.contour.grand', { href: '/carte' }, tr('Continuer sur le site')));
+  };
+  const choose = (email: string, fresh: boolean) => fill(page, h('h1', {}, tr('Mot de passe')), h('p.doux', {}, tr('C\'est facultatif. Avec un mot de passe enregistré sur ton appareil, tu n\'attends plus de code la prochaine fois.')),
+    passwordForm(email, false, () => (fresh ? void ready(email) : go(back))), h('button.contour.grand', { type: 'button', onclick: () => { localStorage.setItem(NO_PASSWORD, '1'); if (fresh) void ready(email); else go(back); } }, tr('Continuer sans mot de passe')));
   const waited = asked();
   // Une demande faite sans l'invitation n'a pas donné de code : le lien d'invitation reprend alors au début.
   if (waited && (waited.fresh || !invitation)) askCode(waited.email, waited.fresh); else if (byCode || invitation) askEmail(); else askPassword();

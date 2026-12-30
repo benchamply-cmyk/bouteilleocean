@@ -101,6 +101,8 @@ check($wrong[0] === 403 && $wrong[1]['error'] === 'invitation' && $ask('modo@exe
 check($ask('ami@exemple.fr', ' ' . strtolower(str_replace('-', ' ', $invite['code'])))[0] === 200 && count($mails) === $before + 1, 'invitation : minuscules et espaces acceptés, et les fautes de frappe ne bloquent pas l\'adresse');
 $ami = $call('POST', '/auth/verify', null, ['email' => 'ami@exemple.fr', 'code' => $code()])[1]['token'];
 check($call('GET', '/me', $ami)[0] === 200 && $call('GET', '/moderation/invitation', $chef)[1]['invitation']['accounts'] === 1, 'invitation : compte créé et compté');
+check($call('PUT', '/moderation/invitation', $ami, ['install' => 'https://testflight.apple.com/join/Abc12345'])[0] === 404 && $call('PUT', '/moderation/invitation', $chef, ['install' => 'https://exemple.fr/join/Abc12345'])[0] === 422
+    && $call('PUT', '/moderation/invitation', $chef, ['install' => 'https://testflight.apple.com/join/Abc12345'])[0] === 200 && $call('GET', '/me', $ami)[1]['install'] === 'https://testflight.apple.com/join/Abc12345', 'invitation : lien TestFlight posé par la modération, proposé aux comptes');
 $now += 100 * 86400;
 $api = $make(['proche@exemple.fr']);
 check($call('GET', '/moderation/invitation', $chef)[1]['invitation']['code'] === $invite['code'], 'invitation : toujours valable des mois après, sur un serveur relancé');
