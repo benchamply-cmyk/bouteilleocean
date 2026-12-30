@@ -11,6 +11,10 @@ import { keepPrivate, privateOf } from '../privees';
 import { TexteFerme } from '../voile';
 import { closedText, hiddenFiles } from '../../../core/voile.ts';
 import { FicheLieu } from '../lieu';
+import { answered } from '../passages';
+import { Reponse, Trouvaille } from '../reponse';
+import { receiptFor } from '../trouvailles';
+import { codeOf, trophyOf } from '../../../core/partage.ts';
 import type { Props } from '../nav';
 import { around, Plan } from '../plan';
 import { Depart } from '../affiche';
@@ -43,6 +47,8 @@ export function LettrePrivee({ route, navigation }: Props<'lettre'>) {
   }); }, [secret]);
   if (!b) return <Page><Status say={say} /></Page>;
   // Fermée d'abord, avec ce que l'auteur laisse voir. Une bouteille d'avant ce choix s'ouvre directement.
+  // Les mots du lien peuvent changer : seul le code désigne la bouteille.
+  const id = `lettre-${codeOf(secret) ?? secret}`;
   const here = b.status === 'ouverte', open = here && (opened || !b.card), card = b.card, text = card ? closedText(card) : [], left = card ? contents(hiddenFiles(card)) : '';
   return (
     <Page>
@@ -57,6 +63,10 @@ export function LettrePrivee({ route, navigation }: Props<'lettre'>) {
       </View> : null}
       {here && !open ? <Button big label={tr('Ouvrir la bouteille')} onPress={() => setOpened(true)} /> : null}
       {open && needsNetwork(b.files) ? <Text style={T.doux}>{tr('Un fichier de cette bouteille ne se lit qu\'avec du réseau.')}</Text> : null}
+      {open ? <>
+        <Reponse id={id} title={b.title ?? ''} from={b.from} receipt={receiptFor(id)} signed={answered(id)} path={`/b/${encodeURIComponent(secret)}`} />
+        <Trouvaille t={trophyOf(null, true, new Date().toISOString())} />
+      </> : null}
       {open ? <FicheLieu b={b} /> : null}
       <View style={{ height: 240, overflow: 'hidden' }}><Plan pins={[{ id: secret, lat: b.lat, lon: b.lon, label: b.title || tr('Point de départ'), place: b.place }]} initialRegion={around(b, 300)} /></View>
       <Text style={T.doux}>{tr`Jetée le ${day(b.thrown_at)}, ${b.place === 'exacte' ? '' : tr('vers ')}${formatPos(b)}`}</Text>

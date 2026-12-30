@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { measure } from '../core/affiche.ts';
 import { EN } from '../core/anglais.ts';
+import { INSTAGRAM, instagramUrl } from '../core/liens.ts';
 
 rmSync('dist', { recursive: true, force: true });
 cpSync('web/public', 'dist', { recursive: true });
@@ -11,7 +12,8 @@ await build({ entryPoints: ['web/src/main.ts'], bundle: true, minify: true, form
 await build({ entryPoints: ['web/src/accueil.ts'], bundle: true, minify: true, format: 'esm', target: 'es2022', outfile: 'dist/accueil.js' });
 
 // Les grands titres de la page de présentation prennent leur mesure ici, comme dans l'app web.
-const home = readFileSync('dist/index.html', 'utf8').replaceAll('&nbsp;', '\u00a0');
+const insta = INSTAGRAM ? `<a href="${instagramUrl(INSTAGRAM)}" target="_blank" rel="noopener">Instagram</a>` : '';
+const home = readFileSync('dist/index.html', 'utf8').replace('<a href="mailto:', `${insta}<a href="mailto:`).replaceAll('&nbsp;', '\u00a0');
 const sized = (page) => page.replace(/<(h[123])( class="[^"]*")?>([^<]+)</g, (_, tag, cls = '', text) => { const { word, shrink } = measure(text); return `<${tag}${cls} style="--mot:${word.toFixed(2)};--serre:${shrink.toFixed(2)}">${text}<`; });
 writeFileSync('dist/index.html', sized(home));
 

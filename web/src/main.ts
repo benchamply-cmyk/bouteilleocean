@@ -1,4 +1,4 @@
-import { getConfig, session } from './api.ts';
+import { session } from './api.ts';
 import { h, menuIcon } from './dom.ts';
 import { accountPage, loginPage } from './compte.ts';
 import { mapPage } from './chasse.ts';
@@ -11,6 +11,8 @@ import { tracePage } from './trace.ts';
 import { trailPage } from './parcours.ts';
 import { writePage } from './ecrire.ts';
 import { markMenu } from './nouvelles.ts';
+import { footLinks } from './pied.ts';
+import { trophyPage } from './trophee.ts';
 import { again, go, setRouter } from './nav.ts';
 import { recover } from './appareils.ts';
 import { keepLang } from './accueil.ts';
@@ -28,7 +30,8 @@ const pages: [RegExp, string, (arg?: string) => HTMLElement][] = [
   [/^\/passeport$/, tr('Mon carnet de bord'), () => passportPage()],
   [/^\/connexion$/, tr('Connexion'), () => { const q = new URLSearchParams(location.search); return loginPage(q.get('retour') ?? '/mes-bouteilles', q.has('code')); }],
   [/^\/invitation\/([A-Za-z0-9-]{4,40})$/, tr('Une invitation'), (code) => (session.get() ? h('main.page', {}, h('h1', {}, tr('Bienvenue à bord')), h('p', {}, tr('Ton compte est déjà ouvert sur cet appareil.')), h('a.bouton', { href: '/carte' }, tr('Voir la carte'))) : loginPage('/carte', true, code))],
-  [/^\/b\/([A-Za-z0-9_-]{20,64})$/, tr('Une bouteille pour toi'), letterPage],
+  [/^\/b\/([A-Za-z0-9_-]{12,120})$/, tr('Une bouteille pour toi'), letterPage],
+  [/^\/trouvaille$/, tr('Ma trouvaille'), trophyPage],
   [/^\/trace\/([A-Za-z0-9_-]{32})$/, tr('Un trajet en mer'), tracePage],
   [/^\/moderation$/, tr('Modération'), () => (session.get() ? moderationPage() : loginPage('/moderation'))],
   [/^\/confidentialite$/, tr('Confidentialité'), () => textPage('confidentialite')],
@@ -50,6 +53,7 @@ function render() {
   const path = location.pathname.replace(/(.)\/$/, '$1');
   const hit = pages.map(([re, title, page]) => ({ m: re.exec(path), title, page })).find((p) => p.m);
   if (path === '/globe') return app.replaceChildren(globePage());
+  if (path === '/trouvaille' && 'ReactNativeWebView' in window) return app.replaceChildren(trophyPage());
   document.title = hit ? tr`${hit.title} · Bouteille Ocean` : tr('Bouteille Ocean');
   const link = (to: string, icon: Parameters<typeof menuIcon>[0], text: string, cls = 'a', also = to) => h(cls, { href: to, 'aria-current': path === to || path === also ? 'page' : undefined }, menuIcon(icon), text);
   const logbook = link('/passeport', 'passeport', tr('Carnet'), 'a', '/mes-bouteilles');
@@ -63,9 +67,8 @@ function render() {
   );
   if (!path.startsWith('/carte')) {
     const foot = h('footer.bas', {}, how(), h('a', { href: '/conditions' }, tr('Conditions')), h('a', { href: '/confidentialite' }, tr('Confidentialité')), h('a', { href: '/mentions-legales' }, tr('Mentions légales')),
-      h('a', { href: LANG === 'fr' ? '/en/' : '/', lang: LANG === 'fr' ? 'en' : 'fr', onclick: switchLang }, LANG === 'fr' ? 'English' : 'Français'));
+      h('a', { href: LANG === 'fr' ? '/en/' : '/', lang: LANG === 'fr' ? 'en' : 'fr', onclick: switchLang }, LANG === 'fr' ? 'English' : 'Français'), ...footLinks());
     app.append(foot);
-    void getConfig().then((c) => c.contact && foot.append(h('a', { href: `mailto:${c.contact}` }, tr('Nous écrire')))).catch(() => {});
   }
   scrollTo(0, 0);
 }

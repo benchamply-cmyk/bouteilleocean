@@ -3,6 +3,7 @@ import { api, ApiError, type Letter } from './api.ts';
 import { approach, closedView, opened, RADIUS } from './chasse.ts';
 import { bottle, day, fill, h, said } from './dom.ts';
 import { placeSheet } from './lieu.ts';
+import { afterLetter } from './reponse.ts';
 import { CoastMap } from './map.ts';
 import type { Fix } from './position.ts';
 import { tr } from '../../core/langue.ts';
@@ -30,7 +31,7 @@ export function letterPage(secret?: string): HTMLElement {
     const head = () => h('header.affiche.depart.soir.nuit', {}, h('h1', {}, tr`${from} t'a envoyé une bouteille`), bottle('pose', '.devant.pied-noye'));
     const read = () => {
       try { localStorage.setItem(READ, '1'); } catch { /* elle se rouvrira fermée */ }
-      fill(page, opened(b.to ? tr`${b.to}, cette bouteille est pour toi` : tr('Cette bouteille est pour toi'), b, (r) => api('POST', `${base}/report`, r)), placeSheet(b), ...chart());
+      fill(page, opened(b.to ? tr`${b.to}, cette bouteille est pour toi` : tr('Cette bouteille est pour toi'), b, (r) => api('POST', `${base}/report`, r)), afterLetter(secret!, b.from), placeSheet(b), ...chart());
       scrollTo(0, 0);
     };
     if (b.status === 'a_ouvrir' && card) {
@@ -38,7 +39,7 @@ export function letterPage(secret?: string): HTMLElement {
       const panel = h('section.panneau.privee');
       const intro = [head(), h('p.grand-texte', {}, tr('Elle t\'attend quelque part. Va la chercher : elle s\'ouvre seulement sur place.'))];
       fill(page, ...intro, panel, ...chart());
-      return approach(card, { panel, back: null, base, url: location.href, me: () => me, moved: (p) => { me = p; map.setUser(p); }, opened: () => { intro.forEach((x) => x.remove()); scrollTo(0, 0); }, next: () => {} });
+      return approach(card, { panel, back: null, base, url: location.href, me: () => me, moved: (p) => { me = p; map.setUser(p); }, opened: () => { intro.forEach((x) => x.remove()); scrollTo(0, 0); }, next: () => {}, seen: false });
     }
     if (b.status === 'ouverte' && (!card || localStorage.getItem(READ))) return read();
     const closed = card ? h('section.fermee', {}, card.title ? said('h2', card.title) : null, ...closedView(card, tr('La suite est dans la bouteille.')), placeSheet(card, true)) : null;

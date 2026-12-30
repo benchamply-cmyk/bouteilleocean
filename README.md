@@ -29,7 +29,12 @@ Application indépendante, prévue pour [bouteilleocean.com](https://bouteilleoc
 - **Carnet de bord** (`/passeport`) : bouteilles trouvées, pays, distance et badges.
 - **Nouvelles** : une bouteille trouvée ou un nouveau mot sont signalés sur « Carnet ». L'auteur peut demander un e-mail, au plus un par jour et par bouteille, et une notification dans l'app.
 - **Mes bouteilles dans Google Earth** : l'auteur connecté enregistre un fichier KML de ses bouteilles jetées, privées comprises (titre, date, position exacte, jamais le message). Il est composé sur l'appareil (`core/kml.ts`) : aucune adresse ne le donne. Sur Android, l'app ouvre le site pour cela.
-- **Bouteille privée** : absente de la carte, elle a un lien secret et les mêmes réglages qu'une publique. L'auteur choisit : lisible de partout avec le lien, ou seulement sur place (`onsite`), avec indices, distance et « Unique ». Sur place, le destinataire n'a pas besoin de compte. Ni parcours ni présence sur Google.
+- **Bouteille privée** : absente de la carte, elle a un lien secret et les mêmes réglages qu'une publique. L'auteur choisit : lisible de partout avec le lien, ou seulement sur place (`onsite`), avec indices, distance et « Unique ». Sur place, le destinataire n'a pas besoin de compte. Ni parcours ni présence sur Google. Son lien est fait de mots lisibles et d'un code (`/b/pour-lea-…`) : seul le code compte, donc les mots se changent sans couper un lien déjà envoyé. Les liens d'avant marchent toujours.
+- **Envoi direct** : WhatsApp, SMS, e-mail ou Instagram, message prêt, depuis l'app de messagerie de l'auteur (`core/partage.ts`). Le contact reste sur son appareil. Instagram ne laisse pas préparer un message : il est copié, à coller.
+- **Répondre** : le destinataire d'une bouteille privée laisse un mot sans compte, lu par l'auteur seulement. Une réponse par appareil, vingt par bouteille. Si elle s'ouvre sur place, il faut l'avoir ouverte.
+- **Jeter à nouveau** : une de ses bouteilles redevient un brouillon neuf, fichiers compris, à compléter puis à jeter au même endroit ou ailleurs. L'ancienne ne bouge pas.
+- **Montrer sa trouvaille** : une image à publier, dessinée sur l'appareil (`/trouvaille`), avec seulement ce que la carte montre déjà à tous.
+- **Contacts en bas de page** : `core/liens.ts`. Le lien Instagram apparaît dès que `INSTAGRAM` contient le nom du compte.
 - **Sans réseau** : la bouteille est gardée sur l'appareil avec le lieu et l'heure du dépôt, puis publiée au retour du réseau, quand le site est ouvert.
 
 La position vient de l'appareil : une personne décidée peut la falsifier. Ne rien cacher de confidentiel.

@@ -43,7 +43,7 @@ export function Miennes({ head }: { head: ReactNode }) {
   useFocusEffect(useCallback(() => { void load(); }, [load, token, queue.length]));
   const send = () => run(async () => { await Promise.all([sendWaiting(), sendPassages()]); setSay([...waiting(), ...passages(), ...words()].some((w) => !w.error) ? { text: tr('Pas encore de réseau suffisant. L\'envoi reprendra tout seul.') } : null); });
   const read = () => runLink(async () => {
-    const secret = /(?:\/b\/|^)([A-Za-z0-9_-]{20,64})\/?$/.exec(link.trim())?.[1];
+    const secret = /(?:\/b\/|^)([A-Za-z0-9_-]{12,120})\/?$/.exec(link.trim())?.[1];
     if (!secret) throw new Error(tr('Ce lien ne ressemble pas à celui d\'une bouteille.'));
     setLink('');
     navigate('lettre', { secret });

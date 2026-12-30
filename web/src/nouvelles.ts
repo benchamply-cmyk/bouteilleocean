@@ -1,4 +1,5 @@
 import { api, session, type MyBottle } from './api.ts';
+import { forgetSends } from './envoi.ts';
 import { news, seenNow, type Seen } from '../../core/nouvelles.ts';
 import { tr } from '../../core/langue.ts';
 
@@ -10,7 +11,8 @@ export function freshNews(list: MyBottle[]): Record<string, number> {
   return news(list, seen());
 }
 export const sawNews = (b: MyBottle): void => localStorage.setItem(KEY, JSON.stringify({ ...seen(), ...seenNow([b]) }));
-export const forgetNews = (): void => localStorage.removeItem(KEY);
+/** À la déconnexion : les contacts gardés pour un envoi partent avec. */
+export const forgetNews = (): void => { localStorage.removeItem(KEY); forgetSends(); };
 
 /** Marque un lien du carnet de bord s'il y a du nouveau. Demandé une fois par ouverture du site. */
 let asked: Promise<MyBottle[]> | null = null;
