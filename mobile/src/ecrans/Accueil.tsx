@@ -34,7 +34,7 @@ export function Accueil({ done }: { done: (tab: keyof Tabs) => void }) {
         <ScrollView alwaysBounceVertical={false} contentContainerStyle={{ flexGrow: 1, justifyContent: 'space-between', gap: 40, paddingHorizontal: 20, paddingTop: inset.top + 20, paddingBottom: inset.bottom + 20 }}>
           <Titre text={tr('Écris\u00a0ici. On\u00a0te\u00a0lira là-bas.')} max={100} color={C.jaune} />
           <View style={S.bloc}>
-            <Text style={T_NUIT.fort}>{tr('La chasse au trésor des messages en bouteille.')}</Text>
+            <Text style={T_NUIT.fort}>{tr('La version moderne des messages en bouteille.')}</Text>
             {steps().map(([title, text]) => <View key={title} accessible style={{ gap: 2 }}><Text style={[big(23), { color: C.jaune }]}>{title}</Text><Text style={T_NUIT.p}>{text}</Text></View>)}
             <Button big label={tr('Explorer la carte')} onPress={() => leave('carte')} />
             <Button big kind="contour" label={tr('Jeter une bouteille')} onPress={() => leave('ecrire')} />

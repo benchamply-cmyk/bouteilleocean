@@ -802,7 +802,7 @@ export const EN: Record<string, string> = {
   'L\'itinéraire ne se calcule pas pour l\'instant. Ouvre Google Maps.': 'The route can\'t be worked out right now. Open Google Maps.',
   'Aucun chemin connu jusqu\'à cet endroit. Suis plutôt la flèche.': 'No known route to this place. Follow the arrow instead.',
   // Page d'accueil, invitations et présentation.
-  'La chasse au trésor des messages en bouteille.': 'The treasure hunt for messages in a bottle.',
+  'La version moderne des messages en bouteille.': 'The modern take on messages in a bottle.',
   'Quelqu\'un laisse un message à un endroit réel. La carte t\'en montre le début. Pour lire la suite, il faut y aller.': 'Someone leaves a message in a real place. The map shows you how it starts. To read the rest, you have to go there.',
   'Tu cherches': 'You search',
   'Choisis': 'Choose',
