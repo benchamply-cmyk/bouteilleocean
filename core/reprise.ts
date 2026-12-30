@@ -7,7 +7,7 @@ export type Step = 1 | 2 | 3;
 /** `asked` : texte de la recherche de lieu, même pas encore validé. `draft` et `base` : modifications d'un brouillon déjà enregistré, et ce qu'il contenait au départ. */
 export type Stage = { id: string; step: Step; asked: string; base?: string; draft?: Draft };
 
-const FIELDS: (keyof Draft)[] = ['id', 'title', 'body', 'preview', 'shown', 'recipient', 'lat', 'lon', 'visibility', 'place', 'once', 'hints', 'after_id', 'media', 'spot', 'city', 'opens_at', 'expires_at', 'google', 'reach'];
+const FIELDS: (keyof Draft)[] = ['id', 'title', 'body', 'preview', 'shown', 'recipient', 'lat', 'lon', 'visibility', 'place', 'once', 'hints', 'after_id', 'media', 'spot', 'city', 'opens_at', 'expires_at', 'google', 'reach', 'parts', 'files_shown', 'onsite'];
 /** Contenu d'un brouillon enregistré, pour reconnaître qu'il a changé ailleurs entre-temps. */
 export const baseOf = (d: Draft): string => JSON.stringify(FIELDS.map((k) => d[k] ?? null));
 

@@ -3,6 +3,7 @@
  * Demandée sans réseau, elle attend sur l'appareil et part après la bouteille elle-même.
  */
 import type { Send, Store } from './outbox.ts';
+import { codeOf } from './partage.ts';
 
 export type Format = 'pdf' | 'epub';
 /** La bouteille à copier : la sienne (`id`), une trouvée (`id` et reçu), ou une reçue par lien (`secret`). `book` : le carnet entier, pour un compte avec un mot de passe. */
@@ -21,7 +22,8 @@ export const lastChoice = (s: Store): { email: string; format: Format } => ({ em
 
 /** Vrai la première fois : une même bouteille n'ouvre la question qu'une fois. */
 export function firstOffer(s: Store, what: What): boolean {
-  const key = what.secret ?? what.id ?? '', seen = read<string[]>(s, OFFERED, []);
+  // Les mots d'un lien privé peuvent changer : seul son code désigne la bouteille.
+  const key = (what.secret && codeOf(what.secret)) ?? what.secret ?? what.id ?? '', seen = read<string[]>(s, OFFERED, []);
   if (seen.includes(key)) return false;
   write(s, OFFERED, [...seen, key].slice(-300));
   return true;

@@ -19,7 +19,7 @@
   }
   h1, h2 { color: var(--jaune); }
 }
-.papier { --fond: var(--feuille); --texte: var(--encre); --doux: var(--gris); --trait: var(--filet); --erreur: var(--alerte); background: var(--feuille); color: var(--encre); }
+.papier, .blanc { --fond: var(--feuille); --texte: var(--encre); --doux: var(--gris); --trait: var(--filet); --erreur: var(--alerte); background: var(--feuille); color: var(--encre); }
 .nuit { --fond: var(--nuit); --texte: #fff; --doux: #DDEBF0; --trait: rgb(255 255 255 / .3); --plein: var(--jaune); --sur-plein: var(--nuit); --accent: var(--jaune); --erreur: #FFE58A; background-color: var(--nuit); color: #fff; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -148,12 +148,18 @@ textarea { resize: vertical; display: block; } input[type=radio], input[type=che
 .coche { display: flex; gap: .7rem; align-items: flex-start; margin: .7rem 0; } .signaler fieldset { border: 0; padding: 0; margin: 0 0 1rem; } .signaler legend { padding: 0; font-weight: 700; } .bilan { border-collapse: collapse; margin: 1rem 0 2rem; } .bilan th, .bilan td { text-align: right; padding: .35rem 0 .35rem 1.5rem; border-bottom: 2px solid var(--bord); font-variant-numeric: tabular-nums; } .bilan th:first-child { text-align: left; padding-left: 0; font-weight: 500; }
 .bas { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; justify-content: center; padding: 1.5rem; } .bas a { color: var(--doux); }
 .carnet { display: grid; gap: .9rem; margin: 1.8rem 0; padding-top: 1.8rem; border-top: 3px solid var(--texte); justify-items: start; } .carnet > * { margin: 0; } .carnet .champ, .carnet h2 { width: 100%; }
+/* Envoyer, répondre, montrer sa trouvaille */
+.contact { margin-top: .9rem; } .envoi > .partage + .doux { margin-top: .8rem; } .envoi > .champ { margin: 1rem 0; } .envoi > .actions { margin: .8rem 0; } .envoi .actions > * { overflow-wrap: anywhere; } .ensuite > .reponse { margin-top: 0; padding: 1.4rem; border: 4px solid var(--texte); }
+.trophee img { display: block; width: 100%; max-width: 420px; height: auto; margin: 0 0 1rem; } .trophee .doux { max-width: 420px; } .trophee-app canvas { display: block; width: 100vw; height: auto; }
 .recap { margin: 1.2rem 0; background: var(--feuille); } .recap > * { border-bottom: 2px solid var(--filet); } .recap > :last-child { border: 0; }
 .recap summary, .recap > button { position: relative; display: grid; gap: .1rem; width: 100%; min-height: 60px; padding: .8rem 3.4rem .8rem 1.2rem; text-align: left; background: none; cursor: pointer; list-style: none; } .recap > button { border: 0; border-bottom: 2px solid var(--filet); } .recap summary::-webkit-details-marker { display: none; }
 .recap summary::after, .recap > button::after { content: "+"; position: absolute; right: 1.2rem; top: 50%; translate: 0 -50%; font: 900 1.6rem/1 var(--titre); } .recap [open] > summary::after { content: "−"; } .recap > button::after { content: "›"; }
 .recap summary small, .recap > button small { color: var(--gris); } .recap summary strong, .recap > button strong { overflow-wrap: anywhere; } .reglage { padding: .4rem 1.2rem 1.4rem; } .reglage .option:not(:has(:checked)) { border-color: var(--filet); } .reglage > .champ, .reglage .lignes { margin: 0 0 1rem; }
 .alerte { margin: 1rem 0 0; padding-left: .8rem; border-left: 4px solid var(--bord); } .compte-pas { margin: 0 0 1rem; font-weight: 700; }
-.surligner { margin: .6rem 0; padding: 1.1rem; border: 3px solid var(--bord); font-size: 1.2rem; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; } .surligner > * { cursor: pointer; } .surligner mark { background: var(--jaune); color: var(--nuit); }
+.element { display: grid; grid-template-columns: 1fr auto; gap: .3rem 1rem; align-items: start; padding: .7rem 0; border-top: 2px solid var(--trait); } .element p { margin: 0; min-width: 0; overflow-wrap: anywhere; align-self: center; } .element small { display: block; color: var(--doux); } .element .passage { white-space: pre-wrap; font-size: 1.15rem; line-height: 1.5; } .element .passage > * { cursor: pointer; } .element mark { background: none; color: inherit; } .element.cache mark, .element .passage mark { background: var(--jaune); color: var(--nuit); }
+.voile { display: inline-block; margin: 0 .3em; padding: 0 .9em; background: repeating-linear-gradient(-45deg, var(--jaune) 0 6px, #F2BE1E 6px 12px); color: var(--nuit); outline: 2px solid var(--nuit); font-size: .8em; font-weight: 700; }
+.fichiers.fermee img, .fichiers.fermee video { width: auto; max-width: 100%; max-height: 200px; } .blanc { padding: 1rem; margin-bottom: 1rem; } .panneau.privee { position: static; padding: 0; max-height: none; overflow: visible; }
+.page > .panneau.privee:first-child { margin-top: calc(-1 * clamp(1.6rem, 4vw, 3rem)); }
 .segment { display: grid; grid-template-columns: 1fr 1fr; max-width: 28rem; margin: 1rem 0 1.8rem; border: 3px solid var(--bord); } .segment a { display: flex; align-items: center; justify-content: center; gap: .5rem; min-height: 50px; font-weight: 700; text-decoration: none; } .segment [aria-current] { background: var(--bloc); color: var(--jaune); }
 .segment [data-nouveau]::after { content: ""; width: 10px; height: 10px; border-radius: 50%; background: currentColor; }
 .corriger { width: 100%; } .corriger summary { cursor: pointer; padding: .7rem 0; font-weight: 700; } .corriger > :not(summary) { margin: 0 0 1rem; } .corriger p:empty { display: none; }

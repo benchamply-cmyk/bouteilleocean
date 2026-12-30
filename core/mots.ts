@@ -2,7 +2,7 @@
 import type { Store } from './outbox.ts';
 import type { Attached } from './types.ts';
 
-export type Word = { id: string; title: string; receipt: string; note: string; name: string; photo: Attached | null; error?: string };
+export type Word = { id: string; title: string; receipt: string; note: string; name: string; photo: Attached | null; /** Lien privé de la bouteille. Absent : elle est sur la carte. */ path?: string; error?: string };
 
 const KEY = 'mots';
 export function readWords(s: Store): Word[] {

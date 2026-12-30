@@ -1,28 +1,43 @@
 import { formatPos } from '../../core/geo.ts';
 import { api, type Letter } from './api.ts';
-import { opened, RADIUS } from './chasse.ts';
+import { approach, closedView, opened, RADIUS } from './chasse.ts';
 import { bottle, day, fill, h } from './dom.ts';
 import { keepButton, offerCopy } from './garder.ts';
 import { placeSheet } from './lieu.ts';
+import { afterLetter } from './reponse.ts';
 import { CoastMap } from './map.ts';
+import type { Fix } from './position.ts';
 import { tr } from '../../core/langue.ts';
 
-/** Page du destinataire d'une bouteille privée : son départ, puis le message une fois arrivée. */
+/** Page du destinataire d'une bouteille privée : fermée d'abord, puis ouverte ici ou sur place, selon ce que l'auteur a choisi. */
 export function letterPage(secret?: string): HTMLElement {
-  const page = h('main.page.lettre', {}, h('p.doux', {}, tr('La bouteille approche…')));
-  api<Letter>('GET', `/b/${secret}`).then((b) => {
+  const page = h('main.page.lettre', {}, h('p.doux', {}, tr('La bouteille approche…'))), base = `/b/${secret}`, READ = `lue:${secret}`;
+  api<Letter>('GET', `${base}/fiche`).then((b) => {
+    const card = b.card, from = (card ?? b).from || tr('Quelqu\'un');
     const map = new CoastMap();
-    const from = b.from || tr('Quelqu\'un');
-    const open = b.status === 'ouverte';
-    fill(page, open ? null : h('header.affiche.depart.soir.nuit', {}, h('h1', {}, tr`${from} t'a envoyé une bouteille`), bottle('pose', '.devant.pied-noye')),
-      open ? opened(b.to ? tr`${b.to}, cette bouteille est pour toi` : tr('Cette bouteille est pour toi'), b, (r) => api('POST', `/b/${secret}/report`, r))
-        : h('p.grand-texte', {}, tr`Elle est encore en mer. Reviens l'ouvrir ici le ${day(b.arrives_at)}.`),
-      open ? placeSheet(b) : null,
-      h('div.carte-lettre', {}, map.el), h('p.doux', {}, tr`Jetée le ${day(b.thrown_at)}, ${b.place === 'exacte' ? '' : tr('vers ')}${formatPos(b)}`),
-      open ? keepButton({ secret }) : null);
-    if (open && page.isConnected) offerCopy({ secret });
-    map.setMarkers([{ id: secret!, lat: b.lat, lon: b.lon, label: b.title || tr('Point de départ'), radius: RADIUS[b.place] }]);
-    map.center(b, 12);
+    const chart = () => {
+      map.setMarkers([{ id: secret!, lat: b.lat, lon: b.lon, label: b.title || tr('Point de départ'), radius: RADIUS[b.place] }]);
+      map.center(b, 12);
+      return [h('div.carte-lettre', {}, map.el), h('p.doux', {}, tr`Jetée le ${day(b.thrown_at)}, ${b.place === 'exacte' ? '' : tr('vers ')}${formatPos(b)}`)];
+    };
+    const head = () => h('header.affiche.depart.soir.nuit', {}, h('h1', {}, tr`${from} t'a envoyé une bouteille`), bottle('pose', '.devant.pied-noye'));
+    const read = () => {
+      try { localStorage.setItem(READ, '1'); } catch { /* elle se rouvrira fermée */ }
+      fill(page, opened(b.to ? tr`${b.to}, cette bouteille est pour toi` : tr('Cette bouteille est pour toi'), b, (r) => api('POST', `${base}/report`, r)), afterLetter(secret!, b.from), placeSheet(b), ...chart(), keepButton({ secret }));
+      scrollTo(0, 0);
+      if (page.isConnected) offerCopy({ secret });
+    };
+    if (b.status === 'a_ouvrir' && card) {
+      let me: Fix | null = null;
+      const panel = h('section.panneau.privee');
+      const intro = [head(), h('p.grand-texte', {}, tr('Elle t\'attend quelque part. Va la chercher : elle s\'ouvre seulement sur place.'))];
+      fill(page, ...intro, panel, ...chart());
+      return approach(card, { panel, back: null, base, url: location.href, me: () => me, moved: (p) => { me = p; map.setUser(p); }, opened: () => { intro.forEach((x) => x.remove()); scrollTo(0, 0); }, next: () => {}, seen: false });
+    }
+    if (b.status === 'ouverte' && (!card || localStorage.getItem(READ))) return read();
+    const closed = card ? h('section.fermee', {}, card.title ? h('h2', {}, card.title) : null, ...closedView(card, tr('La suite est dans la bouteille.')), placeSheet(card, true)) : null;
+    fill(page, head(), b.status === 'ouverte' ? null : h('p.grand-texte', {}, tr`Elle est encore en mer. Reviens l'ouvrir ici le ${day(b.arrives_at)}.`), closed,
+      b.status === 'ouverte' ? h('div.actions', {}, h('button.bouton.grand', { type: 'button', onclick: read }, tr('Ouvrir la bouteille'))) : null, ...chart());
   }).catch((e: Error) => fill(page, h('h1', {}, tr('Bouteille introuvable')), h('p', { role: 'alert' }, e.message), h('a', { href: '/carte' }, tr('Voir la carte des bouteilles'))));
   return page;
 }

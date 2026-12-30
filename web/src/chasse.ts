@@ -4,12 +4,17 @@ import { loadCountries } from './recherche.ts';
 import { distanceKm, frame, read3d } from '../../core/geo.ts';
 import { etapeOf } from '../../core/etape.ts';
 import { metres, reachOf, ZONE_M } from '../../core/recap.ts';
-import { api, session, type Attached, type FileView, type Hint, type Opened, type Place, type PublicBottle } from './api.ts';
-import { contents, filesView, keepFile, shrinkPhoto, upload } from './fichiers.ts';
+import { api, session, type FileView, type Hint, type Opened, type Place, type PublicBottle } from './api.ts';
+import { closedLines } from './voile.ts';
+import { closedText, hiddenFiles } from '../../core/voile.ts';
+import { contents, filesView } from './fichiers.ts';
+import { afterFind } from './reponse.ts';
+import { footLinks } from './pied.ts';
 import { day, fill, h, sureButton } from './dom.ts';
 import { chooseMap } from './fond.ts';
-import { findOf, forgetSteps, foundIds, syncFound, markSigned, proof, receiptFor, remember, steps } from './trouvailles.ts';
+import { findOf, forgetSteps, foundIds, syncFound, proof, receiptFor, remember, steps } from './trouvailles.ts';
 import { closeKeep, keepButton, offerCopy } from './garder.ts';
+import type { What } from '../../core/garder.ts';
 import { directions, placeSheet, shareButton } from './lieu.ts';
 import { reportZone } from './textes.ts';
 import { searchBox } from './recherche.ts';
@@ -34,30 +39,6 @@ export function opened(title: string, o: { title?: string; body?: string; from: 
       h('p.signature', {}, o.from || tr('Sans signature')), h('p.cachet', {}, tr`Bouteille n° ${o.num}, jetée le ${day(o.thrown_at)}${found ? tr`, trouvée le ${day(found)}` : ''}`)), zone);
 }
 
-/** Mot laissé à l'auteur après l'ouverture. */
-function logForm(o: Opened): HTMLElement {
-  const box = h('section.carnet');
-  if (o.signed) return h('p.doux', {}, tr('Tu as laissé un mot dans la bouteille.'));
-  const note = h('textarea', { maxLength: 280, rows: 3 }), who = h('input', { maxLength: 60, autocomplete: 'given-name' });
-  const error = h('p.erreur', { role: 'alert' });
-  let photo: Attached | null = null;
-  const pick = h('input', { type: 'file', accept: 'image/*', onchange: () => { photo = null; } });
-  const send = h('button.bouton', { type: 'button', onclick: async () => {
-    send.disabled = true; error.textContent = '';
-    try {
-      if (!note.value.trim() && !who.value.trim()) throw new Error(tr('Écris un mot ou ton prénom.'));
-      const f = pick.files?.[0];
-      if (f) await upload(`/carte/${o.id}/media`, (photo ??= await keepFile('photo', await shrinkPhoto(f))), { receipt: o.receipt });
-      await api('POST', `/carte/${o.id}/note`, { receipt: o.receipt, note: note.value, name: who.value });
-      markSigned(o.id);
-      box.replaceChildren(h('p', { role: 'status' }, tr('Ton mot est dans la bouteille.')));
-    } catch (e) { send.disabled = false; error.textContent = (e as Error).message; }
-  } }, tr('Laisser ce mot'));
-  box.append(h('h2', {}, o.from ? tr`Laisse un mot à ${o.from}` : tr('Laisse un mot dans la bouteille')), h('p.doux', {}, tr('Seule la personne qui a écrit la bouteille le lira.')),
-    h('label.champ', {}, tr('Ton mot'), note), h('label.champ', {}, tr('Ton prénom'), who), h('label.champ', {}, tr('Une photo (facultatif)'), pick), error, send);
-  return box;
-}
-
 /** Bloquer l'auteur : ses bouteilles quittent ma carte, et les miennes quittent la sienne. */
 function blockBox(id: string): HTMLElement {
   const box = h('div.signaler');
@@ -76,7 +57,7 @@ const stopWatch = () => { if (watch) navigator.geolocation.clearWatch(watch); wa
 let release: (() => void) | null = null;
 
 /** Indices dévoilés en marchant. Le suivi s'arrête dès que la page affichée change. */
-function hintBox(b: PublicBottle, moved: (p: Fix) => void): HTMLElement {
+function hintBox(b: PublicBottle, base: string, moved: (p: Fix) => void): HTMLElement {
   const list = h('ol.indices'), status = h('p.doux', { role: 'status' }, tr`${b.hints > 1 ? tr`${b.hints} indices se dévoilent` : tr('Un indice se dévoile')} quand tu approches.`);
   let last: { p: Fix; at: number } | null = null;
   const ask = async (p: Fix) => {
@@ -86,7 +67,7 @@ function hintBox(b: PublicBottle, moved: (p: Fix) => void): HTMLElement {
     if (last && (Date.now() - last.at < 10_000 || distanceKm(last.p, p) < 0.02)) return;
     last = { p, at: Date.now() };
     try {
-      const r = await api<{ hints: Hint[]; next: number | null }>('POST', `/carte/${b.id}/hints`, { ...p, ...proof(b.id) });
+      const r = await api<{ hints: Hint[]; next: number | null }>('POST', `${base}/hints`, { ...p, ...proof(b.id) });
       fill(list, ...r.hints.map((x) => h('li', {}, x.text)));
       status.textContent = r.next === null ? tr('Tu as tous les indices.') : tr`Prochain indice à moins de ${metres(r.next)}.`;
     } catch (e) { status.textContent = (e as Error).message; }
@@ -112,8 +93,78 @@ function hintBox(b: PublicBottle, moved: (p: Fix) => void): HTMLElement {
 /** Prise par une autre personne : bouteille unique, déjà ouverte ailleurs. */
 const taken = (b: PublicBottle) => b.once && b.found > 0 && !findOf(b.id);
 
+/** Ce qui se voit d'une bouteille avant de l'ouvrir : passages et fichiers visibles, puis ce qui reste à découvrir. */
+export function closedView(b: PublicBottle, more: string): (HTMLElement | null)[] {
+  const text = closedText(b), left = contents(hiddenFiles(b)), files = filesView(b.files);
+  files?.classList.add('fermee');
+  return [text.length ? closedLines(text) : h('p.indice', {}, teaser(b)), files, b.body ? null : h('p.suite', {}, more), left ? h('p', {}, tr`Dedans, à découvrir : ${left}.`) : null];
+}
+
+type Approach = {
+  panel: HTMLElement; back: HTMLElement | null; /** Adresse de la bouteille dans l'API : /carte/… ou, pour une privée, /b/… */ base: string; /** Lien à partager. */ url: string;
+  me: () => Fix | null; moved: (p: Fix) => void; opened: () => void; next: (id: string) => void; /** La carte la montre à tous. */ seen: boolean;
+};
+/** Fiche d'une bouteille à trouver, jusqu'à son ouverture sur place. La même pour la carte et pour une bouteille privée. */
+export function approach(b: PublicBottle, { panel, back, base, url, me, moved, opened: done, next, seen }: Approach): void {
+    const id = b.id, pub = base.startsWith('/carte/');
+    const ready = Date.parse(b.arrives_at) <= Date.now();
+    const status = h('p.etat', { role: 'status' });
+    const known = findOf(id);
+    const gone = taken(b);
+    const copy = (o: Opened): What => ({ ...(pub ? { id } : { secret: base.slice('/b/'.length) }), receipt: o.receipt || undefined });
+    const open = async (e: Event) => {
+      const button = e.currentTarget as HTMLButtonElement;
+      button.disabled = true; status.className = 'etat'; status.textContent = known ? '' : tr('Recherche de ta position…');
+      try {
+        if (!known) { stopWatch(); moved(await locate()); }
+        const o = await api<Opened>('POST', `${base}/open`, { ...(known ? {} : me()), ...proof(id), receipt: receiptFor(id) });
+        remember(o, pub ? undefined : base.slice('/b/'.length));
+        done();
+        const page = opened(o.receipt ? tr('Tu l\'as trouvée.') : tr('Ta bouteille est bien là.'), o, (r) => api('POST', `${base}/report`, { ...r, receipt: o.receipt }), o.receipt ? findOf(id)?.found_at : undefined);
+        fill(panel, back, page, o.receipt ? afterFind(o, base, seen ? b : null) : null, placeSheet(o), o.next.length ? h('section.jeu', {}, h('h2', {}, tr('Le parcours continue')), h('p.doux', {}, tr('Cette étape n\'apparaît que pour toi, sur cet appareil et dans ton compte.')),
+          ...o.next.map((n) => h('button.bouton', { type: 'button', onclick: () => next(n.id) }, name(n)))) : null, keepButton(copy(o)), pub && o.receipt && session.get() ? blockBox(id) : null);
+        panel.scrollTo(0, 0);
+        page.querySelector('header')!.focus({ preventScroll: true });
+        if (!known && o.receipt) offerCopy(copy(o));
+      } catch (e) {
+        button.disabled = false; gesture(); status.className = 'etat erreur'; status.textContent = (e as Error).message;
+        follow?.();
+      }
+    };
+    // Un seul bouton principal, celui du moment : y aller, puis ouvrir une fois assez près.
+    const actions = h('div.actions'), far = h('p.distance');
+    const gesture = () => {
+      const p = me(), m = p ? distanceKm(p, b) : null, off = known ? '' : gone ? tr('Déjà trouvée') : ready ? '' : tr`S'ouvre le ${day(b.arrives_at)}`;
+      const here = known || m !== null && etapeOf(b, m * 1000, p!.accuracy).at === 'place';
+      far.hidden = m === null; far.textContent = m === null ? '' : away(m);
+      fill(actions, off ? h('button.bouton.grand', { type: 'button', disabled: true }, off) : null,
+        off || here ? null : directions(b, 'a.bouton.grand'),
+        !off && here ? h('button.bouton.grand', { type: 'button', onclick: open }, known ? tr('Relire la bouteille') : tr('Ouvrir la bouteille')) : null,
+        off || here ? null : h('button.lien', { type: 'button', onclick: open }, tr('Je suis déjà sur place')),
+        shareButton(name(b), url));
+    };
+    gesture();
+    const sea = h('p.conseil', { hidden: true }, SEA_ADVICE);
+    if (!known) void loadCountries().then((c) => { sea.hidden = !atSea(c, b); });
+    fill(panel, back,
+      h('div', {}, h('h1', { tabIndex: -1 }, name(b)), far),
+      h('p.doux', {}, [b.from && tr`Par ${b.from}`, tr`jetée le ${day(b.thrown_at)}`, b.found ? tr`trouvée ${b.found} fois` : tr('jamais trouvée')].filter(Boolean).join(', ')),
+      ...closedView(b, tr`La suite se lit là-bas, à moins de ${metres(reachOf(b))}.`),
+      actions, status,
+      placeSheet(b, true),
+      b.parcours && !known ? h('p', {}, tr('Elle fait partie d\'un parcours : en l\'ouvrant, tu découvres la suite.')) : null,
+      b.once ? h('p', {}, gone ? tr('Bouteille unique : une personne l\'a déjà ouverte.') : tr('Bouteille unique : seule la première personne sur place pourra l\'ouvrir.')) : null,
+      b.expires_at ? h('p', {}, tr`Elle disparaît le ${day(b.expires_at)}.`) : null,
+      sea,
+      b.place === 'exacte' ? null : h('p.doux', {}, tr('Le point est approximatif. La bouteille est quelque part dans la zone entourée.')),
+      b.hints && !known && !gone ? hintBox(b, base, (p) => { moved(p); gesture(); }) : null);
+    panel.scrollTo(0, 0);
+}
+
 export function mapPage(wanted?: string): HTMLElement {
   let bottles: PublicBottle[] = [];
+  /** Celles que tout le monde voit : une étape de parcours n'en est pas. */
+  let publicOnes = new Set<string>();
   let me: Fix | null = null;
   const panel = h('section.panneau', { 'aria-label': tr('Bouteilles') });
   /** Bouteilles d'un même endroit, touchées ensemble sur la carte. */
@@ -170,7 +221,7 @@ export function mapPage(wanted?: string): HTMLElement {
       bottles.length
         ? h('div', {}, box.el, results)
         : h('div.vide', {}, h('p', {}, tr('Pas encore de bouteille ici.')), h('a.bouton', { href: '/ecrire' }, tr('Jeter la première'))),
-      h('p.petit', {}, h('a', { href: LANG === 'fr' ? '/?presentation' : '/en/?presentation' }, tr('Comment ça marche')), ' · ', h('a', { href: '/confidentialite' }, tr('Confidentialité'))));
+      h('p.petit', {}, h('a', { href: LANG === 'fr' ? '/?presentation' : '/en/?presentation' }, tr('Comment ça marche')), ' · ', h('a', { href: '/confidentialite' }, tr('Confidentialité')), ...footLinks().flatMap((a) => [' · ', a])));
   };
 
   const around = async (b: HTMLButtonElement) => {
@@ -191,65 +242,13 @@ export function mapPage(wanted?: string): HTMLElement {
     const draw = () => { seen = foundIds(); map.setMarkers([...new Set([...box.result(), b])].map(marker), id); };
     draw();
     map.center(b, b.place === 'exacte' ? 1000 : 40);
-    const ready = Date.parse(b.arrives_at) <= Date.now();
-    const status = h('p.etat', { role: 'status' });
-    const known = findOf(id);
-    const gone = taken(b);
-    const open = async (e: Event) => {
-      const button = e.currentTarget as HTMLButtonElement;
-      button.disabled = true; status.className = 'etat'; status.textContent = known ? '' : tr('Recherche de ta position…');
-      try {
-        if (!known) { stopWatch(); me = await locate(); map.setUser(me); }
-        const o = await api<Opened>('POST', `/carte/${id}/open`, { ...(known ? {} : me), ...proof(id), receipt: receiptFor(id) });
-        remember(o);
-        draw();
-        const page = opened(o.receipt ? tr('Tu l\'as trouvée.') : tr('Ta bouteille est bien là.'), o, (r) => api('POST', `/carte/${id}/report`, { ...r, receipt: o.receipt }), o.receipt ? findOf(id)?.found_at : undefined);
-        fill(panel, back, page, placeSheet(o), o.next.length ? h('section.jeu', {}, h('h2', {}, tr('Le parcours continue')), h('p.doux', {}, tr('Cette étape n\'apparaît que pour toi, sur cet appareil et dans ton compte.')),
-          ...o.next.map((n) => h('button.bouton', { type: 'button', onclick: () => { merge(); select(n.id); } }, name(n)))) : null, keepButton({ id, receipt: o.receipt || undefined }), o.receipt ? logForm(o) : null, o.receipt && session.get() ? blockBox(id) : null);
-        panel.scrollTo(0, 0);
-        page.querySelector('header')!.focus({ preventScroll: true });
-        if (!known && o.receipt) offerCopy({ id, receipt: o.receipt });
-      } catch (e) {
-        button.disabled = false; gesture(); status.className = 'etat erreur'; status.textContent = (e as Error).message;
-        follow?.();
-      }
-    };
-    // Un seul bouton principal, celui du moment : y aller, puis ouvrir une fois assez près.
-    const actions = h('div.actions'), far = h('p.distance');
-    const gesture = () => {
-      const m = me ? distanceKm(me, b) : null, off = known ? '' : gone ? tr('Déjà trouvée') : ready ? '' : tr`S'ouvre le ${day(b.arrives_at)}`;
-      const here = known || m !== null && etapeOf(b, m * 1000, me!.accuracy).at === 'place';
-      far.hidden = m === null; far.textContent = m === null ? '' : away(m);
-      fill(actions, off ? h('button.bouton.grand', { type: 'button', disabled: true }, off) : null,
-        off || here ? null : directions(b, 'a.bouton.grand'),
-        !off && here ? h('button.bouton.grand', { type: 'button', onclick: open }, known ? tr('Relire la bouteille') : tr('Ouvrir la bouteille')) : null,
-        off || here ? null : h('button.lien', { type: 'button', onclick: open }, tr('Je suis déjà sur place')),
-        shareButton(name(b), `${location.origin}/carte/${id}`));
-    };
-    const walked = (p: Fix) => { me = p; map.setUser(p); gesture(); };
-    gesture();
-    const sea = h('p.conseil', { hidden: true }, SEA_ADVICE);
-    if (!known) void loadCountries().then((c) => { sea.hidden = !atSea(c, b); });
     const back = h('button.lien', { type: 'button', onclick: () => { history.replaceState(null, '', '/carte'); list(); } }, tr('← Toutes les bouteilles'));
-    fill(panel, back,
-      h('div', {}, h('h1', { tabIndex: -1 }, name(b)), far),
-      h('p.doux', {}, [b.from && tr`Par ${b.from}`, tr`jetée le ${day(b.thrown_at)}`, b.found ? tr`trouvée ${b.found} fois` : tr('jamais trouvée')].filter(Boolean).join(', ')),
-      h('p.indice', {}, teaser(b)), b.body ? null : h('p.suite', {}, tr`La suite se lit là-bas, à moins de ${metres(reachOf(b))}.`),
-      actions, status,
-      placeSheet(b, true),
-      Object.keys(b.contents).length ? h('p', {}, tr`Dedans : ${contents(b.contents)}.`) : null,
-      b.parcours && !known ? h('p', {}, tr('Elle fait partie d\'un parcours : en l\'ouvrant, tu découvres la suite.')) : null,
-      b.once ? h('p', {}, gone ? tr('Bouteille unique : une personne l\'a déjà ouverte.') : tr('Bouteille unique : seule la première personne sur place pourra l\'ouvrir.')) : null,
-      b.expires_at ? h('p', {}, tr`Elle disparaît le ${day(b.expires_at)}.`) : null,
-      sea,
-      b.place === 'exacte' ? null : h('p.doux', {}, tr('Le point est approximatif. La bouteille est quelque part dans la zone entourée.')),
-      b.hints && !known && !gone ? hintBox(b, walked) : null);
-    panel.scrollTo(0, 0);
+    approach(b, { panel, back, base: `/carte/${id}`, url: `${location.origin}/carte/${id}`, me: () => me, moved: (p) => { me = p; map.setUser(p); }, opened: draw, next: (n) => { merge(); select(n); }, seen: publicOnes.has(id) });
   };
 
   panel.append(intro(), h('p.doux', {}, tr('Chargement des bouteilles…')));
   api<{ bottles: PublicBottle[]; partial?: boolean }>('GET', '/carte').then((r) => {
-    bottles = r.bottles; partial = !!r.partial;
+    bottles = r.bottles; publicOnes = new Set(bottles.map((q) => q.id)); partial = !!r.partial;
     merge();
     list();
     void syncFound().then((more) => { if (more && results.isConnected) drawList(); });
