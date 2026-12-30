@@ -15,7 +15,7 @@ foreach ([
     $d = $r ? $near($r[0], $lat, $lon) : INF;
     if ($d > $max) $bad++;
     printf("%s %s\n", $d > $max ? 'LOIN' : 'ok  ', $q);
-    foreach (array_slice($r, 0, 3) as $p) printf("       %.1f km : %s | %s | vue %s km\n", $near($p, $lat, $lon), $p['label'], $p['detail'], $p['km']);
+    foreach ($r as $p) printf("       %.1f km : %s | %s | vue %s km\n", $near($p, $lat, $lon), $p['label'], $p['detail'], $p['km']);
     sleep(1);
 }
 foreach (array_slice($argv, 1) as $link) { $u = $l->open($link); echo $u === null ? 'lien sans réponse' : 'lien ouvert : ' . $u, "\n"; }

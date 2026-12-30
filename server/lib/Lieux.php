@@ -22,8 +22,34 @@ final class Lieux
     /** @return array{lat: float, lon: float, label: string, detail: string, km: float}[] */
     public function find(string $q, string $lang): array
     {
-        [$body] = $this->get(self::URL . '?' . http_build_query(['q' => $q, 'limit' => self::MAX, 'lang' => $lang === 'fr' ? 'fr' : 'en']));
-        return self::parse((string)$body);
+        $ask = self::URL . '?' . http_build_query(['q' => $q, 'limit' => 15, 'lang' => $lang === 'fr' ? 'fr' : 'en']);
+        $all = self::parse((string)$this->get($ask)[0]);
+        // Avec un numéro, les commerces de la rue passent souvent devant la rue elle-même : elle est aussi cherchée à part.
+        if (preg_match('/\d/', $q)) $all = array_merge(self::parse((string)$this->get("$ask&layer=house&layer=street")[0]), $all);
+        return self::best($all, $q);
+    }
+
+    /** Photon devine les mots mal écrits et classe parfois un lieu inconnu devant celui demandé : ceux qui portent le plus de mots tapés d'abord. */
+    private static function best(array $all, string $q): array
+    {
+        $words = array_unique(self::words($q));
+        $score = [];
+        foreach ($all as $i => $p) {
+            $name = self::words($p['label']);
+            $here = [...$name, ...self::words($p['detail'])];
+            $score[$i] = count(array_intersect($words, $here)) + count(array_intersect($words, $name)) / 2 - count(array_diff($name, $words)) / 4;
+        }
+        arsort($score);
+        $list = [];
+        foreach (array_keys($score) as $i) $list["{$all[$i]['label']}|{$all[$i]['detail']}"] ??= $all[$i];
+        return array_slice(array_values($list), 0, self::MAX);
+    }
+
+    /** Mots en minuscules, sans accents. */
+    private static function words(string $t): array
+    {
+        $t = strtr(mb_strtolower($t), ['à' => 'a', 'á' => 'a', 'â' => 'a', 'ã' => 'a', 'ä' => 'a', 'å' => 'a', 'ç' => 'c', 'è' => 'e', 'é' => 'e', 'ê' => 'e', 'ë' => 'e', 'ì' => 'i', 'í' => 'i', 'î' => 'i', 'ï' => 'i', 'ñ' => 'n', 'ò' => 'o', 'ó' => 'o', 'ô' => 'o', 'õ' => 'o', 'ö' => 'o', 'ø' => 'o', 'ù' => 'u', 'ú' => 'u', 'û' => 'u', 'ü' => 'u', 'ý' => 'y', 'œ' => 'oe', 'æ' => 'ae', 'ß' => 'ss']);
+        return preg_split('/[^\p{L}\p{N}]+/u', $t, -1, PREG_SPLIT_NO_EMPTY) ?: [];
     }
 
     public static function parse(string $answer): array
