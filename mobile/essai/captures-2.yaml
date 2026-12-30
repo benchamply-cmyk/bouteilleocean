@@ -3,7 +3,8 @@ appId: com.bouteilleocean.app
 - tapOn: { id: 'code' }
 - inputText: ${CODE}
 - tapOn: 'Continuer'
-- extendedWaitUntil: { notVisible: 'Ton code', timeout: 60000 }
+- extendedWaitUntil: { visible: 'Continuer sans mot de passe', timeout: 60000 }
+- tapOn: 'Continuer sans mot de passe'
 - tapOn: 'Carnet de bord.*'
 - extendedWaitUntil: { visible: 'La crique aux galets.*', timeout: 60000 }
 - runScript: { file: pause.js, env: { SECONDES: '8' } }

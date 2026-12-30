@@ -102,9 +102,11 @@ final class Store
         )');
     }
 
-    /** Étape 10 : appareils connectés. Les connexions d'avant n'ont ni nom ni date de départ. */
+    /** Étape 10 : mot de passe facultatif, et appareils connectés. Les connexions d'avant n'ont ni nom ni date de départ. */
     private function appareils(): void
     {
+        // password : empreinte seulement. Vide : la personne se connecte par code.
+        $this->column('users', 'password', "VARCHAR(255) NOT NULL DEFAULT ''");
         $this->column('sessions', 'device', "VARCHAR(60) NOT NULL DEFAULT ''");
         $this->column('sessions', 'created_at', 'VARCHAR(20) NULL');
         $this->column('sessions', 'seen_at', 'VARCHAR(20) NULL');

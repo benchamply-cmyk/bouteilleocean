@@ -37,6 +37,7 @@ appId: com.bouteilleocean.app
 - takeScreenshot: vues/store-1b-carte
 - tapOn: 'Mes bouteilles.*'
 - tapOn: 'Me connecter'
+- tapOn: 'Recevoir un code par e-mail'
 - tapOn: { id: 'email' }
 - inputText: 'sam@essai.test'
 - tapOn: 'Continuer'

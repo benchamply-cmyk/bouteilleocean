@@ -13,7 +13,8 @@ export type Pages = {
   brouillon: { id: string };
   /** Un de mes parcours, retrouvé par n'importe laquelle de ses étapes. */
   parcours: { id: string };
-  connexion: undefined;
+  /** `code` : commencer par le code reçu par e-mail, pour choisir un mot de passe. */
+  connexion: { code?: boolean } | undefined;
   reglages: undefined;
   confidentialite: undefined;
   conditions: undefined;

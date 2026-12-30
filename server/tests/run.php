@@ -416,6 +416,29 @@ $one = $login('tardif@exemple.fr'); $two = $login('tardif@exemple.fr');
 $call('DELETE', '/me/sessions', $two);
 check($call('GET', '/me', $one)[0] === 401 && $call('GET', '/me', $two)[0] === 200, 'tous les autres appareils déconnectés d\'un coup');
 
+// ---------- Mot de passe ----------
+$pw = $login('passe@exemple.fr');
+$try = fn(string $p, string $e = 'passe@exemple.fr', string $ip = '7.7.7.7'): array => $call('POST', '/auth/password', null, ['email' => $e, 'password' => $p, 'device' => 'Essai'], $ip);
+check($try('')[0] === 401 && $try('nimporte quoi', 'personne@exemple.fr')[1] === $try('')[1], 'mot de passe : compte sans mot de passe et compte inconnu, même refus');
+check($call('PUT', '/me/password', $pw, ['password' => 'court'])[0] === 422 && $call('PUT', '/me/password', $pw, ['password' => 'aaaaaaaaaaaa'])[0] === 422 && $call('PUT', '/me/password', $pw, ['password' => 'mon-passe-2027'])[0] === 422, 'mot de passe trop court, répété ou tiré de l\'adresse : refusé');
+check($call('PUT', '/me/password', $pw, ['password' => 'Vent d\'ouest, force 4'])[0] === 200 && end($mails)[1] === 'Ton mot de passe Bouteille Ocean', 'mot de passe choisi juste après le code, e-mail envoyé');
+$in2 = $try('Vent d\'ouest, force 4', ' Passe@Exemple.fr ');
+check($in2[0] === 200 && $call('GET', '/me', $in2[1]['token'])[1]['password'] === true && $call('GET', '/me', $pw)[0] === 200, 'connexion par mot de passe, les autres appareils restent');
+check($try('vent d\'ouest, force 4')[0] === 401, 'mot de passe presque juste : refusé');
+check(!str_contains(json_encode($store->one("SELECT password FROM users WHERE email = 'passe@exemple.fr'")), 'Vent') && !str_contains(json_encode($call('GET', '/me/export', $pw)[1]), '$2y$'), 'mot de passe : empreinte seulement, absente de la copie des données');
+$now += 901;
+check($call('PUT', '/me/password', $pw, ['password' => 'Un autre, bien long'])[0] === 403 && $call('PUT', '/me/password', $pw, ['password' => 'Un autre, bien long', 'old' => 'faux'])[0] === 403, 'appareil resté connecté : l\'ancien mot de passe est demandé');
+check($call('PUT', '/me/password', $pw, ['password' => 'Un autre, bien long', 'old' => 'Vent d\'ouest, force 4'])[0] === 200 && $call('GET', '/me', $in2[1]['token'])[0] === 401 && $call('GET', '/me', $pw)[0] === 200, 'mot de passe changé : les autres appareils sont déconnectés');
+$now += 901;
+for ($i = 0; $i < 10; $i++) $try('faux', ip: "8.8.8.$i");
+check($try('Un autre, bien long', ip: '9.9.9.9')[0] === 429, 'essais limités par adresse e-mail');
+$again = $login('passe@exemple.fr');
+check($call('GET', '/me', $again)[0] === 200 && $call('PUT', '/me/password', $again, ['password' => 'Troisième mot, long'])[0] === 200, 'oubli : le code par e-mail permet d\'en choisir un autre');
+$call('POST', '/auth/code', null, ['email' => 'passe@exemple.fr']);
+$before = count($call('GET', '/me/sessions', $again)[1]['sessions']);
+$next = $call('POST', '/auth/verify', $again, ['email' => 'passe@exemple.fr', 'code' => $code()])[1]['token'];
+check($call('GET', '/me', $again)[0] === 401 && count($call('GET', '/me/sessions', $next)[1]['sessions']) === $before, 'nouvelle connexion du même appareil : elle remplace l\'ancienne');
+
 // ---------- Fin de compte ----------
 $tmp = $login('proche@exemple.fr');
 $call('POST', '/logout', $tmp);

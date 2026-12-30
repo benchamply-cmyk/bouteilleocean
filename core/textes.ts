@@ -27,6 +27,7 @@ const CONFIDENTIALITE: Doc = { title: tr('Confidentialité'), path: '/confidenti
   ] },
   { title: tr('Ce que le service garde'), items: [
     tr('Ton adresse e-mail, pour te connecter, et ta signature.'),
+    tr('Une empreinte de ton mot de passe, si tu en choisis un. Le mot de passe lui-même n\'est jamais gardé.'),
     tr('Les appareils connectés à ton compte : type d\'appareil et dates. Sur le site, un cookie réservé à la connexion la garde. Il ne sert à aucun suivi.'),
     tr('Tes bouteilles : texte, photos, voix, vidéos, aperçu, position, nom et ville du lieu, dates, et nombre de personnes qui les ont trouvées.'),
     tr('Tes découvertes : lieu, date, et le mot que tu laisses dans une bouteille trouvée. Sans compte, ton carnet de bord reste sur ton appareil.'),

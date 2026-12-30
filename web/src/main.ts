@@ -25,7 +25,7 @@ const pages: [RegExp, string, (arg?: string) => HTMLElement][] = [
   [/^\/parcours\/([A-Za-z0-9-]{8,64})$/, tr('Mon parcours'), trailPage],
   [/^\/mes-bouteilles$/, tr('Mes bouteilles'), () => (session.get() ? accountPage() : loginPage('/mes-bouteilles'))],
   [/^\/passeport$/, tr('Mon carnet de bord'), () => passportPage()],
-  [/^\/connexion$/, tr('Connexion'), () => loginPage(new URLSearchParams(location.search).get('retour') ?? '/mes-bouteilles')],
+  [/^\/connexion$/, tr('Connexion'), () => { const q = new URLSearchParams(location.search); return loginPage(q.get('retour') ?? '/mes-bouteilles', q.has('code')); }],
   [/^\/b\/([A-Za-z0-9_-]{20,64})$/, tr('Une bouteille pour toi'), letterPage],
   [/^\/trace\/([A-Za-z0-9_-]{32})$/, tr('Un trajet en mer'), tracePage],
   [/^\/moderation$/, tr('Modération'), () => (session.get() ? moderationPage() : loginPage('/moderation'))],
