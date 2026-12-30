@@ -3,7 +3,7 @@ import { placeSearch } from './adresse.ts';
 import { baseOf, hold, release, restore, resume, type Step } from '../../core/reprise.ts';
 import { motifLabel, PLACE_ADVICE } from '../../core/textes.ts';
 import { reportZone } from './textes.ts';
-import { formatPos, googleMapsUrl, plusCode, type Point } from '../../core/geo.ts';
+import { formatPos, plusCode, type Point } from '../../core/geo.ts';
 import { api, ApiError, session, type Attached, type Draft, type Hint, type MyBottle, type Place, type Shown } from './api.ts';
 import { RADIUS } from './chasse.ts';
 import { cutAt, cutOf, PREVIEW_MAX, rewrite, step as phrase, touch, words } from '../../core/apercu.ts';
@@ -164,7 +164,7 @@ function editor(page: HTMLElement, start: Draft, base?: string) {
 
   // ---------- 3. L'endroit ----------
   const map = chooseMap({ onPick: (p) => { find.clear(); setPoint(p); } });
-  const find = placeSearch({ text: asked, onPlace: (p, km) => setPoint(p, km), onText: (t) => { asked = t; mark(); } });
+  const find = placeSearch({ text: asked, onPlace: (p, km) => { setPoint(p, km); map.el.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }, onText: (t) => { asked = t; mark(); } });
   const where = h('p.doux');
   const setPoint = (p: Point, km = 0) => {
     d.lat = Number(p.lat.toFixed(6)); d.lon = Number(p.lon.toFixed(6));
@@ -271,7 +271,7 @@ function editor(page: HTMLElement, start: Draft, base?: string) {
       h('p.indice', {}, (shows('body') ? d.body : d.preview) || tr('Aucun aperçu')), shows('body') ? null : h('p.suite', {}, tr('La suite se lit sur place.')));
     cast.textContent = d.opens_at ? tr`Jeter, ouverture le ${day(d.opens_at)}` : tr('Jeter la bouteille');
     const p = d.lat === null || d.lon === null ? null : { lat: d.lat, lon: d.lon };
-    fill(where, ...(p ? [tr`${formatPos(p)}. Code plus : ${plusCode(p)}. `, h('a', { href: googleMapsUrl(p), target: '_blank', rel: 'noopener' }, tr('Vérifier dans Google Maps'))] : [tr('Cherche une adresse, touche la carte, ou utilise ta position.')]));
+    fill(where, ...(p ? [tr`${formatPos(p)}. Code plus : ${plusCode(p)}. `] : [tr('Cherche une adresse, touche la carte, ou utilise ta position.')]));
     map.setMarkers(p ? [{ id: d.id, ...p, label: d.title || tr('Ta bouteille'), radius: d.place ? RADIUS[d.place] : 0 }] : []);
     sheetNote.textContent = !pub ? tr('La personne qui reçoit le lien les verra en ouvrant la bouteille.')
       : d.place === 'exacte' ? !d.google ? tr('Visibles de tous sur la carte.') : tr('Visibles de tous sur la carte. Google peut aussi les montrer dans ses résultats.')

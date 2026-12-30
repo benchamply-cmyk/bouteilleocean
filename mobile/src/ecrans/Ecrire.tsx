@@ -6,10 +6,10 @@ import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, 
 import * as ImagePicker from 'expo-image-picker';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { ActionSheetIOS, Linking, Platform, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { ActionSheetIOS, Platform, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import type MapView from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { formatPos, googleMapsUrl, plusCode, type Point } from '../../../core/geo.ts';
+import { formatPos, plusCode, type Point } from '../../../core/geo.ts';
 import { enqueue, publish, type Waiting } from '../../../core/outbox.ts';
 import { baseOf, hold, release, restore, resume } from '../../../core/reprise.ts';
 import { rewrite } from '../../../core/apercu.ts';
@@ -374,7 +374,7 @@ function Editor({ start, fresh, base, reset }: { start: Draft & { files?: FileVi
             initialRegion={point ? around(point, span(d.place)) : { latitude: 40, longitude: -5, latitudeDelta: 60, longitudeDelta: 60 }} />
         </View>
         <Status say={where} />
-        {point ? <View style={[S.ligne, { flexWrap: 'wrap' }]}><Text style={T.doux}>{tr`${formatPos(point)}. Code plus : ${plusCode(point)}. `.trim()}</Text><Link label={tr("Vérifier dans Google Maps")} onPress={() => Linking.openURL(googleMapsUrl(point))} /></View>
+        {point ? <Text style={T.doux}>{tr`${formatPos(point)}. Code plus : ${plusCode(point)}. `.trim()}</Text>
           : <Text style={T.doux}>{tr('Cherche une adresse, touche la carte, ou utilise ta position.')}</Text>}
         <Text style={T.label}>{tr('Position montrée')}</Text>
         <Options<Place> value={d.place} onPick={(place) => put({ place })} list={PLACES} />

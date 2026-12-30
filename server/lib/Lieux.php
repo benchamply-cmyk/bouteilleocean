@@ -22,22 +22,30 @@ final class Lieux
     /** @return array{lat: float, lon: float, label: string, detail: string, km: float}[] */
     public function find(string $q, string $lang): array
     {
-        $ask = self::URL . '?' . http_build_query(['q' => $q, 'limit' => 15, 'lang' => $lang === 'fr' ? 'fr' : 'en']);
-        $all = self::parse((string)$this->get($ask)[0]);
-        // Avec un numéro, les commerces de la rue passent souvent devant la rue elle-même : elle est aussi cherchée à part.
-        if (preg_match('/\d/', $q)) $all = array_merge(self::parse((string)$this->get("$ask&layer=house&layer=street")[0]), $all);
-        return self::best($all, $q);
+        $look = fn(string $words, string $only = ''): array => self::parse((string)$this->get(self::URL . '?' . http_build_query(['q' => $words, 'limit' => 15, 'lang' => $lang === 'fr' ? 'fr' : 'en']) . $only)[0]);
+        $all = $look($q);
+        // Aucun lieu ne porte tous les mots : numéro inconnu d'OpenStreetMap, ou commerces passés devant la rue. La rue est alors cherchée seule.
+        $asked = self::words($q);
+        foreach ($all as $p) if (self::matching($asked, self::words("{$p['label']} {$p['detail']}")) === count($asked)) return self::best($all, $asked);
+        $street = trim((string)preg_replace('/(?<![\p{L}\p{N}])\d{1,4}(?: ?bis| ?ter|[a-z])?(?![\p{L}\p{N}])/iu', ' ', $q));
+        foreach (array_unique([$q, $street]) as $words) if (mb_strlen($words) > 2) $all = [...$look($words, '&layer=house&layer=street'), ...$all];
+        return self::best($all, $asked);
     }
 
-    /** Photon devine les mots mal écrits et classe parfois un lieu inconnu devant celui demandé : ceux qui portent le plus de mots tapés d'abord. */
-    private static function best(array $all, string $q): array
+    /** Nombre de mots tapés présents. Le dernier est peut-être en cours de frappe : son début suffit. */
+    private static function matching(array $asked, array $there): int
     {
-        $words = array_unique(self::words($q));
+        $last = end($asked);
+        return count(array_filter($asked, static fn(string $w): bool => in_array($w, $there, true) || ($w === $last && array_filter($there, static fn(string $t): bool => str_starts_with($t, $w)))));
+    }
+
+    /** Photon devine les mots mal écrits et classe parfois un hameau inconnu devant une grande ville : les mots tapés d'abord, puis l'étendue du lieu. */
+    private static function best(array $all, array $asked): array
+    {
         $score = [];
         foreach ($all as $i => $p) {
             $name = self::words($p['label']);
-            $here = [...$name, ...self::words($p['detail'])];
-            $score[$i] = count(array_intersect($words, $here)) + count(array_intersect($words, $name)) / 2 - count(array_diff($name, $words)) / 4;
+            $score[$i] = self::matching($asked, [...$name, ...self::words($p['detail'])]) + self::matching($asked, $name) / 2 - count(array_diff($name, $asked)) / 4 + min(1.5, log10(max(1, $p['km'])));
         }
         arsort($score);
         $list = [];
@@ -49,7 +57,7 @@ final class Lieux
     private static function words(string $t): array
     {
         $t = strtr(mb_strtolower($t), ['à' => 'a', 'á' => 'a', 'â' => 'a', 'ã' => 'a', 'ä' => 'a', 'å' => 'a', 'ç' => 'c', 'è' => 'e', 'é' => 'e', 'ê' => 'e', 'ë' => 'e', 'ì' => 'i', 'í' => 'i', 'î' => 'i', 'ï' => 'i', 'ñ' => 'n', 'ò' => 'o', 'ó' => 'o', 'ô' => 'o', 'õ' => 'o', 'ö' => 'o', 'ø' => 'o', 'ù' => 'u', 'ú' => 'u', 'û' => 'u', 'ü' => 'u', 'ý' => 'y', 'œ' => 'oe', 'æ' => 'ae', 'ß' => 'ss']);
-        return preg_split('/[^\p{L}\p{N}]+/u', $t, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        return array_values(array_unique(preg_split('/[^\p{L}\p{N}]+/u', $t, -1, PREG_SPLIT_NO_EMPTY) ?: []));
     }
 
     public static function parse(string $answer): array
