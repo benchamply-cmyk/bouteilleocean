@@ -4,7 +4,7 @@ Source de vérité pour l'état et le reste à faire. Décisions : `docs/DECISIO
 
 ## En ligne
 - **Site et serveur** : à jour de la PR 51, base en version 10, bêta fermée (inscription sur invitation).
-- **iPhone** : TestFlight 12, à jour de la PR 51, reçue par Apple le 30/12 ; pas encore essayée sur un téléphone. Elle ajoute à la 11 le mode nuit (49), l'invitation (50) et les onglets lisibles (51).
+- **iPhone** : TestFlight 12, à jour de la PR 51, reçue par Apple le 30/12 ; essais à faire, voir plus bas. Elle ajoute à la 11 le mode nuit (49), l'invitation (50) et les onglets lisibles (51).
 - **Android** : rien de publié. « Google Play » a échoué le 30/12 : `BO_ANDROID_CLE` ou `BO_GOOGLE_MAPS_ANDROID_KEY` manque.
 - **App Store** : brouillon non soumis, rempli le 26/12, donc avec les anciens textes et images.
 
