@@ -16,5 +16,6 @@ Envoyer à quelqu'un
 
 Après la trouvaille
 - « Partager » ouvre un menu en bas de l'écran, avec tes apps.
+- Garde une copie d'une bouteille par e-mail, en PDF ou en ePub. Avec un mot de passe, reçois aussi le recueil de toutes tes bouteilles.
 - Fais voyager une bouteille : si son auteur l'a permis, jette-la ailleurs avec ton mot.
 - Jette une bouteille et accepte d'être prévenu : la notification doit arriver dès que quelqu'un l'ouvre.

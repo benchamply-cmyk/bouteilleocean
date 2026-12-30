@@ -3,6 +3,7 @@ import { useCallback, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { passport, type Country } from '../../../core/passeport.ts';
 import { api } from '../api';
+import { Recueil } from '../garder';
 import { load, save, session } from '../stock';
 import { claimFinds, localFinds, SEEN, type Found } from '../trouvailles';
 import { Affichette, big } from '../affiche';
@@ -68,6 +69,7 @@ export function Passeport({ head }: { head: ReactNode }) {
             <Text style={[T.nom, { fontSize: 18, lineHeight: 19 }, b.done && { color: P.surPlein }]}>{b.name}</Text><Text style={[T.doux, b.done && { color: P.surPleinTexte }]}>{b.done ? tr`Obtenu : ${b.detail}` : b.detail}</Text>
           </View>))}</View>
       </View>
+      <Recueil />
       {session.get() ? null : <Link label={tr("Ce carnet de bord est gardé sur cet appareil. Connecte-toi pour ne pas le perdre.")} onPress={() => navigate('connexion')} />}
     </Page>
   );
