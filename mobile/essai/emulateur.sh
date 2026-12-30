@@ -1,5 +1,5 @@
 #!/bin/bash
-# Démarre l'app dans un émulateur Android, avec le vrai serveur du dépôt : la carte, puis une bouteille ouverte sur place.
+# Démarre l'app dans un émulateur Android, avec le vrai serveur du dépôt : la carte, une bouteille ouverte sur place, une autre jetée, et l'app sans réseau.
 # « captures » prend à la place les écrans de la fiche Google Play, avec des bouteilles inventées.
 # Usage : emulateur.sh <app.apk> [captures]. Il faut un émulateur nommé « essai ».
 set -euo pipefail
@@ -93,8 +93,21 @@ fi
 ici -4.4952 48.3846
 flux 1-carte.yaml
 flux 2-trouver.yaml
+# Le parcours d'un proche : se connecter, jeter, puis se servir de l'app sans réseau et le retrouver.
+flux 3-connexion.yaml
+flux 4a-jeter.yaml -e CODE="$(node preparer.mjs "$LOG" code)"
+adb reverse --remove tcp:8080
+flux 5-hors-ligne.yaml
+ici -4.352 47.837
+flux 5a-sur-place.yaml
+adb reverse tcp:8080 tcp:8080
+flux 6-retour.yaml
+flux 6a-ouverte.yaml
+adb shell cmd uimode night yes || true
+sleep 4
+adb exec-out screencap -p > vues/14-nuit.png || true
 # Selon sa version, Maestro range les captures ici ou dans son journal.
-for v in 1-carte 1b-affichages 4-bouteille 5-trouvee; do
+for v in 0-accueil 1-carte 1b-affichages 4-bouteille 5-trouvee 6-mot-de-passe 6-ecrire 8-lieu 8b-avant-de-jeter 9-partie 10-attente 10a-cotes 10d-guide 11-miennes 12-carnet-de-bord 13-ouverte-apres-coup 14-nuit; do
   f=$(find . -name "$v.png" | head -1); image "${f:-$v.png}"; [ -n "$f" ] || echo "Capture absente : $v"
 done
 # Une clé refusée laisse la carte vide : Google le dit ici.
