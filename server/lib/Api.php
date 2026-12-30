@@ -67,6 +67,8 @@ final class Api
     private const TRACE_DELAYS = [0, 3];
     /** Bouteilles données d'un coup : les plus récentes. */
     private const MAP_MAX = 5000;
+    /** Itinéraires par jour, tous comptes ensemble : 31 jours restent sous les 10 000 calculs gratuits de Google par mois. */
+    private const ROUTES_A_DAY = 300;
     private const PLACE = ['exacte' => 4, 'quartier' => 2, 'region' => 1];
     /** Rayon en mètres de la zone dessinée sur la carte pour chaque précision, le même que sur le site et dans l'app. */
     private const ZONE = ['exacte' => 0, 'quartier' => 800, 'region' => 8000];
@@ -82,6 +84,7 @@ final class Api
      * @param Closure(): int $clock heure Unix (remplacée dans les tests)
      * @param string[] $betaEmails adresses admises pendant la bêta ; liste vide = inscription ouverte
      * @param string[] $adminEmails comptes qui ont accès à la modération
+     * @param ?Closure(array $from, array $to, bool $walk): ?array $itinerary itinéraire (Trajet::find) ; absent sans clé Google
      * @param array{email?: string, code?: string} $review compte de l'examinateur d'Apple, qui ne reçoit pas nos e-mails : code fixe à 6 chiffres
      */
     public function __construct(
@@ -97,6 +100,7 @@ final class Api
         private array $adminEmails = [],
         private array $review = [],
         private string $appleTeam = '',
+        private ?Closure $itinerary = null,
     ) {
         if (strlen($key) < 32) throw new InvalidArgumentException('Clé du serveur trop courte');
     }
@@ -116,7 +120,7 @@ final class Api
     {
         if ($method === 'GET' && $path === '/health') return ['ok' => true, 'service' => 'bouteille-ocean', 'base' => $this->store->version(), 'mail' => $this->mailWorks(), 'signed' => Boite::works($this->store)];
         // La clé Google Maps est publique par nature : elle est limitée au domaine dans la console Google.
-        if ($method === 'GET' && $path === '/config') return ['contact' => $this->contact, 'google_maps_key' => $this->googleMapsKey, 'beta' => $this->betaEmails !== []];
+        if ($method === 'GET' && $path === '/config') return ['contact' => $this->contact, 'google_maps_key' => $this->googleMapsKey, 'beta' => $this->betaEmails !== [], 'route' => $this->itinerary !== null];
         // Dit à iOS que les liens du site s'ouvrent dans l'app. L'identifiant d'équipe est lisible dans toute app publiée.
         if ($method === 'GET' && $path === '/apple-app-site-association') {
             if ($this->appleTeam === '') throw new ApiError(404, 'introuvable', 'Adresse inconnue.');
@@ -134,10 +138,11 @@ final class Api
             if (!is_array($in)) throw new ApiError(400, 'illisible', 'Requête illisible.');
         }
         if ($method === 'GET' && $path === '/carte') return $this->map($this->userOrNull($headers));
-        if (preg_match('#^/carte/([A-Za-z0-9-]{8,64})/(open|hints|note|media|report)$#', $path, $m) && $method === 'POST') {
+        if (preg_match('#^/carte/([A-Za-z0-9-]{8,64})/(open|hints|note|media|report|route)$#', $path, $m) && $method === 'POST') {
             return match ($m[2]) {
                 'open' => $this->openOnSite($m[1], $in, $ip, $this->userOrNull($headers)),
                 'hints' => $this->hintsNear($m[1], $in, $ip, $this->userOrNull($headers)),
+                'route' => $this->routeTo($m[1], $in, $ip, $this->userOrNull($headers)),
                 'note' => $this->signLog($m[1], $in),
                 'media' => $this->announceForLog($m[1], $in),
                 'report' => $this->reportPublic($m[1], $in, $ip, $this->userOrNull($headers)),
@@ -855,6 +860,27 @@ final class Api
         $all = json_decode($b['hints'], true);
         $next = array_filter($all, fn(array $h): bool => $h['m'] < $d);
         return ['hints' => array_values(array_filter($all, fn(array $h): bool => $h['m'] >= $d)), 'next' => $next ? max(array_column($next, 'm')) : null];
+    }
+
+    /** Itinéraire jusqu'à la position montrée sur la carte, jamais jusqu'au vrai point d'une zone. */
+    private function routeTo(string $id, array $in, string $ip, ?array $user): array
+    {
+        $now = ($this->clock)();
+        if ($this->itinerary === null) throw new ApiError(404, 'itineraire', "L'itinéraire n'est pas disponible ici. Ouvre Google Maps.");
+        $lat = self::coord($in, 'lat', 90);
+        $lon = self::coord($in, 'lon', 180);
+        if ($lat === null || $lon === null) throw new ApiError(422, 'position', 'Position illisible.');
+        $b = $this->onMap($id, $user);
+        $this->checkStep($b, $in, $user);
+        if (!$this->store->allow('route:' . $this->hash('ip', $ip), 30, 3600, $now)) throw new ApiError(429, 'trop_de_demandes', 'Trop de demandes. Réessaie plus tard.');
+        if (!$this->store->allow('routes', self::ROUTES_A_DAY, 86400, $now)) throw new ApiError(429, 'itineraires', "Plus d'itinéraire pour aujourd'hui. Ouvre Google Maps.");
+        try {
+            $r = ($this->itinerary)(['lat' => $lat, 'lon' => $lon], self::shownPosition($b), ($in['walk'] ?? false) === true);
+        } catch (RuntimeException $e) {
+            error_log('bouteille-ocean: ' . $e->getMessage());
+            throw new ApiError(503, 'itineraire', "L'itinéraire ne se calcule pas pour l'instant. Ouvre Google Maps.");
+        }
+        return $r ?? throw new ApiError(404, 'sans_chemin', "Aucun chemin connu jusqu'à cet endroit. Suis plutôt la flèche.");
     }
 
     /** @return array{m: int, text: string}[] du plus loin au plus près */

@@ -1,31 +1,41 @@
 import { getConfig } from './api.ts';
 import { h } from './dom.ts';
 import { globe } from './globe.ts';
-import { googleMap, type Flat, type FlatView } from './google.ts';
+import { googleMap } from './google.ts';
 import { CoastMap, type MapEvents, type MapView, type Marker } from './map.ts';
 import type { TraceLine } from '../../core/trace.ts';
 import { EARTH_PROJECT, OUT, read3d, type Point } from '../../core/geo.ts';
+import { VUES, type Vue } from '../../core/affichages.ts';
 import { tr } from '../../core/langue.ts';
 
-const CONSENT = 'carte-google', CHOICE = 'carte-affichage';
-type Kind = Flat | '3d' | 'simple';
-const KINDS: [Kind, string][] = [['roadmap', tr('Plan')], ['satellite', tr('Satellite')], ['hybrid', tr('Satellite et noms')], ['terrain', tr('Relief')], ['3d', tr('Vue 3D')], ['simple', tr('Carte simple')]];
-/** Pas un affichage : un lien vers le projet Google Earth, qui quitte le site et n'est donc jamais retenu. */
-const EARTH = 'earth';
-/** Dernier affichage à plat choisi, « Plan » au départ comme dans l'app. La vue 3D n'est pas retenue : facturée à part, elle ne s'ouvre qu'à la demande. */
-const lastFlat = (): Flat => { const k = localStorage.getItem(CHOICE); return k === 'satellite' || k === 'hybrid' || k === 'terrain' ? k : 'roadmap'; };
+/** Accord pour Google : « 1 » donné, « 0 » refusé ou retiré. Sans réponse, la carte le demande au premier mouvement. */
+const CONSENT = 'carte-google';
+const agreed = () => localStorage.getItem(CONSENT);
 
-/** Carte du site, remplacée par Google Maps si la personne l'accepte. L'affichage choisi est retenu. */
-export function chooseMap(ev: MapEvents, wanted: ReturnType<typeof read3d> = null): MapView {
+export type Ground = MapView & { /** La personne cherche : Google Maps prend le relais, comme après un mouvement. */ wake(): void };
+
+/** Carte du site. Elle s'ouvre sur le dessin de Bouteille Ocean, puis passe à Google Maps au premier mouvement si la personne l'accepte. */
+export function chooseMap(ev: MapEvents, wanted: ReturnType<typeof read3d> = null): Ground {
   const el = h('div.fond');
-  const coast = new CoastMap(ev);
-  let view: MapView = coast, flat: FlatView | null = null, relief: Promise<MapView> | null = null, shown: Kind = 'simple', asked = 0;
+  let key = '', stirred = false, busy = false, shown: Vue = 'ocean', asked = 0;
+  let flat: MapView | null = null, relief: Promise<MapView> | null = null;
   const state = { markers: [] as Marker[], selected: undefined as string | undefined, user: null as Point | null, trace: [] as TraceLine[] };
-  const note = h('p.avis', { role: 'status', hidden: true });
-  const bar = h('div.choix-carte', { hidden: true });
-  el.append(view.el, bar, note);
+  const wake = () => {
+    if (!key) { stirred = true; return; }
+    if (shown !== 'ocean' || busy || !navigator.onLine) return;
+    if (agreed() === '1') void show('maps'); else if (agreed() === null && offer.hidden) propose('maps');
+  };
+  const coast = new CoastMap({ ...ev, onMove: wake });
+  let view: MapView = coast;
+  const note = h('p.avis', { role: 'status', hidden: true }), offer = h('div.choix-carte', { hidden: true });
+  const select = h('select', { 'aria-label': tr('Affichage de la carte'), onchange: () => choose(select.value as Vue) }, ...VUES.map(([v, text]) => h('option', { value: v }, text)));
+  /** Projet partagé, dans Google Earth lui-même. */
+  const project = h('a', { href: EARTH_PROJECT, target: '_blank', rel: 'noopener', hidden: true }, `${tr('Ouvrir Google Earth')} ${OUT}`);
+  const bar = h('div.choix-carte.fait', { hidden: true }, select, project);
+  el.append(view.el, bar, note, offer);
 
   const say = (text: string) => { note.textContent = text; note.hidden = !text; };
+  const mark = (v: Vue) => { shown = v; select.value = v; project.hidden = v !== 'earth'; };
   /** `follow` à faux : la carte quittée est en panne et ne sait plus où elle regardait. */
   const swap = (next: MapView, follow = true) => {
     if (next === view) return;
@@ -40,99 +50,90 @@ export function chooseMap(ev: MapEvents, wanted: ReturnType<typeof read3d> = nul
     view.setUser(state.user);
     view.setTrace?.(state.trace);
   };
-  /** Endroit demandé en 3D par l'app, une seule fois. */
-  const open3d = (key: string) => { const s = wanted!; wanted = null; view.look(s); return show(key, '3d'); };
-  const offer = (key: string) => {
-    bar.classList.remove('fait');
-    bar.replaceChildren(h('p', {}, tr('Voir les bouteilles sur Google Maps ? Google recevra ton adresse IP et tes déplacements sur la carte.')),
-      h('button', { type: 'button', onclick: () => { localStorage.setItem(CONSENT, '1'); void (wanted ? open3d(key) : show(key, lastFlat())); } }, wanted ? tr('Ouvrir la vue 3D') : tr('Ouvrir Google Maps')));
+  /** Attend la fin d'un geste : la carte qu'on tient ne disparaît pas sous le doigt. */
+  const released = async () => { while (view.held?.()) await new Promise((ok) => setTimeout(ok, 60)); };
+
+  const answer = (yes: boolean) => { localStorage.setItem(CONSENT, yes ? '1' : '0'); offer.hidden = true; };
+  const propose = (v: 'maps' | 'earth') => {
+    offer.replaceChildren(h('p', {}, tr('Voir les bouteilles sur Google Maps ? Google recevra ton adresse IP et tes déplacements sur la carte.')),
+      h('button', { type: 'button', onclick: () => { answer(true); void show(v); } }, v === 'earth' ? tr('Ouvrir la vue 3D') : tr('Ouvrir Google Maps')),
+      h('button', { type: 'button', onclick: () => { answer(false); wanted = null; } }, tr('Garder cette carte')));
+    offer.hidden = false;
   };
-  const unavailable = () => say(tr('Google Maps est indisponible. Voici la carte simple.'));
-  /** Google Maps manque : la carte simple reste, le choix de la personne aussi, et un bouton relance. */
-  const broken = (retry: () => void) => {
-    unavailable();
-    bar.classList.remove('fait');
-    bar.replaceChildren(h('button', { type: 'button', onclick: retry }, tr('Réessayer Google Maps')));
-    bar.hidden = false;
-  };
-  /** Ouvre Google Earth dans un autre onglet. Au clavier, où parcourir le menu suffit à choisir, ou si le navigateur bloque l'onglet, propose un lien. */
-  const earth = (ask: boolean) => {
-    const tab = ask ? null : window.open(EARTH_PROJECT, '_blank');
-    if (tab) { tab.opener = null; return say(''); }
-    note.replaceChildren(h('a', { href: EARTH_PROJECT, target: '_blank', rel: 'noopener', onclick: () => say('') }, `${tr('Ouvrir Google Earth')} ${OUT}`), h('br'), tr('Les bouteilles publiques que leur auteur laisse voir sur Google, dans un autre onglet.'));
-    note.hidden = false;
-  };
-  const picker = (key: string) => {
-    let typed = false;
-    const select = h('select', { 'aria-label': tr('Affichage de la carte'), onkeydown: () => { typed = true; }, onpointerdown: () => { typed = false; }, onchange: () => {
-      if (select.value !== EARTH) return void show(key, select.value as Kind);
-      select.value = shown;
-      earth(typed);
-    } }, ...KINDS.map(([k, text]) => h('option', { value: k }, text)), h('option', { value: EARTH }, `${tr('Voir sur Google Earth')} ${OUT}`));
+  const choose = (v: Vue) => {
+    if (v === shown) return;
+    if (v === 'ocean') { asked++; busy = false; answer(false); say(''); mark(v); return swap(coast); }
+    if (agreed() === '1') return void show(v);
     select.value = shown;
-    bar.classList.add('fait');
-    bar.replaceChildren(select);
+    propose(v);
+  };
+  /** Google manque : la carte dessinée reste, l'accord aussi, et un bouton relance. */
+  const broken = (retry: () => void) => {
+    say(tr('Google Maps est indisponible. Voici la carte simple.'));
+    offer.replaceChildren(h('button', { type: 'button', onclick: () => { offer.hidden = true; retry(); } }, tr('Réessayer Google Maps')));
+    offer.hidden = false;
   };
 
-  const show = async (key: string, kind: Kind): Promise<void> => {
+  const show = async (v: 'maps' | 'earth'): Promise<void> => {
     const mine = ++asked;
-    say(kind === '3d' && !relief ? tr('La vue 3D se charge…') : '');
-    if (kind === 'simple') {
-      localStorage.removeItem(CONSENT);
-      shown = kind;
-      swap(coast);
-      return offer(key);
-    }
+    busy = true;
+    offer.hidden = true;
+    say(v === 'earth' && !relief ? tr('La vue 3D se charge…') : '');
+    // Google n'annonce une clé refusée qu'après avoir affiché la carte. Il garde son refus jusqu'au prochain chargement de la page.
+    (window as unknown as { gm_authFailure: () => void }).gm_authFailure = () => {
+      asked++; flat = relief = null; busy = true;
+      swap(coast, false);
+      mark('ocean');
+      bar.hidden = true;
+      broken(() => location.reload());
+    };
     try {
-      // Google n'annonce une clé refusée qu'après avoir affiché la carte.
-      (window as unknown as { gm_authFailure: () => void }).gm_authFailure = () => {
-        asked++; flat = relief = null; shown = 'simple';
-        swap(coast, false);
-        // Google garde son refus jusqu'au prochain chargement de la page.
-        broken(() => location.reload());
-      };
-      if (kind === '3d') {
+      if (v === 'earth') {
+        if (wanted) { view.look(wanted); wanted = null; }
         const made = await (relief ??= globe(key, ev, view.sight(), () => {
           void relief?.then((r) => r.el.remove());
           relief = null;
-          if (shown === '3d') void show(key, lastFlat()).then(() => say(tr('La vue 3D n\'est pas disponible sur cet appareil.')));
+          if (shown === 'earth') void show('maps').then(() => say(tr('La vue 3D n\'est pas disponible sur cet appareil.')));
         }));
         if (mine !== asked) return;
         swap(made);
       } else {
-        const made = (flat ??= await googleMap(key, ev, kind));
+        const made = (flat ??= await googleMap(key, ev));
+        await released();
         if (mine !== asked) return;
-        made.setType(kind);
         swap(made);
-        localStorage.setItem(CHOICE, kind);
       }
-      shown = kind;
+      mark(v);
       say('');
+      busy = false;
     } catch (e) {
       if (mine !== asked) return;
-      if (kind === '3d') relief = null;
-      say(kind === '3d' ? tr('La vue 3D ne se charge pas. Réessaie plus tard.') : (e as Error).message);
-      if (shown === 'simple') return;
+      select.value = shown;
+      if (v === 'earth') { relief = null; busy = false; return say(tr('La vue 3D ne se charge pas. Réessaie plus tard.')); }
+      // `busy` reste vrai : sans cela, chaque mouvement relancerait un chargement qui échoue.
+      broken(() => void show(v));
+      say((e as Error).message);
     }
-    picker(key);
   };
-  const start = (): Promise<void> => getConfig().then(({ google_maps_key: key }) => {
-    if (!key) return unavailable();
+  const start = (): Promise<void> => getConfig().then((c) => {
+    if (!c.google_maps_key) return say(tr('Google Maps est indisponible. Voici la carte simple.'));
+    key = c.google_maps_key;
     say('');
     bar.hidden = false;
-    offer(key);
-    if (localStorage.getItem(CONSENT)) return wanted ? open3d(key) : show(key, lastFlat());
-    // Hors ligne, la carte simple est prévue : pas de message de panne.
+    // Endroit demandé en 3D par une adresse du site.
+    if (wanted) return agreed() === '1' ? show('earth') : propose('earth');
+    if (stirred) wake();
+    // Hors ligne, la carte dessinée est prévue : pas de message de panne.
   }).catch(() => { if (navigator.onLine) broken(() => void start()); });
   requestAnimationFrame(() => { if (wanted) view.look(wanted); });
   void start();
 
   return {
-    el,
+    el, wake,
     setMarkers(m, s) { state.markers = m; state.selected = s; view.setMarkers(m, s); },
     setUser(p) { state.user = p; view.setUser(p); },
     setTrace(l) { state.trace = l; view.setTrace?.(l); },
-    center(p, z) { view.center(p, z); },
+    center(p, z) { view.center(p, z); wake(); },
     sight: () => view.sight(),
     look(s) { view.look(s); },
   };

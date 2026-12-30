@@ -12,6 +12,7 @@ import { Accueil, welcomed } from './ecrans/Accueil';
 import { Bouteille } from './ecrans/Bouteille';
 import { Brouillon, Ecrire } from './ecrans/Ecrire';
 import { Carte } from './ecrans/Carte';
+import { Itineraire } from './ecrans/Itineraire';
 import { Parcours } from './ecrans/Parcours';
 import { Texte } from './ecrans/Texte';
 import { Connexion } from './ecrans/Connexion';
@@ -46,8 +47,8 @@ function Entree() {
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: inset.top, paddingLeft: 20, backgroundColor: C.nuit }}>
       {focused ? <StatusBar style="light" /> : null}
       <Text maxFontSizeMultiplier={1.2} style={{ fontFamily: F.titre, fontSize: 17, letterSpacing: -0.8, color: C.blanc }}>{tr('Bouteille Ocean')}</Text>
-      <Pressable accessibilityRole="button" onPress={() => { nav.navigate('onglets', { screen: 'miennes' }); nav.navigate('connexion'); }} style={({ pressed }) => ({ minHeight: 48, justifyContent: 'center', paddingHorizontal: 20, opacity: pressed ? 0.6 : 1 })}>
-        <Text maxFontSizeMultiplier={1.4} style={{ fontFamily: F.gras, fontSize: 16, color: C.jaune }}>{tr('Connexion')}</Text>
+      <Pressable accessibilityRole="button" onPress={() => { nav.navigate('onglets', { screen: 'miennes' }); nav.navigate('connexion'); }} hitSlop={6} style={({ pressed }) => ({ minHeight: 44, justifyContent: 'center', marginVertical: 8, marginRight: 14, paddingHorizontal: 18, backgroundColor: C.jaune, opacity: pressed ? 0.75 : 1 })}>
+        <Text maxFontSizeMultiplier={1.4} style={{ fontFamily: F.gras, fontSize: 18, color: C.nuit }}>{tr('Connexion')}</Text>
       </Pressable>
     </View>
   );
@@ -109,6 +110,7 @@ export function App() {
         <Stack.Navigator screenOptions={{ headerTintColor: C.nuit, headerStyle: { backgroundColor: C.jaune }, headerShadowVisible: false, headerTitleStyle: { fontFamily: F.gras, fontSize: 17, color: C.nuit }, headerBackButtonDisplayMode: 'minimal' }}>
           <Stack.Screen name="onglets" component={Onglets} options={{ headerShown: false, title: tr('Accueil') }} />
           <Stack.Screen name="bouteille" component={Bouteille} options={{ title: tr('Bouteille') }} />
+          <Stack.Screen name="itineraire" component={Itineraire} options={{ title: tr('Itinéraire') }} />
           <Stack.Screen name="lettre" component={LettrePrivee} options={{ title: tr('Une bouteille pour toi') }} />
           <Stack.Screen name="mienne" component={Mienne} options={{ title: tr('Ma bouteille') }} />
           <Stack.Screen name="brouillon" component={Brouillon} options={{ title: tr('Brouillon') }} />

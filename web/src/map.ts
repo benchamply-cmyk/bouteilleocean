@@ -22,8 +22,10 @@ export interface MapView {
   center(p: Point, zoom?: number): void;
   sight(): Sight;
   look(s: Sight): void;
+  /** Un geste est en cours : changer de carte l'interromprait. */
+  held?(): boolean;
 }
-export type MapEvents = { onSelect?: (id: string) => void; /** Bouteilles au même endroit : zoomer ne les sépare pas. */ onStack?: (ids: string[]) => void; onPick?: (p: Point) => void };
+export type MapEvents = { onSelect?: (id: string) => void; /** Bouteilles au même endroit : zoomer ne les sépare pas. */ onStack?: (ids: string[]) => void; onPick?: (p: Point) => void; /** La personne a déplacé la carte ou changé le zoom. */ onMove?: () => void };
 
 /** Groupe touché : s'en approcher, ou donner la liste si elles sont au même endroit. */
 export function openGroup(g: Group<Marker>, view: Pick<MapView, 'sight' | 'look'>, ev: MapEvents): void {
@@ -89,7 +91,7 @@ export class CoastMap implements MapView {
     this.canvas.tabIndex = 0;
     this.canvas.setAttribute('role', 'img');
     this.canvas.setAttribute('aria-label', tr('Carte du monde. Flèches pour se déplacer, + et - pour zoomer.'));
-    this.el.append(this.canvas, controls([['+', tr('Zoomer'), () => this.zoom(1.8)], ['−', tr('Dézoomer'), () => this.zoom(1 / 1.8)]]));
+    this.el.append(this.canvas, controls([['+', tr('Zoomer'), () => { this.zoom(1.8); this.ev.onMove?.(); }], ['−', tr('Dézoomer'), () => { this.zoom(1 / 1.8); this.ev.onMove?.(); }]]));
     new ResizeObserver(() => this.draw()).observe(this.el);
     this.listen();
     void loadCoasts().then((rings) => {
@@ -130,6 +132,8 @@ export class CoastMap implements MapView {
     this.draw();
   }
 
+  held() { return this.fingers.size > 0; }
+
   /** Au plus loin, le monde habité remplit la carte : l'Antarctique et les pôles restent hors cadre. */
   private min() { return Math.max(this.el.clientWidth, this.el.clientHeight / (BOTTOM - TOP), 1); }
   private zoom(k: number, px = this.el.clientWidth / 2, py = this.el.clientHeight / 2) {
@@ -169,6 +173,7 @@ export class CoastMap implements MapView {
       }
       this.fingers.set(e.pointerId, now);
       this.draw();
+      if (this.moved >= 6) this.ev.onMove?.();
     });
     const up = (e: PointerEvent) => {
       const p = this.fingers.get(e.pointerId);
@@ -177,7 +182,7 @@ export class CoastMap implements MapView {
     };
     c.addEventListener('pointerup', up);
     c.addEventListener('pointercancel', up);
-    c.addEventListener('wheel', (e) => { e.preventDefault(); const p = pos(e); this.zoom(Math.exp(-e.deltaY / 400), p.x, p.y); }, { passive: false });
+    c.addEventListener('wheel', (e) => { e.preventDefault(); const p = pos(e); this.zoom(Math.exp(-e.deltaY / 400), p.x, p.y); this.ev.onMove?.(); }, { passive: false });
     c.addEventListener('keydown', (e) => {
       const d = 60 / this.scale;
       const moves: Record<string, () => void> = {
@@ -185,7 +190,7 @@ export class CoastMap implements MapView {
         '+': () => this.zoom(1.5), '-': () => this.zoom(1 / 1.5),
       };
       if (!moves[e.key]) return;
-      e.preventDefault(); moves[e.key](); this.draw();
+      e.preventDefault(); moves[e.key](); this.draw(); this.ev.onMove?.();
     });
   }
 
@@ -199,7 +204,7 @@ export class CoastMap implements MapView {
       const dx = Math.abs(s.x - x), dy = Math.abs(s.y - (many ? 0 : (size.height * k) / 2) - y);
       return { g, hit: dx <= w / 2 && dy <= h / 2, d: Math.hypot(dx, dy) };
     }).filter((q) => q.hit).sort((a, b) => a.d - b.d)[0];
-    if (near && near.g.items.length > 1) openGroup(near.g, this, this.ev);
+    if (near && near.g.items.length > 1) { openGroup(near.g, this, this.ev); this.ev.onMove?.(); }
     else if (near && this.ev.onSelect) this.ev.onSelect(near.g.items[0].id);
     else if (this.ev.onPick) { const p = this.at(x, y); this.ev.onPick(unmerc(p.x, p.y)); }
   }

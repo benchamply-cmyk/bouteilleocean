@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require_once __DIR__ . '/../lib/Api.php';
 require_once __DIR__ . '/../lib/Smtp.php';
+require_once __DIR__ . '/../lib/Trajet.php';
 
 $fails = 0; $n = 0;
 function check(bool $ok, string $label): void { global $fails, $n; $n++; if (!$ok) $fails++; echo ($ok ? 'ok : ' : 'ÉCHEC : ') . $label . "\n"; }
@@ -24,10 +25,10 @@ $now = 1_800_000_000;
 $mails = [];
 $dir = sys_get_temp_dir() . '/bo-essais-' . bin2hex(random_bytes(4));
 $media = new Media($dir);
-$make = function (array $beta = [], array $more = []) use ($store, $media, &$mails, &$now): Api {
+$make = function (array $beta = [], array $more = [], ?Closure $route = null) use ($store, $media, &$mails, &$now): Api {
     return new Api($store, str_repeat('k', 32),
         function (string $to, string $s, string $b) use (&$mails): bool { $mails[] = [$to, $s, $b]; return true; },
-        function () use (&$now): int { return $now; }, $media, $beta, 'contact@exemple.fr', adminEmails: ['modo@exemple.fr'], review: $more);
+        function () use (&$now): int { return $now; }, $media, $beta, 'contact@exemple.fr', adminEmails: ['modo@exemple.fr'], review: $more, itinerary: $route);
 };
 $api = $make();
 $call = function (string $m, string $p, ?string $token = null, ?array $in = null, string $ip = '1.1.1.1') use (&$api): array {
@@ -728,6 +729,30 @@ $public = $call('GET', '/sitemap.xml')[1]['__raw'] . $call('GET', '/carte.kml')[
 check(!str_contains($public, 'hors-google') && str_contains($public, 'ouvre-de-loin') && $call('GET', '/bouteille/hors-google')[0] === 404 && $card('hors-google')['num'] > 0, 'hors de Google : ni recherche ni Google Earth, mais sur la carte');
 $sea('unique-prise', $rex, ['once' => true]); $open_at('unique-prise', 48.38456);
 check(str_contains($call('GET', '/carte.kml')[1]['__raw'], 'Bouteille unique, déjà ouverte'), 'Google Earth : une bouteille unique déjà prise le dit');
+
+// Itinéraire : calculé par Google, jusqu'à la position montrée seulement.
+$sea('avec-chemin', $rex, ['place' => 'region']);
+$here = ['lat' => 48.4, 'lon' => -4.6];
+check($call('POST', '/carte/avec-chemin/route', null, $here)[0] === 404 && $call('GET', '/config')[1]['route'] === false, 'itinéraire : absent sans clé');
+$asked = []; $answer = ['line' => 'abc', 'm' => 1200, 's' => 900];
+$plain = $api;
+$api = $make([], [], function (array $from, array $to, bool $walk) use (&$asked, &$answer): ?array { $asked[] = [$from, $to, $walk]; if ($answer === false) throw new RuntimeException('clé refusée'); return $answer; });
+check($call('POST', '/carte/avec-chemin/route', null, $here + ['walk' => true]) === [200, $answer] && $call('GET', '/config')[1]['route'] === true, 'itinéraire : donné à qui le demande');
+check([$asked[0][0], $asked[0][1]['lat'], $asked[0][2]] === [$here, 48.4, true], 'itinéraire : une zone ne livre jamais le vrai point');
+check($call('POST', '/carte/avec-chemin/route', null, ['lat' => 'x'])[0] === 422 && $call('POST', '/carte/inconnue-ici/route', null, $here)[0] === 404, 'itinéraire : position et bouteille contrôlées');
+$answer = null; $none = $call('POST', '/carte/avec-chemin/route', null, $here);
+$answer = false; $log = ini_set('error_log', '/dev/null'); $down = $call('POST', '/carte/avec-chemin/route', null, $here); ini_set('error_log', (string)$log);
+check([$none[0], $none[1]['error'], $down[0]] === [404, 'sans_chemin', 503] && !str_contains($down[1]['message'], 'clé'), 'itinéraire : aucun chemin et refus de Google distingués');
+$answer = ['line' => 'abc', 'm' => 1, 's' => 1];
+for ($i = 0; $i < 28; $i++) $last = $call('POST', '/carte/avec-chemin/route', null, $here)[0];
+check($last === 429 && $call('POST', '/carte/avec-chemin/route', null, $here, '9.9.9.1')[0] === 200, 'itinéraire : 30 par heure et par connexion');
+for ($i = 0; $i < 270; $i++) $last = $call('POST', '/carte/avec-chemin/route', null, $here, '9.8.' . intdiv($i, 20) . '.1')[0];
+check($last === 429 && str_contains($call('POST', '/carte/avec-chemin/route', null, $here, '9.7.7.7')[1]['message'], 'aujourd\'hui'), 'itinéraire : 300 par jour en tout, sous le quota gratuit de Google');
+check(Trajet::parse('{"routes":[{"distanceMeters":1200,"duration":"900s","polyline":{"encodedPolyline":"abc"}}]}') === ['line' => 'abc', 'm' => 1200, 's' => 900] && Trajet::parse('{}') === null, 'itinéraire : réponse de Google lue');
+try { Trajet::parse('{"error":{"message":"API key not valid"}}'); $threw = false; } catch (RuntimeException) { $threw = true; }
+check($threw, 'itinéraire : clé refusée reconnue');
+$api = $plain;
+$call('DELETE', '/bottles/avec-chemin', $rex);
 
 // Brouillon sans choix, et réglages sans effet.
 $x = $call('PUT', '/bottles/sans-choix', $rex, ['visibility' => null, 'place' => null, 'google' => false, 'reach' => 10000] + $draft)[1];
