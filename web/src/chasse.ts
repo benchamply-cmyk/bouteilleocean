@@ -25,6 +25,7 @@ import { isBroken } from '../../core/ouverture.ts';
 import { breakOpen, loadFilm } from './ouverture.ts';
 import { reportZone } from './textes.ts';
 import { searchBox } from './recherche.ts';
+import { onBack, visit } from './nav.ts';
 import { myTrace } from './trace.ts';
 import { pointsOf } from '../../core/trace.ts';
 import { locate, type Fix } from './position.ts';
@@ -193,7 +194,6 @@ export function mapPage(wanted?: string): HTMLElement {
   // Une version plus ancienne de l'app ouvre ici la vue 3D sur un endroit. L'adresse s'efface : recharger la page ne la relance pas.
   // Bouton « Autour de moi » de la page d'accueil.
   const near = !wanted && new URLSearchParams(location.search).has('proches');
-  try { localStorage.setItem('carte-vue', '1'); } catch { /* stockage refusé : l'accueil se montrera encore */ }
   const relief = wanted ? null : read3d(location.hash);
   if (relief || near) history.replaceState(null, '', '/carte');
   const map = chooseMap({ onSelect: (id) => select(id), onStack: (ids) => { stack = ids; list(); panel.scrollTo(0, 0); } }, relief);
@@ -255,15 +255,27 @@ export function mapPage(wanted?: string): HTMLElement {
   const merge = () => { bottles = [...bottles, ...steps().filter((s) => !bottles.some((b) => b.id === s.id))]; };
 
 
+  /** La liste, là où on l'avait laissée. */
+  let listAt = 0;
+  const toList = () => { list(); panel.scrollTo(0, listAt); };
+  // Retour du navigateur : d'une bouteille à la liste, ou à la bouteille d'avant, sans recharger la carte.
+  onBack((path) => {
+    const id = path.split('/')[2];
+    if (!/^\/carte(\/|$)/.test(path) || (id && !bottles.some((b) => b.id === id))) return false;
+    if (id) select(id); else toList();
+    return true;
+  });
+
   const select = (id: string) => {
     const b = bottles.find((q) => q.id === id);
     if (!b) return;
+    if (location.pathname === '/carte') listAt = panel.scrollTop;
+    if (location.pathname !== `/carte/${id}`) visit(`/carte/${id}`);
     closeKeep();
-    history.replaceState(null, '', `/carte/${id}`);
     const draw = () => { seen = foundIds(); map.setMarkers([...new Set([...box.result(), b])].map(marker), id); };
     draw();
     map.center(b, b.place === 'exacte' ? 1000 : 40);
-    const back = h('button.lien', { type: 'button', onclick: () => { history.replaceState(null, '', '/carte'); list(); } }, tr('← Toutes les bouteilles'));
+    const back = h('button.lien', { type: 'button', onclick: () => { visit('/carte'); toList(); } }, tr('← Toutes les bouteilles'));
     approach(b, { panel, back, base: `/carte/${id}`, me: () => me, moved: (p) => { me = p; map.setUser(p); }, opened: draw, next: (n) => { merge(); select(n); }, seen: publicOnes.has(id) });
   };
 
