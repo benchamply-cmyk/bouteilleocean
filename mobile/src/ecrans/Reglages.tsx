@@ -4,6 +4,8 @@ import { Linking, Platform, Switch, Text, View } from 'react-native';
 import { ALERT_M } from '../../../core/alertes.ts';
 import type { Block } from '../../../core/types.ts';
 import { Accord } from '../accord';
+import { Appareils } from '../appareils';
+import { MonMotDePasse } from '../motdepasse';
 import { api, SITE } from '../api';
 import { refreshMap } from '../carte';
 import { shareText } from '../fichiers';
@@ -25,10 +27,10 @@ export function Reglages() {
   const { navigate } = useNavigation();
   useStock();
   const [email, setEmail] = useState(''), [busy, setBusy] = useState(false), [say, , run] = useSay(), [mine, , runMine] = useSay();
-  const [terms, setTerms] = useState(true), [mail, setMail] = useState(false), [told, , runTold] = useSay();
+  const [terms, setTerms] = useState(true), [mail, setMail] = useState(false), [secret, setSecret] = useState(false), [told, , runTold] = useSay();
   const token = session.get(), [blocks, setBlocks] = useState<Block[]>([]);
   const loadBlocks = async () => setBlocks((await api<{ blocks: Block[] }>('GET', '/blocks')).blocks);
-  useEffect(() => { if (token) api<{ email: string; terms?: boolean; mail_news?: boolean }>('GET', '/me').then((m) => { setEmail(m.email); setMail(!!m.mail_news); setTerms(m.terms !== false); }).catch(() => {}); if (token) void loadBlocks().catch(() => {}); else setBlocks([]); }, [token]);
+  useEffect(() => { if (token) api<{ email: string; terms?: boolean; mail_news?: boolean; password?: boolean }>('GET', '/me').then((m) => { setEmail(m.email); setSecret(!!m.password); setMail(!!m.mail_news); setTerms(m.terms !== false); }).catch(() => {}); if (token) void loadBlocks().catch(() => {}); else setBlocks([]); }, [token]);
   const leave = () => { session.set(null); forget('miennes'); forget('nouvelles-vues'); forget('nouvelles-dites'); forget('passeport'); forgetTrace(); save('signature', ''); };
   return (
     <Page>
@@ -62,6 +64,8 @@ export function Reglages() {
         {token ? <>
           {email ? <Text style={T.doux}>{email}</Text> : null}
           {terms ? null : <Accord done={() => setTerms(true)} />}
+          {email ? <MonMotDePasse email={email} has={secret} /> : null}
+          <Appareils />
           <Link label={tr("Me déconnecter")} onPress={async () => { await api('POST', '/logout').catch(() => {}); leave(); }} />
           <Link label={tr("Télécharger mes données")} onPress={() => runMine(copyData)} />
           <Confirm label={tr("Supprimer mon compte")} sure={tr("Supprimer le compte et toutes ses bouteilles ?")} act={() => runMine(async () => { await api('DELETE', '/me'); leave(); })} />

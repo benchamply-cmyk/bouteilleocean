@@ -25,7 +25,13 @@ final class Api
 {
     private const CODE_TTL = 600;
     private const CODE_TRIES = 5;
-    private const SESSION_TTL = 90 * 86400;
+    /** Durée d'une connexion inutilisée. Chaque jour d'usage la fait repartir pour autant. */
+    private const SESSION_TTL = 180 * 86400;
+    /** Mot de passe : longueur, et temps après une connexion pendant lequel on peut en choisir un nouveau sans donner l'ancien. */
+    private const PASSWORD_MIN = 10;
+    private const FRESH = 900;
+    /** Cookie du site : il porte la même clé que l'en-tête Authorization de l'app, hors de portée des scripts de la page. */
+    public const COOKIE = 'bo_session';
     /** Dates d'ouverture et de fin : dix ans au plus. */
     private const MAX_WAIT = 3660 * 86400;
     private const VISIBILITY = ['privee', 'publique'];
@@ -67,6 +73,12 @@ final class Api
     /** Rayon en mètres de la zone dessinée sur la carte pour chaque précision, le même que sur le site et dans l'app. */
     private const ZONE = ['exacte' => 0, 'quartier' => 800, 'region' => 8000];
 
+    /** Empreinte d'un mot de passe que personne n'a : même durée de calcul quand le compte n'existe pas. */
+    private const NOBODY = '$2y$12$S9BMhdSULc6b.TfbtFewDOfDZNget8JyuBzzVQKS4NJbism.UcZuS';
+
+    /** Cookie à poser avec la réponse : une clé, '' pour l'effacer, null pour ne rien changer. */
+    public ?string $cookie = null;
+
     /**
      * @param Closure(string $to, string $subject, string $body): bool $mail
      * @param Closure(): int $clock heure Unix (remplacée dans les tests)
@@ -95,6 +107,7 @@ final class Api
 
     public function handle(string $method, string $path, array $headers, string $body, string $ip = ''): array
     {
+        $this->cookie = null;
         try {
             return [200, $this->route($method, '/' . trim((string)parse_url($path, PHP_URL_PATH), '/'), $headers, $body, $ip)];
         } catch (ApiError $e) {
@@ -111,7 +124,9 @@ final class Api
         // Dit à iOS que les liens du site s'ouvrent dans l'app. L'identifiant d'équipe est lisible dans toute app publiée.
         if ($method === 'GET' && $path === '/apple-app-site-association') {
             if ($this->appleTeam === '') throw new ApiError(404, 'introuvable', 'Adresse inconnue.');
-            return ['applinks' => ['details' => [['appIDs' => ["{$this->appleTeam}.com.bouteilleocean.app"], 'components' => [['/' => '/b/*'], ['/' => '/carte/*']]]]]];
+            return ['applinks' => ['details' => [['appIDs' => ["{$this->appleTeam}.com.bouteilleocean.app"], 'components' => [['/' => '/b/*'], ['/' => '/carte/*']]]]],
+                // Le mot de passe enregistré sur le site se propose aussi dans l'app, et l'inverse.
+                'webcredentials' => ['apps' => ["{$this->appleTeam}.com.bouteilleocean.app"]]];
         }
         if ($method === 'PUT' && preg_match('#^/media/([A-Za-z0-9-]{8,64})/([a-f0-9]{32})/(\d{1,9})$#', $path, $m)) return $this->receive($m[1], $m[2], (int)$m[3], $body);
         if ($method === 'GET' && preg_match('#^/media/([A-Za-z0-9-]{8,64})/(\d{10})-([a-f0-9]{32})$#', $path, $m)) return $this->serve($m[1], (int)$m[2], $m[3], (string)($headers['range'] ?? ''));
@@ -139,7 +154,10 @@ final class Api
         if ($method === 'GET' && $path === '/carte.kml') return self::kml($this->placemarks());
         if ($method === 'GET' && $path === '/google-earth.kml') return self::kml($this->networkLink());
         if ($method === 'POST' && $path === '/auth/code') return $this->sendCode($in, $ip);
-        if ($method === 'POST' && $path === '/auth/verify') return $this->verifyCode($in, $ip);
+        if ($method === 'POST' && $path === '/auth/verify') return $this->verifyCode($in, $ip, $headers);
+        if ($method === 'POST' && $path === '/auth/password') return $this->usePassword($in, $ip, $headers);
+        // Le site demande s'il est connecté : le navigateur garde le cookie plus longtemps que la mémoire de la page.
+        if ($method === 'GET' && $path === '/auth/session') return ['member' => $this->userOrNull($headers) !== null];
         if (preg_match('#^/b/([A-Za-z0-9_-]{20,64})(/report)?$#', $path, $m)) {
             if ($method === 'GET' && !isset($m[2])) return $this->read($m[1]);
             if ($method === 'POST' && isset($m[2])) return $this->report($m[1], $in, $ip, $this->userOrNull($headers));
@@ -148,6 +166,13 @@ final class Api
         if ($method === 'GET' && preg_match('#^/trace/([A-Za-z0-9_-]{32})$#', $path, $m)) return $this->sharedTrace($m[1]);
 
         $user = $this->user($headers);
+        if ($method === 'POST' && $path === '/auth/cookie') {
+            $this->cookie = $this->token($headers);
+            $this->store->run("UPDATE sessions SET device = ? WHERE token_hash = ? AND device = ''", [self::device($in), $user['session']]);
+            return ['ok' => true];
+        }
+        if ($method === 'PUT' && $path === '/me/password') return $this->setPassword($user, $in);
+        if ($path === '/me/sessions' || str_starts_with($path, '/me/sessions/')) return $this->devices($user, $method, substr($path, strlen('/me/sessions')));
         if ($path === '/trace') {
             if ($method === 'GET') return ['trace' => $this->myTrace($user)];
             if ($method === 'PUT') return $this->saveTrace($user, $in);
@@ -164,7 +189,7 @@ final class Api
             }
         }
         if ($path === '/me') {
-            if ($method === 'GET') return ['email' => $user['email'], 'name' => $user['name'], 'moderator' => $this->isAdmin($user), 'terms' => $user['terms'] === self::TERMS, 'mail_news' => (bool)$user['mail_news']];
+            if ($method === 'GET') return ['email' => $user['email'], 'name' => $user['name'], 'moderator' => $this->isAdmin($user), 'terms' => $user['terms'] === self::TERMS, 'mail_news' => (bool)$user['mail_news'], 'password' => $user['password'] !== ''];
             if ($method === 'PATCH') return is_bool($in['mail_news'] ?? null) ? $this->wantNews($user, $in['mail_news']) : $this->rename($user, $in);
             if ($method === 'DELETE') return $this->deleteAccount($user);
         }
@@ -205,7 +230,8 @@ final class Api
             }
         }
         if ($method === 'POST' && $path === '/logout') {
-            $this->store->run('DELETE FROM sessions WHERE token_hash = ?', [$this->hash('session', $this->bearer($headers))]);
+            $this->store->run('DELETE FROM sessions WHERE token_hash = ?', [$user['session']]);
+            $this->cookie = '';
             return ['ok' => true];
         }
         if ($method === 'GET' && $path === '/bottles') {
@@ -277,7 +303,7 @@ final class Api
         return $email === strtolower((string)($this->review['email'] ?? '')) && preg_match('/^\d{6}$/', $code) && !in_array($email, $this->adminEmails, true) ? $code : null;
     }
 
-    private function verifyCode(array $in, string $ip): array
+    private function verifyCode(array $in, string $ip, array $headers): array
     {
         $email = $this->email($in);
         $now = ($this->clock)();
@@ -293,17 +319,68 @@ final class Api
         if ($this->store->run('DELETE FROM login_codes WHERE email = ? AND code_hash = ?', [$email, $row['code_hash']]) !== 1) throw $bad;
         $user = $this->store->one('SELECT * FROM users WHERE email = ?', [$email]);
         if ($user === null) {
-            $user = ['id' => bin2hex(random_bytes(16)), 'email' => $email, 'name' => '', 'blocked' => 0, 'terms' => ''];
+            $user = ['id' => bin2hex(random_bytes(16)), 'email' => $email, 'name' => '', 'blocked' => 0, 'terms' => '', 'password' => ''];
             $this->store->run('INSERT INTO users (id, email, name, next_num, blocked, created_at) VALUES (?, ?, ?, 1, 0, ?)', [$user['id'], $email, '', self::iso($now)]);
         }
+        return $this->enter($user, $in, $headers);
+    }
+
+    /** Ouvre une connexion sur cet appareil. Elle remplace celle qu'il avait déjà sur le même compte. */
+    private function enter(array $user, array $in, array $headers): array
+    {
+        $now = ($this->clock)();
         if ($user['blocked']) throw new ApiError(403, 'bloque', 'Ce compte est bloqué.');
+        $this->store->run('DELETE FROM sessions WHERE token_hash = ? AND user_id = ?', [$this->hash('session', $this->token($headers)), $user['id']]);
         // Langue des prochains e-mails : celle de l'écran où la personne vient de se connecter.
         $this->store->run('UPDATE users SET lang = ? WHERE id = ?', [self::lang($in), $user['id']]);
         $this->store->run('DELETE FROM sessions WHERE expires_at < ?', [self::iso($now)]);
         $token = self::secret();
-        $this->store->run('INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)', [$this->hash('session', $token), $user['id'], self::iso($now + self::SESSION_TTL)]);
-        return ['token' => $token, 'email' => $email, 'name' => $user['name'], 'terms' => $user['terms'] === self::TERMS];
+        $this->store->run('INSERT INTO sessions (token_hash, user_id, expires_at, device, created_at, seen_at) VALUES (?, ?, ?, ?, ?, ?)',
+            [$this->hash('session', $token), $user['id'], self::iso($now + self::SESSION_TTL), self::device($in), self::iso($now), self::iso($now)]);
+        return ['token' => $token, 'email' => $user['email'], 'name' => $user['name'], 'terms' => $user['terms'] === self::TERMS, 'password' => $user['password'] !== ''];
     }
+
+    // ---------- Mot de passe : facultatif, le code par e-mail marche toujours ----------
+
+    /** Même réponse et même durée pour une adresse inconnue, un compte sans mot de passe et un mot de passe faux. */
+    private function usePassword(array $in, string $ip, array $headers): array
+    {
+        $email = $this->email($in);
+        $now = ($this->clock)();
+        // Au-delà, seul le mot de passe est refusé un moment : le code par e-mail et les appareils connectés marchent encore.
+        if (!$this->store->allow('mdp-ip:' . $this->hash('ip', $ip), 30, 900, $now) || !$this->store->allow('mdp:' . $this->hash('email', $email), 10, 900, $now)) {
+            throw new ApiError(429, 'trop_de_demandes', 'Trop d\'essais. Réessaie dans 15 minutes, ou reçois un code par e-mail.');
+        }
+        $user = $this->store->one('SELECT * FROM users WHERE email = ?', [$email]);
+        $known = $user !== null && $user['password'] !== '';
+        $ok = password_verify($this->pepper($in['password'] ?? null), $known ? $user['password'] : self::NOBODY);
+        if (!$known || !$ok) throw new ApiError(401, 'mot_de_passe', 'E-mail ou mot de passe incorrect.');
+        return $this->enter($user, $in, $headers);
+    }
+
+    /** Un appareil resté connecté ne suffit pas : il faut l'ancien mot de passe, ou s'être connecté à l'instant. Les autres appareils sont déconnectés quand il change. */
+    private function setPassword(array $user, array $in): array
+    {
+        $now = ($this->clock)();
+        $s = $this->store->one('SELECT created_at FROM sessions WHERE token_hash = ?', [$user['session']]);
+        if ((string)($s['created_at'] ?? '') < self::iso($now - self::FRESH)) {
+            if (!$this->store->allow('mdp:' . $this->hash('email', $user['email']), 10, 900, $now)) throw new ApiError(429, 'trop_de_demandes', 'Trop d\'essais. Réessaie dans 15 minutes, ou reçois un code par e-mail.');
+            if ($user['password'] === '' || !password_verify($this->pepper($in['old'] ?? null), $user['password'])) throw new ApiError(403, 'ancien', 'Mot de passe actuel incorrect.');
+        }
+        $new = is_string($in['password'] ?? null) ? $in['password'] : '';
+        if (!mb_check_encoding($new, 'UTF-8') || mb_strlen($new) < self::PASSWORD_MIN || strlen($new) > 1000) throw new ApiError(422, 'password', 'Choisis un mot de passe d\'au moins 10 caractères.');
+        $name = strstr($user['email'], '@', true);
+        if (count(array_unique(mb_str_split($new))) < 5 || (strlen($name) > 3 && str_contains(mb_strtolower($new), $name))) throw new ApiError(422, 'password', 'Ce mot de passe est trop facile à deviner.');
+        $this->store->run('UPDATE users SET password = ? WHERE id = ?', [password_hash($this->pepper($new), PASSWORD_BCRYPT, ['cost' => 12]), $user['id']]);
+        if ($user['password'] !== '') $this->store->run('DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?', [$user['id'], $user['session']]);
+        $this->tell($user['id'], ['Ton mot de passe Bouteille Ocean', 'Your Bouteille Ocean password'], [
+            "Un nouveau mot de passe vient d'être choisi pour ton compte.\n\nSi ce n'est pas toi : reçois un code sur {$this->site}/connexion, choisis un autre mot de passe, et tous les autres appareils seront déconnectés.",
+            "A new password has just been set for your account.\n\nIf this wasn't you: get a code at {$this->site}/connexion, choose another password, and all other devices will be signed out."]);
+        return ['ok' => true];
+    }
+
+    /** Mêlé à la clé du serveur : la base seule ne permet pas de deviner un mot de passe. Évite aussi que bcrypt coupe à 72 octets. */
+    private function pepper(mixed $password): string { return base64_encode(hash_hmac('sha256', 'mot-de-passe:' . (is_string($password) ? $password : ''), $this->key, true)); }
 
     /** Langue annoncée par le site ou l'app. Une version ancienne n'en dit rien : français. */
     private static function lang(array $in): string { return ($in['lang'] ?? '') === 'en' ? 'en' : 'fr'; }
@@ -311,16 +388,48 @@ final class Api
     private function userOrNull(array $headers): ?array
     {
         $now = ($this->clock)();
-        $user = $this->store->one('SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ? AND u.blocked = 0',
-            [$this->hash('session', $this->bearer($headers)), self::iso($now)]);
+        $token = $this->token($headers);
+        if ($token === '') return null;
+        $user = $this->store->one('SELECT u.*, s.token_hash AS session, s.seen_at AS session_seen FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ? AND u.blocked = 0',
+            [$this->hash('session', $token), self::iso($now)]);
         // Une écriture par jour suffit pour savoir qu'un compte sert encore.
         if ($user !== null && (string)$user['seen_at'] < self::iso($now - 86400)) $this->store->run('UPDATE users SET seen_at = ?, warned_at = NULL WHERE id = ?', [self::iso($now), $user['id']]);
+        if ($user !== null && (string)$user['session_seen'] < self::iso($now - 86400)) {
+            $this->store->run('UPDATE sessions SET seen_at = ?, expires_at = ? WHERE token_hash = ?', [self::iso($now), self::iso($now + self::SESSION_TTL), $user['session']]);
+            if ($this->bearer($headers) === '') $this->cookie = $token;
+        }
         return $user;
     }
 
+    /** « session » : clé reçue mais finie, l'appareil l'oublie. « connexion » : aucune clé reçue, l'appareil garde la sienne, car un relais a pu perdre l'en-tête. */
     private function user(array $headers): array
     {
-        return $this->userOrNull($headers) ?? throw new ApiError(401, 'connexion', 'Connecte-toi.');
+        return $this->userOrNull($headers) ?? throw new ApiError(401, $this->token($headers) === '' ? 'connexion' : 'session', 'Connecte-toi.');
+    }
+
+    /** Nom de l'appareil annoncé par le site ou l'app, montré seulement à son propriétaire. */
+    private static function device(array $in): string
+    {
+        $d = is_string($in['device'] ?? null) && mb_check_encoding($in['device'], 'UTF-8') ? $in['device'] : '';
+        return mb_substr(trim((string)preg_replace('/[^\p{L}\p{N} ·.,()-]/u', '', $d)), 0, 60);
+    }
+
+    /** Appareils connectés au compte. Leur identifiant est le début de l'empreinte de la clé : il ne permet pas de se connecter. */
+    private function devices(array $user, string $method, string $rest): array
+    {
+        if ($method === 'GET' && $rest === '') {
+            $rows = $this->store->all('SELECT token_hash, device, created_at, seen_at FROM sessions WHERE user_id = ? AND expires_at > ? ORDER BY COALESCE(seen_at, \'\') DESC, token_hash', [$user['id'], self::iso(($this->clock)())]);
+            return ['sessions' => array_map(fn(array $s): array => ['id' => substr($s['token_hash'], 0, 32), 'device' => $s['device'], 'created_at' => $s['created_at'], 'seen_at' => $s['seen_at'], 'current' => $s['token_hash'] === $user['session']], $rows)];
+        }
+        if ($method === 'DELETE' && $rest === '') {
+            $this->store->run('DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?', [$user['id'], $user['session']]);
+            return ['ok' => true];
+        }
+        if ($method === 'DELETE' && preg_match('#^/([a-f0-9]{32})$#', $rest, $m)) {
+            $this->store->run('DELETE FROM sessions WHERE user_id = ? AND token_hash LIKE ?', [$user['id'], $m[1] . '%']);
+            return ['ok' => true];
+        }
+        throw new ApiError(404, 'introuvable', 'Adresse inconnue.');
     }
 
     private function rename(array $user, array $in): array
@@ -352,6 +461,7 @@ final class Api
             $this->store->run('DELETE FROM login_codes WHERE email = ?', [$user['email']]);
             $this->store->run('DELETE FROM users WHERE id = ?', [$user['id']]);
         });
+        if (isset($user['session'])) $this->cookie = '';
         return ['ok' => true];
     }
 
@@ -491,6 +601,7 @@ final class Api
             $this->store->all('SELECT id, bottle_id, name, note, lat, lon, found_at FROM finds WHERE user_id = ? ORDER BY found_at, id', [$user['id']]));
         return ['made_at' => self::iso(($this->clock)()),
             'account' => ['email' => $user['email'], 'name' => $user['name'], 'terms' => $user['terms'], 'mail_news' => (bool)$user['mail_news'], 'lang' => $user['lang'], 'last_seen' => $user['seen_at']],
+            'devices' => $this->store->all('SELECT device, created_at, seen_at FROM sessions WHERE user_id = ? ORDER BY created_at, token_hash', [$user['id']]),
             'bottles' => $bottles, 'finds' => $finds, 'trace' => $this->myTrace($user),
             'blocks' => $this->store->all('SELECT label, created_at FROM blocks WHERE user_id = ? ORDER BY created_at, id', [$user['id']]),
             'reports' => $this->store->all('SELECT bottle_id, kind, reason, created_at FROM reports WHERE user_id = ? ORDER BY created_at, id', [$user['id']])];
@@ -1360,6 +1471,14 @@ final class Api
     private function bearer(array $headers): string
     {
         return preg_match('/^Bearer ([A-Za-z0-9_-]{20,64})$/', (string)($headers['authorization'] ?? ''), $m) ? $m[1] : '';
+    }
+
+    /** Clé de connexion : l'en-tête de l'app, ou le cookie du site. Le cookie ne compte qu'avec l'en-tête x-bo, qu'un autre site ne peut pas envoyer. */
+    private function token(array $headers): string
+    {
+        $t = $this->bearer($headers);
+        if ($t !== '' || !isset($headers['x-bo'])) return $t;
+        return preg_match('/(?:^|;\s*)' . self::COOKIE . '=([A-Za-z0-9_-]{20,64})(?:;|$)/', (string)($headers['cookie'] ?? ''), $m) ? $m[1] : '';
     }
 
     private static function secret(): string { return rtrim(strtr(base64_encode(random_bytes(24)), '+/', '-_'), '='); }

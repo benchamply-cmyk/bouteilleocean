@@ -106,6 +106,13 @@ La vue 3D du site compte à part chez Google (« Immersive Maps »). Elle ne se 
 - L'auteur reçoit par e-mail la mesure, son motif et comment la contester. Une personne connectée qui signale reçoit la décision.
 - Chacun peut bloquer une personne : les deux ne voient plus leurs bouteilles sur la carte une fois connectées. Un visiteur sans compte voit toujours la carte publique.
 
+## Compte et connexion
+
+- Un compte est une adresse e-mail. Un code à 6 chiffres la vérifie à la création, et permet toujours d'entrer. Le mot de passe est facultatif : le gestionnaire du téléphone ou du navigateur l'enregistre et le remplit. Seule son empreinte est gardée (bcrypt, mêlée à la clé du serveur).
+- Une connexion dure six mois après le dernier usage. « Mon compte » liste les appareils connectés et permet de les déconnecter. Changer de mot de passe déconnecte les autres.
+- Sur le site, la connexion est dans un cookie que les scripts ne lisent pas (`web/src/session.ts`). Le serveur ne l'accepte qu'avec l'en-tête `X-BO`, qu'un autre site ne peut pas envoyer. Dans l'app, elle est dans le trousseau.
+- iOS propose d'enregistrer le mot de passe dans l'app grâce au domaine associé `webcredentials`, le même droit « Associated Domains » que pour les liens.
+
 ## Textes légaux et durées
 
 `core/textes.ts` contient les conditions, la confidentialité, les mentions légales et les motifs, pour le site et pour l'app. Changer `TERMS` ici et dans `server/lib/Api.php` redemande l'accord de chacun. Les durées annoncées sont appliquées par `Api::daily()`, lancé une fois par jour après une réponse du serveur : bouteille finie depuis un an, compte inutilisé depuis trois ans (prévenu un mois avant), signalement traité depuis un an. Le lundi, ou à la première visite de la semaine, un bilan en totaux part au contact. Il est aussi sur `/moderation`.

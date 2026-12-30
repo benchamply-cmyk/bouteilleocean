@@ -42,7 +42,7 @@ jobs:
       # Une archive sans signature perd ses droits particuliers à l'export. Cette signature locale, sans certificat, les fait suivre.
       - name: Garder les liens du site
         run: |
-          printf '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict><key>com.apple.developer.associated-domains</key><array><string>applinks:bouteilleocean.com</string></array></dict></plist>' > "$RUNNER_TEMP/liens.plist"
+          printf '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict><key>com.apple.developer.associated-domains</key><array><string>applinks:bouteilleocean.com</string><string>webcredentials:bouteilleocean.com</string></array></dict></plist>' > "$RUNNER_TEMP/liens.plist"
           codesign --force --sign - --entitlements "$RUNNER_TEMP/liens.plist" "$RUNNER_TEMP"/app.xcarchive/Products/Applications/*.app
       - name: Signer et envoyer
         env:
@@ -75,7 +75,7 @@ jobs:
           fi
           unzip -q "$RUNNER_TEMP"/essai/*.ipa -d "$RUNNER_TEMP/ipa"
           codesign -d --entitlements - --xml "$RUNNER_TEMP"/ipa/Payload/*.app 2>/dev/null | grep -q "$TEAM.com.bouteilleocean.app" || { echo "::error::App signée sans son identifiant"; exit 1; }
-          codesign -d --entitlements - --xml "$RUNNER_TEMP"/ipa/Payload/*.app 2>/dev/null | grep -q "applinks:bouteilleocean.com" || echo "::warning::Les liens du site ne s'ouvriront pas dans l'app"
+          codesign -d --entitlements - --xml "$RUNNER_TEMP"/ipa/Payload/*.app 2>/dev/null | grep -q "webcredentials:bouteilleocean.com" || echo "::warning::Les liens du site ne s'ouvriront pas dans l'app, et iOS n'y proposera pas d'enregistrer le mot de passe"
           /usr/libexec/PlistBuddy -c "Set :destination upload" "$RUNNER_TEMP/export.plist"
           exporter envoi
       - name: Effacer la clé

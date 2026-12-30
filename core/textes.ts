@@ -27,6 +27,8 @@ const CONFIDENTIALITE: Doc = { title: tr('Confidentialité'), path: '/confidenti
   ] },
   { title: tr('Ce que le service garde'), items: [
     tr('Ton adresse e-mail, pour te connecter, et ta signature.'),
+    tr('Une empreinte de ton mot de passe, si tu en choisis un. Le mot de passe lui-même n\'est jamais gardé.'),
+    tr('Les appareils connectés à ton compte : type d\'appareil et dates. Sur le site, un cookie réservé à la connexion la garde. Il ne sert à aucun suivi.'),
     tr('Tes bouteilles : texte, photos, voix, vidéos, aperçu, position, nom et ville du lieu, dates, et nombre de personnes qui les ont trouvées.'),
     tr('Tes découvertes : lieu, date, et le mot que tu laisses dans une bouteille trouvée. Sans compte, ton carnet de bord reste sur ton appareil.'),
     tr('La trace de ton bateau, si tu l\'as envoyée depuis une autre app reliée à ton compte : positions et heures.'),
@@ -42,6 +44,7 @@ const CONFIDENTIALITE: Doc = { title: tr('Confidentialité'), path: '/confidenti
   ] },
   { title: tr('Combien de temps'), items: [
     tr('Une bouteille reste jusqu\'à ce que tu la supprimes. Si tu lui as donné une date de fin, elle quitte la carte ce jour-là et elle est effacée un an après.'),
+    tr('Une connexion inutilisée pendant 6 mois est effacée. Tu peux aussi déconnecter chaque appareil dans « Mon compte ».'),
     tr('Un compte inutilisé pendant 3 ans est effacé, avec ses bouteilles. Un e-mail prévient un mois avant.'),
     tr('Un signalement traité est effacé au plus tard un an après la décision.'),
     tr('Les sauvegardes de l\'hébergeur gardent une copie pendant un mois au plus après un effacement.'),

@@ -11,7 +11,8 @@ import { tracePage } from './trace.ts';
 import { trailPage } from './parcours.ts';
 import { writePage } from './ecrire.ts';
 import { markMenu } from './nouvelles.ts';
-import { setRouter } from './nav.ts';
+import { again, go, setRouter } from './nav.ts';
+import { recover } from './appareils.ts';
 import { keepLang } from './accueil.ts';
 import { startOffline } from './horsligne.ts';
 import { LANG, tr } from '../../core/langue.ts';
@@ -25,7 +26,7 @@ const pages: [RegExp, string, (arg?: string) => HTMLElement][] = [
   [/^\/parcours\/([A-Za-z0-9-]{8,64})$/, tr('Mon parcours'), trailPage],
   [/^\/mes-bouteilles$/, tr('Mes bouteilles'), () => (session.get() ? accountPage() : loginPage('/mes-bouteilles'))],
   [/^\/passeport$/, tr('Mon carnet de bord'), () => passportPage()],
-  [/^\/connexion$/, tr('Connexion'), () => loginPage(new URLSearchParams(location.search).get('retour') ?? '/mes-bouteilles')],
+  [/^\/connexion$/, tr('Connexion'), () => { const q = new URLSearchParams(location.search); return loginPage(q.get('retour') ?? '/mes-bouteilles', q.has('code')); }],
   [/^\/b\/([A-Za-z0-9_-]{20,64})$/, tr('Une bouteille pour toi'), letterPage],
   [/^\/trace\/([A-Za-z0-9_-]{32})$/, tr('Un trajet en mer'), tracePage],
   [/^\/moderation$/, tr('Modération'), () => (session.get() ? moderationPage() : loginPage('/moderation'))],
@@ -77,3 +78,8 @@ document.addEventListener('click', (e) => {
   render();
 });
 render();
+// La mémoire de la page a été vidée par le navigateur, mais la connexion tient toujours.
+void recover().then((back) => {
+  if (!back) return;
+  if (location.pathname === '/connexion') go(new URLSearchParams(location.search).get('retour') ?? '/mes-bouteilles'); else again();
+});

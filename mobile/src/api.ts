@@ -33,7 +33,8 @@ export async function api<T = { ok: true }>(method: string, path: string, body?:
     throw new ApiError(0, tr('Pas de réseau. Réessaie dans un instant.'));
   } finally { clearTimeout(timer); }
   if (status < 200 || status > 299 || out === null) {
-    if (status === 401 && token) session.set(null);
+    // « session » : connexion finie ou retirée. Un autre refus ne déconnecte pas, et une réponse tardive n'efface pas une nouvelle connexion.
+    if ((out as { error?: string } | null)?.error === 'session' && session.get() === token) session.set(null);
     throw new ApiError(status, (out as { message?: string } | null)?.message ? trServer((out as { message: string }).message) : tr('Le serveur ne répond pas. Réessaie plus tard.'));
   }
   return out as T;

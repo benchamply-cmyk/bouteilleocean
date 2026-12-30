@@ -383,6 +383,63 @@ check(end($mails)[0] === 'contact@exemple.fr', 'le contact est prévenu');
 $call('DELETE', '/bottles/publique-region', $auteur);
 check(count(array_filter($call('GET', '/bottles', $auteur)[1]['bottles'], fn($q) => $q['suspended'])) === 2, 'une bouteille signalée ne peut pas être effacée par son auteur');
 
+// ---------- Appareils connectés ----------
+$here = $login('appareils@exemple.fr');
+$call('POST', '/auth/code', null, ['email' => 'appareils@exemple.fr']);
+$there = $call('POST', '/auth/verify', null, ['email' => 'appareils@exemple.fr', 'code' => $code(), 'device' => 'Safari · Mac<script>'])[1]['token'];
+$list = fn(string $t): array => $call('GET', '/me/sessions', $t)[1]['sessions'];
+check(in_array('Safari · Macscript', array_column($list($here), 'device'), true) && count(array_filter($list($here), fn($s) => $s['current'])) === 1, 'appareils connectés : nom nettoyé, appareil courant reconnu');
+check(!str_contains(json_encode($list($here)), $there) && !str_contains(json_encode($call('GET', '/me/export', $here)[1]), 'token'), 'appareils connectés : aucune clé donnée');
+$other = array_values(array_filter($list($there), fn($s) => $s['current']))[0]['id'];
+$call('DELETE', "/me/sessions/$other", $auteur);
+check($call('GET', '/me', $there)[0] === 200, 'appareil d\'un autre compte : intouchable');
+$call('DELETE', "/me/sessions/$other", $here);
+$gone = $call('GET', '/me', $there);
+check($gone[0] === 401 && $gone[1]['error'] === 'session' && $call('GET', '/me', $here)[0] === 200, 'appareil déconnecté à distance, les autres restent');
+check($call('GET', '/me')[1]['error'] === 'connexion', 'sans clé reçue : l\'appareil garde la sienne');
+
+$web = fn(string $m, string $p, string $t, array $more = ['x-bo' => '1']): array => $api->handle($m, $p, ['cookie' => "autre=1; bo_session=$t"] + $more, '');
+$call('POST', '/auth/cookie', $here, ['device' => 'Safari · Mac']);
+check($api->cookie === $here, 'cookie posé à partir de la clé du site');
+check($web('GET', '/auth/session', $here)[1]['member'] === true && $web('GET', '/me', $here)[1]['email'] === 'appareils@exemple.fr', 'site connecté par le cookie');
+check($web('GET', '/me', $here, [])[0] === 401 && $web('GET', '/auth/session', $here, [])[1]['member'] === false, 'cookie seul, sans l\'en-tête du site : refusé');
+check($api->cookie === null, 'cookie inchangé le même jour');
+
+$start = $now;
+$late = $login('tardif@exemple.fr');
+for ($i = 0; $i < 4; $i++) { $now += 100 * 86400; $web('GET', '/me', $here); }
+check($api->cookie === $here && $web('GET', '/me', $here)[0] === 200, 'connexion prolongée par l\'usage, cookie renouvelé');
+check($call('GET', '/me', $late)[0] === 401, 'connexion inutilisée pendant 6 mois : finie');
+$web('POST', '/logout', $here);
+check($api->cookie === '' && $web('GET', '/auth/session', $here)[1]['member'] === false, 'déconnexion : cookie effacé');
+$now = $start;
+$one = $login('tardif@exemple.fr'); $two = $login('tardif@exemple.fr');
+$call('DELETE', '/me/sessions', $two);
+check($call('GET', '/me', $one)[0] === 401 && $call('GET', '/me', $two)[0] === 200, 'tous les autres appareils déconnectés d\'un coup');
+
+// ---------- Mot de passe ----------
+$pw = $login('passe@exemple.fr');
+$try = fn(string $p, string $e = 'passe@exemple.fr', string $ip = '7.7.7.7'): array => $call('POST', '/auth/password', null, ['email' => $e, 'password' => $p, 'device' => 'Essai'], $ip);
+check($try('')[0] === 401 && $try('nimporte quoi', 'personne@exemple.fr')[1] === $try('')[1], 'mot de passe : compte sans mot de passe et compte inconnu, même refus');
+check($call('PUT', '/me/password', $pw, ['password' => 'court'])[0] === 422 && $call('PUT', '/me/password', $pw, ['password' => 'aaaaaaaaaaaa'])[0] === 422 && $call('PUT', '/me/password', $pw, ['password' => 'mon-passe-2027'])[0] === 422, 'mot de passe trop court, répété ou tiré de l\'adresse : refusé');
+check($call('PUT', '/me/password', $pw, ['password' => 'Vent d\'ouest, force 4'])[0] === 200 && end($mails)[1] === 'Ton mot de passe Bouteille Ocean', 'mot de passe choisi juste après le code, e-mail envoyé');
+$in2 = $try('Vent d\'ouest, force 4', ' Passe@Exemple.fr ');
+check($in2[0] === 200 && $call('GET', '/me', $in2[1]['token'])[1]['password'] === true && $call('GET', '/me', $pw)[0] === 200, 'connexion par mot de passe, les autres appareils restent');
+check($try('vent d\'ouest, force 4')[0] === 401, 'mot de passe presque juste : refusé');
+check(!str_contains(json_encode($store->one("SELECT password FROM users WHERE email = 'passe@exemple.fr'")), 'Vent') && !str_contains(json_encode($call('GET', '/me/export', $pw)[1]), '$2y$'), 'mot de passe : empreinte seulement, absente de la copie des données');
+$now += 901;
+check($call('PUT', '/me/password', $pw, ['password' => 'Un autre, bien long'])[0] === 403 && $call('PUT', '/me/password', $pw, ['password' => 'Un autre, bien long', 'old' => 'faux'])[0] === 403, 'appareil resté connecté : l\'ancien mot de passe est demandé');
+check($call('PUT', '/me/password', $pw, ['password' => 'Un autre, bien long', 'old' => 'Vent d\'ouest, force 4'])[0] === 200 && $call('GET', '/me', $in2[1]['token'])[0] === 401 && $call('GET', '/me', $pw)[0] === 200, 'mot de passe changé : les autres appareils sont déconnectés');
+$now += 901;
+for ($i = 0; $i < 10; $i++) $try('faux', ip: "8.8.8.$i");
+check($try('Un autre, bien long', ip: '9.9.9.9')[0] === 429, 'essais limités par adresse e-mail');
+$again = $login('passe@exemple.fr');
+check($call('GET', '/me', $again)[0] === 200 && $call('PUT', '/me/password', $again, ['password' => 'Troisième mot, long'])[0] === 200, 'oubli : le code par e-mail permet d\'en choisir un autre');
+$call('POST', '/auth/code', null, ['email' => 'passe@exemple.fr']);
+$before = count($call('GET', '/me/sessions', $again)[1]['sessions']);
+$next = $call('POST', '/auth/verify', $again, ['email' => 'passe@exemple.fr', 'code' => $code()])[1]['token'];
+check($call('GET', '/me', $again)[0] === 401 && count($call('GET', '/me/sessions', $next)[1]['sessions']) === $before, 'nouvelle connexion du même appareil : elle remplace l\'ancienne');
+
 // ---------- Fin de compte ----------
 $tmp = $login('proche@exemple.fr');
 $call('POST', '/logout', $tmp);
