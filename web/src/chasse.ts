@@ -73,9 +73,9 @@ const stopWatch = () => { if (watch) navigator.geolocation.clearWatch(watch); wa
 /** Rend la main au bouton d'indices qui suivait la marche, quand un autre prend le relais. */
 let release: (() => void) | null = null;
 
-/** Indices dévoilés en marchant. Le suivi s'arrête dès que la page affichée change. Dans la liste (`short`), le bouton est seul tant qu'on ne l'a pas touché. */
-function hintBox(b: PublicBottle, moved: (p: Fix) => void, short = false): HTMLElement {
-  const list = h('ol.indices'), status = h('p.doux', { role: 'status' }, short ? '' : tr`${b.hints > 1 ? tr`${b.hints} indices se dévoilent` : tr('Un indice se dévoile')} quand tu approches.`);
+/** Indices dévoilés en marchant. Le suivi s'arrête dès que la page affichée change. */
+function hintBox(b: PublicBottle, moved: (p: Fix) => void): HTMLElement {
+  const list = h('ol.indices'), status = h('p.doux', { role: 'status' }, tr`${b.hints > 1 ? tr`${b.hints} indices se dévoilent` : tr('Un indice se dévoile')} quand tu approches.`);
   let last: { p: Fix; at: number } | null = null;
   const ask = async (p: Fix) => {
     if (!box.isConnected) return stopWatch();
@@ -90,7 +90,7 @@ function hintBox(b: PublicBottle, moved: (p: Fix) => void, short = false): HTMLE
     } catch (e) { status.textContent = (e as Error).message; }
   };
   const label = tr('Chercher les indices');
-  const go = h('button.contour', { type: 'button', 'aria-label': short ? `${label} : ${name(b)}` : null, onclick: async () => {
+  const go = h('button.contour', { type: 'button', onclick: async () => {
     release?.();
     const mine = release = () => { go.disabled = false; go.textContent = label; };
     go.disabled = true; status.textContent = tr('Recherche de ta position…');
@@ -103,7 +103,7 @@ function hintBox(b: PublicBottle, moved: (p: Fix) => void, short = false): HTMLE
       follow();
     } catch (e) { go.disabled = false; status.textContent = (e as Error).message; }
   } }, label);
-  const box = short ? h('div.jeu-court', {}, go, list, status) : h('section.jeu', {}, h('h2', {}, tr('Indices')), list, status, go);
+  const box = h('section.jeu', {}, h('h2', {}, tr('Indices')), list, status, go);
   return box;
 }
 
@@ -155,8 +155,7 @@ export function mapPage(wanted?: string): HTMLElement {
       stack || box.on() ? all : null,
       near.length ? h('ul.liste', {}, ...near.slice(0, shown).map((b) => h('li', {}, h('button', { type: 'button', onclick: () => select(b.id) },
         h('strong', {}, name(b)), h('em', {}, me ? away(distanceKm(me, b)) : ''), h('span.extrait', {}, teaser(b)),
-        seen.has(b.id) ? h('span.etiquette', {}, tr('Trouvée')) : b.parcours ? h('span.etiquette', {}, tr('Parcours')) : null),
-        h('div.gestes', {}, b.hints && !seen.has(b.id) && !taken(b) ? hintBox(b, walked, true) : null, directions(b, name(b)))))) : null,
+        seen.has(b.id) ? h('span.etiquette', {}, tr('Trouvée')) : b.parcours ? h('span.etiquette', {}, tr('Parcours')) : null)))) : null,
       near.length > shown ? h('button.contour', { type: 'button', onclick: () => { shown += 100; drawList(); } }, tr('En voir plus')) : null);
   };
 

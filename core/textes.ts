@@ -147,6 +147,3 @@ export const PLACE_ADVICE = tr('Choisis un lieu public et sans danger, jamais to
 /** Parties d'un texte pour le site ou pour l'app. */
 export const partsFor = (doc: Doc, where: 'site' | 'app'): Part[] => doc.parts.map((p) => ({ title: p.title,
   items: p.items.filter((t) => !/^(site|app): /.test(t) || t.startsWith(`${where}: `)).map((t) => t.replace(/^(site|app): /, '')) }));
-
-/** Objet du message qui demande une invitation pendant la bêta. */
-export const INVITE_SUBJECT = tr('Invitation Bouteille Ocean');

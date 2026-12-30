@@ -12,8 +12,6 @@ import { around, Plan } from '../plan';
 import { locate, type Fix } from '../position';
 import { unreachable } from '../reseau';
 import { countryOf, Recherche } from '../recherche';
-import { Hints } from '../indices';
-import { Itineraire } from '../lieu';
 import { foundIds } from '../trouvailles';
 import { pointsOf } from '../../../core/trace.ts';
 import { knownTrace, refreshTrace } from '../trace';
@@ -90,7 +88,7 @@ export function Carte() {
           </View>}
         ListEmptyComponent={loading || all.length ? undefined : <View style={[S.bloc, { alignItems: 'center', paddingVertical: 24 }]}><Text style={T.p}>{tr('Aucune bouteille sur la carte pour l\'instant.')}</Text><Button label={tr("Jeter la première")} onPress={() => navigate('onglets', { screen: 'ecrire' })} /></View>}
         renderItem={({ item: b }) => (
-          <View style={[S.rangee, { gap: 12 }]}><Pressable accessibilityRole="button" onPress={() => navigate('bouteille', { id: b.id })} style={({ pressed }) => [S.ligne, pressed && { opacity: 0.6 }]}>
+          <Pressable accessibilityRole="button" onPress={() => navigate('bouteille', { id: b.id })} style={({ pressed }) => [S.rangee, S.ligne, pressed && { opacity: 0.6 }]}>
             <View style={{ flex: 1, gap: 3 }}>
               <View style={[S.ligne, { justifyContent: 'space-between' }]}>
                 <Text style={[T.nom, { flex: 1 }]}>{nameOf(b)}</Text>
@@ -100,8 +98,6 @@ export function Carte() {
               {found.has(b.id) || b.parcours ? <Text style={[T.label, { alignSelf: 'flex-start', paddingHorizontal: 8, backgroundColor: C.nuit, color: C.blanc, fontSize: 14 }]}>{found.has(b.id) ? tr('Trouvée') : tr('Parcours')}</Text> : null}
             </View>
           </Pressable>
-          {b.hints && !found.has(b.id) && !(b.once && b.found) ? <Hints b={b} name={nameOf(b)} /> : null}
-          <View style={S.actions}><Itineraire b={b} name={nameOf(b)} /></View></View>
         )} />
     </View>
   );

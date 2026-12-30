@@ -256,7 +256,7 @@ function editor(page: HTMLElement, start: Draft) {
     if (!d.body.trim() && !filled()) return say(tr('Écris un mot, ou ajoute un fichier, avant de rouler la feuille.'), true);
     await rollUp(page, sheet, () => { step(true); return small; });
   }) }, tr('Rouler la feuille'));
-  const first = h('div.temps', {}, h('div.titre-feuille', {}, h('h1', {}, tr('Écris ici')), inviteNote(tr('Jeter une bouteille demande un compte, ouvert sur invitation pendant la bêta. Ton texte reste sur cet appareil en attendant.'))), h('div.plan-travail', {}, sheet, h('div.nuit', {}, extras)),
+  const first = h('div.temps', {}, h('div.titre-feuille', {}, h('h1', {}, tr('Écris ici')), inviteNote(tr('Pendant la bêta, jeter une bouteille est réservé aux invités. Sans compte, ton texte reste sur cet appareil.'))), h('div.plan-travail', {}, sheet, h('div.nuit', {}, extras)),
     h('div.cote', {}, h('p.annonce', {}, tr('Une fois jetée, son message ne change plus.')), files));
   const second = h('div.temps', {},
     h('div.entete', {}, small, h('div.bloc', {}, h('h1', { tabIndex: -1 }, tr('Où la jeter ?').replace(' ?', '\u00a0?')), h('p.doux', {}, tr('Ton message est dans la bouteille.')), h('button.lien', { type: 'button', onclick: () => step(false) }, tr('Dérouler la feuille')))),

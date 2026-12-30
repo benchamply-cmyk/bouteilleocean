@@ -14,13 +14,9 @@ import { tr } from '../../core/langue.ts';
 /** Arrête la marche suivie par une autre bouteille : une seule à la fois, pour la batterie. */
 let release: (() => void) | null = null;
 
-/**
- * Indices dévoilés en marchant. Le suivi s'arrête quand on quitte la page.
- * `name` : dans la liste de la carte, le bouton est seul tant qu'on ne l'a pas touché, et VoiceOver dit de quelle bouteille il s'agit.
- */
-export function Hints({ b, moved, name }: { b: PublicBottle; moved?: (p: Fix) => void; name?: string }) {
-  const short = name !== undefined;
-  const [list, setList] = useState<Hint[]>(() => (short ? [] : load(`indices:${b.id}`, []))), [on, setOn] = useState(false);
+/** Indices dévoilés en marchant. Le suivi s'arrête quand on quitte la page. */
+export function Hints({ b, moved }: { b: PublicBottle; moved?: (p: Fix) => void }) {
+  const [list, setList] = useState<Hint[]>(() => load(`indices:${b.id}`, [])), [on, setOn] = useState(false);
   const [say, setSay, run] = useSay();
   const last = useRef<{ p: Fix; at: number; ok: boolean } | null>(null), alive = useRef(true), sub = useRef<Location.LocationSubscription | null>(null), turn = useRef(0);
   const stop = useCallback(() => { turn.current++; sub.current?.remove(); sub.current = null; if (release === stop) release = null; if (alive.current) setOn(false); }, []);
@@ -45,8 +41,6 @@ export function Hints({ b, moved, name }: { b: PublicBottle; moved?: (p: Fix) =>
     release?.();
     release = stop;
     const mine = turn.current;
-    // Sans réseau, les indices déjà dévoilés restent lisibles ici aussi.
-    if (short) setList(load(`indices:${b.id}`, []));
     await ask(await locate());
     if (mine !== turn.current) return;
     const s = await Location.watchPositionAsync({ accuracy: Location.Accuracy.High, distanceInterval: 10 }, (q) => void ask(toFix(q)));
@@ -55,11 +49,11 @@ export function Hints({ b, moved, name }: { b: PublicBottle; moved?: (p: Fix) =>
   });
   const label = tr('Chercher les indices');
   return (
-    <View style={[S.bloc, !short && { paddingVertical: 14, borderTopWidth: 3, borderBottomWidth: 3, borderColor: C.nuit }]}>
-      {short ? null : <Text accessibilityRole="header" style={T.h2}>{tr('Indices')}</Text>}
-      {list.map((x, i) => <Text key={x.m} style={short ? T.label : T.lettre}>{i + 1}. {x.text}</Text>)}
-      <Status say={say ?? (short ? null : { text: tr`${b.hints > 1 ? tr`${b.hints} indices se dévoilent` : tr('Un indice se dévoile')} quand tu approches.` })} />
-      {on ? <Text style={T.doux}>{tr('Les indices suivent ta marche tant que cette page est ouverte.')}</Text> : <Button kind="contour" label={label} spoken={short ? `${label} : ${name}` : undefined} onPress={start} />}
+    <View style={[S.bloc, { paddingVertical: 14, borderTopWidth: 3, borderBottomWidth: 3, borderColor: C.nuit }]}>
+      <Text accessibilityRole="header" style={T.h2}>{tr('Indices')}</Text>
+      {list.map((x, i) => <Text key={x.m} style={T.lettre}>{i + 1}. {x.text}</Text>)}
+      <Status say={say ?? { text: tr`${b.hints > 1 ? tr`${b.hints} indices se dévoilent` : tr('Un indice se dévoile')} quand tu approches.` }} />
+      {on ? <Text style={T.doux}>{tr('Les indices suivent ta marche tant que cette page est ouverte.')}</Text> : <Button kind="contour" label={label} onPress={start} />}
     </View>
   );
 }
