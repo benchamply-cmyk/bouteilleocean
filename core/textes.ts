@@ -26,7 +26,7 @@ const CONFIDENTIALITE: Doc = { title: tr('Confidentialité'), path: '/confidenti
     tr('L\'éditeur de Bouteille Ocean, un particulier, décide de l\'usage des données. Tu peux lui écrire à l\'adresse en bas de cette page.'),
   ] },
   { title: tr('Ce que le service garde'), items: [
-    tr('Ton adresse e-mail, pour te connecter, et ta signature.'),
+    tr('Ton adresse e-mail ou ton numéro de téléphone, pour te connecter, et ta signature.'),
     tr('Une empreinte de ton mot de passe, si tu en choisis un. Le mot de passe lui-même n\'est jamais gardé.'),
     tr('Les appareils connectés à ton compte : type d\'appareil et dates. Sur le site, un cookie réservé à la connexion la garde. Il ne sert à aucun suivi.'),
     tr('Tes bouteilles : texte, photos, voix, vidéos, aperçu, position, nom et ville du lieu, dates, et nombre de personnes qui les ont trouvées.'),
@@ -45,7 +45,7 @@ const CONFIDENTIALITE: Doc = { title: tr('Confidentialité'), path: '/confidenti
   { title: tr('Combien de temps'), items: [
     tr('Une bouteille reste jusqu\'à ce que tu la supprimes. Si tu lui as donné une date de fin, elle quitte la carte ce jour-là et elle est effacée un an après.'),
     tr('Une connexion inutilisée pendant 6 mois est effacée. Tu peux aussi déconnecter chaque appareil dans « Mon compte ».'),
-    tr('Un compte inutilisé pendant 3 ans est effacé, avec ses bouteilles. Un e-mail prévient un mois avant.'),
+    tr('Un compte inutilisé pendant 3 ans est effacé, avec ses bouteilles. Un e-mail prévient un mois avant, si ton compte a une adresse.'),
     tr('Un signalement traité est effacé au plus tard un an après la décision.'),
     tr('Les sauvegardes de l\'hébergeur gardent une copie pendant un mois au plus après un effacement.'),
   ] },
@@ -61,7 +61,7 @@ const CONFIDENTIALITE: Doc = { title: tr('Confidentialité'), path: '/confidenti
     tr('La trace de ton bateau n\'est vue que de toi. Si tu crées un lien, toute personne qui l\'a peut la voir avec ta signature, jusqu\'à ce que tu arrêtes le partage.'),
     tr('Le mot, le prénom et la photo laissés dans une bouteille trouvée ou reçue sont lus par la personne qui l\'a écrite. Elle peut les retirer.'),
     tr('Une personne chargée de la modération peut lire une bouteille ou un mot signalé, et une bouteille publique qui contient un fichier.'),
-    tr('Ton adresse e-mail n\'est jamais montrée. Une personne bloquée n\'est pas prévenue.'),
+    tr('Ton adresse e-mail et ton numéro ne sont jamais montrés. Une personne bloquée n\'est pas prévenue.'),
   ] },
   { title: tr('Ta position'), items: [
     tr('Ton appareil la demande seulement quand tu touches un bouton qui en a besoin.'),
