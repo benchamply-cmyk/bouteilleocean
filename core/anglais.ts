@@ -157,7 +157,6 @@ export const EN: Record<string, string> = {
   'Aucun aperçu': 'No preview',
   'La suite se lit sur place.': 'The rest can be read on the spot.',
   '{0}. Code plus : {1}. ': '{0}. Plus code: {1}. ',
-  'Vérifier dans Google Maps': 'Check in Google Maps',
   'Ta bouteille': 'Your bottle',
   'La personne qui reçoit le lien les verra en ouvrant la bouteille.': 'Whoever gets the link will see them when opening the bottle.',
   'Visibles de tous sur la carte. Google peut aussi les montrer dans ses résultats.': 'Visible to everyone on the map. Google may also show them in its results.',
