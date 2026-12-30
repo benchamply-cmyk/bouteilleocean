@@ -1,7 +1,7 @@
 import { api, session, type Opened, type PublicBottle } from './api.ts';
 
 /** Bouteilles trouvées depuis cet appareil. Le reçu prouve la découverte et permet de relire la bouteille de n'importe où. */
-export type Found = { bottle_id: string; receipt: string; lat: number; lon: number; found_at: string; num: number | null; title: string; signed: boolean };
+export type Found = { bottle_id: string; receipt: string; lat: number; lon: number; found_at: string; num: number | null; title: string; signed: boolean; /** Lien d'une bouteille privée, donné par le compte. */ secret?: string | null };
 
 const KEY = 'trouvailles', PENDING = 'recus-en-cours', NEXT = 'etapes';
 const load = <T>(k: string, empty: T): T => { try { return JSON.parse(localStorage.getItem(k) ?? '') ?? empty; } catch { return empty; } };
@@ -41,11 +41,11 @@ export function proof(id: string): { previous?: string } {
   return before ? { previous: findOf(before)?.receipt } : {};
 }
 
-export function remember(o: Opened): void {
+export function remember(o: Opened, secret?: string): void {
   localStorage.setItem(NEXT, JSON.stringify([...steps().filter((s) => s.previous !== o.id), ...o.next.map((b) => ({ ...b, previous: o.id }))]));
   if (!o.receipt) return;
   const old = findOf(o.id);
-  const f: Found = { bottle_id: o.id, receipt: o.receipt, lat: o.lat, lon: o.lon, num: o.num, title: o.title, found_at: old?.found_at ?? new Date().toISOString(), signed: o.signed || (old?.signed ?? false) };
+  const f: Found = { bottle_id: o.id, receipt: o.receipt, lat: o.lat, lon: o.lon, num: o.num, title: o.title, found_at: old?.found_at ?? new Date().toISOString(), signed: o.signed || (old?.signed ?? false), secret: secret ?? old?.secret };
   localStorage.setItem(KEY, JSON.stringify([...localFinds().filter((q) => q.bottle_id !== o.id), f]));
 }
 export function markSigned(id: string): void {

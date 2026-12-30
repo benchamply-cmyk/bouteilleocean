@@ -4,7 +4,7 @@ import { api } from './api';
 import { changed, load, save, session } from './stock';
 
 /** Bouteilles trouvées avec cet appareil. Le reçu prouve la découverte et permet de relire la bouteille de n'importe où. */
-export type Found = { bottle_id: string; receipt: string; lat: number; lon: number; found_at: string; num: number | null; title: string; signed: boolean };
+export type Found = { bottle_id: string; receipt: string; lat: number; lon: number; found_at: string; num: number | null; title: string; signed: boolean; /** Lien d'une bouteille privée, donné par le compte. */ secret?: string | null };
 type Step = PublicBottle & { previous: string };
 
 const FINDS = 'trouvailles', PENDING = 'recus-en-cours', STEPS = 'etapes';

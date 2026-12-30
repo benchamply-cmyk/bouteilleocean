@@ -6,6 +6,7 @@ import type { Hint, PublicBottle } from '../../core/types.ts';
 import { api } from './api';
 import { keepFix, lastFix, locate, toFix, type Fix } from './position';
 import { load, save } from './stock';
+import { pathOf } from './privees';
 import { proof } from './trouvailles';
 import { useSay, type Say } from './ui';
 
@@ -25,7 +26,7 @@ export function useMarche(id: string, b: PublicBottle | undefined, done: boolean
     if (!hints || (asked.current && (Date.now() - asked.current.at < 10_000 || (asked.current.ok && distanceKm(asked.current.p, p) < 0.02)))) return;
     const mine: { p: Fix; at: number; ok: boolean } = asked.current = { p, at: Date.now(), ok: false };
     await run(async () => {
-      const r = await api<{ hints: Hint[]; next: number | null }>('POST', `/carte/${id}/hints`, { ...p, ...proof(id) });
+      const r = await api<{ hints: Hint[]; next: number | null }>('POST', `${pathOf(id)}/hints`, { ...p, ...proof(id) });
       mine.ok = true;
       // Un indice dévoilé reste lisible sans réseau.
       save(`indices:${id}`, r.hints);

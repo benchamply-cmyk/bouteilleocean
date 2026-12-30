@@ -1,0 +1,20 @@
+name: Essayer la recherche d'adresse
+# Vraies recherches sur des lieux publics, au Mexique surtout : seulement quand ce code change, ou à la main.
+on:
+  pull_request:
+    paths: [server/lib/Lieux.php, deploy/essai-lieux.php]
+  workflow_dispatch:
+    inputs:
+      lien: { description: Lien court Google Maps à ouvrir, required: false }
+permissions:
+  contents: read
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with: { php-version: '8.4' }
+      - run: php deploy/essai-lieux.php $LIEN
+        env: { LIEN: '${{ inputs.lien }}' }

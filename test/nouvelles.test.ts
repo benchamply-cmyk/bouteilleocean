@@ -15,3 +15,8 @@ test('nouvelles : une bouteille privée compte quand son lien est lu', () => {
   assert.deepEqual(news([p], {}), { p: 1 });
   assert.match(newsText(p), /avec son lien/);
 });
+test('nouvelles : une réponse à une bouteille privée compte à part de sa lecture', () => {
+  const read = b('p', 0, 0, { visibility: 'privee', opened_at: '2026-12-24T10:00:00Z' }), answered = { ...read, words: 1 };
+  assert.deepEqual(news([answered], seenNow([read])), { p: 1 });
+  assert.match(newsText(answered), /reçu une réponse/);
+});

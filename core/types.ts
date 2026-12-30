@@ -2,7 +2,10 @@
 import type { Point } from './geo.ts';
 
 export type Place = 'exacte' | 'quartier' | 'region';
-export type Shown = 'title' | 'from' | 'body';
+/** Élément visible avant l'ouverture. Absent de la liste : caché. cover : la photo du lieu. spot, city : son nom et sa ville. */
+export type Shown = 'title' | 'from' | 'body' | 'cover' | 'spot' | 'city';
+/** Passage du message. Reçu d'une bouteille encore fermée, un passage caché n'a pas de texte. */
+export type Part = { text: string; hidden: boolean };
 export type Kind = 'photo' | 'voix' | 'video';
 /** Fichier choisi sur l'appareil, envoyé plus tard. */
 export type Attached = { id: string; kind: Kind; size: number; /** Photo du lieu, montrée sur la carte. */ cover?: boolean };
@@ -14,6 +17,8 @@ export type PublicBottle = Point & Spot & {
   id: string; num: number; title: string; from: string; preview: string; body: string; found: number;
   place: Place; thrown_at: string; arrives_at: string; /** Départ ou étape d'un parcours. */ parcours?: boolean;
   /** Distance d'ouverture en mètres, absente des copies plus anciennes : voir reachOf. */ reach?: number;
+  /** Message en passages visibles ou cachés, et fichiers visibles avant l'ouverture. Absents d'une bouteille ou d'une copie plus ancienne : voir closedText. */
+  parts?: Part[] | null; files?: FileView[];
 };
 export type Opened = Point & Spot & { id: string; signed: boolean; next: PublicBottle[]; files: FileView[]; num: number; title: string; body: string; from: string; thrown_at: string; receipt: string };
 export type Hint = { m: number; text: string };
@@ -21,6 +26,8 @@ export type Draft = {
   id: string; title: string; body: string; preview: string; shown: Shown[]; recipient: string;
   lat: number | null; lon: number | null; visibility: 'publique' | 'privee' | null; /** Null : pas encore choisie. */ place: Place | null; once: boolean; hints: Hint[]; after_id: string; media: Attached[];
   /** Visible aussi sur Google : recherche et Google Earth. */ google: boolean; /** Distance d'ouverture, en mètres. */ reach: number;
+  /** Le message, découpé. Null : brouillon d'avant ce choix. */ parts: Part[] | null; /** Fichiers visibles avant l'ouverture. */ files_shown: string[];
+  /** Bouteille privée qui s'ouvre seulement sur place. */ onsite: boolean;
   /** Nom du lieu et ville, écrits par l'auteur. */
   spot: string; city: string;
   /** Dates choisies par l'auteur ; null : tout de suite, ou jamais. */
@@ -32,7 +39,8 @@ export type MyBottle = Draft & {
   status: 'brouillon' | 'en_mer' | 'arrivee' | 'ouverte' | 'finie'; created_at: string; thrown_at: string | null; arrives_at: string | null;
 };
 export type Letter = Point & Spot & {
-  status: 'en_mer' | 'ouverte'; num: number; from: string; to: string; place: Place;
+  /** a_ouvrir : arrivée, mais elle s'ouvre seulement sur place. */ status: 'en_mer' | 'ouverte' | 'a_ouvrir';
+  /** Ce qui s'en voit avant de l'ouvrir. Absent d'une bouteille d'avant ce choix : elle s'ouvre directement. */ card?: PublicBottle; num: number; from: string; to: string; place: Place;
   thrown_at: string; arrives_at: string; title?: string; body?: string; files?: FileView[];
 };
 /** Personne bloquée, avec le nom sous lequel on l'a connue. */
