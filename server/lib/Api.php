@@ -37,7 +37,8 @@ final class Api
     private const MAX_WAIT = 3660 * 86400;
     private const VISIBILITY = ['privee', 'publique'];
     /** Précision publiée, choisie par l'auteur : nombre de décimales (4 = le point exact, 2 = environ 1 km, 1 = environ 11 km). */
-    private const SHOWN = ['title', 'from', 'body'];
+    /** Éléments que l'auteur peut laisser voir avant l'ouverture. Absent de la liste : caché. cover : la photo du lieu. */
+    private const SHOWN = ['title', 'from', 'body', 'cover'];
     /** Distances d'ouverture en mètres, les mêmes que dans core/reglages.ts. 50 : bouteilles d'avant ce choix, et apps qui ne l'envoient pas. */
     private const REACH = [50, 100, 1000, 10_000];
     /** Part de l'imprécision du GPS acceptée en plus. */
@@ -530,8 +531,7 @@ final class Api
         $place = array_key_exists('place', $in) ? $in['place'] ?? '' : 'exacte';
         if ($visibility !== '' && !in_array($visibility, self::VISIBILITY, true)) throw new ApiError(422, 'visibilite', 'Visibilité inconnue.');
         if ($place !== '' && (!is_string($place) || !isset(self::PLACE[$place]))) throw new ApiError(422, 'precision', 'Précision inconnue.');
-        $shown = $in['shown'] ?? ['title', 'from'];
-        if (!is_array($shown) || array_diff($shown, self::SHOWN)) throw new ApiError(422, 'apercu', 'Aperçu inconnu.');
+        $shown = self::shownIn($in, 'title,from');
         $once = $in['once'] ?? false;
         if (!is_bool($once)) throw new ApiError(422, 'unique', 'Réglage illisible.');
         $hints = self::hints($in);
@@ -547,7 +547,6 @@ final class Api
             throw new ApiError(422, 'parcours', "L'étape précédente doit être une de tes bouteilles déjà sur la carte.");
         }
         if ($after !== '' && $visibility !== 'publique') $after = '';
-        $shown = implode(',', array_values(array_intersect(self::SHOWN, $shown)));
         $v = [self::text($in, 'title', 120), self::text($in, 'body', 5000), self::text($in, 'preview', 280), $shown, self::text($in, 'recipient', 60), $lat, $lon, $visibility, $place, (int)$once, json_encode($hints, JSON_UNESCAPED_UNICODE), $after === '' ? null : $after, self::text($in, 'spot', 80), self::text($in, 'city', 80),
             ...array_map(fn(?int $t): ?string => $t === null ? null : self::iso($t), [self::date($in, 'opens_at', $clock), self::date($in, 'expires_at', $clock)]), (int)$google, $reach];
         if ($cur === null) {
@@ -613,7 +612,7 @@ final class Api
         $public = $b['visibility'] === 'publique';
         $text = fn(string $k, int $max): string => array_key_exists($k, $in) ? self::text($in, $k, $max) : $b[$k];
         $new = ['preview' => $text('preview', 280), 'spot' => $text('spot', 80), 'city' => $text('city', 80),
-            'hints' => $public && array_key_exists('hints', $in) ? json_encode(self::hints($in), JSON_UNESCAPED_UNICODE) : $b['hints']];
+            'hints' => $public && array_key_exists('hints', $in) ? json_encode(self::hints($in), JSON_UNESCAPED_UNICODE) : $b['hints'], 'shown' => self::shownIn($in, $b['shown'])];
         $place = $in['place'] ?? $b['place'];
         if (!is_string($place) || !isset(self::PLACE[$place])) throw new ApiError(422, 'precision', 'Précision inconnue.');
         $google = $in['google'] ?? (bool)$b['google'];
@@ -627,7 +626,7 @@ final class Api
         }
         // Un texte nouveau n'a pas été vu par la modération : la bouteille peut de nouveau être retirée après un signalement.
         $same = $new == array_intersect_key($b, $new);
-        $this->store->run('UPDATE bottles SET preview = ?, spot = ?, city = ?, hints = ?, place = ?, google = ?, expires_at = ?, reviewed_at = ?, updated_at = ? WHERE id = ?',
+        $this->store->run('UPDATE bottles SET preview = ?, spot = ?, city = ?, hints = ?, shown = ?, place = ?, google = ?, expires_at = ?, reviewed_at = ?, updated_at = ? WHERE id = ?',
             [...array_values($new), $place, (int)$google, $ends, $same ? $b['reviewed_at'] : null, self::iso($now), $id]);
         return $this->mine($this->own($user, $id));
     }
@@ -802,16 +801,25 @@ final class Api
 
     /**
      * Fiche du lieu avant l'ouverture. Un nom ou une photo trahirait une position approximative : ils attendent alors l'ouverture.
+     * La photo, elle, se cache toujours, sauf si l'auteur choisit de la montrer : elle dirait trop de l'endroit.
      * La ville reste avec une zone de 1 km, et se cache avec une zone de 10 km, souvent plus grande qu'elle.
      */
     private static function shownPlace(array $b): array
     {
         $exact = $b['place'] === 'exacte';
-        return ['spot' => $exact ? $b['spot'] : '', 'city' => $b['place'] === 'region' ? '' : $b['city'], 'cover' => $exact && $b['cover'] !== null ? "/api/carte/{$b['id']}/photo" : null];
+        return ['spot' => $exact ? $b['spot'] : '', 'city' => $b['place'] === 'region' ? '' : $b['city'], 'cover' => $exact && $b['cover'] !== null && in_array('cover', self::shown($b), true) ? "/api/carte/{$b['id']}/photo" : null];
     }
 
     /** Fiche du lieu complète, pour qui a ouvert la bouteille. */
     private function wholePlace(array $b): array { return ['spot' => $b['spot'], 'city' => $b['city'], 'cover' => $b['cover'] === null ? null : $this->url($b['cover'])]; }
+
+    /** Éléments visibles reçus de l'appareil, dans l'ordre de la base. Absents de la demande : $else. */
+    private static function shownIn(array $in, string $else): string
+    {
+        if (!array_key_exists('shown', $in)) return $else;
+        if (!is_array($in['shown']) || array_filter($in['shown'], fn(mixed $k): bool => !in_array($k, self::SHOWN, true))) throw new ApiError(422, 'apercu', 'Aperçu inconnu.');
+        return implode(',', array_intersect(self::SHOWN, $in['shown']));
+    }
 
     /** @return string[] éléments que l'auteur laisse visibles sur la carte */
     private static function shown(array $b): array { return $b['shown'] === '' ? [] : explode(',', $b['shown']); }
