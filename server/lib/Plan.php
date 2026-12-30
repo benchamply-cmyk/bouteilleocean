@@ -41,6 +41,8 @@ final class Plan
         }
         $out = ['water' => [], 'sand' => [], 'green' => [], 'streams' => [], 'roads' => [], 'buildings' => [], 'names' => []];
         $said = $houses = [];
+        $only = ['water', 'landcover', 'waterway'];
+        foreach (['chemins' => ['transportation'], 'batiments' => ['building'], 'noms' => ['place', 'mountain_peak', 'water_name', 'transportation_name']] as $k => $names) if (in_array($k, $show, true)) array_push($only, ...$names);
         // Détail utile : plus la carte est large, moins elle en a besoin.
         $step = $z >= 13 ? max(1.5, $r / 600) : 12;
         for ($x = $x0; $x <= $x1; $x++) for ($y = max(0, $y0); $y <= min($n - 1, $y1); $y++) {
@@ -49,7 +51,7 @@ final class Plan
             if (str_starts_with($data, "\x1f\x8b")) $data = (string)gzdecode($data);
             // Du coin de la tuile vers les mètres. x peut dépasser le bord du monde : la carte reste d'un seul tenant.
             $at = fn(float $px, float $py): array => [(int)round((($x + $px) / $n * 360 - 180 - $lon) * $kx), (int)round(($lat - rad2deg(atan(sinh(M_PI * (1 - 2 * ($y + $py) / $n))))) * $ky)];
-            foreach (self::layers($data) as $name => $features) foreach ($features as [$type, $p, $lines]) {
+            foreach (self::layers($data, $only) as $name => $features) foreach ($features as [$type, $p, $lines]) {
                 $class = $p['class'] ?? '';
                 $kind = match (true) {
                     $name === 'water' && $type === 3 => 'water',
@@ -149,9 +151,10 @@ final class Plan
 
     /**
      * Lit une tuile « Mapbox Vector Tile » : https://github.com/mapbox/vector-tile-spec.
+     * @param ?string[] $only couches utiles, toutes si null : les numéros et les commerces d'une grande ville font l'essentiel du travail
      * @return array<string, list<array{int, array<string, mixed>, list<list<array{float, float}>>}>> par couche : type, propriétés, tracés en fraction de tuile
      */
-    public static function layers(string $data): array
+    public static function layers(string $data, ?array $only = null): array
     {
         $out = [];
         foreach (self::fields($data) as [$k, $layer]) {
@@ -159,9 +162,10 @@ final class Plan
             $name = '';
             $extent = 4096;
             $keys = $values = $features = [];
-            foreach (self::fields($layer) as [$k, $v]) match ($k) {
-                1 => $name = $v, 2 => $features[] = $v, 3 => $keys[] = $v, 4 => $values[] = self::value($v), 5 => $extent = $v, default => null,
-            };
+            foreach (self::fields($layer) as [$k, $v]) {
+                match ($k) { 1 => $name = $v, 2 => $features[] = $v, 3 => $keys[] = $v, 4 => $values[] = self::value($v), 5 => $extent = $v, default => null };
+                if ($only !== null && $name !== '' && !in_array($name, $only, true)) continue 2;
+            }
             foreach ($features as $f) {
                 $type = 0;
                 $tags = $geo = [];
