@@ -43,3 +43,25 @@ jobs:
           except smtplib.SMTPAuthenticationError as e: print('boîte contact@ : mot de passe refusé', e.smtp_code)
           except Exception as e: print('boîte contact@ : essai impossible', type(e).__name__)
           PY
+  itineraire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Itinéraire calculé par le serveur en ligne
+        # Comme l'app : départ à environ 1 km de bouteilles publiques. Six calculs au plus. N'affiche ni position ni clé.
+        run: |
+          node --input-type=module -e '
+            const api = "https://bouteilleocean.com/api", json = (r) => r.json().catch(() => ({}));
+            const config = await fetch(api + "/config").then(json);
+            console.log("itinéraire annoncé par le serveur :", config.route === true);
+            const { bottles = [] } = await fetch(api + "/carte").then(json);
+            let ok = 0;
+            for (const b of bottles.slice(0, 3)) for (const walk of [true, false]) {
+              const r = await fetch(`${api}/carte/${b.id}/route`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lat: b.lat + 0.007, lon: b.lon + 0.007, walk }) });
+              const w = await json(r);
+              console.log(walk ? "à pied" : "en voiture", r.status, w.line ? `${w.m} m, ${w.s} s, tracé reçu` : w.error ?? "réponse illisible");
+              if (r.ok && w.line) ok++;
+            }
+            console.log("bouteilles sur la carte :", bottles.length, "| itinéraires reçus :", ok);
+            if (!config.route || !ok) process.exit(1);
+          '
