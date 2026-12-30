@@ -65,7 +65,9 @@ export async function globe(key: string, ev: MapEvents, start: Sight, failed: ()
     map.append(...layers);
   };
   // Le zoom change sans arrêt pendant un vol : les groupes se refont une fois la caméra posée.
-  map.addEventListener('gmp-rangechange', () => { clearTimeout(wait); wait = window.setTimeout(draw, 250); });
+  const settled = () => { clearTimeout(wait); wait = window.setTimeout(() => { draw(); ev.onMove?.(); }, 250); };
+  map.addEventListener('gmp-rangechange', settled);
+  map.addEventListener('gmp-centerchange', settled);
   const view: MapView = {
     el,
     setMarkers(m, s) { markers = m; selected = s; draw(); },

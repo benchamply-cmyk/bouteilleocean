@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { missing, optionCount, reachOf, recap, upToDate, warnings } from '../core/recap.ts';
+import { endOf, missing, optionCount, reachOf, recap, setEnd, upToDate, warnings } from '../core/recap.ts';
 import type { Draft } from '../core/types.ts';
 
 const NOW = Date.parse('2027-01-10T12:00:00Z');
@@ -30,7 +30,9 @@ test('récapitulatif : ce que chacun verra', () => {
   assert.equal(r['Position montrée'], 'Une zone d\'environ 1 km');
   assert.equal(r['Ouverture'], 'à moins de 1 km, tout de suite');
   assert.equal(r['Visible avant l\'ouverture'], 'titre, signature, aperçu, ville');
-  assert.equal(r['Le jeu'], '1 indice, bouteille unique');
+  assert.equal(r['Le jeu'], '1 indice');
+  assert.equal(r.Fin, 'unique, pour la première personne sur place');
+  assert.equal(rows(d()).Fin, 'intemporelle');
   assert.match(rows(d({ after_id: 'y' }))['Sur Google'], /étape reste cachée/);
   const p = rows(d({ visibility: 'privee', recipient: 'Alex', expires_at: '2027-02-01T00:00:00Z' }));
   assert.deepEqual(p, { 'Pour qui': 'Alex, par un lien', 'Position montrée': 'Le point exact', Ouverture: 'avec le lien, tout de suite', Fin: 'disparaît le 2027-02-01' });
@@ -45,6 +47,11 @@ test('réglages qui se contredisent', () => {
   assert.deepEqual(warnings(d({ hints: [{ m: 500, text: 'b' }], reach: 1000, place: 'region' }), {}), []);
   assert.match(warnings(d({ after_id: 'y' }), { afterOnce: true })[0], /unique/);
   assert.deepEqual(warnings(d({ visibility: 'privee', shown: ['body'], once: true }), { afterOnce: true }), []);
+});
+
+test('fin : intemporelle, unique, ou la date d\'une bouteille plus ancienne', () => {
+  assert.deepEqual([endOf(d()), endOf(d({ once: true })), endOf(d({ expires_at: 'x' }))], ['jamais', 'unique', 'date']);
+  assert.deepEqual([setEnd('jamais', 'x'), setEnd('unique', 'x'), setEnd('date', 'x')], [{ once: false, expires_at: null }, { once: true, expires_at: null }, { once: false, expires_at: 'x' }]);
 });
 
 test('réglages facultatifs comptés', () => {

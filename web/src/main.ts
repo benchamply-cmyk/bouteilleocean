@@ -2,6 +2,7 @@ import { getConfig, session } from './api.ts';
 import { h, menuIcon } from './dom.ts';
 import { accountPage, loginPage } from './compte.ts';
 import { mapPage } from './chasse.ts';
+import { globePage } from './globeapp.ts';
 import { letterPage } from './lettre.ts';
 import { textPage } from './textes.ts';
 import { moderationPage } from './moderation.ts';
@@ -44,6 +45,7 @@ function switchLang(e: Event) {
 function render() {
   const path = location.pathname.replace(/(.)\/$/, '$1');
   const hit = pages.map(([re, title, page]) => ({ m: re.exec(path), title, page })).find((p) => p.m);
+  if (path === '/globe') return app.replaceChildren(globePage());
   document.title = hit ? tr`${hit.title} · Bouteille Ocean` : tr('Bouteille Ocean');
   const link = (to: string, icon: Parameters<typeof menuIcon>[0], text: string, cls = 'a') => h(cls, { href: to, 'aria-current': path === to ? 'page' : undefined }, menuIcon(icon), text);
   const mine = link('/mes-bouteilles', 'miennes', tr('Mes bouteilles'));

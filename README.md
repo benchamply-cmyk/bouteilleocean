@@ -7,17 +7,17 @@ Application indépendante, prévue pour [bouteilleocean.com](https://bouteilleoc
 
 - **Écrire** : un message, un endroit, et ce que les autres verront avant de l'ouvrir.
 - **Fiche du lieu** : nom, ville et photo, facultatifs, avec les coordonnées et le code plus calculés sur l'appareil. Publics si la position est exacte ; avec une zone de 1 km, seule la ville l'est ; avec une zone de 10 km, rien ne l'est avant l'ouverture (`Api::shownPlace`). Aucun service extérieur n'est appelé.
-- **Chercher** : une carte de toutes les bouteilles publiques. Dans la liste, chacune donne l'itinéraire dans Google Maps.
+- **Chercher** : une carte de toutes les bouteilles publiques. Dans la liste, chacune donne l'itinéraire : dans Google Maps sur le site, tracé sur la carte dans l'app, avec un bouton vers Google Maps pour le guidage vocal.
 - **Recherche Google** : `/bouteille/…` et `/sitemap.xml`, écrits par l'API (`server/lib/Page.php`), donnent à lire ce que la carte montre à tous, sans la signature. L'auteur peut l'éteindre, bouteille par bouteille (« Visible aussi sur Google ») : elle quitte alors aussi `/api/carte.kml`, lu par Google Earth. Le lien partagé reste `/carte/…`, dont l'aperçu ne dit rien de la bouteille.
 - **Filtrer** : par mot, pays, bouteilles trouvées ou non, parcours, bouteilles uniques. Les bouteilles trop proches se groupent.
 - **Ouvrir** : le serveur ne donne la partie cachée qu'à la distance choisie par l'auteur : 100 m, 1 km ou 10 km du vrai point (jusqu'à 50 m de plus si le GPS est imprécis). Les bouteilles jetées avant ce choix gardent 50 m.
 - **Avant de jeter** : l'essentiel d'abord, le reste dans « Plus d'options », puis un récapitulatif qui signale les réglages contradictoires (`core/recap.ts`, commun au site et à l'app). Aucune précision n'est choisie d'avance.
 - **Corriger** : après le jet, l'auteur change l'aperçu, la position montrée, la fiche du lieu, les indices, la date de fin et la présence sur Google. Jamais le message ni le vrai point. Une nouvelle photo du lieu repasse par la vérification.
-- **Bouteille unique** : seule la première personne sur place l'ouvre.
+- **Fin** : « Intemporelle » (elle ne disparaît jamais) ou « Unique » (seule la première personne sur place l'ouvre, et la carte la montre ensuite « Déjà trouvée »).
 - **Photo, voix, vidéo** : cinq fichiers au plus par bouteille. Le lieu de prise de vue est effacé par le serveur.
 - **Indices** : jusqu'à cinq, dévoilés à mesure qu'on approche.
 - **Parcours** : une étape n'apparaît qu'après avoir ouvert la précédente. L'auteur voit ses étapes sur une carte et en ajoute.
-- **Dates** : une bouteille peut s'ouvrir plus tard, et disparaître à une date choisie.
+- **Dates** : une bouteille s'ouvre tout de suite, ou à une date choisie. Une date de fin ne se choisit plus ; celles qui en ont une la gardent, et leur auteur peut la changer.
 - **Mots laissés** : qui trouve une bouteille peut laisser un mot, lu par son auteur seulement.
 - **Carnet de bord** (`/passeport`) : bouteilles trouvées, pays, distance et badges.
 - **Nouvelles** : une bouteille trouvée ou un nouveau mot sont signalés sur « Mes bouteilles ». L'auteur peut demander un e-mail, au plus un par jour et par bouteille, et une notification dans l'app.
@@ -45,7 +45,7 @@ npm run check
 npm run build && PHP_CLI_SERVER_WORKERS=4 php -S localhost:8080 scripts/serveur.php
 ```
 
-Les codes de connexion s'affichent dans la console. `BO_LOCAL_GOOGLE=<clé>` active la vue Google Maps.
+Les codes de connexion s'affichent dans la console. `BO_LOCAL_GOOGLE=<clé>` active la vue Google Maps, `BO_LOCAL_ROUTES=<clé>` l'itinéraire.
 
 `node scripts/images.mjs` refait aussi `images/partage.jpg`, montrée quand un lien est partagé. Son texte vient de `scripts/build.mjs`, le même pour toutes les bouteilles.
 
@@ -84,10 +84,14 @@ Même code que l'iPhone. « App Android » la compile et l'essaie dans un émula
 
 | | Site | App |
 |---|---|---|
-| Plan, satellite, satellite et noms, relief | Google Maps | Google Maps (sans relief avec Apple Plans) |
-| Vue 3D avec les bouteilles | Google Maps 3D, dans la page | bouton vers la vue 3D du site (`/carte#3d=lat,lon,km`) |
-| « Voir sur Google Earth » : projet partagé, bouteilles publiques visibles sur Google | lien externe dans le menu | lien externe dans le menu |
-| Sans clé ni réseau | contour des côtes | contour des côtes |
+| « Bouteille Ocean », au départ et sans réseau | contour des côtes | contour des côtes ; Google Maps à moins de 30 km de large |
+| « Google Maps », dès le premier mouvement | Google Maps, une fois l'accord donné | Google Maps (Apple Plans sans clé) |
+| « Google Earth » | Google Maps 3D, dans la page | la même, par la page `/globe` du site affichée dans l'app (`core/globe.ts`) |
+| Projet Google Earth partagé | lien, quand « Google Earth » est affiché | lien, dans le menu, quand « Google Earth » est affiché |
+
+Google Earth ne s'intègre ni dans un site ni dans une app : l'entrée « Google Earth » montre la vue 3D de Google Maps. Choisir « Bouteille Ocean » dans le menu fait rester sur cette carte et, sur le site, retire l'accord donné à Google.
+
+L'itinéraire de l'app vient de la Routes API : le serveur la demande avec sa propre clé (`server/lib/Trajet.php`), au plus 300 fois par jour en tout, vers la position montrée et jamais vers le vrai point d'une zone.
 
 La carte montre au plus les 5 000 bouteilles les plus récentes (`Api::MAP_MAX`). Recherche, filtres et groupes se calculent sur l'appareil (`core/recherche.ts`, `core/grappes.ts`).
 
@@ -138,6 +142,7 @@ Ajouter une étape à la fin de `Store::migrate()` et augmenter `Store::VERSION`
 | `BO_BETA_EMAILS` | adresses admises pendant la bêta |
 | `BO_PROXY_KEY` | longue phrase au hasard, aussi dans les variables Netlify |
 | `BO_GOOGLE_MAPS_KEY` | facultatif, clé Google limitée au domaine et à l'API « Maps JavaScript » ; sans elle, le site garde sa carte simple |
+| `BO_GOOGLE_ROUTES_KEY` | facultatif, clé Google à part, limitée à « Routes API » et gardée sur le serveur ; sans elle, l'app montre la bouteille et ouvre Google Maps pour l'itinéraire |
 | `BO_ADMIN_EMAILS` | adresses qui ont accès à la page `/moderation` ; sans elles, personne n'y entre |
 | `BO_SMTP_PASSWORD` | mot de passe de la boîte contact@bouteilleocean.com ; les e-mails partent par elle, signés, et arrivent mieux. Absent ou refusé, l'envoi simple d'OVH prend le relais et la surveillance prévient |
 | `BO_GOOGLE_LOGIN_ID`, `BO_GOOGLE_LOGIN_SECRET` | facultatif, connexion avec Google ; adresse de retour `https://bouteilleocean.com/api/auth/retour/google` |

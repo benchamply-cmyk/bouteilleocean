@@ -23,14 +23,16 @@ try {
     if (!r.ok() || u.pathname.startsWith('/api/') || /Authenticate|QuotaService/.test(u.pathname)) log(r.status(), u.origin + u.pathname);
   });
   await page.goto(`${site}/carte`, { waitUntil: 'load', timeout: 45_000 });
+  // Google Maps se choisit dans le menu, ou se propose au premier mouvement de la carte.
+  await page.getByLabel('Affichage de la carte').selectOption('maps', { timeout: 20_000 }).catch(() => {});
   const button = page.getByRole('button', { name: 'Ouvrir Google Maps' });
   if (!await button.waitFor({ timeout: 20_000 }).then(() => true, () => false)) problems.push('Google Maps n\'est plus proposé sur la carte du site : clé absente ou serveur en panne.');
   else {
     await button.click();
-    await page.locator('.choix-carte.fait').waitFor({ timeout: 30_000 }).catch(() => {});
+    await page.locator('.google-carte').waitFor({ timeout: 30_000 }).catch(() => {});
     // Le refus d'une clé arrive après l'affichage de la carte.
     await page.waitForTimeout(8_000);
-    const open = await page.locator('.choix-carte.fait').isVisible(), said = (await page.locator('.fond > .avis').textContent())?.trim();
+    const open = await page.locator('.google-carte').isVisible(), said = (await page.locator('.fond > .avis').textContent())?.trim();
     log('carte ouverte', open, '| message', said || 'aucun', '| images de carte', tiles);
     const cause = errors.map((e) => /Google Maps JavaScript API error: (\w+)/.exec(e)?.[1]).find(Boolean);
     if (!open || cause) problems.push(`Google Maps ne s'affiche pas sur le site${cause ? ` : Google répond ${cause}` : said ? ` : « ${said} »` : ''}.`);

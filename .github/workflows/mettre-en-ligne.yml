@@ -44,6 +44,7 @@ jobs:
           BO_SMTP_PASSWORD: ${{ secrets.BO_SMTP_PASSWORD }}
           BO_PROXY_KEY: ${{ secrets.BO_PROXY_KEY }}
           BO_GOOGLE_MAPS_KEY: ${{ secrets.BO_GOOGLE_MAPS_KEY }}
+          BO_GOOGLE_ROUTES_KEY: ${{ secrets.BO_GOOGLE_ROUTES_KEY }}
           BO_GOOGLE_LOGIN_ID: ${{ secrets.BO_GOOGLE_LOGIN_ID }}
           BO_GOOGLE_LOGIN_SECRET: ${{ secrets.BO_GOOGLE_LOGIN_SECRET }}
           BO_APPLE_LOGIN_ID: ${{ secrets.BO_APPLE_LOGIN_ID }}

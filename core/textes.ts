@@ -80,6 +80,7 @@ const CONFIDENTIALITE: Doc = { title: tr('Confidentialité'), path: '/confidenti
     tr('Netlify, aux États-Unis, publie le site et relaie les échanges de l\'app avec le serveur. OVH et Netlify tiennent leurs propres journaux techniques.'),
     tr('Google ou Apple, seulement si tu choisis de te connecter avec eux : ils savent alors que tu utilises Bouteille Ocean. Pour un code par SMS, OVH et les opérateurs reçoivent ton numéro.'),
     tr('site: Google, si tu choisis ses vues de la carte, 3D comprise. Il reçoit alors ton adresse IP et ce que tu regardes sur la carte.'),
+    tr('app: Quand tu demandes un itinéraire, notre serveur transmet ta position à Google, qui calcule le chemin, sans ton nom ni ton compte. Nous ne la gardons pas.'),
     tr('app: La carte vient de Google Maps, ou d\'Apple Plans si l\'app est compilée sans Google. Le fournisseur reçoit ton adresse IP et la zone regardée.'),
   ] },
   { title: tr('Tes droits'), items: [

@@ -33,6 +33,15 @@ export function missing(d: Draft, files: boolean, now = Date.now()): string {
   return '';
 }
 
+export type End = 'jamais' | 'unique' | 'date';
+/** Fin d'une bouteille. Une date ne se choisit plus : elle reste proposée à celles qui en ont déjà une. */
+export const endOf = (d: Pick<Draft, 'once' | 'expires_at'>): End => (d.expires_at ? 'date' : d.once ? 'unique' : 'jamais');
+export const ENDS: [End, string, string][] = [
+  ['jamais', tr('Intemporelle'), tr('Elle ne disparaît jamais.')],
+  ['unique', tr('Unique'), tr('Seule la première personne sur place l\'ouvre. La carte la montre ensuite « Déjà trouvée ».')]];
+/** Réglages qui correspondent à une fin choisie. */
+export const setEnd = (e: End, date: string | null): Pick<Draft, 'once' | 'expires_at'> => ({ once: e === 'unique', expires_at: e === 'date' ? date : null });
+
 /** Nombre de réglages facultatifs modifiés, affiché à côté de « Plus d'options ». `cover` : une photo du lieu est choisie. */
 export function optionCount(d: Draft, cover: boolean): number {
   const both = [d.spot.trim() || d.city.trim() || cover, d.opens_at, d.expires_at];
@@ -50,13 +59,13 @@ export function recap(d: Draft, { name, cover }: More, day: (iso: string) => str
   const seen = [shows('title') && d.title.trim() && tr('titre'), shows('from') && name.trim() && tr('signature'), shows('body') ? d.body.trim() && tr('tout le message') : d.preview.trim() && tr('aperçu'),
     spot && tr('nom du lieu'), city && tr('ville'), d.place === 'exacte' && cover && tr('photo du lieu')].filter(Boolean);
   const hints = d.hints.filter((h) => h.text.trim()).length;
-  const game = [hints ? tr`${hints} indice${hints > 1 ? 's' : ''}` : '', d.after_id && tr('étape d\'un parcours'), d.once && tr('bouteille unique')].filter(Boolean);
+  const game = [hints ? tr`${hints} indice${hints > 1 ? 's' : ''}` : '', d.after_id && tr('étape d\'un parcours')].filter(Boolean);
   const rows: ([string, string] | false)[] = [
     [tr('Pour qui'), pub ? tr('tout le monde, sur la carte') : d.visibility ? (d.recipient.trim() ? tr`${d.recipient.trim()}, par un lien` : tr('une personne, par un lien')) : later],
     [tr('Position montrée'), d.place ? placeLabel(d.place) : later],
     !!d.visibility && [tr('Ouverture'), pub ? tr`à moins de ${metres(d.reach)}, ${from}` : tr`avec le lien, ${from}`],
     pub && [tr('Visible avant l\'ouverture'), seen.length ? seen.join(', ') : tr('rien, sauf la position')],
-    [tr('Fin'), d.expires_at ? tr`disparaît le ${day(d.expires_at)}` : tr('jamais')],
+    [tr('Fin'), [d.expires_at && tr`disparaît le ${day(d.expires_at)}`, pub && d.once && tr('unique, pour la première personne sur place')].filter(Boolean).join(', ') || tr('intemporelle')],
     pub && !!game.length && [tr('Le jeu'), game.join(', ')],
     pub && [tr('Sur Google'), !d.google ? tr('non') : d.after_id ? tr('non, une étape reste cachée') : tr('oui, dans la recherche et Google Earth')],
   ];
