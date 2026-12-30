@@ -1,7 +1,9 @@
 # Bouteille Ocean
 
 Écris ici. On te lira là-bas. Des messages en bouteille, partout dans le monde : leur aperçu est sur la carte, le reste se lit seulement sur place.
-Application indépendante, prévue pour [bouteilleocean.com](https://bouteilleocean.com). L'app iPhone (`mobile/`) utilise les mêmes comptes, la même API et la même base.
+Application indépendante, en ligne sur [bouteilleocean.com](https://bouteilleocean.com). L'app iPhone et Android (`mobile/`) utilise les mêmes comptes, la même API et la même base.
+
+Où en est le projet : [`docs/ETAT.md`](docs/ETAT.md). Ce qui est décidé : [`docs/DECISIONS.md`](docs/DECISIONS.md).
 
 ## Fonctionnement
 
@@ -22,6 +24,7 @@ Application indépendante, prévue pour [bouteilleocean.com](https://bouteilleoc
 - **Carnet de bord** (`/passeport`) : bouteilles trouvées, pays, distance et badges.
 - **Nouvelles** : une bouteille trouvée ou un nouveau mot sont signalés sur « Carnet ». L'auteur peut demander un e-mail, au plus un par jour et par bouteille, et une notification dans l'app.
 - **Mes bouteilles dans Google Earth** : l'auteur connecté enregistre un fichier KML de ses bouteilles jetées, privées comprises (titre, date, position exacte, jamais le message). Il est composé sur l'appareil (`core/kml.ts`) : aucune adresse ne le donne. Sur Android, l'app ouvre le site pour cela.
+- **Trace du bateau** (`/trace/…`) : privée. Son propriétaire peut la partager par un lien, avec trois jours de retard ou aucun, et l'arrêter.
 - **Bouteille privée** : absente de la carte, elle se lit avec un lien secret.
 - **Sans réseau** : la bouteille est gardée sur l'appareil avec le lieu et l'heure du dépôt, puis publiée au retour du réseau, quand le site est ouvert.
 
@@ -33,7 +36,7 @@ La position vient de l'appareil : une personne décidée peut la falsifier. Ne r
 |---|---|
 | `core/` | Calculs et file d'attente hors ligne, en TypeScript sans dépendance |
 | `web/` | Page de présentation et app web |
-| `mobile/` | App iPhone (Expo), Android possible |
+| `mobile/` | App iPhone et Android (Expo) |
 | `server/` | API en PHP 8.4, base MySQL (SQLite dans les tests) |
 | `deploy/`, `.github/` | Vérifications et mise en ligne chez OVH |
 

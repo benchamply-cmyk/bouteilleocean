@@ -1,6 +1,6 @@
 # Bouteille Ocean
 
-Site, app iPhone et Android, et API de bouteilleocean.com. Le fonctionnement complet est dans `README.md` : lire la partie concernée avant de modifier.
+Site, app iPhone et Android, et API de bouteilleocean.com. **À lire d'abord** : `docs/ETAT.md` (où on en est, pièges connus) et `docs/DECISIONS.md` (ce qui est décidé). Le fonctionnement est dans `README.md` : lire la partie concernée avant de modifier.
 
 ## Avant d'envoyer
 
@@ -15,6 +15,7 @@ Site, app iPhone et Android, et API de bouteilleocean.com. Le fonctionnement com
 - **Base** : ajouter une étape à la fin de `Store::migrate()` et augmenter `Store::VERSION`. L'étape se rejoue sans dégât, et une nouvelle colonne est facultative ou a une valeur par défaut. Ne jamais modifier une étape déjà en ligne.
 - **Site et app** : ce qui est commun va dans `core/`, sans dépendance. Une app déjà installée doit continuer à marcher avec le nouveau serveur.
 - **Conditions d'utilisation** : changer `TERMS` se fait dans `core/textes.ts` et dans `server/lib/Api.php`, et redemande l'accord de chacun. Demander à Ben avant.
+- **OdyssAI** utilisera l'API de connexion, de brouillon, de fichiers et de trace, et le lien `bouteilleocean://ecrire/<id>` : ne pas les changer sans vérifier sa PR 155.
 - **Textes** : le français et l'anglais (`core/anglais.ts`) changent ensemble.
 
 ## Lancés à la main, par Ben
@@ -23,4 +24,6 @@ TestFlight, Google Play, Fiche App Store, essais dans un simulateur ou un émula
 
 ## Documentation
 
-Un changement de fonctionnement met à jour `README.md` dans la même PR.
+- Un changement de fonctionnement met à jour `README.md` dans la même PR.
+- Une décision de Ben s'écrit dans `docs/DECISIONS.md`. Si elle en remplace une, marquer l'ancienne « remplacée par NNN ».
+- `docs/ETAT.md` se met à jour dans la même PR. Une tâche faite en sort.
