@@ -212,7 +212,7 @@ export function mapPage(wanted?: string): HTMLElement {
       h('p.doux', {}, [b.from && tr`Par ${b.from}`, tr`jetée le ${day(b.thrown_at)}`, b.found ? tr`trouvée ${b.found} fois` : tr('jamais trouvée')].filter(Boolean).join(', ')),
       h('p.indice', {}, teaser(b)), b.body ? null : h('p.suite', {}, tr`La suite se lit là-bas, à moins de ${metres(reachOf(b))}.`),
       actions, status,
-      placeSheet(b),
+      placeSheet(b, true),
       Object.keys(b.contents).length ? h('p', {}, tr`Dedans : ${contents(b.contents)}.`) : null,
       b.parcours && !known ? h('p', {}, tr('Elle fait partie d\'un parcours : en l\'ouvrant, tu découvres la suite.')) : null,
       b.once ? h('p', {}, gone ? tr('Bouteille unique : une personne l\'a déjà ouverte.') : tr('Bouteille unique : seule la première personne sur place pourra l\'ouvrir.')) : null,

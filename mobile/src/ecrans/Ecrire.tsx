@@ -6,14 +6,16 @@ import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, 
 import * as ImagePicker from 'expo-image-picker';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { ActionSheetIOS, Linking, Platform, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { ActionSheetIOS, Platform, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import type MapView from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { formatPos, googleMapsUrl, parsePos, plusCode, type Point } from '../../../core/geo.ts';
+import { formatPos, plusCode, type Point } from '../../../core/geo.ts';
 import { enqueue, publish, type Waiting } from '../../../core/outbox.ts';
+import { baseOf, hold, release, restore, resume } from '../../../core/reprise.ts';
 import { rewrite } from '../../../core/apercu.ts';
 import { endOf, ENDS, HINT_M, metres, missing, PLACES, REACH, recap, setEnd, upToDate, warnings, type Ligne } from '../../../core/recap.ts';
 import type { Attached, Draft, FileView, Hint, Kind, MyBottle, Place, Shown } from '../../../core/types.ts';
+import { Adresse } from '../adresse';
 import { api, ApiError, fileUrl } from '../api';
 import { myKnown, refreshMine } from '../carte';
 import { dropFiles, sendFiles, waiting } from '../envoi';
@@ -171,6 +173,16 @@ export function Indices({ hints, onChange }: { hints: Hint[]; onChange: (h: Hint
   </>;
 }
 
+/** Photo du lieu : cachée jusqu'à l'ouverture, sauf si l'auteur coche. */
+export function OeilPhoto({ shown, onChange }: { shown: Shown[]; onChange: (s: Shown[]) => void }) {
+  const { T } = useLook();
+  const on = shown.includes('cover');
+  return <View>
+    <Check label={tr('Montrer la photo du lieu avant l\'ouverture')} on={on} onPress={() => onChange(on ? shown.filter((k) => k !== 'cover') : [...shown, 'cover'])} />
+    <Text style={T.doux}>{tr('Sinon, elle se découvre en ouvrant la bouteille.')}</Text>
+  </View>;
+}
+
 /** Présence sur Google, avec ce qu'elle change. */
 export function SurGoogle({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
   const { T } = useLook();
@@ -180,7 +192,7 @@ export function SurGoogle({ on, onChange }: { on: boolean; onChange: (on: boolea
   </View>;
 }
 
-function Editor({ start, fresh, reset }: { start: Draft & { files?: FileView[]; cover?: FileView | null }; fresh: boolean; reset: () => void }) {
+function Editor({ start, fresh, base, reset }: { start: Draft & { files?: FileView[]; cover?: FileView | null }; fresh: boolean; /** Contenu enregistré au serveur, pour un brouillon repris. */ base?: string; reset: () => void }) {
   const { P, T } = useLook();
   const E = useE();
   const SHEET = useSheet();
@@ -190,7 +202,9 @@ function Editor({ start, fresh, reset }: { start: Draft & { files?: FileView[]; 
   // Titre et signature sont facultatifs : chacun arrive sur la feuille quand on le demande.
   const [titled, setTitled] = useState(!!d.title), [signed, setSigned] = useState(!!name);
   const opens = d.opens_at ? new Date(d.opens_at) : null, [dated] = useState(d.expires_at);
-  const [coords, setCoords] = useState(d.lat === null ? '' : `${d.lat}, ${d.lon}`), [kept, setKept] = useState<Waiting<Draft> | null>(null);
+  // App fermée par le téléphone pendant qu'on était dans Maps : l'étape et la recherche en cours sont gardées avec le reste.
+  const [left] = useState(() => resume(store, d.id)), [asked, setAsked] = useState(left?.asked ?? '');
+  const [kept, setKept] = useState<Waiting<Draft> | null>(null);
   const [say, setSay, run] = useSay(), [where, setWhere, runWhere] = useSay();
   const put = useCallback((more: Partial<Draft>) => setD((x) => ({ ...x, ...more })), []);
   const done = useRef(false);
@@ -204,19 +218,13 @@ function Editor({ start, fresh, reset }: { start: Draft & { files?: FileView[]; 
 
   const pub = d.visibility === 'publique', shows = (k: Shown) => d.shown.includes(k);
   const point = d.lat === null || d.lon === null ? null : { lat: d.lat, lon: d.lon };
-  const setPoint = (p: Point, move = false) => {
+  const setPoint = (p: Point, km = 0) => {
     const lat = Number(p.lat.toFixed(6)), lon = Number(p.lon.toFixed(6));
     put({ lat, lon });
-    setCoords(`${lat.toFixed(5)}, ${lon.toFixed(5)}`);
-    if (move) map.current?.animateToRegion(around(p, span(d.place)));
+    if (km) map.current?.animateToRegion(around(p, Math.max(km, span(d.place))));
   };
   const seenPlace = placeText({ spot: d.place === 'exacte' ? d.spot : '', city: d.place === 'exacte' || d.place === 'quartier' ? d.city : '' });
-  const typed = () => {
-    if (!coords.trim()) return;
-    const p = parsePos(coords);
-    if (p) { setWhere(null); setPoint(p, true); } else setWhere({ text: tr('Coordonnées illisibles. Exemple : 48.3846, -4.4952'), bad: true });
-  };
-  const here = () => runWhere(async () => { setWhere({ text: tr('Recherche de ta position…') }); const f = await locate(); setPoint(f, true); setWhere({ text: tr`Position trouvée, à ${Math.round(f.accuracy)} m près.` }); });
+  const here = () => runWhere(async () => { setWhere({ text: tr('Recherche de ta position…') }); const f = await locate(); setAsked(''); setPoint(f, 1); setWhere({ text: tr`Position trouvée, à ${Math.round(f.accuracy)} m près.` }); });
 
   /** Étapes possibles avant celle-ci : mes bouteilles publiques, même encore en attente de réseau. */
   const before: [string, string, boolean][] = [
@@ -228,7 +236,7 @@ function Editor({ start, fresh, reset }: { start: Draft & { files?: FileView[]; 
   const alerts = warnings(d, { afterOnce: before.some(([id, , once]) => id === d.after_id && once) });
 
   // Trois temps : la feuille, l'endroit, puis le récapitulatif. `rolling` est la place de la feuille pendant qu'elle se roule.
-  const [part, setPart] = useState<1 | 2 | 3>(1), [rolling, setRolling] = useState<Box | null>(null), [landed, setLanded] = useState<(() => void) | null>(null);
+  const [part, setPart] = useState<1 | 2 | 3>(left?.step ?? 1), [rolling, setRolling] = useState<Box | null>(null), [landed, setLanded] = useState<(() => void) | null>(null);
   const calm = useCalm(), inset = useSafeAreaInsets(), root = useRef<ComponentRef<typeof View>>(null), sheet = useRef<ComponentRef<typeof View>>(null), head = fresh ? inset.top + 16 : 20, under = fresh ? inset.top : 0;
   // Photo sous la barre d'état : l'heure et la batterie passent en blanc.
   const light = useIsFocused() && fresh ? <StatusBar style="light" /> : null, { width: wide } = useWindowDimensions();
@@ -246,7 +254,8 @@ function Editor({ start, fresh, reset }: { start: Draft & { files?: FileView[]; 
   };
   const launch = () => (calm ? Promise.resolve() : new Promise<void>((ok) => setLanded(() => ok)));
 
-  const finish = () => { done.current = true; if (fresh) forget(LOCAL); };
+  useEffect(() => { if (!done.current) hold(store, { id: d.id, step: part, asked, ...(fresh ? {} : { base, draft: d }) }); }, [d, part, asked, fresh, base]);
+  const finish = () => { done.current = true; release(store); if (fresh) forget(LOCAL); };
   const cast = () => run(async () => {
     const wrong = missing(d, filled);
     if (wrong) { if (!d.visibility) setRow('qui'); throw new Error(wrong); }
@@ -320,11 +329,12 @@ function Editor({ start, fresh, reset }: { start: Draft & { files?: FileView[]; 
     lieu: () => <>
       <Field label={tr("Nom du lieu (facultatif)")} maxLength={80} placeholder={tr("Plage du Moulin Blanc")} value={d.spot} onChangeText={(spot) => put({ spot })} />
       <Field label={tr("Ville (facultatif)")} maxLength={80} placeholder={tr("Brest")} value={d.city} onChangeText={(city) => put({ city })} />
-      <Cover bottle={d.id} media={d.media} setMedia={(media) => put({ media })} sent={cover} setSent={setCover} />
       <Text style={T.doux}>{!pub ? tr('La personne qui reçoit le lien les verra en ouvrant la bouteille.')
-        : d.place === 'exacte' ? !d.google ? tr('Visibles de tous sur la carte.') : tr('Visibles de tous sur la carte. Google peut aussi les montrer dans ses résultats.')
+        : d.place === 'exacte' ? !d.google ? tr('Le nom et la ville sont visibles de tous sur la carte.') : tr('Le nom et la ville sont visibles de tous sur la carte. Google peut aussi les montrer dans ses résultats.')
         : d.place === 'quartier' ? tr('La carte montre une zone : seule la ville est visible de tous. Le nom et la photo se découvrent à l\'ouverture.')
         : tr('La carte montre une grande zone : le nom, la ville et la photo se découvrent à l\'ouverture.')}</Text>
+      <Cover bottle={d.id} media={d.media} setMedia={(media) => put({ media })} sent={cover} setSent={setCover} />
+      {pub && d.place === 'exacte' && hasCover ? <OeilPhoto shown={d.shown} onChange={(shown) => put({ shown })} /> : null}
     </>,
     google: () => <SurGoogle on={d.google} onChange={(google) => put({ google })} />,
   };
@@ -370,15 +380,15 @@ function Editor({ start, fresh, reset }: { start: Draft & { files?: FileView[]; 
       </View>
 
       <View style={S.bloc}>
-        <Button label={tr("Ici, où je suis")} onPress={here} />
+        <Adresse text={asked} onText={setAsked} onPlace={(p, km) => { setWhere(null); setPoint(p, km); }} />
+        <Button kind="contour" label={tr("Ici, où je suis")} onPress={here} />
         <View style={{ height: 300, overflow: 'hidden' }}>
-          <Plan ref={map} pins={point ? [{ id: d.id, ...point, label: d.title || tr('Ta bouteille'), place: d.place }] : []} onPress={(e) => { const c = e.nativeEvent.coordinate; setWhere(null); setPoint({ lat: c.latitude, lon: c.longitude }); }}
+          <Plan ref={map} pins={point ? [{ id: d.id, ...point, label: d.title || tr('Ta bouteille'), place: d.place }] : []} onPress={(e) => { const c = e.nativeEvent.coordinate; setWhere(null); setAsked(''); setPoint({ lat: c.latitude, lon: c.longitude }); }}
             initialRegion={point ? around(point, span(d.place)) : { latitude: 40, longitude: -5, latitudeDelta: 60, longitudeDelta: 60 }} />
         </View>
         <Status say={where} />
-        {point ? <View style={[S.ligne, { flexWrap: 'wrap' }]}><Text style={T.doux}>{tr`${formatPos(point)}. Code plus : ${plusCode(point)}. `.trim()}</Text><Link label={tr("Vérifier dans Google Maps")} onPress={() => Linking.openURL(googleMapsUrl(point))} /></View>
-          : <Text style={T.doux}>{tr('Touche la carte, ou colle des coordonnées copiées depuis Google Maps.')}</Text>}
-        <Field label={tr("Coordonnées")} placeholder="48.3846, -4.4952" keyboardType="numbers-and-punctuation" autoCorrect={false} value={coords} onChangeText={setCoords} onBlur={typed} onSubmitEditing={typed} />
+        {point ? <Text style={T.doux}>{tr`${formatPos(point)}. Code plus : ${plusCode(point)}. `.trim()}</Text>
+          : <Text style={T.doux}>{tr('Cherche une adresse, touche la carte, ou utilise ta position.')}</Text>}
         <Text style={T.label}>{tr('Position montrée')}</Text>
         <Options<Place> value={d.place} onPick={(place) => put({ place })} list={PLACES} />
         <Text style={T.doux}>{PLACE_ADVICE}</Text>
@@ -434,5 +444,5 @@ export function Brouillon({ route, navigation }: Props<'brouillon'>) {
     // Ouverte par un lien, elle a pu être jetée depuis.
     if (f.status !== 'brouillon') return navigation.replace('mienne', { id: f.id });
     setB(f); }); }, [route.params.id]);
-  return b ? <Editor start={b} fresh={false} reset={() => navigation.goBack()} /> : <Page><Status say={say ?? { text: tr('Chargement…') }} /></Page>;
+  return b ? <Editor start={restore(store, b)} base={baseOf(b)} fresh={false} reset={() => navigation.goBack()} /> : <Page><Status say={say ?? { text: tr('Chargement…') }} /></Page>;
 }

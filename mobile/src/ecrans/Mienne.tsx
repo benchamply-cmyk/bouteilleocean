@@ -16,7 +16,7 @@ import type { Props } from '../nav';
 import { Depart } from '../affiche';
 import { Envoyer } from '../envoyer';
 import { dropFiles, sendFiles } from '../envoi';
-import { Cover, Indices, Moment, SurGoogle } from './Ecrire';
+import { Cover, Indices, Moment, OeilPhoto, SurGoogle } from './Ecrire';
 import { Button, Confirm, day, Field, Link, Options, Page, Paper, S, Status, useSay, useLook } from '../ui';
 import { tr } from '../../../core/langue.ts';
 
@@ -54,11 +54,11 @@ function Corriger({ b, done }: { b: MyBottle; done: () => Promise<void> }) {
 function Correction({ b, done, close }: { b: MyBottle; done: () => Promise<void>; close: () => void }) {
   const { T } = useLook();
   const pub = b.visibility === 'publique', [say, setSay, run] = useSay();
-  const [d, setD] = useState({ preview: b.preview, place: b.place!, spot: b.spot, city: b.city, hints: b.hints, google: b.google, expires_at: b.expires_at });
+  const [d, setD] = useState({ preview: b.preview, place: b.place!, spot: b.spot, city: b.city, hints: b.hints, google: b.google, expires_at: b.expires_at, shown: b.shown });
   const [media, setMedia] = useState<Attached[]>([]), [cover, setCover] = useState(b.cover ?? null);
   const put = (more: Partial<typeof d>) => setD((x) => ({ ...x, ...more }));
   const save = () => run(async () => {
-    const { preview, hints, google, ...both } = d;
+    const { preview, hints, google, shown, ...both } = d;
     await api('PATCH', `/bottles/${b.id}`, pub ? d : both);
     await sendFiles({ id: b.id, media }, (text) => setSay({ text }));
     dropFiles({ media });
@@ -76,6 +76,7 @@ function Correction({ b, done, close }: { b: MyBottle; done: () => Promise<void>
       <Field label={tr("Nom du lieu (facultatif)")} maxLength={80} value={d.spot} onChangeText={(spot) => put({ spot })} />
       <Field label={tr("Ville (facultatif)")} maxLength={80} value={d.city} onChangeText={(city) => put({ city })} />
       <Cover bottle={b.id} media={media} setMedia={setMedia} sent={cover} setSent={setCover} />
+      {pub && d.place === 'exacte' && (cover || media.some((a) => a.cover)) ? <OeilPhoto shown={d.shown} onChange={(shown) => put({ shown })} /> : null}
       {pub ? <><Text style={T.label}>{tr('Indices')}</Text><Indices hints={d.hints} onChange={(hints) => put({ hints })} /></> : null}
       {d.expires_at ? <Moment label={tr("Disparaît")} value={new Date(d.expires_at)} onChange={(t) => put({ expires_at: t?.toISOString() ?? null })} /> : null}
       {pub ? <SurGoogle on={d.google} onChange={(google) => put({ google })} /> : null}
