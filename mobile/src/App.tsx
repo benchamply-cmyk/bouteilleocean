@@ -76,6 +76,9 @@ function Onglets({ navigation }: Props<'onglets'>) {
   );
 }
 
+/** L'accueil de la première ouverture, revu depuis les réglages. */
+const Presentation = ({ navigation }: Props<'presentation'>) => <Accueil done={(screen) => navigation.popTo('onglets', { screen })} />;
+
 const theme = { ...DefaultTheme, colors: { ...DefaultTheme.colors, primary: C.nuit, background: C.jaune, card: C.jaune, text: C.nuit, border: C.trait } };
 const linking: LinkingOptions<Pages> = {
   prefixes: ['bouteilleocean://', 'https://bouteilleocean.com'],
@@ -116,6 +119,7 @@ export function App() {
           <Stack.Screen name="brouillon" component={Brouillon} options={{ title: tr('Brouillon') }} />
           <Stack.Screen name="parcours" component={Parcours} options={{ title: tr('Mon parcours') }} />
           <Stack.Screen name="connexion" component={Connexion} options={{ title: tr('Connexion'), presentation: 'modal' }} />
+          <Stack.Screen name="presentation" component={Presentation} options={{ headerShown: false, title: tr('Comment ça marche') }} />
           <Stack.Screen name="reglages" component={Reglages} options={{ title: tr('Réglages') }} />
           <Stack.Screen name="confidentialite" component={Texte} options={{ title: tr('Confidentialité') }} />
           <Stack.Screen name="conditions" component={Texte} options={{ title: tr('Conditions') }} />

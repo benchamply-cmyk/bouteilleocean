@@ -14,6 +14,7 @@ import { sendFiles, sendWaiting, waiting } from './horsligne.ts';
 import { go } from './nav.ts';
 import { keepTrail, myTrail, type Before } from './parcours.ts';
 import { locate } from './position.ts';
+import { inviteNote } from './invitation.ts';
 import { rollUp, throwAway } from './voyage.ts';
 import { tr } from '../../core/langue.ts';
 
@@ -255,7 +256,7 @@ function editor(page: HTMLElement, start: Draft) {
     if (!d.body.trim() && !filled()) return say(tr('Écris un mot, ou ajoute un fichier, avant de rouler la feuille.'), true);
     await rollUp(page, sheet, () => { step(true); return small; });
   }) }, tr('Rouler la feuille'));
-  const first = h('div.temps', {}, h('div.titre-feuille', {}, h('h1', {}, tr('Écris ici'))), h('div.plan-travail', {}, sheet, h('div.nuit', {}, extras)),
+  const first = h('div.temps', {}, h('div.titre-feuille', {}, h('h1', {}, tr('Écris ici')), inviteNote(tr('Pendant la bêta, jeter une bouteille est réservé aux invités. Sans compte, ton texte reste sur cet appareil.'))), h('div.plan-travail', {}, sheet, h('div.nuit', {}, extras)),
     h('div.cote', {}, h('p.annonce', {}, tr('Une fois jetée, son message ne change plus.')), files));
   const second = h('div.temps', {},
     h('div.entete', {}, small, h('div.bloc', {}, h('h1', { tabIndex: -1 }, tr('Où la jeter ?').replace(' ?', '\u00a0?')), h('p.doux', {}, tr('Ton message est dans la bouteille.')), h('button.lien', { type: 'button', onclick: () => step(false) }, tr('Dérouler la feuille')))),

@@ -28,10 +28,10 @@ export function FicheLieu({ b }: { b: Spot & Point & { place?: Place } }) {
   );
 }
 
-/** Itinéraire tracé dans l'app. `name` : dans une liste, VoiceOver dit de quelle bouteille il s'agit. */
-export function Itineraire({ b, name }: { b: { id: string; place: Place }; name?: string }) {
+/** Itinéraire tracé dans l'app. */
+function Itineraire({ b }: { b: { id: string; place: Place } }) {
   const { navigate } = useNavigation(), label = b.place === 'exacte' ? tr('Itinéraire') : tr('Itinéraire vers la zone');
-  return <Button small kind="contour" label={label} spoken={name && `${label} : ${name}`} onPress={() => navigate('itineraire', { id: b.id })} />;
+  return <Button small kind="contour" label={label} onPress={() => navigate('itineraire', { id: b.id })} />;
 }
 
 export function ActionsLieu({ b }: { b: { id: string; place: Place } }) {

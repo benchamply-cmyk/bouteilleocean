@@ -85,15 +85,20 @@ export class CoastMap implements MapView {
   private ev: MapEvents;
   private grouped = grouper<Marker>();
 
-  constructor(ev: MapEvents = {}) {
+  /** `still` : image de la page d'accueil. Elle ne bouge pas, pour laisser défiler la page, et chaque appui mène quelque part. */
+  constructor(ev: MapEvents = {}, still = false) {
     this.ev = ev;
     this.el.className = 'carte';
-    this.canvas.tabIndex = 0;
     this.canvas.setAttribute('role', 'img');
-    this.canvas.setAttribute('aria-label', tr('Carte du monde. Flèches pour se déplacer, + et - pour zoomer.'));
-    this.el.append(this.canvas, controls([['+', tr('Zoomer'), () => { this.zoom(1.8); this.ev.onMove?.(); }], ['−', tr('Dézoomer'), () => { this.zoom(1 / 1.8); this.ev.onMove?.(); }]]));
+    this.canvas.setAttribute('aria-label', still ? tr('Carte du monde et ses bouteilles.') : tr('Carte du monde. Flèches pour se déplacer, + et - pour zoomer.'));
+    this.el.append(this.canvas);
+    if (still) this.canvas.addEventListener('click', (e) => this.tap(e.offsetX, e.offsetY));
+    else {
+      this.canvas.tabIndex = 0;
+      this.el.append(controls([['+', tr('Zoomer'), () => { this.zoom(1.8); this.ev.onMove?.(); }], ['−', tr('Dézoomer'), () => { this.zoom(1 / 1.8); this.ev.onMove?.(); }]]));
+      this.listen();
+    }
     new ResizeObserver(() => this.draw()).observe(this.el);
-    this.listen();
     void loadCoasts().then((rings) => {
       this.shapes = rings.map((r) => {
         const path = new Path2D();
