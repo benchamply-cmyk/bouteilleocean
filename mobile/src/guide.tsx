@@ -66,7 +66,7 @@ function Environs({ plan, name, zone, me = null, trails, height = 340 }: { plan:
   }), [plan]);
   const zoom = (f: number) => setMoved(inside(plan, { ...view, half: view.half * f }));
   // Le fond ne change pas pendant la marche : il ne se redessine qu'avec le zoom, qui fixe l'épaisseur des traits.
-  const ground = useMemo(() => all.map((s, i) => <Path key={i} d={s.d} fill={s.fill ?? 'none'} fillRule="evenodd" stroke={s.stroke} strokeWidth={s.w ? s.w * mpp : 0} strokeDasharray={s.dash?.map((n) => n * mpp)} strokeLinecap={s.dash ? 'butt' : 'round'} strokeLinejoin="round" />), [all, mpp]);
+  const ground = useMemo(() => all.map((s, i) => <Path key={i} d={s.d} fill={s.fill ?? 'none'} stroke={s.stroke} strokeWidth={s.w ? s.w * mpp : 0} strokeDasharray={s.dash?.map((n) => n * mpp)} strokeLinecap={s.dash ? 'butt' : 'round'} strokeLinejoin="round" />), [all, mpp]);
   const press = (text: string, label: string, act: () => void) => (
     <Pressable key={text} accessibilityRole="button" accessibilityLabel={label} onPress={act} style={({ pressed }) => ({ width: 46, height: 46, alignItems: 'center', justifyContent: 'center', backgroundColor: C.nuit, opacity: pressed ? 0.7 : 1 })}>
       <Text allowFontScaling={false} style={{ fontFamily: F.gras, fontSize: 24, color: C.jaune }}>{text}</Text>

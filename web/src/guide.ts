@@ -32,7 +32,7 @@ const svg = (tag: string, props: Record<string, string | number>): SVGElement =>
 export function planView(plan: PlanData, name: string, zone: number): { el: HTMLElement; draw: (me: Fix | null, trails: Trail[]) => void } {
   const night = matchMedia('(prefers-color-scheme: dark)').matches, k = COLORS[night ? 'nuit' : 'jour'], all = layers(plan, night);
   const map = svg('svg', { role: 'img', 'aria-label': tr`Carte des environs de ${name}`, preserveAspectRatio: 'xMidYMid slice' }) as SVGSVGElement;
-  const ground = all.map((s) => svg('path', { d: s.d, fill: s.fill ?? 'none', 'fill-rule': 'evenodd', ...(s.stroke ? { stroke: s.stroke, 'stroke-width': s.w!, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'vector-effect': 'non-scaling-stroke', ...(s.dash ? { 'stroke-dasharray': s.dash.join(' '), 'stroke-linecap': 'butt' } : {}) } : {}) }));
+  const ground = all.map((s) => svg('path', { d: s.d, fill: s.fill ?? 'none', ...(s.stroke ? { stroke: s.stroke, 'stroke-width': s.w!, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'vector-effect': 'non-scaling-stroke', ...(s.dash ? { 'stroke-dasharray': s.dash.join(' '), 'stroke-linecap': 'butt' } : {}) } : {}) }));
   const over = svg('g', {});
   map.style.background = k.terre;
   map.append(...ground, over);

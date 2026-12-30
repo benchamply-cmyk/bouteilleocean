@@ -56,6 +56,7 @@ export function inside({ r }: Pick<PlanData, 'r'>, v: View): View {
 }
 
 const line = (f: Flat): string => { let x = 0, y = 0, d = ''; for (let i = 0; i < f.length; i += 2) { x += f[i]; y += f[i + 1]; d += `${i ? 'L' : 'M'}${x} ${y}`; } return d; };
+// Deux tuiles voisines se recouvrent un peu : le remplissage doit être « nonzero », sinon ce qui est en double se troue. Les trous des tuiles tournent à l'envers, ils restent vides.
 const all = (list: Flat[][]): string => list.map((s) => s.map((f) => `${line(f)}Z`).join('')).join('');
 export const trailPath = (o: Point, t: Trail): string => t.map(([lat, lon], i) => { const p = local(o, { lat, lon }); return `${i ? 'L' : 'M'}${Math.round(p.x)} ${Math.round(p.y)}`; }).join('');
 
