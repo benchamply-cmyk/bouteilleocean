@@ -66,6 +66,12 @@ export function pinSize(world: number, side: number): { width: number; height: n
   return { width: Math.round((height * PIN.width) / PIN.height), height, group: Math.round((36 + 10 * near) * screen) };
 }
 
+/** Côté de la bouteille cassée, centrée sur le lieu : une miette de loin, un petit dessin de près. */
+export function brokenSize(world: number, side: number): number {
+  const zoom = Math.log2(Math.max(1, world) / 256), near = Math.max(0, Math.min(1, (zoom - 3) / 12)), screen = Math.max(0.8, Math.min(1, side / 900));
+  return Math.round((10 + 26 * near ** 1.5) * screen);
+}
+
 // ---------- La bouteille debout, en images de même cadre ----------
 
 export const BOTTLE = { width: 135, height: 400 };
