@@ -12,7 +12,7 @@ import { tr } from '../../core/langue.ts';
 const CONSENT = 'carte-google';
 const agreed = () => localStorage.getItem(CONSENT);
 
-export type Ground = MapView & { /** La personne cherche : Google Maps prend le relais, comme après un mouvement. */ wake(): void };
+export type Ground = MapView & { /** La personne cherche : Google Maps prend le relais, comme après un mouvement. */ wake(): void; /** Montre un endroit, large de `km`, y compris si la carte de Google ne s'ouvre qu'ensuite. */ goTo(p: Point, km: number): void };
 
 /** Carte du site. Elle s'ouvre sur le dessin de Bouteille Ocean, puis passe à Google Maps au premier mouvement si la personne l'accepte. */
 export function chooseMap(ev: MapEvents, wanted: ReturnType<typeof read3d> = null): Ground {
@@ -20,12 +20,14 @@ export function chooseMap(ev: MapEvents, wanted: ReturnType<typeof read3d> = nul
   let key = '', stirred = false, busy = false, shown: Vue = 'ocean', asked = 0;
   let flat: MapView | null = null, relief: Promise<MapView> | null = null;
   const state = { markers: [] as Marker[], selected: undefined as string | undefined, user: null as Point | null, trace: [] as TraceLine[] };
+  // Endroit demandé : la carte dessinée est trop grossière pour s'en approcher autant, celle de Google le fera.
+  let aim: { p: Point; km: number } | null = null;
   const wake = () => {
     if (!key) { stirred = true; return; }
     if (shown !== 'ocean' || busy || !navigator.onLine) return;
     if (agreed() === '1') void show('maps'); else if (agreed() === null && offer.hidden) propose('maps');
   };
-  const coast = new CoastMap({ ...ev, onMove: wake });
+  const coast = new CoastMap({ ...ev, onMove: () => { aim = null; wake(); } });
   let view: MapView = coast;
   const note = h('p.avis', { role: 'status', hidden: true }), offer = h('div.choix-carte', { hidden: true });
   const select = h('select', { 'aria-label': tr('Affichage de la carte'), onchange: () => choose(select.value as Vue) }, ...VUES.map(([v, text]) => h('option', { value: v }, text)));
@@ -39,7 +41,7 @@ export function chooseMap(ev: MapEvents, wanted: ReturnType<typeof read3d> = nul
   /** `follow` à faux : la carte quittée est en panne et ne sait plus où elle regardait. */
   const swap = (next: MapView, follow = true) => {
     if (next === view) return;
-    const sight = follow ? view.sight() : null;
+    const sight = follow ? (view === coast && aim) || view.sight() : null;
     // Une carte quittée reste cachée dans la page : la recréer compterait un affichage de plus chez Google.
     view.el.hidden = true;
     next.el.hidden = false;
@@ -55,8 +57,8 @@ export function chooseMap(ev: MapEvents, wanted: ReturnType<typeof read3d> = nul
 
   const answer = (yes: boolean) => { localStorage.setItem(CONSENT, yes ? '1' : '0'); offer.hidden = true; };
   const propose = (v: 'maps' | 'earth') => {
-    offer.replaceChildren(h('p', {}, tr('Voir les bouteilles sur Google Maps ? Google recevra ton adresse IP et tes déplacements sur la carte.')),
-      h('button', { type: 'button', onclick: () => { answer(true); void show(v); } }, v === 'earth' ? tr('Ouvrir la vue 3D') : tr('Ouvrir Google Maps')),
+    offer.replaceChildren(h('p', {}, ev.onPick && v === 'maps' ? tr('Voir les rues sur cette carte ? Elles viennent de Google Maps : Google recevra ton adresse IP et tes déplacements sur la carte.') : tr('Voir les bouteilles sur Google Maps ? Google recevra ton adresse IP et tes déplacements sur la carte.')),
+      h('button', { type: 'button', onclick: () => { answer(true); void show(v); } }, v === 'earth' ? tr('Ouvrir la vue 3D') : ev.onPick ? tr('Voir les rues ici') : tr('Ouvrir Google Maps')),
       h('button', { type: 'button', onclick: () => { answer(false); wanted = null; } }, tr('Garder cette carte')));
     offer.hidden = false;
   };
@@ -134,6 +136,7 @@ export function chooseMap(ev: MapEvents, wanted: ReturnType<typeof read3d> = nul
     setUser(p) { state.user = p; view.setUser(p); },
     setTrace(l) { state.trace = l; view.setTrace?.(l); },
     center(p, z) { view.center(p, z); wake(); },
+    goTo(p, km) { aim = { p, km }; if (view === coast) coast.center(p, 40); else view.look(aim); wake(); },
     sight: () => view.sight(),
     look(s) { view.look(s); },
   };

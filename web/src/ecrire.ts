@@ -1,7 +1,9 @@
 import { sawNews } from './nouvelles.ts';
+import { placeSearch } from './adresse.ts';
+import { baseOf, hold, release, restore, resume, type Step } from '../../core/reprise.ts';
 import { motifLabel, PLACE_ADVICE } from '../../core/textes.ts';
 import { reportZone } from './textes.ts';
-import { formatPos, googleMapsUrl, parsePos, plusCode, type Point } from '../../core/geo.ts';
+import { formatPos, plusCode, type Point } from '../../core/geo.ts';
 import { api, ApiError, session, type Attached, type Draft, type Hint, type MyBottle, type Place, type Shown } from './api.ts';
 import { RADIUS } from './chasse.ts';
 import { cutAt, cutOf, PREVIEW_MAX, rewrite, step as phrase, touch, words } from '../../core/apercu.ts';
@@ -74,16 +76,22 @@ export function writePage(id?: string): HTMLElement {
   api<{ bottles: MyBottle[] }>('GET', '/bottles').then(({ bottles }) => {
     const b = bottles.find((q) => q.id === id);
     if (!b) fill(page, h('h1', {}, tr('Bouteille introuvable')), h('a', { href: '/mes-bouteilles' }, tr('Voir mes bouteilles jetées')));
-    else if (b.status === 'brouillon') editor(page, b);
+    else if (b.status === 'brouillon') editor(page, restore(localStorage, b), baseOf(b));
     else thrown(page, b);
   }).catch((e: Error) => fill(page, h('p.erreur', { role: 'alert' }, e.message)));
   return page;
 }
 
-function editor(page: HTMLElement, start: Draft) {
+/** `base` : contenu enregistré au serveur, pour un brouillon repris. */
+function editor(page: HTMLElement, start: Draft, base?: string) {
   const d: Draft = upToDate({ ...blank(), ...start });
   const fresh = !('created_at' in start);
-  const keep = () => { if (status.classList.contains('erreur')) say(''); if (fresh) localStorage.setItem(LOCAL, JSON.stringify(d)); update(); };
+  // Aller voir Google Maps peut faire recharger la page au retour : l'étape et la recherche en cours sont gardées avec le reste.
+  const left = resume(localStorage, d.id);
+  let at: Step = left?.step ?? 1, asked = left?.asked ?? '', gone = false;
+  const mark = () => { if (!gone) hold(localStorage, { id: d.id, step: at, asked, ...(fresh ? {} : { base, draft: d }) }); };
+  const finish = () => { gone = true; localStorage.removeItem(LOCAL); release(localStorage); };
+  const keep = () => { if (status.classList.contains('erreur')) say(''); if (fresh && !gone) localStorage.setItem(LOCAL, JSON.stringify(d)); mark(); update(); };
   const status = h('p.etat', { role: 'status' });
   const say = (text: string, bad = false) => { status.className = bad ? 'etat erreur' : 'etat'; status.textContent = text; };
 
@@ -162,21 +170,17 @@ function editor(page: HTMLElement, start: Draft) {
   }).catch(() => {});
 
   // ---------- 3. L'endroit ----------
-  const map = chooseMap({ onPick: (p) => setPoint(p) });
-  const coords = h('input', { inputMode: 'text', placeholder: '48.3846, -4.4952', onchange: () => {
-    const p = parsePos(coords.value);
-    if (p) setPoint(p, true); else if (coords.value) say(tr('Coordonnées illisibles. Exemple : 48.3846, -4.4952'), true);
-  } });
+  const map = chooseMap({ onPick: (p) => { find.clear(); setPoint(p); } });
+  const find = placeSearch({ text: asked, onPlace: (p, km) => { setPoint(p, km); map.el.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }, onText: (t) => { asked = t; mark(); } });
   const where = h('p.doux');
-  const setPoint = (p: Point, move = false) => {
+  const setPoint = (p: Point, km = 0) => {
     d.lat = Number(p.lat.toFixed(6)); d.lon = Number(p.lon.toFixed(6));
-    coords.value = `${d.lat.toFixed(5)}, ${d.lon.toFixed(5)}`;
-    if (move) map.center({ lat: d.lat, lon: d.lon }, 1000);
+    if (km) map.goTo({ lat: d.lat, lon: d.lon }, km);
     say(''); keep();
   };
   const here = h('button.contour', { type: 'button', onclick: async () => {
     here.disabled = true; say(tr('Recherche de ta position…'));
-    try { const f = await locate(); setPoint(f, true); say(tr`Position trouvée, à ${Math.round(f.accuracy)} m près.`); } catch (e) { say((e as Error).message, true); }
+    try { const f = await locate(); find.clear(); setPoint(f, 1); say(tr`Position trouvée, à ${Math.round(f.accuracy)} m près.`); } catch (e) { say((e as Error).message, true); }
     here.disabled = false;
   } }, tr('Ici, où je suis'));
   // Fiche du lieu : tout y est facultatif et s'écrit sans réseau.
@@ -229,13 +233,13 @@ function editor(page: HTMLElement, start: Draft) {
     } catch (e) {
       if (!(e instanceof ApiError) || e.status !== 0) throw e;
       enqueue(localStorage, w);
-      localStorage.removeItem(LOCAL);
+      finish();
       void navigator.storage?.persist?.();
       addEventListener('bouteilles-envoyees', () => { if (page.isConnected) go(`/ecrire/${d.id}`); }, { once: true });
       await throwAway(page);
       return kept(page, w);
     }
-    localStorage.removeItem(LOCAL);
+    finish();
     await throwAway(page);
     if (!page.isConnected) return;
     history.replaceState(null, '', `/ecrire/${b.id}`);
@@ -244,7 +248,7 @@ function editor(page: HTMLElement, start: Draft) {
   const later = h('button.contour', { type: 'button', onclick: () => run(later, async () => {
     if (needsLogin()) return;
     await save();
-    localStorage.removeItem(LOCAL);
+    finish();
     go('/mes-bouteilles');
   }) }, tr('Garder en brouillon'));
 
@@ -274,7 +278,7 @@ function editor(page: HTMLElement, start: Draft) {
       h('p.indice', {}, (shows('body') ? d.body : d.preview) || tr('Aucun aperçu')), shows('body') ? null : h('p.suite', {}, tr('La suite se lit sur place.')));
     cast.textContent = d.opens_at ? tr`Jeter, ouverture le ${day(d.opens_at)}` : tr('Jeter la bouteille');
     const p = d.lat === null || d.lon === null ? null : { lat: d.lat, lon: d.lon };
-    fill(where, ...(p ? [tr`${formatPos(p)}. Code plus : ${plusCode(p)}. `, h('a', { href: googleMapsUrl(p), target: '_blank', rel: 'noopener' }, tr('Vérifier dans Google Maps'))] : [tr('Touche la carte, ou colle des coordonnées copiées depuis Google Maps.')]));
+    fill(where, ...(p ? [tr`${formatPos(p)}. Code plus : ${plusCode(p)}. `] : [tr('Cherche une adresse, touche la carte, ou utilise ta position.')]));
     map.setMarkers(p ? [{ id: d.id, ...p, label: d.title || tr('Ta bouteille'), radius: d.place ? RADIUS[d.place] : 0 }] : []);
     sheetNote.textContent = !pub ? tr('La personne qui reçoit le lien les verra en ouvrant la bouteille.')
       : d.place === 'exacte' ? !d.google ? tr('Le nom et la ville sont visibles de tous sur la carte.') : tr('Le nom et la ville sont visibles de tous sur la carte. Google peut aussi les montrer dans ses résultats.')
@@ -303,24 +307,24 @@ function editor(page: HTMLElement, start: Draft) {
     h('div.cote', {}, h('p.annonce', {}, tr('Une fois jetée, son message ne change plus.')), files));
   const second = h('div.temps', {},
     h('div.entete', {}, small, h('div.bloc', {}, count(2), h('h1', { tabIndex: -1 }, tr('Où la jeter ?').replace(' ?', '\u00a0?')), h('p.doux', {}, tr('Ton message est dans la bouteille.')), h('button.lien', { type: 'button', onclick: () => step(1) }, tr('Dérouler la feuille')))),
-    h('section', {}, h('div.carte-choix', {}, map.el), where,
-      h('div.actions', {}, here), h('div.reglages', {}, h('label.champ', {}, tr('Coordonnées'), coords)),
+    h('section', {}, find.el, h('div.actions', {}, here), h('div.carte-choix', {}, map.el), where,
       h('h2', {}, tr('Position montrée')), precision, h('p.conseil', {}, PLACE_ADVICE)));
   const third = h('div.temps', {}, h('div.bloc', {}, count(3), h('h1', { tabIndex: -1 }, tr('Avant de jeter')), h('button.lien', { type: 'button', onclick: () => step(2) }, tr('Revenir à l\'endroit'))), summary, advice);
   const sea = h('div.mer.houle', { 'aria-hidden': 'true' });
-  const step = (n: 1 | 2 | 3) => {
+  const step = (n: Step) => {
+    at = n; mark();
     first.hidden = roll.hidden = sea.hidden = n !== 1; second.hidden = next.hidden = n !== 2; third.hidden = cast.hidden = n !== 3;
     page.classList.toggle('temps-feuille', n === 1);
     say('');
     scrollTo(0, 0);
     if (n === 1) for (const t of [title, body]) grow(t);
     else (n === 2 ? second : third).querySelector('h1')!.focus({ preventScroll: true });
-    if (n === 2 && d.lat !== null && d.lon !== null) map.center({ lat: d.lat, lon: d.lon }, 40);
+    if (n === 2 && d.lat !== null && d.lon !== null) map.goTo({ lat: d.lat, lon: d.lon }, d.place === 'region' ? 40 : d.place === 'quartier' ? 5 : 2);
   };
   fill(page, sea, first, second, third, h('section.fin', {}, status, h('div.actions', {}, roll, next, cast, later)));
-  if (d.lat !== null && d.lon !== null) coords.value = `${d.lat}, ${d.lon}`;
   update();
-  step(1);
+  step(at);
+  if (at === 2 && asked && d.lat === null) find.look();
   requestAnimationFrame(() => { grow(title); grow(body); });
 }
 
