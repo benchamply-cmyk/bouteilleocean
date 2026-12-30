@@ -8,6 +8,13 @@ $need = function (string $k): string {
 };
 $list = fn(string $v): array => array_values(array_filter(array_map(fn($e) => strtolower(trim($e)), preg_split('/[\s,;]+/', $v))));
 $emails = $list($need('BO_BETA_EMAILS'));
+// Le journal de mise en ligne dit ce qui manque aux notifications, jamais la clé.
+$push = array_filter(['BO_APNS_KEY_P8', 'BO_APNS_KEY_ID', 'BO_APPLE_TEAM'], fn(string $k): bool => trim((string)getenv($k)) === '');
+fwrite(STDERR, match (true) {
+    $push !== [] => '::warning::Notifications immédiates éteintes, secret absent : ' . implode(', ', $push),
+    openssl_pkey_get_private(trim((string)getenv('BO_APNS_KEY_P8'))) === false => '::warning::Notifications immédiates éteintes : BO_APNS_KEY_P8 doit contenir tout le fichier .p8, avec ses lignes BEGIN et END',
+    default => '::notice::Notifications immédiates : clé Apple en place',
+} . "\n");
 echo "<?php\nreturn " . var_export([
     'dsn' => "mysql:host={$need('BO_DB_HOST')};dbname={$need('BO_DB_NAME')};charset=utf8mb4",
     'db_user' => trim((string)getenv('BO_DB_USER')) ?: $need('BO_DB_NAME'),
