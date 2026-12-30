@@ -1,11 +1,12 @@
 import { Text, View } from 'react-native';
 import { cutAt, cutOf, PREVIEW_MAX, step, touch, words } from '../../core/apercu.ts';
 import type { Draft } from '../../core/types.ts';
-import { C, Field, Link, S, T } from './ui';
+import { C, Field, Link, S, useLook } from './ui';
 import { tr } from '../../core/langue.ts';
 
 /** La feuille, à surligner : en jaune, ce qui se lira seulement sur place. Le début, en blanc, est l'aperçu lu par tout le monde. */
 export function Surligner({ d, put }: { d: Draft; put: (more: Partial<Draft>) => void }) {
+  const { P, T } = useLook();
   const cut = cutOf(d), body = d.body.trim();
   // Une bouteille sans texte, ou un aperçu écrit à part avant ce choix : il reste un champ libre.
   if (!body || cut === null) return (
@@ -18,8 +19,8 @@ export function Surligner({ d, put }: { d: Draft; put: (more: Partial<Draft>) =>
   return (
     <View style={S.bloc}>
       <Text style={T.p}>{tr('En jaune, ce qui se lira seulement sur place. Touche un mot pour déplacer la limite.')}</Text>
-      <View style={{ borderWidth: 3, borderColor: C.nuit, padding: 14 }}>
-        <Text style={T.lettre}>{words(d.body).map((w) => <Text key={w.at} onPress={() => go(touch(cut, w))} style={w.at + w.text.trimEnd().length <= cut ? null : { backgroundColor: C.jaune }}>{w.text}</Text>)}</Text>
+      <View style={{ borderWidth: 3, borderColor: P.bord, padding: 14 }}>
+        <Text style={T.lettre}>{words(d.body).map((w) => <Text key={w.at} onPress={() => go(touch(cut, w))} style={w.at + w.text.trimEnd().length <= cut ? null : { backgroundColor: C.jaune, color: C.nuit }}>{w.text}</Text>)}</Text>
       </View>
       <View style={[S.ligne, { flexWrap: 'wrap', gap: 22 }]}>
         {all ? null : <Link label={tr('Montrer une phrase de plus')} onPress={() => go(step(d.body, cut, true))} />}

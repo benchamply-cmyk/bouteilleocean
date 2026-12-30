@@ -49,8 +49,7 @@ export function loginPage(back: string, byCode = false): HTMLElement {
     } }, ...children, error, b);
   };
   const head = () => h('header.affiche.houle.nuit', {}, h('h1', {}, tr('Connexion')));
-  const stay = () => tr('Cet appareil reste ensuite connecté, sauf si tu ne l\'utilises pas pendant 6 mois.');
-  const why = () => h('p', {}, h('strong', {}, tr('Un compte sert à jeter des bouteilles et à garder ton carnet de bord. Pour chercher, tu n\'en as pas besoin.')));
+  const why = () => h('p', {}, h('strong', {}, tr('Un compte pour jeter tes bouteilles et garder ton carnet. Pour chercher, pas besoin.')));
   const invite = () => inviteNote(tr('Pendant la bêta, les comptes sont ouverts sur invitation.'));
   const other = (label: string, act: () => void) => h('button.lien', { type: 'button', onclick: () => { error.textContent = ''; act(); } }, label);
   const enter = async (r: Entered, next: () => void) => {
@@ -63,10 +62,10 @@ export function loginPage(back: string, byCode = false): HTMLElement {
   const askPassword = (value = '') => {
     const email = h('input', { type: 'email', name: 'username', required: true, autocomplete: 'username', value });
     const password = h('input', { type: 'password', name: 'current-password', required: true, autocomplete: 'current-password' });
-    fill(page, head(), waitingList(), why(), h('p.doux', {}, stay()),
+    fill(page, head(), waitingList(), why(),
       form(async () => enter(await api<Entered>('POST', '/auth/password', { email: email.value, password: password.value, lang: LANG, device: deviceName() }), () => go(back)),
         h('label.champ', {}, tr('Ton adresse e-mail'), email), h('label.champ', {}, tr('Mot de passe'), password)),
-      h('p.doux', {}, tr('Première fois, mot de passe oublié, ou pas envie d\'en avoir un ?')),
+      h('p.doux', {}, tr('Première fois, ou pas de mot de passe ?')),
       h('button.contour.grand', { type: 'button', onclick: () => { error.textContent = ''; askEmail(email.value); } }, tr('Recevoir un code par e-mail')), invite());
     (value ? password : email).focus();
   };
@@ -120,7 +119,7 @@ export function accountPage(): HTMLElement {
         : b.status === 'finie' ? tr`${STATUS.finie} le ${day(b.expires_at!)}`
         : tr`${b.visibility === 'publique' ? (b.found ? tr`Trouvée ${b.found} fois` : tr('Sur la carte')) : STATUS[b.status]}, jetée le ${day(b.thrown_at!)}`), fresh[b.id] ? h('span.etiquette', {}, tr('Nouveau')) : null)),
       b.suspended ? null : confirm(tr('Supprimer'), tr('Supprimer pour toujours ?'), async () => { await api('DELETE', `/bottles/${b.id}`); await load(); }))));
-    if (!bottles.length) fill(list, h('li.vide', {}, h('p', {}, tr('Aucune bouteille pour l\'instant.')), h('a.bouton', { href: '/ecrire' }, tr('Écrire la première'))));
+    if (!bottles.length) fill(list, h('li.vide', {}, h('p', {}, tr('Aucune bouteille pour l\'instant.')), h('a.bouton', { href: '/ecrire' }, tr('Jeter la première'))));
   }).catch(fail);
   /** Page ouverte pendant une coupure : elle se complète seule au retour du réseau, ou au bouton. */
   const comeBack = (): void => {

@@ -6,7 +6,7 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icone.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "locales": { "en": "./langues/en.json" },
     "ios": {
       "bundleIdentifier": "com.bouteilleocean.app",
@@ -55,7 +55,7 @@
       ["expo-font", { "fonts": ["./assets/polices/ArchivoExpanded-Black.ttf", "./assets/polices/Archivo-Medium.ttf", "./assets/polices/Archivo-Bold.ttf"] }],
       "expo-video",
       "@react-native-community/datetimepicker",
-      ["expo-splash-screen", { "image": "./assets/ouverture.png", "imageWidth": 160, "backgroundColor": "#FFD447" }]
+      ["expo-splash-screen", { "image": "./assets/ouverture.png", "imageWidth": 160, "backgroundColor": "#FFD447", "dark": { "image": "./assets/ouverture-nuit.png", "backgroundColor": "#042230" } }]
     ]
   }
 }

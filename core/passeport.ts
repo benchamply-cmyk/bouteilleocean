@@ -50,7 +50,7 @@ export function passport(finds: Point[], countries: Country[]) {
   const codes = [...new Set(places.filter((c) => c !== null))];
   const badges: Badge[] = [
     { name: tr('Première trouvaille'), detail: tr('1 bouteille'), done: finds.length >= 1 },
-    { name: tr('Chasseur assidu'), detail: tr('10 bouteilles'), done: finds.length >= 10 },
+    { name: tr('Habitué du large'), detail: tr('10 bouteilles'), done: finds.length >= 10 },
     { name: tr('Légende des mers'), detail: tr('50 bouteilles'), done: finds.length >= 50 },
     { name: tr('Passe-frontière'), detail: tr('3 pays'), done: codes.length >= 3 },
     { name: tr('Grand voyage'), detail: tr('1 000 km'), done: km >= 1000 },

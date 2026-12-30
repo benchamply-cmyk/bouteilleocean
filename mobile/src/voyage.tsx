@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Animated, Easing, Image, Pressable, StyleSheet, Text, View, type ImageRequireSource, type LayoutChangeEvent } from 'react-native';
 import { BOTTLE, POSE_RATIO, poseHeight, SCROLL, SCROLL_AT, SCROLL_LEAN, slide, THROW_MS, throwAt } from '../../core/affiche.ts';
 import { Fond, PICTURES, Titre } from './affiche';
-import { C, Curl, F, Paper, T } from './ui';
+import { C, Curl, F, Paper, useLook, themed, T_NUIT } from './ui';
 import { tr } from '../../core/langue.ts';
 
 export type Box = { x: number; y: number; width: number; height: number };
@@ -49,6 +49,8 @@ export function RollUp(p: RollProps) {
   return <Stage skip={() => { rolled(); done(); }}>{(s) => <Rolling {...p} {...s} onRolled={rolled} onDone={done} />}</Stage>;
 }
 function Rolling({ sheet, title, body, name, to, onRolled, onDone, width: w, height: h }: RollProps & Size) {
+  const { T } = useLook();
+  const SHEET = useSheet();
   const [paper, tube, drop, cork, away] = useRef(Array.from({ length: 5 }, () => new Animated.Value(0))).current;
   const [stopped, setStopped] = useState(false);
   useEffect(() => {
@@ -75,7 +77,7 @@ function Rolling({ sheet, title, body, name, to, onRolled, onDone, width: w, hei
             <Paper flat style={{ flex: 1 }}>
               {title ? <Text style={SHEET.titre}>{title}</Text> : null}
               <Text style={[SHEET.corps, { flexGrow: 1 }]}>{body}</Text>
-              {name ? <Text style={[T.signature, { color: C.nuit }]}>{name}</Text> : null}
+              {name ? <Text style={T.signature}>{name}</Text> : null}
             </Paper>
           </Animated.View>
         </Animated.View>
@@ -123,7 +125,7 @@ function Throwing({ width: w, height: h, onDone }: Size & { onDone: () => void }
 }
 
 /** Écriture sur la feuille, la même dans les champs et dans l'animation. */
-export const SHEET = StyleSheet.create({
-  titre: { fontFamily: F.titre, fontSize: 27, lineHeight: 29, letterSpacing: -1.1, textTransform: 'uppercase', color: C.nuit, padding: 0 },
-  corps: { ...T.lettre, color: C.nuit, minHeight: 300, padding: 0, textAlignVertical: 'top' },
-});
+export const useSheet = themed((P) => StyleSheet.create({
+  titre: { fontFamily: F.titre, fontSize: 27, lineHeight: 29, letterSpacing: -1.1, textTransform: 'uppercase', color: P.encre, padding: 0 },
+  corps: { ...T_NUIT.lettre, color: P.encre, minHeight: 300, padding: 0, textAlignVertical: 'top' },
+}));

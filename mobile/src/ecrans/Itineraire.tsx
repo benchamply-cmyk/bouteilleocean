@@ -10,12 +10,13 @@ import type { Props } from '../nav';
 import { around, Plan, span } from '../plan';
 import { locate, type Fix } from '../position';
 import { proof } from '../trouvailles';
-import { away, Button, C, Link, S, Status, T, useSay } from '../ui';
+import { away, Button, Link, S, Status, useSay, useLook } from '../ui';
 import { nameOf } from './Carte';
 import { tr } from '../../../core/langue.ts';
 
 /** Chemin jusqu'à une bouteille, tracé sur la carte de l'app. Sans itinéraire (réseau, mer, service absent), la carte montre quand même la bouteille et la personne. */
 export function Itineraire({ route }: Props<'itineraire'>) {
+  const { P, T } = useLook();
   const { id } = route.params, inset = useSafeAreaInsets(), map = useRef<MapView>(null);
   const [b] = useState(() => knownBottles().find((q) => q.id === id)), [me, setMe] = useState<Fix | null>(null);
   const [walk, setWalk] = useState(true), [way, setWay] = useState<Route | null>(null), [say, setSay, run] = useSay();
@@ -46,7 +47,7 @@ export function Itineraire({ route }: Props<'itineraire'>) {
   }, [me, line]);
   if (!b) return <View style={S.page}><Text style={T.p}>{tr('Cette bouteille n\'est plus sur la carte.')}</Text></View>;
   return (
-    <View style={{ flex: 1, backgroundColor: C.jaune }}>
+    <View style={{ flex: 1, backgroundColor: P.fond }}>
       <Plan ref={map} pins={[{ id, lat: b.lat, lon: b.lon, label: nameOf(b), place: b.place }]} route={line} initialRegion={around(b, span(b.place))} showsUserLocation={me !== null} />
       <View style={[S.page, { gap: 12, paddingBottom: inset.bottom + 20 }]}>
         <Text accessibilityRole="header" numberOfLines={2} style={T.nom}>{nameOf(b)}</Text>

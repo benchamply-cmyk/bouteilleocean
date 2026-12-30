@@ -22,7 +22,7 @@ const app = document.getElementById('app')!;
 const pages: [RegExp, string, (arg?: string) => HTMLElement][] = [
   [/^\/carte$/, tr('La carte'), () => mapPage()],
   [/^\/carte\/([A-Za-z0-9-]{8,64})$/, tr('Une bouteille à trouver'), mapPage],
-  [/^\/ecrire(?:\/([A-Za-z0-9-]{8,64}))?$/, tr('Écrire une bouteille'), writePage],
+  [/^\/ecrire(?:\/([A-Za-z0-9-]{8,64}))?$/, tr('Jeter une bouteille'), writePage],
   [/^\/parcours\/([A-Za-z0-9-]{8,64})$/, tr('Mon parcours'), trailPage],
   [/^\/mes-bouteilles$/, tr('Mes bouteilles'), () => (session.get() ? accountPage() : loginPage('/mes-bouteilles'))],
   [/^\/passeport$/, tr('Mon carnet de bord'), () => passportPage()],

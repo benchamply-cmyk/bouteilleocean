@@ -17,7 +17,7 @@ import { pointsOf } from '../../../core/trace.ts';
 import { knownTrace, refreshTrace } from '../trace';
 import { alertsOn } from '../taches';
 import { session } from '../stock';
-import { away, Button, C, Icone, Link, moment, Rond, S, Status, T, useSay, useStock } from '../ui';
+import { away, Button, C, Icone, Link, moment, Rond, S, Status, useSay, useStock, useLook } from '../ui';
 import { heights, Volet, type Cran } from '../volet';
 import { LOCALE, tr } from '../../../core/langue.ts';
 
@@ -25,6 +25,7 @@ export const nameOf = (b: { title: string; num: number }): string => b.title || 
 export const teaser = (b: PublicBottle): string => b.body || b.preview || (b.hints ? tr`${b.hints} indice${b.hints > 1 ? 's' : ''} à découvrir en approchant` : tr('Aucun indice'));
 
 export function Carte() {
+  const { P, T } = useLook();
   const { navigate } = useNavigation(), inset = useSafeAreaInsets(), map = useRef<MapView>(null);
   const stock = useStock();
   const [fresh, setFresh] = useState(0), [loading, setLoading] = useState(false), [me, setMe] = useState<Fix | null>(lastFix);
@@ -72,17 +73,17 @@ export function Carte() {
 
   const size = heights(room, inset.top + 74), signedOut = !session.get();
   return (
-    <View style={{ flex: 1, backgroundColor: C.jaune }} onLayout={(e) => setRoom(e.nativeEvent.layout.height)}>
+    <View style={{ flex: 1, backgroundColor: P.fond }} onLayout={(e) => setRoom(e.nativeEvent.layout.height)}>
       <Plan ref={map} pins={pins} trace={trace?.lines} onPin={(id) => navigate('bouteille', { id })} onStack={(ids) => { setStack(ids); setAt((c) => (c === 'bas' ? 'milieu' : c)); }} showsUserLocation={me !== null}
         mapPadding={{ top: inset.top + 64, left: 0, right: 0, bottom: at === 'bas' ? size.bas : size.milieu }} initialRegion={{ latitude: 30, longitude: -10, latitudeDelta: 110, longitudeDelta: 110 }}
         bar={(views) => <>
           <View style={{ position: 'absolute', top: inset.top + 10, left: 14, right: 14, flexDirection: 'row', gap: 8 }}>
-            <Pressable accessibilityRole="button" onPress={() => { setLooking(true); setAt('haut'); }} style={({ pressed }) => [S.ligne, { flex: 1, minHeight: 50, paddingHorizontal: 14, backgroundColor: C.blanc, opacity: pressed ? 0.8 : 1 }]}>
+            <Pressable accessibilityRole="button" onPress={() => { setLooking(true); setAt('haut'); }} style={({ pressed }) => [S.ligne, { flex: 1, minHeight: 50, paddingHorizontal: 14, backgroundColor: P.carte, opacity: pressed ? 0.8 : 1 }]}>
               <Icone name="chercher" size={20} /><Text numberOfLines={1} maxFontSizeMultiplier={1.4} style={[T.label, { flex: 1 }]}>{tr('Chercher')}</Text>
             </Pressable>
             {views}
             {signedOut ? <Pressable accessibilityRole="button" onPress={() => { navigate('onglets', { screen: 'carnet', params: { part: 'jetees' } }); navigate('connexion'); }} style={({ pressed }) => ({ minHeight: 50, justifyContent: 'center', paddingHorizontal: 16, backgroundColor: C.jaune, opacity: pressed ? 0.8 : 1 })}>
-              <Text maxFontSizeMultiplier={1.4} style={T.label}>{tr('Connexion')}</Text>
+              <Text maxFontSizeMultiplier={1.4} style={[T.label, { color: C.nuit }]}>{tr('Connexion')}</Text>
             </Pressable> : null}
           </View>
           <View style={{ position: 'absolute', right: 14, bottom: (at === 'bas' ? size.bas : size.milieu) + 14 }}><Rond name="viser" label={me ? tr('Actualiser ma position') : tr('Autour de moi')} onPress={find} /></View>
@@ -107,13 +108,13 @@ export function Carte() {
             </View>}
           ListEmptyComponent={loading || all.length ? undefined : <View style={[S.bloc, { paddingVertical: 16 }]}><Text style={T.p}>{tr('Pas encore de bouteille ici.')}</Text><Button label={tr("Jeter la première")} onPress={() => navigate('onglets', { screen: 'ecrire' })} /></View>}
           renderItem={({ item: b }) => (
-            <Pressable accessibilityRole="button" onPress={() => navigate('bouteille', { id: b.id })} style={({ pressed }) => [{ gap: 3, paddingVertical: 13, borderTopWidth: 2, borderTopColor: C.trait }, pressed && { opacity: 0.6 }]}>
+            <Pressable accessibilityRole="button" onPress={() => navigate('bouteille', { id: b.id })} style={({ pressed }) => [{ gap: 3, paddingVertical: 13, borderTopWidth: 2, borderTopColor: P.trait }, pressed && { opacity: 0.6 }]}>
               <View style={[S.ligne, { justifyContent: 'space-between' }]}>
                 <Text style={[T.nom, { flex: 1 }]}>{nameOf(b)}</Text>
                 {me ? <Text style={T.label}>{away(distanceKm(me, b))}</Text> : null}
               </View>
               <Text numberOfLines={2} style={T.doux}>{teaser(b)}</Text>
-              {found.has(b.id) || b.parcours ? <Text style={[T.label, { alignSelf: 'flex-start', paddingHorizontal: 8, backgroundColor: C.nuit, color: C.blanc, fontSize: 14 }]}>{found.has(b.id) ? tr('Trouvée') : tr('Parcours')}</Text> : null}
+              {found.has(b.id) || b.parcours ? <Text style={[T.label, { alignSelf: 'flex-start', paddingHorizontal: 8, backgroundColor: P.plein, color: P.surPleinTexte, fontSize: 14 }]}>{found.has(b.id) ? tr('Trouvée') : tr('Parcours')}</Text> : null}
             </Pressable>
           )} />
       </Volet> : null}

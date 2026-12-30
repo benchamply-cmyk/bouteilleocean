@@ -14,7 +14,7 @@ import { newsOn, setNewsOn } from '../nouvelles';
 import { forgetTrace } from '../trace';
 import { MaTrace } from '../tracevue';
 import { alertsOn, allowNotifications, turnAlerts } from '../taches';
-import { Button, C, Confirm, Link, Page, S, Status, T, useSay, useStock } from '../ui';
+import { Button, Confirm, Link, Page, S, Status, useSay, useStock, useLook } from '../ui';
 import { tr } from '../../../core/langue.ts';
 
 /** Copie des données du compte, dans un fichier à garder ou à envoyer. Android ne partage pas un fichier ainsi : le site le donne. */
@@ -24,6 +24,7 @@ async function copyData(): Promise<void> {
 }
 
 export function Reglages() {
+  const { P, T } = useLook();
   const { navigate } = useNavigation();
   useStock();
   const [email, setEmail] = useState(''), [busy, setBusy] = useState(false), [say, , run] = useSay(), [mine, , runMine] = useSay();
@@ -37,7 +38,7 @@ export function Reglages() {
       <View style={S.bloc}>
         <View style={[S.ligne, { justifyContent: 'space-between' }]}>
           <Text style={[T.h2, { flex: 1 }]}>{tr('Alertes de proximité')}</Text>
-          <Switch testID="alertes" accessibilityLabel={tr("Alertes de proximité")} value={alertsOn()} disabled={busy} trackColor={{ true: C.nuit }}
+          <Switch testID="alertes" accessibilityLabel={tr("Alertes de proximité")} value={alertsOn()} disabled={busy} trackColor={{ true: P.plein }}
             onValueChange={(v) => { setBusy(true); void run(() => turnAlerts(v)).finally(() => setBusy(false)); }} />
         </View>
         <Text style={T.doux}>{tr`Une notification quand tu passes à moins de ${ALERT_M} m d'une bouteille, ou de plus loin si elle s'ouvre de plus loin, même si l'app est fermée. Le calcul se fait sur ton téléphone : ta position n'est envoyée à personne pour ces alertes.`}</Text>
@@ -48,12 +49,12 @@ export function Reglages() {
         <Text accessibilityRole="header" style={T.h2}>{tr('Nouvelles de mes bouteilles')}</Text>
         <View style={[S.ligne, { justifyContent: 'space-between' }]}>
           <Text style={[T.p, { flex: 1 }]}>{tr('Une notification quand on en trouve une')}</Text>
-          <Switch testID="nouvelles" accessibilityLabel={tr("Notification quand on trouve une de mes bouteilles")} value={newsOn()} trackColor={{ true: C.nuit }}
+          <Switch testID="nouvelles" accessibilityLabel={tr("Notification quand on trouve une de mes bouteilles")} value={newsOn()} trackColor={{ true: P.plein }}
             onValueChange={(v) => void runTold(async () => { if (v) await allowNotifications(); setNewsOn(v); })} />
         </View>
         <View style={[S.ligne, { justifyContent: 'space-between' }]}>
           <Text style={[T.p, { flex: 1 }]}>{tr('Un e-mail, au plus un par jour et par bouteille')}</Text>
-          <Switch accessibilityLabel={tr("E-mail quand on trouve une de mes bouteilles")} value={mail} trackColor={{ true: C.nuit }}
+          <Switch accessibilityLabel={tr("E-mail quand on trouve une de mes bouteilles")} value={mail} trackColor={{ true: P.plein }}
             onValueChange={(v) => void runTold(async () => { await api('PATCH', '/me', { mail_news: v }); setMail(v); })} />
         </View>
         <Text style={T.doux}>{tr('Le téléphone vérifie de temps en temps, au moment qu\'il choisit : la notification peut arriver plusieurs heures après.')}</Text>

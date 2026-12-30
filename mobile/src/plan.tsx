@@ -10,7 +10,7 @@ import { ZONE_M } from '../../core/recap.ts';
 import type { Place } from '../../core/types.ts';
 import { pinSize, TOUCH } from '../../core/affiche.ts';
 import { useOffline } from './reseau';
-import { C, F } from './ui';
+import { C, F, useLook } from './ui';
 import { ChoixVue } from './vues';
 import { Globe } from './globe';
 import { load, save } from './stock';
@@ -37,6 +37,7 @@ const loadCoasts = () => (coasts ??= Asset.fromModule(coastsFile).downloadAsync(
 
 /** Contour des côtes, inclus dans l'app : sans réseau, le fournisseur de cartes ne montre qu'un fond vide. */
 function Coasts({ region: r }: { region: Region }) {
+  const { P } = useLook();
   const [rings, setRings] = useState<Ring[]>([]);
   useEffect(() => { let live = true; void loadCoasts().then((l) => { if (live) setRings(l); }); return () => { live = false; }; }, []);
   const seen = useMemo(() => {
@@ -50,7 +51,7 @@ function Coasts({ region: r }: { region: Region }) {
     return { sea, land };
   }, [rings, r]);
   if (!rings.length) return null;
-  return <><Polygon coordinates={seen.sea} fillColor="#1C5468" strokeWidth={0} zIndex={1} />{seen.land.map((p, i) => <Polygon key={`${i} ${p.length}`} coordinates={p} fillColor={C.jaune} strokeColor={C.nuit} strokeWidth={2.5} zIndex={2} />)}</>;
+  return <><Polygon coordinates={seen.sea} fillColor={P.mer} strokeWidth={0} zIndex={1} />{seen.land.map((p, i) => <Polygon key={`${i} ${p.length}`} coordinates={p} fillColor={P.terre} strokeColor={P.cote} strokeWidth={2.5} zIndex={2} />)}</>;
 }
 /** Plus près, en degrés, ce tracé est trop grossier : mieux vaut ce que le fournisseur a gardé de l'endroit. */
 const NEAR = 0.3;

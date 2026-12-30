@@ -15,22 +15,23 @@ import type { Props } from '../nav';
 import { Depart } from '../affiche';
 import { dropFiles, sendFiles } from '../envoi';
 import { Cover, Indices, Moment, SurGoogle } from './Ecrire';
-import { Button, C, Confirm, day, Field, Link, Options, Page, Paper, S, Status, T, useSay } from '../ui';
+import { Button, Confirm, day, Field, Link, Options, Page, Paper, S, Status, useSay, useLook } from '../ui';
 import { tr } from '../../../core/langue.ts';
 
 type Entry = { id: string; name: string; note: string; photo: string | null; found_at: string; account: boolean };
 
 /** Mots de ceux qui ont trouvé la bouteille, lus par l'auteur seulement. */
 function LogBook({ id }: { id: string }) {
+  const { P, T, L } = useLook();
   const [log, setLog] = useState<Entry[]>([]), [say, , run] = useSay();
   const load = () => run(async () => setLog((await api<{ log: Entry[] }>('GET', `/bottles/${id}/log`)).log));
   useEffect(() => { void load(); }, [id]);
   return (
     <View>
       <Text accessibilityRole="header" style={T.h2}>{tr('Qui l\'a trouvée')}</Text><Status say={say} />
-      {log.map((e) => <View key={e.id} style={S.rangee}>
+      {log.map((e) => <View key={e.id} style={L.rangee}>
         <Text style={T.nom}>{e.name || tr('Quelqu\'un')}</Text>{e.note ? <Text style={T.lettre}>{e.note}</Text> : null}
-        {e.photo ? <Image source={{ uri: fileUrl(e.photo) }} accessibilityLabel={tr("Photo laissée dans la bouteille")} resizeMode="cover" style={{ width: 220, height: 165, backgroundColor: C.trait }} /> : null}
+        {e.photo ? <Image source={{ uri: fileUrl(e.photo) }} accessibilityLabel={tr("Photo laissée dans la bouteille")} resizeMode="cover" style={{ width: 220, height: 165, backgroundColor: P.trait }} /> : null}
         <Text style={T.doux}>{tr`Le ${day(e.found_at)}`}</Text>
         {e.name || e.note || e.photo ? <View style={[S.ligne, { flexWrap: 'wrap' }]}>
           <Link label={tr("Retirer ce mot")} onPress={() => run(async () => { await api('DELETE', `/bottles/${id}/log/${e.id}`); await load(); })} />
@@ -49,6 +50,7 @@ function Corriger({ b, done }: { b: MyBottle; done: () => Promise<void> }) {
 }
 
 function Correction({ b, done, close }: { b: MyBottle; done: () => Promise<void>; close: () => void }) {
+  const { T } = useLook();
   const pub = b.visibility === 'publique', [say, setSay, run] = useSay();
   const [d, setD] = useState({ preview: b.preview, place: b.place!, spot: b.spot, city: b.city, hints: b.hints, google: b.google, expires_at: b.expires_at });
   const [media, setMedia] = useState<Attached[]>([]), [cover, setCover] = useState(b.cover ?? null);
@@ -83,6 +85,7 @@ function Correction({ b, done, close }: { b: MyBottle; done: () => Promise<void>
 }
 
 export function Mienne({ route, navigation }: Props<'mienne'>) {
+  const { T } = useLook();
   const { id, just } = route.params;
   const [b, setB] = useState(() => myKnown().find((q) => q.id === id)), [say, , run] = useSay();
   const reload = async () => { const next = (await refreshMine()).find((q) => q.id === id); setB(next); if (next) sawNews(next); };
