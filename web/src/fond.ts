@@ -1,5 +1,5 @@
 import { getConfig } from './api.ts';
-import { h } from './dom.ts';
+import { h, menuIcon } from './dom.ts';
 import { globe } from './globe.ts';
 import { googleMap } from './google.ts';
 import { CoastMap, type MapEvents, type MapView, type Marker } from './map.ts';
@@ -34,7 +34,9 @@ export function chooseMap(ev: MapEvents, wanted: ReturnType<typeof read3d> = nul
   /** Projet partagé, dans Google Earth lui-même. */
   const project = h('a', { href: EARTH_PROJECT, target: '_blank', rel: 'noopener', hidden: true }, `${tr('Ouvrir Google Earth')} ${OUT}`);
   const bar = h('div.choix-carte.fait', { hidden: true }, select, project);
-  el.append(view.el, bar, note, offer);
+  /** Google ne répond pas : la carte dessinée reste, une petite icône le dit et relance. */
+  const off = h('button.sans-reseau', { type: 'button', hidden: true, title: tr('Sans connexion à Google Maps. Appuie pour réessayer.'), 'aria-label': tr('Sans connexion à Google Maps. Appuie pour réessayer.') }, menuIcon('coupe'));
+  el.append(view.el, bar, note, off, offer);
 
   const say = (text: string) => { note.textContent = text; note.hidden = !text; };
   const mark = (v: Vue) => { shown = v; select.value = v; project.hidden = v !== 'earth'; };
@@ -69,17 +71,17 @@ export function chooseMap(ev: MapEvents, wanted: ReturnType<typeof read3d> = nul
     select.value = shown;
     propose(v);
   };
-  /** Google manque : la carte dessinée reste, l'accord aussi, et un bouton relance. */
+  /** L'accord donné reste. */
   const broken = (retry: () => void) => {
-    say(tr('Google Maps est indisponible. Voici la carte simple.'));
-    offer.replaceChildren(h('button', { type: 'button', onclick: () => { offer.hidden = true; retry(); } }, tr('Réessayer Google Maps')));
-    offer.hidden = false;
+    say('');
+    off.onclick = () => { off.hidden = true; retry(); };
+    off.hidden = false;
   };
 
   const show = async (v: 'maps' | 'earth'): Promise<void> => {
     const mine = ++asked;
     busy = true;
-    offer.hidden = true;
+    offer.hidden = off.hidden = true;
     say(v === 'earth' && !relief ? tr('La vue 3D se charge…') : '');
     // Google n'annonce une clé refusée qu'après avoir affiché la carte. Il garde son refus jusqu'au prochain chargement de la page.
     (window as unknown as { gm_authFailure: () => void }).gm_authFailure = () => {
@@ -114,19 +116,21 @@ export function chooseMap(ev: MapEvents, wanted: ReturnType<typeof read3d> = nul
       if (v === 'earth') { relief = null; busy = false; return say(tr('La vue 3D ne se charge pas. Réessaie plus tard.')); }
       // `busy` reste vrai : sans cela, chaque mouvement relancerait un chargement qui échoue.
       broken(() => void show(v));
-      say((e as Error).message);
     }
   };
   const start = (): Promise<void> => getConfig().then((c) => {
-    if (!c.google_maps_key) return say(tr('Google Maps est indisponible. Voici la carte simple.'));
+    if (!c.google_maps_key) return broken(() => void start());
     key = c.google_maps_key;
     say('');
     bar.hidden = false;
     // Endroit demandé en 3D par une adresse du site.
     if (wanted) return agreed() === '1' ? show('earth') : propose('earth');
     if (stirred) wake();
-    // Hors ligne, la carte dessinée est prévue : pas de message de panne.
-  }).catch(() => { if (navigator.onLine) broken(() => void start()); });
+  }).catch(() => {
+    broken(() => void start());
+    // Au retour du réseau, l'icône s'en va d'elle-même.
+    if (!navigator.onLine) addEventListener('online', () => { if (el.isConnected && !off.hidden) off.click(); }, { once: true });
+  });
   requestAnimationFrame(() => { if (wanted) view.look(wanted); });
   void start();
 
