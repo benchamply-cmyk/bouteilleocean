@@ -38,7 +38,7 @@ const BOUTEILLES = [
 
 const ana = await compte('ana@essai.test', 'Ana'), sam = await compte('sam@essai.test', 'Sam');
 for (const [id, title, preview, body, lat, lon, , hints = []] of BOUTEILLES) {
-  await ana('PUT', `/bottles/${id}`, { title, preview, body, shown: ['title', 'from'], visibility: 'publique', place: 'exacte', lat, lon, hints: hints.map(([m, text]) => ({ m, text })) });
+  await ana('PUT', `/bottles/${id}`, { title, preview, body, shown: ['title', 'from'], visibility: 'publique', place: 'exacte', reach: 100, lat, lon, hints: hints.map(([m, text]) => ({ m, text })) });
   await ana('POST', `/bottles/${id}/throw`, {});
 }
 for (const [id, , , , lat, lon, days] of BOUTEILLES) if (days) await sam('POST', `/carte/${id}/open`, { lat, lon, accuracy: 5, at: new Date(Date.now() - days * 86_400_000).toISOString() });
