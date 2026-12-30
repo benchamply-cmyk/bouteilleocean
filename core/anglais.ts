@@ -233,7 +233,7 @@ export const EN: Record<string, string> = {
   'Ouvrir Google Maps': 'Open Google Maps',
   'Affichage de la carte': 'Map view',
   'La vue 3D se charge…': 'Loading the 3D view…',
-  'Sans connexion à Google Maps. Appuie pour réessayer.': 'No connection to Google Maps. Tap to retry.',
+  'Sans connexion. Appuie pour réessayer.': 'No connection. Tap to retry.',
   'Sans réseau. Appuie pour savoir de quand date la carte.': 'No network. Tap to see how old the map is.',
   'La vue 3D n\'est pas disponible sur cet appareil.': 'The 3D view isn\'t available on this device.',
   'La vue 3D ne se charge pas. Réessaie plus tard.': 'The 3D view won\'t load. Try again later.',
