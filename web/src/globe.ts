@@ -1,9 +1,9 @@
 import { circlePoints, type Point } from '../../core/geo.ts';
-import { pinSize, TOUCH } from '../../core/affiche.ts';
+import { brokenSize, pinSize, TOUCH } from '../../core/affiche.ts';
 import { h } from './dom.ts';
 import { at, load, type GPoint } from './google.ts';
-import { grouper, step } from '../../core/grappes.ts';
-import { controls, groupFont, groupName, openGroup, pinUrl, sideOf, type MapEvents, type MapView, type Marker, type Sight } from './map.ts';
+import { apart, grouper, step } from '../../core/grappes.ts';
+import { controls, DONE_URL, groupFont, groupName, openGroup, PIN_URL, sideOf, type MapEvents, type MapView, type Marker, type Sight } from './map.ts';
 import { LANG, tr } from '../../core/langue.ts';
 
 type Camera = { center: GPoint & { altitude: number }; range: number; tilt: number; heading: number };
@@ -39,7 +39,7 @@ export async function globe(key: string, ev: MapEvents, start: Sight, failed: ()
   });
   let trace: HTMLElement[] = [], layers: HTMLElement[] = [], me: HTMLElement | null = null;
   const fly = (s: Sight) => map.flyCameraTo({ endCamera: camera(s), durationMillis: calm() ? 0 : 1800 });
-  let markers: Marker[] = [], selected: string | undefined, drawn: unknown = null, tall = 0, wait = 0;
+  let markers: Marker[] = [], broken: Marker[] = [], selected: string | undefined, drawn: unknown = null, tall = 0, wait = 0;
   const grouped = grouper<Marker>();
   const draw = () => {
     const s = view.sight(), world = ((el.clientHeight || 600) / s.km) * 40075 * Math.max(0.1, Math.cos((s.p.lat * Math.PI) / 180));
@@ -47,7 +47,14 @@ export async function globe(key: string, ev: MapEvents, start: Sight, failed: ()
     if (list === drawn && size.height === tall) return;
     drawn = list; tall = size.height;
     layers.forEach((l) => l.remove());
-    layers = list.flatMap((q) => {
+    const side = brokenSize(step(world), sideOf(el));
+    const glass = broken.map((m) => {
+      const d = m.id === selected ? Math.max(28, Math.round(side * 1.4)) : side, pin = new lib.MarkerInteractiveElement({ position: at(m), title: m.label, anchorTop: '-50%' });
+      pin.append(h('img.repere', { src: DONE_URL, alt: m.label, width: d, height: d, style: `padding:${Math.max(0, (TOUCH - d) / 2)}px` }));
+      pin.addEventListener('gmp-click', (e) => { e.stopPropagation(); ev.onSelect?.(m.id); });
+      return pin;
+    });
+    layers = [...glass, ...list.flatMap((q) => {
       const m = q.items[0], n = q.items.length;
       if (n > 1) {
         const ring = new lib.MarkerInteractiveElement({ position: at(q), title: groupName(n) });
@@ -57,11 +64,11 @@ export async function globe(key: string, ev: MapEvents, start: Sight, failed: ()
       }
       const k = m.id === selected ? 1.4 : 1, width = Math.round(size.width * k), height = Math.round(size.height * k);
       const pin = new lib.MarkerInteractiveElement({ position: at(m), title: m.label });
-      pin.append(h('img.repere', { src: pinUrl(m), alt: m.label, width, height, style: `padding:${Math.max(0, TOUCH - height)}px ${Math.max(0, (TOUCH - width) / 2)}px 0` }));
+      pin.append(h('img.repere', { src: PIN_URL, alt: m.label, width, height, style: `padding:${Math.max(0, TOUCH - height)}px ${Math.max(0, (TOUCH - width) / 2)}px 0` }));
       pin.addEventListener('gmp-click', (e) => { e.stopPropagation(); ev.onSelect?.(m.id); });
       if (!m.radius) return [pin];
       return [new lib.Polygon3DElement({ path: circlePoints(m, m.radius).map(at), altitudeMode: 'CLAMP_TO_GROUND', fillColor: 'rgba(255, 212, 71, 0.3)', strokeColor: '#063A4F', strokeWidth: 3 }), pin];
-    });
+    })];
     map.append(...layers);
   };
   // Le zoom change sans arrêt pendant un vol : les groupes se refont une fois la caméra posée.
@@ -70,7 +77,7 @@ export async function globe(key: string, ev: MapEvents, start: Sight, failed: ()
   map.addEventListener('gmp-centerchange', settled);
   const view: MapView = {
     el,
-    setMarkers(m, s) { markers = m; selected = s; draw(); },
+    setMarkers(m, s) { ({ whole: markers, broken } = apart(m)); selected = s; draw(); },
     setUser(p: Point | null) {
       me?.remove();
       me = p && new lib.MarkerElement({ position: at(p), title: tr('Toi'), anchorTop: '-50%' });

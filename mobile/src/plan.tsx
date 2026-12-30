@@ -3,12 +3,12 @@ import { File } from 'expo-file-system';
 import { Fragment, forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { Alert, Image, Platform, Text, useWindowDimensions, View, type ImageRequireSource, type StyleProp, type ViewStyle } from 'react-native';
 import MapView, { Circle, Marker, Polygon, Polyline, PROVIDER_GOOGLE, type MapPressEvent, type MapViewProps, type Region } from 'react-native-maps';
-import { grouper, opening, stacked } from '../../core/grappes.ts';
+import { apart, grouper, opening, stacked } from '../../core/grappes.ts';
 import { clipRing, parseCoasts, type Point, type Ring } from '../../core/geo.ts';
 import coastsFile from '../../web/public/cotes.txt';
 import { ZONE_M } from '../../core/recap.ts';
 import type { Place } from '../../core/types.ts';
-import { pinSize, TOUCH } from '../../core/affiche.ts';
+import { brokenSize, pinSize, TOUCH } from '../../core/affiche.ts';
 import { useOffline } from './reseau';
 import { C, F, useLook } from './ui';
 import { ChoixVue } from './vues';
@@ -21,9 +21,9 @@ import { tr } from '../../core/langue.ts';
 
 /** Rayon affiché, en mètres, autour d'une position approximative. */
 const zone = (p: Pin): number => (p.place ? ZONE_M[p.place] : 0);
-/** `done` : déjà trouvée par la personne, repère aux couleurs inversées. */
+/** `done` : déjà ouverte, une petite bouteille cassée, sans épingle ni groupe. */
 export type Pin = Point & { id: string; label: string; /** Null : pas encore choisie par l'auteur. */ place: Place | null; done?: boolean };
-const REPERE = require('../assets/images/repere.png') as ImageRequireSource, TROUVE = require('../assets/images/repere-trouve.png') as ImageRequireSource;
+const REPERE = require('../assets/images/repere.png') as ImageRequireSource, OUVERTE = require('../assets/images/repere-ouvert.png') as ImageRequireSource;
 
 /** Zone de carte autour d'un point, large de `km` kilomètres. */
 export const around = (p: Point, km: number) => ({ latitude: p.lat, longitude: p.lon, latitudeDelta: km / 111, longitudeDelta: km / (111 * Math.max(0.1, Math.cos((p.lat * Math.PI) / 180))) });
@@ -80,8 +80,18 @@ function Repere({ p, width, height, onPress }: { p: Pin; width: number; height: 
     <Marker identifier={p.id} coordinate={{ latitude: p.lat, longitude: p.lon }} tracksViewChanges={tracks}
       anchor={{ x: 0.5, y: 1 }} centerOffset={{ x: 0, y: -h / 2 }} accessibilityLabel={p.label} onPress={onPress}>
       <View collapsable={false} style={{ width: w, height: h, alignItems: 'center', justifyContent: 'flex-end' }}>
-        <Image source={p.done ? TROUVE : REPERE} fadeDuration={0} onLoad={() => setLoaded(true)} style={{ width, height }} />
+        <Image source={REPERE} fadeDuration={0} onLoad={() => setLoaded(true)} style={{ width, height }} />
       </View>
+    </Marker>
+  );
+}
+
+/** Bouteille déjà ouverte : ses morceaux, centrés sur le lieu, sous les bouteilles qui restent à trouver. */
+function Cassee({ p, size, onPress }: { p: Pin; size: number; onPress?: () => void }) {
+  const [loaded, setLoaded] = useState(false), box = Math.max(TOUCH, size), tracks = useTracking(loaded ? `${size}` : null);
+  return (
+    <Marker identifier={p.id} coordinate={{ latitude: p.lat, longitude: p.lon }} tracksViewChanges={tracks} zIndex={-1} anchor={{ x: 0.5, y: 0.5 }} accessibilityLabel={p.label} onPress={onPress}>
+      <View collapsable={false} style={{ width: box, height: box, alignItems: 'center', justifyContent: 'center' }}><Image source={OUVERTE} fadeDuration={0} onLoad={() => setLoaded(true)} style={{ width: size, height: size }} /></View>
     </Marker>
   );
 }
@@ -108,7 +118,8 @@ export const Plan = forwardRef<MapView, Omit<MapViewProps, 'style'> & { pins: Pi
   useImperativeHandle(ref, () => map.current!, []);
   // Largeur du monde, en points, arrondie : les groupes ne se refont qu'après un vrai changement de zoom.
   const world = (r?: Region) => 2 ** (Math.round(Math.log2((width * 360) / Math.max(1e-6, r?.longitudeDelta ?? 360)) * 2) / 2);
-  const [scale, setScale] = useState(() => world(more.initialRegion)), [grouped] = useState(() => grouper<Pin>()), size = pinSize(scale, Math.min(width, height));
+  const [scale, setScale] = useState(() => world(more.initialRegion)), [grouped] = useState(() => grouper<Pin>()), size = pinSize(scale, Math.min(width, height)), small = brokenSize(scale, Math.min(width, height));
+  const { whole, broken } = useMemo(() => apart(pins), [pins]);
   const enter = (g: ReturnType<typeof grouped>[number]) => {
     if (stacked(g) && onStack) return onStack(g.items.map((p) => p.id));
     map.current?.animateToRegion(around(g, opening(g, (last.current?.latitudeDelta ?? 180) * 111)));
@@ -132,8 +143,9 @@ export const Plan = forwardRef<MapView, Omit<MapViewProps, 'style'> & { pins: Pi
         {(off || vue === 'ocean') && far ? <Coasts region={region} /> : null}
         {trace ? <Trajet lines={trace} /> : null}
         {route && GOOGLE && vue === 'maps' && !off ? [[C.nuit, 9], [C.jaune, 5]].map(([color, width], i) => <Polyline key={color} coordinates={route.map((p) => ({ latitude: p.lat, longitude: p.lon }))} strokeColor={color as string} strokeWidth={width as number} zIndex={6 + i} />) : null}
-        {grouped(pins, scale).map(({ items: [p, ...others], lat, lon }) => others.length ? <Grappe key={`${p.id} ${others.length}`} at={{ lat, lon }} n={others.length + 1} size={size.group} onPress={() => enter({ lat, lon, items: [p, ...others] })} /> : (
-          <Fragment key={`${p.id}${p.done ? ' vue' : ''}`}>
+        {broken.map((p) => <Cassee key={`${p.id} ouverte`} p={p} size={small} onPress={onPin && (() => onPin(p.id))} />)}
+        {grouped(whole, scale).map(({ items: [p, ...others], lat, lon }) => others.length ? <Grappe key={`${p.id} ${others.length}`} at={{ lat, lon }} n={others.length + 1} size={size.group} onPress={() => enter({ lat, lon, items: [p, ...others] })} /> : (
+          <Fragment key={p.id}>
             {zone(p) ? <Circle center={{ latitude: p.lat, longitude: p.lon }} radius={zone(p)} fillColor="rgba(255,212,71,0.35)" strokeColor={C.nuit} strokeWidth={3} zIndex={3} /> : null}
             <Repere p={p} width={size.width} height={size.height} onPress={onPin && (() => onPin(p.id))} />
           </Fragment>
