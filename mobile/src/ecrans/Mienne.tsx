@@ -8,6 +8,7 @@ import { Signaler } from '../accord';
 import { api, fileUrl, SITE } from '../api';
 import { block } from '../blocage';
 import { myKnown, refreshMine } from '../carte';
+import { GuideAuteur } from '../guide';
 import { EcrirePhrase } from '../papier';
 import { Feuille, Files } from '../lettre';
 import { sawNews } from '../nouvelles';
@@ -110,6 +111,7 @@ export function Mienne({ route, navigation }: Props<'mienne'>) {
       {b.cover ? <PhotoLieu uri={fileUrl(b.cover.url)} /> : null}
       {b.expires_at ? <Text style={T.p}>{b.status === 'finie' ? tr('Elle a disparu') : tr('Elle disparaît')}{tr` le ${day(b.expires_at)}.`}</Text> : null}
       <Text style={T.doux}>{formatPos({ lat: b.lat!, lon: b.lon! })}. {pub ? (b.found ? tr`Trouvée ${b.found} fois.` : tr('Pas encore trouvée.')) : b.onsite ? (b.found ? tr('Déjà ouverte sur place.') : tr('Pas encore ouverte.')) : b.status === 'ouverte' ? tr('Déjà lue.') : tr('Pas encore lue.')}</Text>
+      {!pub && b.onsite && !b.suspended && b.status !== 'finie' ? <GuideAuteur b={b} /> : null}
       {pub && b.found ? <LogBook id={b.id} /> : null}
       {b.suspended || b.status === 'finie' ? null : <Corriger b={b} done={reload} />}
       <Button kind="contour" label={tr("En écrire une autre")} onPress={() => navigation.navigate('onglets', { screen: 'ecrire' })} />

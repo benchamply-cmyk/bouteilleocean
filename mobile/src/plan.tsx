@@ -100,10 +100,10 @@ function Grappe({ at, n, size, onPress }: { at: Point; n: number; size: number; 
   );
 }
 
-export const Plan = forwardRef<MapView, Omit<MapViewProps, 'style'> & { pins: Pin[]; onPin?: (id: string) => void; /** Bouteilles au même endroit : zoomer ne les sépare pas. */ onStack?: (ids: string[]) => void; /** Trace du bateau. */ trace?: TraceLine[]; /** Itinéraire calculé par Google, dont les règles ne permettent de le montrer que sur sa carte. */ route?: Point[]; /** Commandes posées sur la carte, avec le choix de l'affichage. */ bar?: (views: ReactElement) => ReactNode; style?: StyleProp<ViewStyle> }>(function Plan({ pins, onPin, onStack, trace, route, bar, style, ...more }, ref) {
+export const Plan = forwardRef<MapView, Omit<MapViewProps, 'style'> & { pins: Pin[]; onPin?: (id: string) => void; /** Bouteilles au même endroit : zoomer ne les sépare pas. */ onStack?: (ids: string[]) => void; /** Trace du bateau. */ trace?: TraceLine[]; /** Itinéraire calculé par Google, dont les règles ne permettent de le montrer que sur sa carte. */ route?: Point[]; /** Affichage d'ouverture, choisi par un bouton de la page. */ start?: Vue; /** Commandes posées sur la carte, avec le choix de l'affichage. */ bar?: (views: ReactElement) => ReactNode; style?: StyleProp<ViewStyle> }>(function Plan({ pins, onPin, onStack, trace, route, start, bar, style, ...more }, ref) {
   const off = useOffline(), [region, setRegion] = useState(more.initialRegion);
   // Null : le dessin de Bouteille Ocean, jusqu'au premier mouvement. Choisi dans le menu, il reste, et s'en souvient.
-  const [pick, setPick] = useState<Vue | null>(() => (load<string>('carte-vue', '') === 'ocean' ? 'ocean' : null)), last = useRef(more.initialRegion), first = useRef<Region | null>(null);
+  const [pick, setPick] = useState<Vue | null>(() => start ?? (load<string>('carte-vue', '') === 'ocean' ? 'ocean' : null)), last = useRef(more.initialRegion), first = useRef<Region | null>(null);
   const map = useRef<MapView>(null), { width, height } = useWindowDimensions();
   useImperativeHandle(ref, () => map.current!, []);
   // Largeur du monde, en points, arrondie : les groupes ne se refont qu'après un vrai changement de zoom.
@@ -139,7 +139,7 @@ export const Plan = forwardRef<MapView, Omit<MapViewProps, 'style'> & { pins: Pi
           </Fragment>
         ))}
       </MapView>
-      {vue === 'earth' && last.current ? <Globe markers={globePins} sight={{ p: { lat: last.current.latitude, lon: last.current.longitude }, km: last.current.latitudeDelta * 111 }} onPin={onPin} onStack={onStack} onSight={(s) => { sight.current = s; }}
+      {vue === 'earth' && last.current ? <Globe trace={trace} markers={globePins} sight={{ p: { lat: last.current.latitude, lon: last.current.longitude }, km: last.current.latitudeDelta * 111 }} onPin={onPin} onStack={onStack} onSight={(s) => { sight.current = s; }}
         onPoint={more.onPress && ((p) => more.onPress!({ nativeEvent: { coordinate: { latitude: p.lat, longitude: p.lon } } } as MapPressEvent))}
         onFail={() => { setPick('maps'); Alert.alert(tr('La vue 3D ne se charge pas. Réessaie plus tard.')); }} /> : null}
       {bar ? bar(<ChoixVue vue={vue} onPick={choose} />) : <View style={{ position: 'absolute', top: 10, right: 10 }}><ChoixVue vue={vue} onPick={choose} /></View>}

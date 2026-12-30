@@ -11,7 +11,7 @@ type Map3D = HTMLElement & Camera & { flyCameraTo(o: { endCamera: Camera; durati
 type Maps3D = {
   Map3DElement: new (o: object) => Map3D;
   MarkerElement: new (o: object) => HTMLElement; MarkerInteractiveElement: new (o: object) => HTMLElement;
-  Polygon3DElement: new (o: object) => HTMLElement;
+  Polygon3DElement: new (o: object) => HTMLElement; Polyline3DElement: new (o: object) => HTMLElement;
 };
 
 /** La caméra voit 35° de haut en bas : hauteur visible au sol pour une distance de 1. */
@@ -37,7 +37,7 @@ export async function globe(key: string, ev: MapEvents, start: Sight, failed: ()
     const p = (e as Event & { position?: GPoint | null }).position;
     if (p) ev.onPick?.({ lat: p.lat, lon: p.lng });
   });
-  let layers: HTMLElement[] = [], me: HTMLElement | null = null;
+  let trace: HTMLElement[] = [], layers: HTMLElement[] = [], me: HTMLElement | null = null;
   const fly = (s: Sight) => map.flyCameraTo({ endCamera: camera(s), durationMillis: calm() ? 0 : 1800 });
   let markers: Marker[] = [], selected: string | undefined, drawn: unknown = null, tall = 0, wait = 0;
   const grouped = grouper<Marker>();
@@ -75,6 +75,11 @@ export async function globe(key: string, ev: MapEvents, start: Sight, failed: ()
       me?.remove();
       me = p && new lib.MarkerElement({ position: at(p), title: tr('Toi'), anchorTop: '-50%' });
       if (me) { me.append(h('div.moi')); map.append(me); }
+    },
+    setTrace(lines) {
+      trace.forEach((l) => l.remove());
+      trace = lines.filter((l) => l.points.length > 1).map((l) => new lib.Polyline3DElement({ path: l.points.map(([lat, lng]) => ({ lat, lng })), altitudeMode: 'CLAMP_TO_GROUND', strokeColor: '#FFD447', strokeWidth: 9, outerColor: '#063A4F', outerWidth: 0.4 }));
+      map.append(...trace);
     },
     center(p, zoom = 40) { fly({ p, km: zoom >= 1000 ? 1 : zoom >= 40 ? 30 : 1500 }); },
     sight: () => ({ p: { lat: map.center.lat, lon: map.center.lng }, km: (map.range * SEEN) / 1000 }),
