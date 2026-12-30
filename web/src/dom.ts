@@ -22,7 +22,7 @@ export function h<K extends string>(tag: K, props: Props = {}, ...children: Chil
   return el as never;
 }
 
-/** Icône du menu, la même que dans l'app. Elle ne se montre que sur téléphone (style.css). */
+/** Icône tracée d’un trait, la même que dans l’app. Dans le menu, elle ne se montre que sur téléphone (style.css). */
 export function menuIcon(name: keyof typeof ICONS): SVGElement {
   const make = (tag: string, props: Record<string, string | number>) => { const el = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const [k, v] of Object.entries(props)) el.setAttribute(k, String(v)); return el; };
   const { path, ring } = ICONS[name], svg = make('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }) as SVGElement;
