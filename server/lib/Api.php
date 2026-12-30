@@ -73,6 +73,10 @@ final class Api
     /** Rayon en mètres de la zone dessinée sur la carte pour chaque précision, le même que sur le site et dans l'app. */
     private const ZONE = ['exacte' => 0, 'quartier' => 800, 'region' => 8000];
 
+    /** Code d'invitation : lettres et chiffres qui ne se confondent pas à la lecture. Limite de comptes par code, si un lien venait à circuler. */
+    private const INVITE_ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+    private const INVITE_MAX = 100;
+
     /** Empreinte d'un mot de passe que personne n'a : même durée de calcul quand le compte n'existe pas. */
     private const NOBODY = '$2y$12$S9BMhdSULc6b.TfbtFewDOfDZNget8JyuBzzVQKS4NJbism.UcZuS';
 
@@ -274,12 +278,15 @@ final class Api
     {
         $email = $this->email($in);
         $now = ($this->clock)();
-        if (!$this->store->allow('code-ip:' . $this->hash('ip', $ip), 20, 3600, $now) || !$this->store->allow('code:' . $this->hash('email', $email), 4, 900, $now)) {
-            throw new ApiError(429, 'trop_de_demandes', 'Trop de demandes. Réessaie dans quelques minutes.');
-        }
-        // Même réponse pour une adresse non admise : on ne révèle pas qui participe à la bêta.
+        $slow = new ApiError(429, 'trop_de_demandes', 'Trop de demandes. Réessaie dans quelques minutes.');
+        if (!$this->store->allow('code-ip:' . $this->hash('ip', $ip), 20, 3600, $now)) throw $slow;
+        // Vérifiée avant de compter la demande de cette adresse : une faute de frappe dans l'invitation ne la bloque pas.
+        $invited = $this->betaEmails !== [] && $this->invited(self::text($in, 'invitation', 100));
+        if (!$this->store->allow('code:' . $this->hash('email', $email), 4, 900, $now)) throw $slow;
+        // Même réponse pour une adresse non admise : on ne révèle pas qui participe à la bêta. Un compte déjà créé reste ouvert, même si l'invitation a changé.
         $fixed = $this->reviewCode($email);
-        if ($fixed === null && $this->betaEmails && !in_array($email, [...$this->betaEmails, ...$this->adminEmails], true)) return ['ok' => true];
+        if ($fixed === null && $this->betaEmails && !$invited && !in_array($email, [...$this->betaEmails, ...$this->adminEmails], true)
+            && $this->store->one('SELECT id FROM users WHERE email = ?', [$email]) === null) return ['ok' => true];
         $code = $fixed ?? str_pad((string)random_int(0, 999999), 6, '0', STR_PAD_LEFT);
         $this->store->run('DELETE FROM login_codes WHERE email = ?', [$email]);
         $this->store->run('INSERT INTO login_codes (email, code_hash, expires_at, attempts) VALUES (?, ?, ?, 0)',
@@ -291,6 +298,44 @@ final class Api
         $this->store->remember('mail', $sent ? '' : self::iso($now));
         if (!$sent) throw new ApiError(502, 'mail', "L'e-mail n'est pas parti. Réessaie.");
         return ['ok' => true];
+    }
+
+    // ---------- Invitation : un code partagé qui ouvre la création de compte pendant la bêta ----------
+
+    /** Code en cours et date de création, gardés dans la base : une nouvelle version du site, de l'app ou du serveur n'y change rien. */
+    private function invitation(): ?array
+    {
+        $v = explode('|', (string)$this->store->recall('invitation'));
+        return count($v) === 2 ? $v : null;
+    }
+
+    /** Comptes créés depuis ce code. */
+    private function joined(string $since): int { return (int)$this->store->one('SELECT COUNT(*) AS n FROM users WHERE created_at >= ?', [$since])['n']; }
+
+    /** Faux sans code. Un code faux est refusé de la même façon pour toutes les adresses. */
+    private function invited(string $code): bool
+    {
+        $code = preg_replace('/[^A-Z0-9]/', '', strtoupper($code));
+        if ($code === '') return false;
+        $now = $this->invitation();
+        if ($now === null || !hash_equals($now[0], $code)) throw new ApiError(403, 'invitation', 'Ce code d\'invitation n\'est pas valable. Déjà un compte ? Laisse ce champ vide.');
+        if ($this->joined($now[1]) >= self::INVITE_MAX) throw new ApiError(403, 'invitation', 'Ce code d\'invitation a servi trop de fois. Demande le nouveau à la personne qui t\'invite.');
+        return true;
+    }
+
+    /** Pour la modération : l'invitation à partager. Le premier code se crée seul ; en demander un autre coupe l'ancien, sans toucher aux comptes. */
+    private function shareInvitation(bool $renew): array
+    {
+        // Inscription ouverte à tous : il n'y a plus rien à partager.
+        if ($this->betaEmails === []) return ['invitation' => null];
+        if ($renew || $this->invitation() === null) {
+            $code = '';
+            for ($i = 0; $i < 8; $i++) $code .= self::INVITE_ABC[random_int(0, strlen(self::INVITE_ABC) - 1)];
+            $this->store->remember('invitation', $code . '|' . self::iso(($this->clock)()));
+        }
+        [$code, $since] = $this->invitation();
+        $code = substr($code, 0, 4) . '-' . substr($code, 4);
+        return ['invitation' => ['code' => $code, 'url' => "{$this->site}/invitation/$code", 'accounts' => $this->joined($since), 'max' => self::INVITE_MAX]];
     }
 
     /** Faux si le dernier code n'est pas parti, dans les deux dernières heures : la surveillance prévient alors. */
@@ -1148,6 +1193,7 @@ final class Api
         // Même réponse que pour une adresse inconnue : la page n'existe pas pour les autres.
         if (!$this->isAdmin($user)) throw new ApiError(404, 'introuvable', 'Adresse inconnue.');
         if ($method === 'GET' && $path === '/moderation') return $this->toModerate();
+        if ($path === '/moderation/invitation' && in_array($method, ['GET', 'POST'], true)) return $this->shareInvitation($method === 'POST');
         if ($method === 'POST' && preg_match('#^/moderation/(bouteilles|mots)/([A-Za-z0-9-]{8,64})$#', $path, $m)) {
             $this->decide($m[1] === 'mots', $m[2], $in);
             return ['ok' => true];

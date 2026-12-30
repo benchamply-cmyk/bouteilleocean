@@ -55,6 +55,11 @@
   status = 200
 
 [[redirects]]
+  from = "/invitation/*"
+  to = "/partage-invitation.html"
+  status = 200
+
+[[redirects]]
   from = "/trace/*"
   to = "/partage-trace.html"
   status = 200

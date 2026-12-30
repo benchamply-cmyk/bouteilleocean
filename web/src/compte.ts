@@ -14,7 +14,8 @@ import { passwordBox, passwordForm } from './motdepasse.ts';
 import { deviceName, devicesBox, protect } from './appareils.ts';
 import { trailList } from './parcours.ts';
 import { forgetNews, freshNews } from './nouvelles.ts';
-import { inviteNote } from './invitation.ts';
+import { inviteField, inviteNote } from './invitation.ts';
+import { inviteBox } from './inviter.ts';
 import { again, go } from './nav.ts';
 import { LANG, tr } from '../../core/langue.ts';
 
@@ -36,9 +37,10 @@ function waitingList(): HTMLElement | null {
 /** La personne préfère le code : on ne lui repropose plus de mot de passe sur cet appareil. */
 const NO_PASSWORD = 'sans-mot-de-passe';
 
-/** Connexion par mot de passe, rempli par le gestionnaire. Le code par e-mail sert la première fois et en cas d'oubli : `byCode` y mène tout de suite. */
-export function loginPage(back: string, byCode = false): HTMLElement {
+/** Connexion par mot de passe, rempli par le gestionnaire. Le code par e-mail sert la première fois et en cas d'oubli : `byCode` y mène tout de suite. `invitation` : code reçu dans un lien, déjà rempli. */
+export function loginPage(back: string, byCode = false, invitation = ''): HTMLElement {
   const page = h('main.page.connexion');
+  const invited = inviteField(invitation);
   const error = h('p.erreur', { role: 'alert' });
   const form = (submit: () => Promise<void>, ...children: (Node | string)[]) => {
     const b = h('button.bouton.grand', { type: 'submit' }, tr('Continuer'));
@@ -71,21 +73,21 @@ export function loginPage(back: string, byCode = false): HTMLElement {
   };
   const askEmail = (value = '') => {
     const email = h('input', { type: 'email', name: 'username', required: true, autocomplete: 'username', value });
-    fill(page, head(), waitingList(), h('p.doux', {}, tr('On t\'envoie un code par e-mail. Tu pourras ensuite choisir un mot de passe, à enregistrer sur ton appareil.')),
-      form(async () => { await api('POST', '/auth/code', { email: email.value, lang: LANG }); askCode(email.value); }, h('label.champ', {}, tr('Ton adresse e-mail'), email)),
-      other(tr('J\'ai un mot de passe'), () => askPassword(email.value)), invite());
+    fill(page, invitation ? h('header.affiche.houle.nuit', {}, h('h1', {}, tr('Bienvenue à bord'))) : head(), waitingList(), invitation ? h('p', {}, h('strong', {}, tr('Quelqu\'un t\'invite sur Bouteille Ocean. Crée ton compte avec ton e-mail : il servira aussi dans l\'app.'))) : null, h('p.doux', {}, tr('On t\'envoie un code par e-mail. Tu pourras ensuite choisir un mot de passe, à enregistrer sur ton appareil.')),
+      form(async () => { await api('POST', '/auth/code', { email: email.value, lang: LANG, ...invited.value() }); askCode(email.value); }, h('label.champ', {}, tr('Ton adresse e-mail'), email), invited.box),
+      other(tr('J\'ai un mot de passe'), () => askPassword(email.value)));
     email.focus();
   };
   const askCode = (email: string) => {
     const code = h('input.code', { inputMode: 'numeric', autocomplete: 'one-time-code', required: true, maxLength: 7 });
-    fill(page, h('h1', {}, tr('Ton code')), h('p.doux', {}, tr`Si ${email} fait partie des testeurs, un code à 6 chiffres vient d'arriver. Regarde aussi dans les indésirables.`),
+    fill(page, h('h1', {}, tr('Ton code')), h('p.doux', {}, tr`Si ${email} a un compte ou une invitation, un code à 6 chiffres vient d'arriver. Regarde aussi dans les indésirables.`),
       form(async () => enter(await api<Entered>('POST', '/auth/verify', { email, code: code.value, lang: LANG, device: deviceName() }), () => (byCode || !localStorage.getItem(NO_PASSWORD) ? choose(email) : go(back))), h('label.champ', {}, tr('Code à 6 chiffres'), code)),
-      other(tr('Changer d\'adresse ou recevoir un autre code'), () => askEmail(email)), invite());
+      other(tr('Changer d\'adresse ou recevoir un autre code'), () => askEmail(email)), inviteNote(tr('Rien reçu ? Pour créer un compte pendant la bêta, il faut un code d\'invitation.')));
     code.focus();
   };
   const choose = (email: string) => fill(page, h('h1', {}, tr('Mot de passe')), h('p.doux', {}, tr('Accepte de l\'enregistrer quand ton appareil le propose : il se remplira tout seul la prochaine fois.')),
     passwordForm(email, false, () => go(back)), h('button.lien', { type: 'button', onclick: () => { localStorage.setItem(NO_PASSWORD, '1'); go(back); } }, tr('Continuer sans mot de passe')));
-  if (byCode) askEmail(); else askPassword();
+  if (byCode || invitation) askEmail(); else askPassword();
   return page;
 }
 
@@ -137,14 +139,14 @@ export function accountPage(): HTMLElement {
   };
   void load().then(() => { if (lost) comeBack(); });
   const who = h('p.doux');
-  const secret = h('div'), manage = h('span'), accord = h('section');
+  const secret = h('div'), manage = h('span'), guests = h('div'), accord = h('section');
   const mail = h('input', { type: 'checkbox', onchange: () => { mail.disabled = true; void api('PATCH', '/me', { mail_news: mail.checked }).catch((e: Error) => { mail.checked = !mail.checked; fail(e); }).finally(() => { mail.disabled = false; }); } });
   api<{ email: string; moderator: boolean; terms?: boolean; mail_news?: boolean; password?: boolean }>('GET', '/me').then((m) => {
     mail.checked = !!m.mail_news;
     who.textContent = m.email;
     secret.append(passwordBox(m.email, !!m.password));
     if (m.terms === false) fill(accord, h('h2', {}, tr('Conditions d\'utilisation')), termsForm(() => accord.replaceChildren()));
-    if (m.moderator) manage.append(h('a', { href: '/moderation' }, tr('Modération')));
+    if (m.moderator) { manage.append(h('a', { href: '/moderation' }, tr('Modération'))); guests.append(inviteBox()); }
   }).catch(() => {});
   const blocked = h('section');
   const loadBlocked = (): Promise<void> => api<{ blocks: Block[] }>('GET', '/blocks').then(({ blocks }) => {
@@ -152,7 +154,7 @@ export function accountPage(): HTMLElement {
       h('button.lien', { type: 'button', onclick: () => void api('DELETE', `/blocks/${k.id}`).then(loadBlocked).catch(fail) }, tr('Débloquer'))))) : null);
   });
   void loadBlocked().catch(() => {});
-  return h('main.page', {}, logbookHead('jetees'), accord, waitingList(), error, list, paths, earth, traceBox(), blocked, h('section.compte', {}, h('h2', {}, tr('Mon compte')), who, h('label.coche', {}, mail, tr('M\'écrire quand on trouve une de mes bouteilles, au plus une fois par jour et par bouteille')), manage, secret, devicesBox(),
+  return h('main.page', {}, logbookHead('jetees'), accord, waitingList(), error, list, paths, earth, traceBox(), guests, blocked, h('section.compte', {}, h('h2', {}, tr('Mon compte')), who, h('label.coche', {}, mail, tr('M\'écrire quand on trouve une de mes bouteilles, au plus une fois par jour et par bouteille')), manage, secret, devicesBox(),
     h('button.lien', { type: 'button', onclick: async () => { await api('POST', '/logout').catch(() => {}); session.set(null); localStorage.removeItem('mes-publiques'); forgetNews(); go('/carte'); } }, tr('Me déconnecter')),
     h('button.lien', { type: 'button', onclick: () => void api<object>('GET', '/me/export').then((all) => download('bouteille-ocean-mes-donnees.json', 'application/json', JSON.stringify(all, null, 2))).catch(fail) }, tr('Télécharger mes données')),
     confirm(tr('Supprimer mon compte'), tr('Supprimer le compte et toutes ses bouteilles ?'), async () => { await api('DELETE', '/me'); session.set(null); go('/carte'); })));

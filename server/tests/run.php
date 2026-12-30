@@ -70,7 +70,39 @@ $before = count($mails);
 check($call('POST', '/auth/code', null, ['email' => 'inconnu@exemple.fr'])[0] === 200 && count($mails) === $before, 'bêta : adresse non admise, aucun e-mail et aucune indication');
 $call('POST', '/auth/code', null, ['email' => 'proche@exemple.fr']);
 check(count($mails) === $before + 1, 'bêta : adresse admise');
+
+// Invitation : un code partagé ouvre la création de compte, et ne dépend d'aucune liste.
+$ask = fn(string $email, string $invite, string $ip = '8.8.1.1'): array => $call('POST', '/auth/code', null, ['email' => $email, 'invitation' => $invite], $ip);
+check($ask('ami@exemple.fr', 'ABCD-EFGH')[0] === 403, 'invitation : aucun code tant que personne n\'en a créé');
+$chef = $login('modo@exemple.fr');
+$proche = $login('proche@exemple.fr');
+check($call('GET', '/moderation/invitation', $proche)[0] === 404 && $call('POST', '/moderation/invitation', $proche)[0] === 404 && $call('GET', '/moderation/invitation')[0] === 401, 'invitation : réservée à la modération');
+$call('DELETE', '/me', $proche);
+$now++;
+$invite = $call('GET', '/moderation/invitation', $chef)[1]['invitation'];
+check(preg_match('/^[A-HJKMNP-Z2-9]{4}-[A-HJKMNP-Z2-9]{4}$/', $invite['code']) === 1 && $invite['url'] === "https://bouteilleocean.com/invitation/{$invite['code']}" && $invite['accounts'] === 0, 'invitation : code créé tout seul, avec son lien');
+check($call('GET', '/moderation/invitation', $chef)[1]['invitation'] === $invite, 'invitation : le code ne change pas tout seul');
+$before = count($mails);
+foreach (range(1, 6) as $i) $wrong = $ask('ami@exemple.fr', 'ZZZZ-ZZZZ');
+check($wrong[0] === 403 && $wrong[1]['error'] === 'invitation' && $ask('modo@exemple.fr', 'ZZZZ-ZZZZ')[1] === $wrong[1] && count($mails) === $before, 'invitation : code faux refusé, même réponse pour un compte connu');
+check($ask('ami@exemple.fr', ' ' . strtolower(str_replace('-', ' ', $invite['code'])))[0] === 200 && count($mails) === $before + 1, 'invitation : minuscules et espaces acceptés, et les fautes de frappe ne bloquent pas l\'adresse');
+$ami = $call('POST', '/auth/verify', null, ['email' => 'ami@exemple.fr', 'code' => $code()])[1]['token'];
+check($call('GET', '/me', $ami)[0] === 200 && $call('GET', '/moderation/invitation', $chef)[1]['invitation']['accounts'] === 1, 'invitation : compte créé et compté');
+$now += 100 * 86400;
+$api = $make(['proche@exemple.fr']);
+check($call('GET', '/moderation/invitation', $chef)[1]['invitation']['code'] === $invite['code'], 'invitation : toujours valable des mois après, sur un serveur relancé');
+$new = $call('POST', '/moderation/invitation', $chef)[1]['invitation'];
+check($new['code'] !== $invite['code'] && $ask('autre@exemple.fr', $invite['code'], '8.8.1.2')[0] === 403, 'invitation : changer le code coupe l\'ancien');
+$before = count($mails);
+check($call('POST', '/auth/code', null, ['email' => 'ami@exemple.fr'], '8.8.1.2')[0] === 200 && count($mails) === $before + 1, 'invitation : un compte déjà créé se connecte encore, sans code');
+$store->run("UPDATE etat SET v = ? WHERE k = 'invitation'", [str_replace('-', '', $new['code']) . '|2000-01-01T00:00:00Z']);
+for ($i = 0; $i < 100; $i++) $store->run("INSERT INTO users (id, email, name, next_num, blocked, created_at) VALUES (?, ?, '', 1, 0, ?)", ["plein-$i", "plein-$i@exemple.fr", $in(0)]);
+check($ask('autre@exemple.fr', $new['code'], '8.8.1.3')[0] === 403, 'invitation : un code qui a servi 100 fois s\'arrête');
+$store->run("DELETE FROM users WHERE id LIKE 'plein-%'");
 $api = $make();
+check($call('GET', '/moderation/invitation', $chef)[1] === ['invitation' => null] && $ask('libre@exemple.fr', 'ZZZZ-ZZZZ', '8.8.1.4')[0] === 200, 'invitation : sans effet une fois l\'inscription ouverte');
+$call('DELETE', '/me', $chef);
+$call('DELETE', '/me', $login('ami@exemple.fr'));
 $lea = $login('proche@exemple.fr');
 
 // ---------- Brouillon et jet ----------
@@ -460,7 +492,7 @@ $call('POST', '/auth/code', null, ['email' => 'modo@exemple.fr'], '7.7.7.2');
 check(count($mails) === $before + 1, 'examen : jamais de code fixe pour un compte de modération');
 $api = $make(['proche@exemple.fr'], ['email' => '', 'code' => '']);
 $call('POST', '/auth/code', null, ['email' => 'examen@exemple.fr'], '7.7.7.3');
-check(count($mails) === $before + 1, 'examen : sans réglage, l\'adresse n\'est pas admise');
+check(count($mails) === $before + 2 && $call('POST', '/auth/verify', null, ['email' => 'examen@exemple.fr', 'code' => '246802' === $code() ? '000000' : '246802'])[0] === 401, 'examen : sans réglage, le code fixe ne marche plus');
 $api = $make();
 
 // ---------- Filtre, modération et blocage ----------
