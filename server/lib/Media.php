@@ -23,6 +23,8 @@ final class Media
 
     public function delete(string $id): void { if (is_file($this->path($id))) unlink($this->path($id)); }
 
+    public function copy(string $from, string $to): void { if (!copy($this->path($from), $this->path($to))) throw new RuntimeException('Copie impossible'); }
+
     /** Contrôle le fichier reçu et le nettoie. Renvoie son type, ou null s'il n'est pas accepté. */
     public function accept(string $id, string $kind): ?string
     {

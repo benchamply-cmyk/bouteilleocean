@@ -4,13 +4,15 @@ import { loadCountries } from './recherche.ts';
 import { distanceKm, frame, read3d } from '../../core/geo.ts';
 import { etapeOf } from '../../core/etape.ts';
 import { metres, reachOf, ZONE_M } from '../../core/recap.ts';
-import { api, session, type Attached, type FileView, type Hint, type Opened, type Place, type PublicBottle } from './api.ts';
+import { api, session, type FileView, type Hint, type Opened, type Place, type PublicBottle } from './api.ts';
 import { closedLines } from './voile.ts';
 import { closedText, hiddenFiles } from '../../core/voile.ts';
-import { contents, filesView, keepFile, shrinkPhoto, upload } from './fichiers.ts';
+import { contents, filesView } from './fichiers.ts';
+import { afterFind } from './reponse.ts';
+import { footLinks } from './pied.ts';
 import { day, fill, h, sureButton } from './dom.ts';
 import { chooseMap } from './fond.ts';
-import { findOf, forgetSteps, foundIds, syncFound, markSigned, proof, receiptFor, remember, steps } from './trouvailles.ts';
+import { findOf, forgetSteps, foundIds, syncFound, proof, receiptFor, remember, steps } from './trouvailles.ts';
 import { directions, placeSheet, shareButton } from './lieu.ts';
 import { reportZone } from './textes.ts';
 import { searchBox } from './recherche.ts';
@@ -33,30 +35,6 @@ export function opened(title: string, o: { title?: string; body?: string; from: 
   return h('div.ouverte', {}, h('header.affiche.plage.nuit', { tabIndex: -1 }, o.title ? h('p.trouvee', {}, title) : null, h('h1', {}, o.title || title)),
     h('article.papier.deplie', {}, o.body ? h('p.texte', {}, o.body) : null, filesView(o.files),
       h('p.signature', {}, o.from || tr('Sans signature')), h('p.cachet', {}, tr`Bouteille n° ${o.num}, jetée le ${day(o.thrown_at)}${found ? tr`, trouvée le ${day(found)}` : ''}`)), zone);
-}
-
-/** Mot laissé à l'auteur après l'ouverture. */
-function logForm(o: Opened): HTMLElement {
-  const box = h('section.carnet');
-  if (o.signed) return h('p.doux', {}, tr('Tu as laissé un mot dans la bouteille.'));
-  const note = h('textarea', { maxLength: 280, rows: 3 }), who = h('input', { maxLength: 60, autocomplete: 'given-name' });
-  const error = h('p.erreur', { role: 'alert' });
-  let photo: Attached | null = null;
-  const pick = h('input', { type: 'file', accept: 'image/*', onchange: () => { photo = null; } });
-  const send = h('button.bouton', { type: 'button', onclick: async () => {
-    send.disabled = true; error.textContent = '';
-    try {
-      if (!note.value.trim() && !who.value.trim()) throw new Error(tr('Écris un mot ou ton prénom.'));
-      const f = pick.files?.[0];
-      if (f) await upload(`/carte/${o.id}/media`, (photo ??= await keepFile('photo', await shrinkPhoto(f))), { receipt: o.receipt });
-      await api('POST', `/carte/${o.id}/note`, { receipt: o.receipt, note: note.value, name: who.value });
-      markSigned(o.id);
-      box.replaceChildren(h('p', { role: 'status' }, tr('Ton mot est dans la bouteille.')));
-    } catch (e) { send.disabled = false; error.textContent = (e as Error).message; }
-  } }, tr('Laisser ce mot'));
-  box.append(h('h2', {}, o.from ? tr`Laisse un mot à ${o.from}` : tr('Laisse un mot dans la bouteille')), h('p.doux', {}, tr('Seule la personne qui a écrit la bouteille le lira.')),
-    h('label.champ', {}, tr('Ton mot'), note), h('label.champ', {}, tr('Ton prénom'), who), h('label.champ', {}, tr('Une photo (facultatif)'), pick), error, send);
-  return box;
 }
 
 /** Bloquer l'auteur : ses bouteilles quittent ma carte, et les miennes quittent la sienne. */
@@ -122,10 +100,10 @@ export function closedView(b: PublicBottle, more: string): (HTMLElement | null)[
 
 type Approach = {
   panel: HTMLElement; back: HTMLElement | null; /** Adresse de la bouteille dans l'API : /carte/… ou, pour une privée, /b/… */ base: string; /** Lien à partager. */ url: string;
-  me: () => Fix | null; moved: (p: Fix) => void; opened: () => void; next: (id: string) => void;
+  me: () => Fix | null; moved: (p: Fix) => void; opened: () => void; next: (id: string) => void; /** La carte la montre à tous. */ seen: boolean;
 };
 /** Fiche d'une bouteille à trouver, jusqu'à son ouverture sur place. La même pour la carte et pour une bouteille privée. */
-export function approach(b: PublicBottle, { panel, back, base, url, me, moved, opened: done, next }: Approach): void {
+export function approach(b: PublicBottle, { panel, back, base, url, me, moved, opened: done, next, seen }: Approach): void {
     const id = b.id, pub = base.startsWith('/carte/');
     const ready = Date.parse(b.arrives_at) <= Date.now();
     const status = h('p.etat', { role: 'status' });
@@ -140,8 +118,8 @@ export function approach(b: PublicBottle, { panel, back, base, url, me, moved, o
         remember(o, pub ? undefined : base.slice('/b/'.length));
         done();
         const page = opened(o.receipt ? tr('Tu l\'as trouvée.') : tr('Ta bouteille est bien là.'), o, (r) => api('POST', `${base}/report`, { ...r, receipt: o.receipt }), o.receipt ? findOf(id)?.found_at : undefined);
-        fill(panel, back, page, placeSheet(o), o.next.length ? h('section.jeu', {}, h('h2', {}, tr('Le parcours continue')), h('p.doux', {}, tr('Cette étape n\'apparaît que pour toi, sur cet appareil et dans ton compte.')),
-          ...o.next.map((n) => h('button.bouton', { type: 'button', onclick: () => next(n.id) }, name(n)))) : null, pub && o.receipt ? logForm(o) : null, pub && o.receipt && session.get() ? blockBox(id) : null);
+        fill(panel, back, page, o.receipt ? afterFind(o, base, seen ? b : null) : null, placeSheet(o), o.next.length ? h('section.jeu', {}, h('h2', {}, tr('Le parcours continue')), h('p.doux', {}, tr('Cette étape n\'apparaît que pour toi, sur cet appareil et dans ton compte.')),
+          ...o.next.map((n) => h('button.bouton', { type: 'button', onclick: () => next(n.id) }, name(n)))) : null, pub && o.receipt && session.get() ? blockBox(id) : null);
         panel.scrollTo(0, 0);
         page.querySelector('header')!.focus({ preventScroll: true });
       } catch (e) {
@@ -181,6 +159,8 @@ export function approach(b: PublicBottle, { panel, back, base, url, me, moved, o
 
 export function mapPage(wanted?: string): HTMLElement {
   let bottles: PublicBottle[] = [];
+  /** Celles que tout le monde voit : une étape de parcours n'en est pas. */
+  let publicOnes = new Set<string>();
   let me: Fix | null = null;
   const panel = h('section.panneau', { 'aria-label': tr('Bouteilles') });
   /** Bouteilles d'un même endroit, touchées ensemble sur la carte. */
@@ -236,7 +216,7 @@ export function mapPage(wanted?: string): HTMLElement {
       bottles.length
         ? h('div', {}, box.el, results)
         : h('div.vide', {}, h('p', {}, tr('Pas encore de bouteille ici.')), h('a.bouton', { href: '/ecrire' }, tr('Jeter la première'))),
-      h('p.petit', {}, h('a', { href: LANG === 'fr' ? '/?presentation' : '/en/?presentation' }, tr('Comment ça marche')), ' · ', h('a', { href: '/confidentialite' }, tr('Confidentialité'))));
+      h('p.petit', {}, h('a', { href: LANG === 'fr' ? '/?presentation' : '/en/?presentation' }, tr('Comment ça marche')), ' · ', h('a', { href: '/confidentialite' }, tr('Confidentialité')), ...footLinks().flatMap((a) => [' · ', a])));
   };
 
   const around = async (b: HTMLButtonElement) => {
@@ -257,12 +237,12 @@ export function mapPage(wanted?: string): HTMLElement {
     draw();
     map.center(b, b.place === 'exacte' ? 1000 : 40);
     const back = h('button.lien', { type: 'button', onclick: () => { history.replaceState(null, '', '/carte'); list(); } }, tr('← Toutes les bouteilles'));
-    approach(b, { panel, back, base: `/carte/${id}`, url: `${location.origin}/carte/${id}`, me: () => me, moved: (p) => { me = p; map.setUser(p); }, opened: draw, next: (n) => { merge(); select(n); } });
+    approach(b, { panel, back, base: `/carte/${id}`, url: `${location.origin}/carte/${id}`, me: () => me, moved: (p) => { me = p; map.setUser(p); }, opened: draw, next: (n) => { merge(); select(n); }, seen: publicOnes.has(id) });
   };
 
   panel.append(intro(), h('p.doux', {}, tr('Chargement des bouteilles…')));
   api<{ bottles: PublicBottle[]; partial?: boolean }>('GET', '/carte').then((r) => {
-    bottles = r.bottles; partial = !!r.partial;
+    bottles = r.bottles; publicOnes = new Set(bottles.map((q) => q.id)); partial = !!r.partial;
     merge();
     list();
     void syncFound().then((more) => { if (more && results.isConnected) drawList(); });

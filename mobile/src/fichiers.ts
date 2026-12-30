@@ -38,6 +38,14 @@ export async function shareText(name: string, text: string): Promise<void> {
   try { await Share.share({ url: file.uri }); } finally { file.delete(); }
 }
 
+/** Propose de partager une image PNG, reçue en base64. iPhone seulement, comme shareText. */
+export async function shareImage(name: string, base64: string): Promise<void> {
+  const file = new File(Paths.cache, name);
+  file.create({ overwrite: true });
+  file.write(Uint8Array.from(atob(base64), (c) => c.charCodeAt(0)));
+  try { await Share.share({ url: file.uri }); } finally { file.delete(); }
+}
+
 /** Réduit la photo sur l'appareil. La redessiner retire aussi le lieu et la date de prise de vue. */
 export async function shrinkPhoto(uri: string, width: number, height: number): Promise<string> {
   const image = ImageManipulator.manipulate(uri), k = 2000 / Math.max(width, height, 1);

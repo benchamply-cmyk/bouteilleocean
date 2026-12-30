@@ -1,4 +1,5 @@
 import type { PublicBottle } from '../../core/types.ts';
+import { codeOf } from '../../core/partage.ts';
 import { SITE } from './api';
 import { load, save } from './stock';
 
@@ -15,4 +16,4 @@ export const pathOf = (id: string): string => { const p = all()[id]; return p ? 
 /** Lien à partager. */
 export const linkOf = (id: string): string => `${SITE}${pathOf(id)}`;
 /** Bouteille déjà vue par ce lien, pour la retrouver sans réseau. */
-export const privateOf = (secret: string): string | undefined => Object.entries(all()).find(([, p]) => p.secret === secret && p.card)?.[0];
+export const privateOf = (secret: string): string | undefined => Object.entries(all()).find(([, p]) => (codeOf(p.secret) ?? p.secret) === (codeOf(secret) ?? secret) && p.card)?.[0];
