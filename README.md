@@ -17,6 +17,7 @@ Application indépendante, prévue pour [bouteilleocean.com](https://bouteilleoc
 - **Avant de jeter** : l'essentiel d'abord, le reste dans « Plus d'options », puis un récapitulatif qui signale les réglages contradictoires (`core/recap.ts`, commun au site et à l'app). Aucune précision n'est choisie d'avance.
 - **Phrase à découvrir** : courte phrase floue, plus nette en approchant (`core/papier.ts`), lettre par lettre ou mot par mot. Elle part en entier avec la carte, pour marcher sans réseau : c'est un jeu, pas un secret. La distance se compte depuis le bord de la zone montrée. Jamais donnée à Google.
 - **Papier et mouvement** : quatre papiers (Feuille, Affiche, À la main, Nuit) et trois mouvements du texte à l'ouverture (Posé, Mot à mot, Marée), éteints si la personne a demandé moins de mouvement.
+- **Guidez-moi** (bouteille privée à ouvrir sur place) : carte des environs gardée avec la bouteille (`server/lib/Plan.php`, `core/plan.ts`), 500 m, 1 km ou 2 km autour du point montré, téléchargée dès que le lien est ouvert ; flèche et mètres par-dessus, sans réseau. Le chemin s'enregistre sur l'appareil, page ouverte ; l'auteur ne le voit que si la personne le lui montre après l'ouverture, et seulement aux environs de la bouteille. L'auteur sait aussi quel jour le lien, puis la bouteille, ont été ouverts.
 - **Deux écritures** : l'app parle en Archivo ; tout ce qu'un membre écrit est en Newsreader, ou dans l'écriture de son papier. `.ecrit` et `said()` sur le site, `ECRIT`, `Nom` et `ecrit` dans l'app.
 - **Corriger** : après le jet, l'auteur change ce qui est visible ou caché, la position montrée, la fiche du lieu, les indices, la phrase à découvrir, la date de fin et la présence sur Google. Jamais le message ni le vrai point. Une nouvelle photo du lieu repasse par la vérification.
 - **Fin** : « Intemporelle » (elle ne disparaît jamais) ou « Unique » (seule la première personne sur place l'ouvre, et la carte la montre ensuite « Déjà trouvée »).
@@ -122,6 +123,8 @@ Même code que l'iPhone. « App Android » la compile et l'essaie dans un émula
 Google Earth ne s'intègre ni dans un site ni dans une app : l'entrée « Google Earth » montre la vue 3D de Google Maps. Choisir « Notre Carte » dans le menu fait rester sur cette carte et, sur le site, retire l'accord donné à Google.
 
 L'itinéraire de l'app vient de la Routes API : le serveur la demande avec sa propre clé (`server/lib/Trajet.php`), au plus 300 fois par jour en tout, vers la position montrée et jamais vers le vrai point d'une zone.
+
+La carte des environs ne vient pas de Google, qui interdit de la garder hors connexion ([règles](https://developers.google.com/maps/documentation/tile/policies)). Le serveur la dessine une fois à partir des tuiles OpenStreetMap d'OpenFreeMap ([règles](https://openfreemap.org/tos/)), sans clé, puis la garde dans la table `plans`. En local, `BO_LOCAL_TUILES=1` donne une carte inventée autour de 47.4735, -3.0967.
 
 La carte montre au plus les 5 000 bouteilles les plus récentes (`Api::MAP_MAX`). Recherche, filtres et groupes se calculent sur l'appareil (`core/recherche.ts`, `core/grappes.ts`).
 

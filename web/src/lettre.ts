@@ -1,5 +1,5 @@
 import { formatPos } from '../../core/geo.ts';
-import { api, type Letter } from './api.ts';
+import { api, ApiError, type Letter } from './api.ts';
 import { approach, closedView, opened, RADIUS } from './chasse.ts';
 import { bottle, day, fill, h, said } from './dom.ts';
 import { placeSheet } from './lieu.ts';
@@ -12,7 +12,16 @@ import { tr } from '../../core/langue.ts';
 /** Page du destinataire d'une bouteille privée : fermée d'abord, puis ouverte ici ou sur place, selon ce que l'auteur a choisi. */
 export function letterPage(secret?: string): HTMLElement {
   const page = h('main.page.lettre', {}, h('p.doux', {}, tr('La bouteille approche…'))), base = `/b/${secret}`, READ = `lue:${secret}`;
-  api<Letter>('GET', `${base}/fiche`).then((b) => {
+  // Fiche déjà reçue : elle revient sans réseau, avec la carte des environs et la flèche.
+  const KEPT = `fiche:${secret}`, sheet = () => api<Letter>('GET', `${base}/fiche`).then((b) => {
+    try { if (b.status === 'a_ouvrir') localStorage.setItem(KEPT, JSON.stringify(b)); } catch { /* pas gardée */ }
+    return b;
+  }).catch((e) => {
+    const kept = e instanceof ApiError && e.status === 0 ? localStorage.getItem(KEPT) : null;
+    if (!kept) throw e;
+    return JSON.parse(kept) as Letter;
+  });
+  sheet().then((b) => {
     const card = b.card, from = (card ?? b).from || tr('Quelqu\'un');
     const map = new CoastMap();
     const chart = () => {

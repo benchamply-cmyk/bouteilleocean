@@ -79,5 +79,5 @@ test('le serveur accepte les mêmes papiers, mouvements et longueur', () => {
 
 test('reprise d\'un brouillon : phrase, papier ou mouvement changés ailleurs comptent', () => {
   const d = { id: 'a', phrase: null, paper: 'feuille', motion: 'pose' } as unknown as Draft;
-  for (const more of [{ phrase: p() }, { paper: 'nuit' }, { motion: 'maree' }] as Partial<Draft>[]) assert.notEqual(baseOf({ ...d, ...more }), baseOf(d));
+  for (const more of [{ phrase: p() }, { paper: 'nuit' }, { motion: 'maree' }, { guide: { r: 500, show: [] } }] as Partial<Draft>[]) assert.notEqual(baseOf({ ...d, ...more }), baseOf(d));
 });
