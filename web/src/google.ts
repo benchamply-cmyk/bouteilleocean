@@ -1,7 +1,7 @@
 import type { Point } from '../../core/geo.ts';
-import { pinSize, TOUCH } from '../../core/affiche.ts';
-import { grouper, step } from '../../core/grappes.ts';
-import { controls, DONE_URL, groupFont, groupName, openGroup, PIN_URL, pinUrl, sideOf, type MapEvents, type MapView, type Marker, type Sight } from './map.ts';
+import { brokenSize, pinSize, TOUCH } from '../../core/affiche.ts';
+import { apart, grouper, step } from '../../core/grappes.ts';
+import { controls, DONE_URL, groupFont, groupName, openGroup, PIN_URL, sideOf, type MapEvents, type MapView, type Marker, type Sight } from './map.ts';
 import { LANG, tr } from '../../core/langue.ts';
 
 /** Le strict nécessaire de l'API Google Maps, chargée seulement si la personne l'a acceptée. */
@@ -39,12 +39,12 @@ const kmPerPixel = (lat: number) => 156.543 * Math.cos((lat * Math.PI) / 180);
 
 /** Image chargée, ou null : le repère prend alors l'image telle quelle. */
 const loaded = (src: string) => new Promise<HTMLImageElement | null>((ok) => { const img = new Image(); img.onload = () => ok(img); img.onerror = () => ok(null); img.src = src; });
-/** Google ne laisse toucher que l'image : on ajoute autour du repère une marge transparente, sur les côtés et en haut. */
-function padded(img: HTMLImageElement, width: number, height: number, w: number, h: number): string {
+/** Google ne laisse toucher que l'image : on ajoute autour du repère une marge transparente, sur les côtés et en haut, ou tout autour d'un dessin centré. */
+function padded(img: HTMLImageElement, width: number, height: number, w: number, h: number, middle = false): string {
   const c = document.createElement('canvas'), dpr = Math.min(3, Math.max(2, window.devicePixelRatio || 1)), g = c.getContext('2d')!;
   c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
   g.imageSmoothingQuality = 'high';
-  g.drawImage(img, ((w - width) / 2) * dpr, (h - height) * dpr, width * dpr, height * dpr);
+  g.drawImage(img, ((w - width) / 2) * dpr, ((h - height) / (middle ? 2 : 1)) * dpr, width * dpr, height * dpr);
   return c.toDataURL();
 }
 /** Rond d'un groupe, dans un carré assez grand pour le doigt. */
@@ -60,20 +60,27 @@ export async function googleMap(key: string, ev: MapEvents): Promise<MapView> {
   const map = new g.Map(box, { center: { lat: 30, lng: 10 }, zoom: 3, minZoom: 2, mapTypeId: 'roadmap', disableDefaultUI: true, clickableIcons: false, gestureHandling: 'greedy' });
   map.addListener('click', (e) => ev.onPick?.({ lat: e.latLng.lat(), lon: e.latLng.lng() }));
   let layers: GLayer[] = [], me: GLayer | null = null, trace: GLayer[] = [];
-  let markers: Marker[] = [], selected: string | undefined, drawn: unknown = null, tall = 0;
+  let markers: Marker[] = [], broken: Marker[] = [], selected: string | undefined, drawn: unknown = null, tall = 0;
   const grouped = grouper<Marker>(), images = new Map<string, string>();
-  const icon = (m: Marker, width: number, height: number) => {
-    const img = m.done ? done : normal, w = Math.max(TOUCH, width), h = Math.max(TOUCH, height), key = `${m.done ? 1 : 0} ${height}`;
-    if (!img) return { url: pinUrl(m), scaledSize: new g.Size(width, height), anchor: new g.Point(width / 2, height) };
-    if (!images.has(key)) images.set(key, padded(img, width, height, w, h));
-    return { url: images.get(key)!, scaledSize: new g.Size(w, h), anchor: new g.Point(w / 2, h) };
+  /** L'épingle a sa pointe sur le lieu, la bouteille cassée son milieu. */
+  const icon = (broken: boolean, width: number, height: number) => {
+    const img = broken ? done : normal, w = Math.max(TOUCH, width), h = Math.max(TOUCH, height), key = `${broken ? 1 : 0} ${height}`;
+    if (!img) return { url: broken ? DONE_URL : PIN_URL, scaledSize: new g.Size(width, height), anchor: new g.Point(width / 2, broken ? height / 2 : height) };
+    if (!images.has(key)) images.set(key, padded(img, width, height, w, h, broken));
+    return { url: images.get(key)!, scaledSize: new g.Size(w, h), anchor: new g.Point(w / 2, broken ? h / 2 : h) };
   };
   const draw = () => {
     const world = 256 * 2 ** map.getZoom(), list = grouped(markers, world, selected), size = pinSize(step(world), sideOf(el));
     if (list === drawn && size.height === tall) return;
     drawn = list; tall = size.height;
     layers.forEach((l) => l.setMap(null));
-    layers = list.flatMap((q) => {
+    const side = brokenSize(step(world), sideOf(el));
+    const glass = broken.map((m) => {
+      const d = m.id === selected ? Math.max(28, Math.round(side * 1.4)) : side, pin = new g.Marker({ map, position: at(m), title: m.label, zIndex: 0, icon: icon(true, d, d) });
+      pin.addListener('click', () => ev.onSelect?.(m.id));
+      return pin;
+    });
+    layers = [...glass, ...list.flatMap((q) => {
       const m = q.items[0], n = q.items.length;
       if (n > 1) {
         const box = Math.max(TOUCH, size.group);
@@ -84,18 +91,18 @@ export async function googleMap(key: string, ev: MapEvents): Promise<MapView> {
       }
       const k = m.id === selected ? 1.4 : 1, width = Math.round(size.width * k), height = Math.round(size.height * k);
       const pin = new g.Marker({ map, position: at(m), title: m.label, zIndex: m.id === selected ? 2 : 1,
-        icon: icon(m, width, height) });
+        icon: icon(false, width, height) });
       pin.addListener('click', () => ev.onSelect?.(m.id));
       if (!m.radius) return [pin];
       return [pin, new g.Circle({ map, center: at(m), radius: m.radius * 1000, clickable: false, fillColor: '#FFD447', fillOpacity: 0.3, strokeColor: '#063A4F', strokeWeight: 3 })];
-    });
+    })];
   };
   map.addListener('zoom_changed', draw);
   // Un écran tourné ou une fenêtre agrandie change aussi la taille des repères.
   new ResizeObserver(() => { if (el.clientWidth) draw(); }).observe(el);
   const view: MapView = {
     el,
-    setMarkers(m, s) { markers = m; selected = s; draw(); },
+    setMarkers(m, s) { ({ whole: markers, broken } = apart(m)); selected = s; draw(); },
     setUser(p) {
       me?.setMap(null);
       me = p ? new g.Marker({ map, position: at(p), title: tr('Toi'), icon: { path: g.SymbolPath.CIRCLE, scale: 7, fillColor: '#063A4F', fillOpacity: 1, strokeColor: '#fff', strokeWeight: 3 } }) : null;

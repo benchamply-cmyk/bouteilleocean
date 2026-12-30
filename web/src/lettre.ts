@@ -3,6 +3,7 @@ import { api, type Letter } from './api.ts';
 import { approach, closedView, opened, RADIUS } from './chasse.ts';
 import { bottle, day, fill, h } from './dom.ts';
 import { placeSheet } from './lieu.ts';
+import { breakOpen, loadFilm } from './ouverture.ts';
 import { afterLetter } from './reponse.ts';
 import { CoastMap } from './map.ts';
 import type { Fix } from './position.ts';
@@ -33,9 +34,10 @@ export function letterPage(secret?: string): HTMLElement {
       return approach(card, { panel, back: null, base, url: location.href, me: () => me, moved: (p) => { me = p; map.setUser(p); }, opened: () => { intro.forEach((x) => x.remove()); scrollTo(0, 0); }, next: () => {}, seen: false });
     }
     if (b.status === 'ouverte' && (!card || localStorage.getItem(READ))) return read();
+    if (b.status === 'ouverte') void loadFilm();
     const closed = card ? h('section.fermee', {}, card.title ? h('h2', {}, card.title) : null, ...closedView(card, tr('La suite est dans la bouteille.')), placeSheet(card, true)) : null;
     fill(page, head(), b.status === 'ouverte' ? null : h('p.grand-texte', {}, tr`Elle est encore en mer. Reviens l'ouvrir ici le ${day(b.arrives_at)}.`), closed,
-      b.status === 'ouverte' ? h('div.actions', {}, h('button.bouton.grand', { type: 'button', onclick: read }, tr('Ouvrir la bouteille'))) : null, ...chart());
+      b.status === 'ouverte' ? h('div.actions', {}, h('button.bouton.grand', { type: 'button', onclick: () => void breakOpen(read) }, tr('Ouvrir la bouteille'))) : null, ...chart());
   }).catch((e: Error) => fill(page, h('h1', {}, tr('Bouteille introuvable')), h('p', { role: 'alert' }, e.message), h('a', { href: '/carte' }, tr('Voir la carte des bouteilles'))));
   return page;
 }

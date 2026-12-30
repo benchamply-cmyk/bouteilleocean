@@ -20,11 +20,11 @@ await draw(full, 1024, 1024, 'mobile/assets/icone.png', { opaque: true });
 await draw(bare, 1024, 1024, 'mobile/assets/icone-android.png', { margin: 120 });
 await draw(symbol, 1024, 1024, 'mobile/assets/ouverture.png');
 
-// Repère de carte : une épingle bleu nuit, la bouteille en verre clair et sa lettre jaune. Déjà trouvée : épingle jaune, verre bleu nuit et lettre blanche. Proportions dans core/affiche.ts.
-const pin = readFileSync('scripts/repere.svg', 'utf8'), swap = { '#063A4F': '#FFD447', '#FFD447': '#FFFFFF', '#FFFFFF': '#063A4F', '#D9F7E6': '#063A4F' }, found = pin.replace(/#063A4F|#FFD447|#FFFFFF|#D9F7E6/g, (c) => swap[c]);
-for (const [svg, name] of [[pin, 'repere'], [found, 'repere-trouve']]) {
-  await draw(svg, 186, 234, `web/public/images/${name}.png`);
-  for (const n of [1, 2, 3]) await draw(svg, 62 * n, 78 * n, `mobile/assets/images/${name}${n === 1 ? '' : `@${n}x`}.png`);
+// Repère de carte : une épingle bleu nuit, la bouteille en verre clair et sa lettre jaune. Déjà ouverte : une petite bouteille cassée, sans épingle. Proportions dans core/affiche.ts.
+for (const [name, width, height] of [['repere', 62, 78], ['repere-ouvert', 48, 48]]) {
+  const svg = readFileSync(`scripts/${name}.svg`, 'utf8');
+  await draw(svg, width * 3, height * 3, `web/public/images/${name}.png`);
+  for (const n of [1, 2, 3]) await draw(svg, width * n, height * n, `mobile/assets/images/${name}${n === 1 ? '' : `@${n}x`}.png`);
 }
 
 // Images montrées quand un lien du site est partagé : le slogan, et un accueil pour qui reçoit une bouteille privée.
