@@ -3,6 +3,7 @@ import { api, type Letter } from './api.ts';
 import { opened, RADIUS } from './chasse.ts';
 import { bottle, day, fill, h } from './dom.ts';
 import { placeSheet } from './lieu.ts';
+import { afterLetter } from './reponse.ts';
 import { CoastMap } from './map.ts';
 import { tr } from '../../core/langue.ts';
 
@@ -16,6 +17,7 @@ export function letterPage(secret?: string): HTMLElement {
     fill(page, open ? null : h('header.affiche.depart.soir.nuit', {}, h('h1', {}, tr`${from} t'a envoyé une bouteille`), bottle('pose', '.devant.pied-noye')),
       open ? opened(b.to ? tr`${b.to}, cette bouteille est pour toi` : tr('Cette bouteille est pour toi'), b, (r) => api('POST', `/b/${secret}/report`, r))
         : h('p.grand-texte', {}, tr`Elle est encore en mer. Reviens l'ouvrir ici le ${day(b.arrives_at)}.`),
+      open ? afterLetter(secret!, b.from) : null,
       open ? placeSheet(b) : null,
       h('div.carte-lettre', {}, map.el), h('p.doux', {}, tr`Jetée le ${day(b.thrown_at)}, ${b.place === 'exacte' ? '' : tr('vers ')}${formatPos(b)}`));
     map.setMarkers([{ id: secret!, lat: b.lat, lon: b.lon, label: b.title || tr('Point de départ'), radius: RADIUS[b.place] }]);

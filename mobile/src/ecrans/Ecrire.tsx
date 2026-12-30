@@ -29,6 +29,7 @@ import { Bandeau, Depart, Titre } from '../affiche';
 import { Button, C, Check, day, Field, Link, Options, Page, Paper, S, Status, SurNuit, T_NUIT, useSay, useLook, themed } from '../ui';
 import { Surligner } from '../surligner';
 import { RollUp, SMALL_BOTTLE, useSheet, SmallBottle, ThrowAway, useCalm, type Box } from '../voyage';
+import { ContactField } from '../envoyer';
 import { LOCALE, tr } from '../../../core/langue.ts';
 
 const LOCAL = 'brouillon', SIGN = 'signature', VOICE_MAX = 180;
@@ -287,6 +288,7 @@ function Editor({ start, fresh, reset }: { start: Draft & { files?: FileView[]; 
     qui: () => <>
       <Options value={d.visibility} onPick={(visibility) => { put({ visibility }); if (visibility === 'publique') setRow(null); }} list={[['publique', tr('À trouver sur la carte'), tr('Visible de tous. Il faut aller sur place pour l\'ouvrir.')], ['privee', tr('Pour quelqu\'un, par un lien'), tr('Absente de la carte. Seul le lien permet de la lire.')]]} />
       {d.visibility === 'privee' ? <Field label={tr("Son prénom")} maxLength={60} value={d.recipient} onChangeText={(recipient) => put({ recipient })} /> : null}
+      {d.visibility === 'privee' ? <ContactField id={d.id} recipient={d.recipient} onRecipient={(recipient) => put({ recipient })} /> : null}
     </>,
     vu: () => <>
       <Surligner d={d} put={put} />

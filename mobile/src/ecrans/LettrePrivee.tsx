@@ -6,6 +6,10 @@ import { api, ApiError } from '../api';
 import { copyOf, dropCopy, keepCopy, needsNetwork } from '../copies';
 import { Letter } from '../lettre';
 import { FicheLieu } from '../lieu';
+import { answered } from '../passages';
+import { Reponse, Trouvaille } from '../reponse';
+import { receiptFor } from '../trouvailles';
+import { codeOf, trophyOf } from '../../../core/partage.ts';
 import type { Props } from '../nav';
 import { around, Plan } from '../plan';
 import { Depart } from '../affiche';
@@ -32,12 +36,17 @@ export function LettrePrivee({ route }: Props<'lettre'>) {
     }
   }); }, [secret]);
   if (!b) return <Page><Status say={say} /></Page>;
-  const open = b.status === 'ouverte';
+  // Les mots du lien peuvent changer : seul le code désigne la bouteille.
+  const open = b.status === 'ouverte', id = `lettre-${codeOf(secret) ?? secret}`;
   return (
     <Page>
       {open ? null : <Depart text={tr`${b.from || tr('Quelqu\'un')} t'a envoyé une bouteille`} max={70} />}
       {open ? <Letter heading={b.to ? tr`${b.to}, cette bouteille est pour toi` : tr('Cette bouteille est pour toi')} o={b} report={(r) => api('POST', `/b/${encodeURIComponent(secret)}/report`, r)} /> : <Text style={T.p}>{tr`Elle est encore en mer. Reviens l'ouvrir le ${day(b.arrives_at)}.`}</Text>}
       {needsNetwork(b.files) ? <Text style={T.doux}>{tr('Un fichier de cette bouteille ne se lit qu\'avec du réseau.')}</Text> : null}
+      {open ? <>
+        <Reponse id={id} title={b.title ?? ''} from={b.from} receipt={receiptFor(id)} signed={answered(id)} path={`/b/${encodeURIComponent(secret)}`} />
+        <Trouvaille t={trophyOf(null, true, new Date().toISOString())} />
+      </> : null}
       {open ? <FicheLieu b={b} /> : null}
       <View style={{ height: 240, overflow: 'hidden' }}><Plan pins={[{ id: secret, lat: b.lat, lon: b.lon, label: b.title || tr('Point de départ'), place: b.place }]} initialRegion={around(b, 300)} /></View>
       <Text style={T.doux}>{tr`Jetée le ${day(b.thrown_at)}, ${b.place === 'exacte' ? '' : tr('vers ')}${formatPos(b)}`}</Text>
