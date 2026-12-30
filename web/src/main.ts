@@ -49,7 +49,13 @@ function switchLang(e: Event) {
 /** La page de présentation, même pour une personne qui arrive d'habitude sur la carte. */
 const how = () => h('a', { href: LANG === 'fr' ? '/?presentation' : '/en/?presentation' }, tr('Comment ça marche'));
 
+/** Heure de la dernière visite de la carte, ou de toute page pour une personne connectée. L'accueil la lit (entree.js) : passé une heure, il se montre de nouveau. */
+function noteVisit() {
+  try { if (session.get() || /^\/carte(\/|$)/.test(location.pathname)) localStorage.setItem('carte-vue', String(Date.now())); } catch { /* stockage refusé : l'accueil se montrera */ }
+}
+
 function render() {
+  noteVisit();
   const path = location.pathname.replace(/(.)\/$/, '$1');
   const hit = pages.map(([re, title, page]) => ({ m: re.exec(path), title, page })).find((p) => p.m);
   if (path === '/globe') return app.replaceChildren(globePage());
@@ -76,6 +82,7 @@ function render() {
 setRouter(render);
 addEventListener('bouteilles-envoyees', () => { if (location.pathname === '/mes-bouteilles') again(); });
 startOffline();
+addEventListener('pagehide', noteVisit);
 addEventListener('popstate', back);
 document.addEventListener('click', (e) => {
   const a = (e.target as Element).closest?.('a');

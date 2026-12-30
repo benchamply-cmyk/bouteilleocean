@@ -188,7 +188,6 @@ export function mapPage(wanted?: string): HTMLElement {
   // Une version plus ancienne de l'app ouvre ici la vue 3D sur un endroit. L'adresse s'efface : recharger la page ne la relance pas.
   // Bouton « Autour de moi » de la page d'accueil.
   const near = !wanted && new URLSearchParams(location.search).has('proches');
-  try { localStorage.setItem('carte-vue', '1'); } catch { /* stockage refusé : l'accueil se montrera encore */ }
   const relief = wanted ? null : read3d(location.hash);
   if (relief || near) history.replaceState(null, '', '/carte');
   const map = chooseMap({ onSelect: (id) => select(id), onStack: (ids) => { stack = ids; list(); panel.scrollTo(0, 0); } }, relief);
