@@ -6,6 +6,7 @@ import type { Block } from '../../../core/types.ts';
 import { Accord } from '../accord';
 import { Appareils } from '../appareils';
 import { Acces } from '../externe';
+import { MonInvitation } from '../invitation';
 import { MonMotDePasse } from '../motdepasse';
 import { api, SITE } from '../api';
 import { refreshMap } from '../carte';
@@ -29,10 +30,10 @@ export function Reglages() {
   const { navigate } = useNavigation();
   useStock();
   const [email, setEmail] = useState(''), [busy, setBusy] = useState(false), [say, , run] = useSay(), [mine, , runMine] = useSay();
-  const [terms, setTerms] = useState(true), [mail, setMail] = useState(false), [secret, setSecret] = useState(false), [told, , runTold] = useSay();
+  const [terms, setTerms] = useState(true), [mail, setMail] = useState(false), [secret, setSecret] = useState(false), [chief, setChief] = useState(false), [told, , runTold] = useSay();
   const token = session.get(), [blocks, setBlocks] = useState<Block[]>([]);
   const loadBlocks = async () => setBlocks((await api<{ blocks: Block[] }>('GET', '/blocks')).blocks);
-  useEffect(() => { if (token) api<{ email: string; terms?: boolean; mail_news?: boolean; password?: boolean }>('GET', '/me').then((m) => { setEmail(m.email); setSecret(!!m.password); setMail(!!m.mail_news); setTerms(m.terms !== false); }).catch(() => {}); if (token) void loadBlocks().catch(() => {}); else setBlocks([]); }, [token]);
+  useEffect(() => { if (token) api<{ email: string; moderator?: boolean; terms?: boolean; mail_news?: boolean; password?: boolean }>('GET', '/me').then((m) => { setEmail(m.email); setChief(!!m.moderator); setSecret(!!m.password); setMail(!!m.mail_news); setTerms(m.terms !== false); }).catch(() => {}); if (token) void loadBlocks().catch(() => {}); else setBlocks([]); }, [token]);
   const leave = () => { session.set(null); forget('miennes'); forget('nouvelles-vues'); forget('nouvelles-dites'); forget('passeport'); forgetTrace(); save('signature', ''); };
   return (
     <Page>
@@ -75,6 +76,7 @@ export function Reglages() {
           <Status say={mine} />
         </> : <Button label={tr("Me connecter")} onPress={() => navigate('connexion')} />}
       </View>
+      {token && chief ? <MonInvitation /> : null}
       {token ? <MaTrace /> : null}
       {blocks.length ? <View style={S.bloc}>
         <Text accessibilityRole="header" style={T.h2}>{tr('Personnes bloquées')}</Text>

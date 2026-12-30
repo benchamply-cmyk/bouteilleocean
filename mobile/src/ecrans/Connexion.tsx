@@ -6,7 +6,8 @@ import { DEVICE } from '../appareils';
 import { api, getConfig } from '../api';
 import { outside, withLabel, type Outside, type Swap } from '../externe';
 import { sendWaiting } from '../envoi';
-import { Invitation } from '../invitation';
+import { inviteCode } from '../../../core/invitation.ts';
+import { ChampInvitation, Invitation } from '../invitation';
 import { MotDePasse } from '../motdepasse';
 import type { Props } from '../nav';
 import { load, save, session } from '../stock';
@@ -24,7 +25,7 @@ type Step = 'passe' | 'adresse' | 'code' | 'accord' | 'choix' | 'deja';
 export function Connexion({ navigation, route }: Props<'connexion'>) {
   const { T } = useLook();
   const [step, setStep] = useState<Step>(route.params?.code ? 'adresse' : 'passe'), [viaCode, setViaCode] = useState(false);
-  const [email, setEmail] = useState(''), [password, setPassword] = useState(''), [code, setCode] = useState('');
+  const [email, setEmail] = useState(''), [password, setPassword] = useState(''), [code, setCode] = useState(''), [invitation, setInvitation] = useState('');
   const [say, setSay, run] = useSay();
   const [modes, setModes] = useState<Mode[]>([]), [swap, setSwap] = useState<{ go: Swap } | null>(null);
   useEffect(() => { getConfig().then((c) => setModes(c.login ?? [])).catch(() => {}); }, []);
@@ -39,7 +40,7 @@ export function Connexion({ navigation, route }: Props<'connexion'>) {
     if (r.terms === false) show('accord'); else if (coded) afterCode(); else leave();
   };
   const signIn = () => run(async () => enter(await api<Entered>('POST', '/auth/password', { email: email.trim(), password, lang: LANG, device: DEVICE }), false));
-  const ask = () => run(async () => { await api('POST', '/auth/code', { email: email.trim(), lang: LANG }); setCode(''); show('code'); });
+  const ask = () => run(async () => { await api('POST', '/auth/code', { email: email.trim(), lang: LANG, ...(invitation.trim() ? { invitation: inviteCode(invitation) } : {}) }); setCode(''); show('code'); });
   /** Retour de Google ou d'Apple. Un code prouve d'abord à qui est le compte, quand eux ne le peuvent pas. */
   const arrive = (go: Swap, t: Ticket) => {
     if ('token' in t) { enter(t, false); return; }
@@ -75,12 +76,12 @@ export function Connexion({ navigation, route }: Props<'connexion'>) {
   if (step === 'code') return (
     <Page>
       <Titre text={tr('Ton code')} />
-      <Text style={T.doux}>{tr`Si ${email.trim()} fait partie des testeurs, un code à 6 chiffres vient d'arriver. Regarde aussi dans les indésirables.`}</Text>
+      <Text style={T.doux}>{tr`Si ${email.trim()} a un compte ou une invitation, un code à 6 chiffres vient d'arriver. Regarde aussi dans les indésirables.`}</Text>
       <Field key="code" testID="code" label={tr('Code à 6 chiffres')} value={code} onChangeText={setCode} keyboardType="number-pad" textContentType="oneTimeCode" autoComplete="one-time-code" maxLength={7} autoFocus style={{ fontSize: 24, letterSpacing: 6 }} />
       <Status say={say} />
       <Button big label={tr('Continuer')} onPress={verify} />
       <Link label={tr('Changer d\'adresse ou recevoir un autre code')} onPress={() => show('adresse')} />
-      {invite}
+      <Invitation text={tr('Rien reçu ? Pour créer un compte pendant la bêta, il faut un code d\'invitation.')} />
     </Page>
   );
   if (step === 'adresse') return (
@@ -88,10 +89,10 @@ export function Connexion({ navigation, route }: Props<'connexion'>) {
       {head}
       <Text style={T.doux}>{swap ? tr('Un code vérifie que ce compte est bien à toi. Il ne sera plus demandé ensuite.') : tr('On t\'envoie un code. Tu pourras ensuite choisir un mot de passe, à enregistrer sur ton appareil.')}</Text>
       {address}
+      <ChampInvitation value={invitation} onChange={setInvitation} />
       <Status say={say} />
       <Button big label={tr('Continuer')} onPress={ask} />
       <Link label={tr('J\'ai un mot de passe')} onPress={() => { setSwap(null); show('passe'); }} />
-      {invite}
     </Page>
   );
   return (
