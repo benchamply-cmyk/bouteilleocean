@@ -7,7 +7,6 @@ import * as ImagePicker from 'expo-image-picker';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { ActionSheetIOS, Platform, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
-import type MapView from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatPos, plusCode, type Point } from '../../../core/geo.ts';
 import { enqueue, publish, type Waiting } from '../../../core/outbox.ts';
@@ -25,7 +24,7 @@ import { Invitation } from '../invitation';
 import { FileItem } from '../lettre';
 import type { Props } from '../nav';
 import { PhotoLieu } from '../lieu';
-import { around, Plan, span } from '../plan';
+import { around, Plan, span, type Carte as PlanCarte } from '../plan';
 import { locate } from '../position';
 import { changed, forget, load, save, session, SIGN, store } from '../stock';
 import { Bandeau, Depart, Titre } from '../affiche';
@@ -194,7 +193,7 @@ export function Voyager({ on, onChange }: { on: boolean; onChange: (on: boolean)
 function Editor({ start, fresh, base, reset }: { start: Draft & { files?: FileView[]; cover?: FileView | null; follows?: boolean }; fresh: boolean; /** Contenu enregistré au serveur, pour un brouillon repris. */ base?: string; reset: () => void }) {
   const { P, T } = useLook();
   const E = useE();
-  const { navigate } = useNavigation(), map = useRef<MapView>(null);
+  const { navigate } = useNavigation(), map = useRef<PlanCarte>(null);
   const [d, setD] = useState<Draft>(() => upToDate({ ...blank(), ...start })), [sent, setSent] = useState(start.files ?? []), [cover, setCover] = useState(start.cover ?? null);
   const [name, setName] = useState(() => load(SIGN, ''));
   // Titre et signature sont facultatifs : chacun arrive sur la feuille quand on le demande.

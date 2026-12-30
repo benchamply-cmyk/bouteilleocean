@@ -145,7 +145,7 @@ export function GuideAuteur({ b }: { b: MyBottle }) {
       <Text style={T.p}>{[b.received_at ? tr`Lien ouvert le ${day(b.received_at)}.` : tr('Le lien n\'a pas encore été ouvert.'), b.found && b.opened_at ? tr`Bouteille ouverte sur place le ${day(b.opened_at)}.` : ''].filter(Boolean).join(' ')}</Text>
       <Text style={T.doux}>{shared.length ? tr`Son chemin, montré avec son accord le ${day(shared[0].found_at)}.` : tr('Son chemin s\'affichera ici si la personne choisit de te le montrer après l\'ouverture.')}</Text>
       {flat ? plan ? <Environs plan={plan} name={name} zone={ZONE_M[b.place as Place]} trails={trails} /> : <Text style={T.doux}>{failed ? tr('La carte des environs n\'est pas encore prête. Elle se fera à la prochaine visite.') : tr('La carte des environs se charge…')}</Text>
-        : <View style={{ height: 380, overflow: 'hidden' }}><Plan start="earth" pins={[{ id: b.id, ...p, label: name, place: 'exacte' }]} trace={lines} initialRegion={around(seen.p, Math.max(0.6, seen.km))} /></View>}
+        : <View style={{ height: 380, overflow: 'hidden' }}><Plan start="globe" pins={[{ id: b.id, ...p, label: name, place: 'exacte' }]} trace={lines} initialRegion={around(seen.p, Math.max(0.6, seen.km))} /></View>}
       <Button kind="contour" label={flat ? tr('Voir en 3D') : tr('Voir à plat')} onPress={() => setFlat(!flat)} />
     </View>
   );

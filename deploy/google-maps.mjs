@@ -1,4 +1,4 @@
-// Ouvre Google Maps sur le site public, comme un visiteur. Écrit une ligne par problème, et rien si la carte s'affiche.
+// Ouvre le globe 3D de Google sur le site public, comme un visiteur. Écrit une ligne par problème, et rien si la carte s'affiche.
 // Google n'annonce une clé refusée que dans un vrai navigateur : une simple lecture de page ne la verrait pas.
 // Usage : node deploy/google-maps.mjs [adresse du site] [--detail [image.jpg]]. Compte pour un affichage de carte chez Google.
 import { chromium } from 'playwright-core';
@@ -13,30 +13,29 @@ const browser = await chromium.launch({ channel: 'chrome', executablePath: proce
 try {
   const page = await browser.newPage({ locale: 'fr-FR', viewport: { width: 1200, height: 800 } });
   const errors = [];
-  let tiles = 0;
   page.on('console', (m) => { log('console', m.type(), m.text()); if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', (e) => { log('erreur', e.message); errors.push(e.message); });
   page.on('requestfailed', (r) => log('requête perdue', r.url().slice(0, 200), r.failure()?.errorText));
   page.on('response', (r) => {
     const u = new URL(r.url());
-    if (r.ok() && /\/(maps\/)?(vt|kh)\b/.test(u.pathname)) tiles++;
     if (!r.ok() || u.pathname.startsWith('/api/') || /Authenticate|QuotaService/.test(u.pathname)) log(r.status(), u.origin + u.pathname);
   });
   await page.goto(`${site}/carte`, { waitUntil: 'load', timeout: 45_000 });
-  // Google Maps se choisit dans le menu, ou se propose au premier mouvement de la carte.
-  await page.getByLabel('Affichage de la carte').selectOption('maps', { timeout: 20_000 }).catch(() => {});
-  const button = page.getByRole('button', { name: 'Ouvrir Google Maps' });
-  if (!await button.waitFor({ timeout: 20_000 }).then(() => true, () => false)) problems.push('Google Maps n\'est plus proposé sur la carte du site : clé absente ou serveur en panne.');
+  // Le globe se choisit dans le menu, ou se propose au premier mouvement de la carte.
+  await page.getByLabel('Affichage de la carte').selectOption('globe', { timeout: 20_000 }).catch(() => {});
+  const button = page.getByRole('button', { name: 'Ouvrir le globe 3D' });
+  if (!await button.waitFor({ timeout: 20_000 }).then(() => true, () => false)) problems.push('Le globe 3D n\'est plus proposé sur la carte du site : clé absente ou serveur en panne.');
   else {
     await button.click();
-    await page.locator('.google-carte').waitFor({ timeout: 30_000 }).catch(() => {});
+    await page.locator('.fond gmp-map-3d').waitFor({ timeout: 30_000 }).catch(() => {});
     // Le refus d'une clé arrive après l'affichage de la carte.
     await page.waitForTimeout(8_000);
-    const open = await page.locator('.google-carte').isVisible(), said = (await page.locator('.fond > .avis').textContent())?.trim();
-    log('carte ouverte', open, '| message', said || 'aucun', '| images de carte', tiles);
+    const open = await page.locator('.carte:not(.dessous) > gmp-map-3d').isVisible(), said = (await page.locator('.fond > .avis').textContent())?.trim();
+    log('carte ouverte', open, '| message', said || 'aucun');
     const cause = errors.map((e) => /Google Maps JavaScript API error: (\w+)/.exec(e)?.[1]).find(Boolean);
-    if (!open || cause) problems.push(`Google Maps ne s'affiche pas sur le site${cause ? ` : Google répond ${cause}` : said ? ` : « ${said} »` : ''}.`);
-    else if (!tiles) problems.push('Google Maps s\'ouvre sur le site, mais sans fond de carte.');
+    // La machine du contrôle peut ne pas savoir dessiner en 3D : seule une clé refusée ou un chargement manqué est une panne.
+    const weak = !!said?.includes('sur cet appareil');
+    if (cause || !open && !weak) problems.push(`Le globe 3D ne s'affiche pas sur le site${cause ? ` : Google répond ${cause}` : said ? ` : « ${said} »` : ''}.`);
   }
   if (image) await page.screenshot({ path: image, type: 'jpeg', quality: 45 });
 } catch (e) { problems.push(`Google Maps n'a pas pu être contrôlé : ${e.message.split('\n')[0]}`); } finally { await browser.close(); }

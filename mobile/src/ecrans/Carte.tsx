@@ -1,7 +1,6 @@
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, Text, View } from 'react-native';
-import type MapView from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { distanceKm, frame } from '../../../core/geo.ts';
 import { isBroken } from '../../../core/ouverture.ts';
@@ -9,7 +8,7 @@ import type { Country } from '../../../core/passeport.ts';
 import { ALL, filtering, search, type Search } from '../../../core/recherche.ts';
 import { teaser } from '../../../core/papier.ts';
 import { knownBottles, mapDate, partialMap, refreshMap } from '../carte';
-import { around, Plan } from '../plan';
+import { around, Plan, type Carte as PlanCarte } from '../plan';
 import { lastFix, locate, type Fix } from '../position';
 import { unreachable, useOffline } from '../reseau';
 import { countryOf, Recherche } from '../recherche';
@@ -26,7 +25,7 @@ export const nameOf = (b: { title: string; num: number }): string => b.title || 
 
 export function Carte() {
   const { P, T } = useLook();
-  const { navigate } = useNavigation(), inset = useSafeAreaInsets(), map = useRef<MapView>(null);
+  const { navigate } = useNavigation(), inset = useSafeAreaInsets(), map = useRef<PlanCarte>(null);
   const stock = useStock();
   const [fresh, setFresh] = useState(0), [loading, setLoading] = useState(false), [me, setMe] = useState<Fix | null>(lastFix);
   const [room, setRoom] = useState(0), [at, setAt] = useState<Cran>('milieu'), [looking, setLooking] = useState(false);
@@ -84,7 +83,7 @@ export function Carte() {
   const size = heights(room, inset.top + 74), signedOut = !session.get();
   return (
     <View style={{ flex: 1, backgroundColor: P.fond }} onLayout={(e) => setRoom(e.nativeEvent.layout.height)}>
-      <Plan ref={map} pins={pins} trace={trace?.lines} onPin={(id) => navigate('bouteille', { id })} onStack={(ids) => { setStack(ids); setAt((c) => (c === 'bas' ? 'milieu' : c)); }} showsUserLocation={me !== null}
+      <Plan ref={map} pins={pins} trace={trace?.lines} me={me} onPin={(id) => navigate('bouteille', { id })} onStack={(ids) => { setStack(ids); setAt((c) => (c === 'bas' ? 'milieu' : c)); }} showsUserLocation={me !== null}
         mapPadding={{ top: inset.top + 64, left: 0, right: 0, bottom: at === 'bas' ? size.bas : size.milieu }} initialRegion={{ latitude: 30, longitude: -10, latitudeDelta: 110, longitudeDelta: 110 }}
         bar={(views) => <>
           <View style={{ position: 'absolute', top: inset.top + 10, left: 14, right: 14, flexDirection: 'row', gap: 8 }}>

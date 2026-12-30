@@ -7,7 +7,7 @@ import { controls, DONE_URL, groupFont, groupName, openGroup, PIN_URL, sideOf, t
 import { LANG, tr } from '../../core/langue.ts';
 
 type Camera = { center: GPoint & { altitude: number }; range: number; tilt: number; heading: number };
-type Map3D = HTMLElement & Camera & { flyCameraTo(o: { endCamera: Camera; durationMillis: number }): void };
+type Map3D = HTMLElement & Camera & { flyCameraTo(o: { endCamera: Camera; durationMillis: number }): void; flyCameraAround(o: { camera: Camera; durationMillis: number; repeatCount: number }): void; stopCameraAnimation(): void };
 type Maps3D = {
   Map3DElement: new (o: object) => Map3D;
   MarkerElement: new (o: object) => HTMLElement; MarkerInteractiveElement: new (o: object) => HTMLElement;
@@ -16,6 +16,10 @@ type Maps3D = {
 
 /** La caméra voit 35° de haut en bas : hauteur visible au sol pour une distance de 1. */
 const SEEN = 2 * Math.tan((17.5 * Math.PI) / 180);
+/** Inclinaisons du bouton, de l'aplomb à l'horizon. */
+const TILTS = [45, 67, 82];
+/** Le globe, et le moment où il est prêt à être montré. */
+export type Globe = MapView & { ready: Promise<void>; /** Y aller en volant. */ fly(s: Sight): void };
 /** Distance d'où l'on voit le globe entier, en mètres. */
 const FAR = 25_000_000;
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -23,15 +27,27 @@ const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const camera = ({ p, km }: Sight): Camera => ({ center: { ...at(p), altitude: 0 }, range: Math.min(FAR, (km * 1000) / SEEN), tilt: km < 200 ? 60 : 0, heading: 0 });
 
 /**
- * Vue 3D de Google Maps, l'équivalent de Google Earth pour un site. Google la facture à part (« Immersive Maps ») :
- * elle ne se crée que si la personne la choisit, et une seule fois par page. `failed` est appelé si l'appareil ou Google la refuse.
+ * Globe 3D de Google. Google le facture à chaque création (« Immersive Maps ») : une seule fois par page, après l'accord de la personne.
+ * Aucune limite d'inclinaison, de zoom ni de zone. `failed` est appelé si l'appareil ou Google le refuse ; `ready` se tient dès la première image complète.
  */
-export async function globe(key: string, ev: MapEvents, start: Sight, failed: () => void): Promise<MapView> {
+export async function globe(key: string, ev: MapEvents, start: Sight, failed: () => void): Promise<Globe> {
   const lib = (await (await load(key)).maps.importLibrary('maps3d')) as Maps3D;
-  const map = new lib.Map3DElement({ ...camera(start), mode: 'HYBRID', language: LANG, description: tr('Vue 3D des bouteilles'), defaultUIHidden: true });
+  const map = new lib.Map3DElement({ ...camera(start), mode: 'HYBRID', language: LANG, description: tr('Globe 3D des bouteilles'), defaultUIHidden: true });
   const move = (c: Partial<Camera>) => map.flyCameraTo({ endCamera: { center: { ...map.center }, range: map.range, tilt: map.tilt, heading: map.heading, ...c }, durationMillis: calm() ? 0 : 500 });
   const el = h('div.carte', {}, map, controls([['+', tr('Zoomer'), () => move({ range: map.range / 1.8 })], ['−', tr('Dézoomer'), () => move({ range: Math.min(FAR, map.range * 1.8) })],
-    ['◢', tr('Incliner ou remettre à plat'), () => move({ tilt: map.tilt > 20 ? 0 : 60 })], ['N', tr('Remettre le nord en haut'), () => move({ heading: 0 })]]));
+    ['◢', tr('Incliner, jusqu\'à l\'horizon, puis remettre à plat'), () => move({ tilt: TILTS.find((t) => t > map.tilt + 5) ?? 0 })], ['⟳', tr('Tourner autour de ce lieu, ou s\'arrêter'), () => orbit()], ['N', tr('Remettre le nord en haut'), () => move({ heading: 0 })]]));
+  let turning = false;
+  const orbit = () => {
+    if (turning) { turning = false; return map.stopCameraAnimation(); }
+    turning = true;
+    map.flyCameraAround({ camera: { center: { ...map.center }, range: map.range, tilt: Math.max(map.tilt, map.range < 500_000 ? 60 : 0), heading: map.heading }, durationMillis: 60_000, repeatCount: 1 });
+  };
+  map.addEventListener('gmp-animationend', () => { turning = false; });
+  const ready = new Promise<void>((ok) => {
+    map.addEventListener('gmp-steadychange', (e) => { if ((e as Event & { isSteady?: boolean }).isSteady) ok(); });
+    // Réseau lent : mieux vaut un globe qui se précise sous les yeux qu'une carte figée.
+    setTimeout(ok, 6000);
+  });
   map.addEventListener('gmp-error', failed);
   map.addEventListener('gmp-click', (e) => {
     const p = (e as Event & { position?: GPoint | null }).position;
@@ -75,8 +91,8 @@ export async function globe(key: string, ev: MapEvents, start: Sight, failed: ()
   const settled = () => { clearTimeout(wait); wait = window.setTimeout(() => { draw(); ev.onMove?.(); }, 250); };
   map.addEventListener('gmp-rangechange', settled);
   map.addEventListener('gmp-centerchange', settled);
-  const view: MapView = {
-    el,
+  const view: Globe = {
+    el, ready, fly,
     setMarkers(m, s) { ({ whole: markers, broken } = apart(m)); selected = s; draw(); },
     setUser(p: Point | null) {
       me?.remove();

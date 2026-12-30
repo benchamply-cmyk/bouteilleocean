@@ -77,7 +77,7 @@ npm run check
 npm run build && PHP_CLI_SERVER_WORKERS=4 php -S localhost:8080 scripts/serveur.php
 ```
 
-Les codes de connexion s'affichent dans la console. `BO_LOCAL_GOOGLE=<clé>` active la vue Google Maps, `BO_LOCAL_ROUTES=<clé>` l'itinéraire. `BO_LOCAL_BETA=1` ferme l'inscription, comme en ligne : `moderation@essai.test` a alors le code d'invitation.
+Les codes de connexion s'affichent dans la console. `BO_LOCAL_GOOGLE=<clé>` active le globe 3D, `BO_LOCAL_ROUTES=<clé>` l'itinéraire. `BO_LOCAL_BETA=1` ferme l'inscription, comme en ligne : `moderation@essai.test` a alors le code d'invitation.
 
 `node scripts/images.mjs` refait aussi `images/partage.jpg`, montrée quand un lien est partagé. Son texte vient de `scripts/build.mjs`, le même pour toutes les bouteilles.
 
@@ -119,12 +119,11 @@ Même code que l'iPhone. « App Android » la compile et l'essaie dans un émula
 
 | | Site | App |
 |---|---|---|
-| « Bouteille Ocean », au départ et sans réseau | contour des côtes | contour des côtes ; Google Maps à moins de 30 km de large |
-| « Google Maps », dès le premier mouvement | Google Maps, une fois l'accord donné | Google Maps (Apple Plans sans clé) |
-| « Google Earth » | Google Maps 3D, dans la page | la même, par la page `/globe` du site affichée dans l'app (`core/globe.ts`) |
-| Projet Google Earth partagé | lien, quand « Google Earth » est affiché | lien, dans le menu, quand « Google Earth » est affiché |
+| « Notre Carte », à l'arrivée et sans réseau | contour des côtes | contour des côtes ; sans réseau, le fond gardé par Google à moins de 30 km de large |
+| « Globe 3D », au premier toucher | 3D de Google, une fois l'accord donné | la même, par la page `/globe` du site affichée dans l'app (`core/globe.ts`) |
+| Itinéraire | s'ouvre dans Google Maps | plan des rues de Google, avec un bouton vers Google Maps |
 
-Google Earth ne s'intègre ni dans un site ni dans une app : l'entrée « Google Earth » montre la vue 3D de Google Maps. Choisir « Notre Carte » dans le menu fait rester sur cette carte et, sur le site, retire l'accord donné à Google.
+Google Earth ne s'intègre ni dans un site ni dans une app : le globe est la 3D de Google Maps, sans limite d'inclinaison, de zoom ni de zone. Il se prépare sous notre carte, qui reste en main jusqu'à la première image complète. Chaque globe créé compte pour un chargement « Immersive Maps » chez Google (5 000 gratuits par mois). Choisir « Notre Carte » dans le menu fait rester sur cette carte et, sur le site, retire l'accord donné à Google.
 
 L'itinéraire de l'app vient de la Routes API : le serveur la demande avec sa propre clé (`server/lib/Trajet.php`), au plus 300 fois par jour en tout, vers la position montrée et jamais vers le vrai point d'une zone.
 

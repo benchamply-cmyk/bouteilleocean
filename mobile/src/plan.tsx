@@ -13,6 +13,7 @@ import { useOffline } from './reseau';
 import { C, F, useLook } from './ui';
 import { ChoixVue } from './vues';
 import { Globe } from './globe';
+import type { GlobeState } from '../../core/globe.ts';
 import { load, save } from './stock';
 import type { Vue } from '../../core/affichages.ts';
 import type { TraceLine } from '../../core/trace.ts';
@@ -29,7 +30,7 @@ const REPERE = require('../assets/images/repere.png') as ImageRequireSource, OUV
 export const around = (p: Point, km: number) => ({ latitude: p.lat, longitude: p.lon, latitudeDelta: km / 111, longitudeDelta: km / (111 * Math.max(0.1, Math.cos((p.lat * Math.PI) / 180))) });
 export const span = (place: Place | null): number => (place === 'region' ? 40 : place === 'quartier' ? 5 : 2);
 
-/** Google Maps, ou Apple Plans dans une app iPhone compilée sans clé Google. */
+/** Moteur de la carte dessinée et du plan des rues : Google Maps, ou Apple Plans dans une app iPhone compilée sans clé Google. */
 const GOOGLE = Platform.OS === 'android' || !!process.env.EXPO_PUBLIC_GOOGLE_MAPS_IOS;
 
 let coasts: Promise<Ring[]> | null = null;
@@ -110,39 +111,48 @@ function Grappe({ at, n, size, onPress }: { at: Point; n: number; size: number; 
   );
 }
 
-export const Plan = forwardRef<MapView, Omit<MapViewProps, 'style'> & { pins: Pin[]; onPin?: (id: string) => void; /** Bouteilles au même endroit : zoomer ne les sépare pas. */ onStack?: (ids: string[]) => void; /** Trace du bateau. */ trace?: TraceLine[]; /** Itinéraire calculé par Google, dont les règles ne permettent de le montrer que sur sa carte. */ route?: Point[]; /** Affichage d'ouverture, choisi par un bouton de la page. */ start?: Vue; /** Commandes posées sur la carte, avec le choix de l'affichage. */ bar?: (views: ReactElement) => ReactNode; style?: StyleProp<ViewStyle> }>(function Plan({ pins, onPin, onStack, trace, route, start, bar, style, ...more }, ref) {
+/** Ce qu'un écran demande à la carte, dessinée ou en 3D. */
+export type Carte = { animateToRegion(r: Region, ms?: number): void };
+
+export const Plan = forwardRef<Carte, Omit<MapViewProps, 'style'> & { pins: Pin[]; onPin?: (id: string) => void; /** Bouteilles au même endroit : zoomer ne les sépare pas. */ onStack?: (ids: string[]) => void; /** Trace du bateau. */ trace?: TraceLine[]; /** Itinéraire calculé par Google, dont les règles ne permettent de le montrer que sur sa carte. */ route?: Point[]; /** Itinéraire : le plan des rues de Google, sans 3D ni choix d'affichage. */ streets?: boolean; /** Position de la personne, pour le globe. */ me?: Point | null; /** Affichage d'ouverture, choisi par un bouton de la page. */ start?: Vue; /** Commandes posées sur la carte, avec le choix de l'affichage. */ bar?: (views: ReactElement) => ReactNode; style?: StyleProp<ViewStyle> }>(function Plan({ pins, onPin, onStack, trace, route, streets, me, start, bar, style, ...more }, ref) {
   const off = useOffline(), [region, setRegion] = useState(more.initialRegion);
   // Null : le dessin de Bouteille Ocean, jusqu'au premier mouvement. Choisi dans le menu, il reste, et s'en souvient.
-  const [pick, setPick] = useState<Vue | null>(() => start ?? (load<string>('carte-vue', '') === 'ocean' ? 'ocean' : null)), last = useRef(more.initialRegion), first = useRef<Region | null>(null);
+  const [pick, setPick] = useState<Vue | null>(() => start ?? (load<string>('carte-vue', '') === 'ocean' ? 'ocean' : null)), [up, setUp] = useState(false), [fly, setFly] = useState<GlobeState['fly']>(null), last = useRef(more.initialRegion), first = useRef<Region | null>(null);
   const map = useRef<MapView>(null), { width, height } = useWindowDimensions();
-  useImperativeHandle(ref, () => map.current!, []);
+  // Le globe suit les mêmes demandes que la carte dessinée, cachée dessous.
+  const go = (r: Region, ms?: number) => {
+    map.current?.animateToRegion(r, ms);
+    setFly((old) => ({ p: { lat: r.latitude, lon: r.longitude }, km: r.latitudeDelta * 111, n: (old?.n ?? 0) + 1 }));
+  };
+  useImperativeHandle(ref, () => ({ animateToRegion: go }), []);
   // Largeur du monde, en points, arrondie : les groupes ne se refont qu'après un vrai changement de zoom.
   const world = (r?: Region) => 2 ** (Math.round(Math.log2((width * 360) / Math.max(1e-6, r?.longitudeDelta ?? 360)) * 2) / 2);
   const [scale, setScale] = useState(() => world(more.initialRegion)), [grouped] = useState(() => grouper<Pin>()), size = pinSize(scale, Math.min(width, height)), small = brokenSize(scale, Math.min(width, height));
   const { whole, broken } = useMemo(() => apart(pins), [pins]);
   const enter = (g: ReturnType<typeof grouped>[number]) => {
     if (stacked(g) && onStack) return onStack(g.items.map((p) => p.id));
-    map.current?.animateToRegion(around(g, opening(g, (last.current?.latitudeDelta ?? 180) * 111)));
+    go(around(g, opening(g, (last.current?.latitudeDelta ?? 180) * 111)));
   };
-  // De près, le dessin des côtes est trop grossier : la carte de Google le remplace.
-  const far = !!region && Math.max(region.latitudeDelta, region.longitudeDelta) > NEAR, vue: Vue = pick === 'earth' ? 'earth' : pick === 'maps' || !far ? 'maps' : 'ocean';
+  // Sans réseau et de près, le dessin des côtes est trop grossier : mieux vaut ce que Google a gardé de l'endroit.
+  const far = !!region && Math.max(region.latitudeDelta, region.longitudeDelta) > NEAR, globe = pick === 'globe' && !streets && !off, drawn = streets ? off && far : far || !off, vue: Vue = globe ? 'globe' : 'ocean';
+  const asked = useRef(false);
+  useEffect(() => { if (!globe) { setUp(false); setFly(null); } }, [globe]);
   const sight = useRef<{ p: Point; km: number } | null>(null);
   const flat = () => { const s = sight.current; sight.current = null; if (s) map.current?.animateToRegion(around(s.p, Math.min(s.km, 9000)), 0); };
-  const choose = (v: Vue) => { save('carte-vue', v === 'ocean' ? v : ''); if (pick === 'earth' && v !== 'earth') flat(); setPick(v); };
-  useEffect(() => { if (route) setPick('maps'); }, [route]);
-  const globePins = useMemo(() => (vue === 'earth' ? pins.map((p) => ({ id: p.id, label: p.label, lat: p.lat, lon: p.lon, radius: zone(p) / 1000, done: p.done })) : []), [vue, pins]);
+  const choose = (v: Vue) => { save('carte-vue', v === 'ocean' ? v : ''); if (globe && v === 'ocean') flat(); asked.current = v === 'globe'; setPick(v); };
+  const globePins = useMemo(() => (globe ? pins.map((p) => ({ id: p.id, label: p.label, lat: p.lat, lon: p.lon, radius: zone(p) / 1000, done: p.done })) : []), [globe, pins]);
   const settle = (next: Region, gesture?: boolean) => {
     last.current = next; setScale(world(next)); setRegion((old) => (!old || moved(old, next) ? next : old));
     // La première position annoncée est celle de l'ouverture, pas un mouvement.
     if (!first.current) first.current = next;
-    else if (pick === null && (gesture || moved(first.current, next))) setPick('maps');
+    else if (pick === null && (gesture || moved(first.current, next))) setPick('globe');
   };
   return (
     <View style={[{ flex: 1 }, style]}>
-      <MapView ref={map} provider={GOOGLE ? PROVIDER_GOOGLE : undefined} style={{ flex: 1 }} rotateEnabled={false} pitchEnabled={false} onRegionChangeComplete={(next, how) => settle(next, how?.isGesture)} {...more}>
-        {(off || vue === 'ocean') && far ? <Coasts region={region} /> : null}
+      <MapView ref={map} provider={GOOGLE ? PROVIDER_GOOGLE : undefined} style={{ flex: 1 }} rotateEnabled={false} pitchEnabled={false} onRegionChangeComplete={(next, how) => settle(next, how?.isGesture)} {...more} onPress={more.onPress && ((e) => { more.onPress!(e); if (pick === null) setPick('globe'); })}>
+        {drawn && region ? <Coasts region={region} /> : null}
         {trace ? <Trajet lines={trace} /> : null}
-        {route && GOOGLE && vue === 'maps' && !off ? [[C.nuit, 9], [C.jaune, 5]].map(([color, width], i) => <Polyline key={color} coordinates={route.map((p) => ({ latitude: p.lat, longitude: p.lon }))} strokeColor={color as string} strokeWidth={width as number} zIndex={6 + i} />) : null}
+        {route && GOOGLE && !off ? [[C.nuit, 9], [C.jaune, 5]].map(([color, width], i) => <Polyline key={color} coordinates={route.map((p) => ({ latitude: p.lat, longitude: p.lon }))} strokeColor={color as string} strokeWidth={width as number} zIndex={6 + i} />) : null}
         {broken.map((p) => <Cassee key={`${p.id} ouverte`} p={p} size={small} onPress={onPin && (() => onPin(p.id))} />)}
         {grouped(whole, scale).map(({ items: [p, ...others], lat, lon }) => others.length ? <Grappe key={`${p.id} ${others.length}`} at={{ lat, lon }} n={others.length + 1} size={size.group} onPress={() => enter({ lat, lon, items: [p, ...others] })} /> : (
           <Fragment key={p.id}>
@@ -151,10 +161,11 @@ export const Plan = forwardRef<MapView, Omit<MapViewProps, 'style'> & { pins: Pi
           </Fragment>
         ))}
       </MapView>
-      {vue === 'earth' && last.current ? <Globe trace={trace} markers={globePins} sight={{ p: { lat: last.current.latitude, lon: last.current.longitude }, km: last.current.latitudeDelta * 111 }} onPin={onPin} onStack={onStack} onSight={(s) => { sight.current = s; }}
+      {globe ? <Globe trace={trace} markers={globePins} user={me && { lat: me.lat, lon: me.lon }} fly={up ? fly : null} low={(more.mapPadding?.bottom ?? 0) + 14} onShown={() => { setFly(null); setUp(true); }}
+        sight={() => { const r = last.current ?? more.initialRegion!; return { p: { lat: r.latitude, lon: r.longitude }, km: r.latitudeDelta * 111 }; }} onPin={onPin} onStack={onStack} onSight={(s) => { sight.current = s; }}
         onPoint={more.onPress && ((p) => more.onPress!({ nativeEvent: { coordinate: { latitude: p.lat, longitude: p.lon } } } as MapPressEvent))}
-        onFail={() => { setPick('maps'); Alert.alert(tr('La vue 3D ne se charge pas. Réessaie plus tard.')); }} /> : null}
-      {bar ? bar(<ChoixVue vue={vue} onPick={choose} />) : <View style={{ position: 'absolute', top: 10, right: 10 }}><ChoixVue vue={vue} onPick={choose} /></View>}
+        onFail={() => { flat(); setPick('ocean'); if (asked.current) Alert.alert(tr('Le globe 3D ne se charge pas. Réessaie plus tard.')); }} /> : null}
+      {streets ? null : bar ? bar(<ChoixVue vue={vue} onPick={choose} />) : <View style={{ position: 'absolute', top: 10, right: 10 }}><ChoixVue vue={vue} onPick={choose} /></View>}
     </View>
   );
 });
