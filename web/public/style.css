@@ -123,8 +123,12 @@ strong.ecrit { font-family: var(--ecrit) !important; font-size: 1.6rem !importan
 .papier .signature { font-size: 1.2rem; font-weight: 700; margin: 1.3rem 0 0; } .cachet { margin: .3rem 0 0; font-size: .95rem; color: var(--doux); }
 .papier::after, .bourrelet { content: ""; position: absolute; left: 0; right: 0; background: var(--rouleau); } /* Le dos de la lettre est jaune, comme la feuille roulée dans la bouteille. */ .bourrelet { background: linear-gradient(#FFD76A 0 30%, #FFC93C 55%, #DB9A17 88%, #9C6B10); } .papier::after { bottom: -8px; height: 17px; border-radius: 0 0 3px 3px / 0 0 8px 8px; }
 .deplie { animation: deplier .6s ease-out; } @keyframes deplier { from { transform: translateY(60px) rotate(3deg); opacity: 0; } }
-.ouverte { margin-bottom: 1.4rem; } .ouverte .affiche { min-height: 400px; } .ouverte .trouvee { position: relative; font-weight: 700; font-size: 1.15rem; margin: 0 0 .7rem; } .ouverte .papier { margin: -90px clamp(0rem, 3vw, 1.2rem) 1.6rem; z-index: 1; }
-.panneau .ouverte .affiche { margin: 0 calc(-1 * clamp(1.2rem, 2.4vw, 2.2rem)); } .page .panneau .ouverte .affiche { margin: 0 calc(-1 * clamp(1.1rem, 4vw, 1.5rem)); }
+.ouverte { margin-bottom: 1.4rem; } .ouverte .affiche { --photo: max(400px, 68cqi); min-height: var(--photo); padding-bottom: calc(var(--photo) * .62); background-image: none; } .ouverte .affiche h1 { --max: 3.2rem; }
+/* La photo reste en bas, à sa taille : la bouteille commence sous le titre, même long. */
+.ouverte .affiche::before { content: ""; position: absolute; inset: auto 0 0; height: var(--photo); background: url(/images/plage.webp) 62% 100% / cover; -webkit-mask: linear-gradient(transparent, #000 22%); mask: linear-gradient(transparent, #000 22%); }
+.ouverte .trouvee { position: relative; font-weight: 700; font-size: 1.15rem; margin: 0 0 .7rem; } .ouverte .papier { margin: -90px clamp(0rem, 3vw, 1.2rem) 1.6rem; z-index: 1; }
+.panneau .ouverte .affiche { margin: 0 calc(-1 * clamp(1.2rem, 2.4vw, 2.2rem)); }
+.page .panneau .ouverte .affiche { margin: 0 calc(-1 * clamp(1.1rem, 4vw, 1.5rem)); }
 .feuille { display: flex; flex-direction: column; gap: 1rem; min-height: 24rem; cursor: text; margin: 0 0 1.4rem; }
 .feuille input, .feuille textarea { border: 0 !important; background: transparent !important; padding: 0 !important; font-size: 1.25rem; line-height: 1.6; min-height: 0; }
 .feuille textarea { resize: none; overflow: hidden; flex: 1 0 auto; } .feuille textarea.titre, .copie p.titre { flex: none; font: 700 1.9rem/1.1 var(--ecrit); letter-spacing: -.02em; } .feuille .signature { margin: 0; font-weight: 700; }
@@ -153,13 +157,13 @@ strong.ecrit { font-family: var(--ecrit) !important; font-size: 1.6rem !importan
 .voyage { position: fixed; inset: 0 0 var(--onglets); z-index: 4; overflow: hidden; container-type: size; transition: opacity .35s; } .fond-voyage { position: absolute; inset: 0; }
 .copie { position: absolute; margin: 0 !important; } .copie::after { display: none; } .copie p { font-family: var(--ecrit); margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 1.25rem; line-height: 1.6; } .copie p.signature { font-weight: 700; }
 .piece { position: absolute; left: 0; top: 0; will-change: transform; } .piece img { display: block; width: 100%; height: 100%; }
-.partie { font: 900 21cqw/.82 var(--titre); letter-spacing: -.055em; text-transform: uppercase; color: var(--jaune); } .partie span { display: inline; }
+.partie { font: 900 min(20cqw, 17cqh)/.82 var(--titre); letter-spacing: -.055em; text-transform: uppercase; color: var(--jaune); }
+.voyage .partie { position: absolute; left: 4cqw; top: 5cqh; }
 .bris { position: fixed; inset: 0; z-index: 50; overflow: hidden; cursor: pointer; transition: opacity .35s, backdrop-filter .45s, -webkit-backdrop-filter .45s, background-color .45s; backdrop-filter: blur(0); -webkit-backdrop-filter: blur(0); }
 .bris.trouble { backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px); background: #063A4F8C; } .bris.joue { background: #063A4F; } .bris.feuille-pleine { background: #FFD447; transition-duration: .3s; }
 .bris video { position: absolute; left: 50%; top: 0; height: 100%; width: auto; min-width: 100%; aspect-ratio: 9 / 16; translate: -50% 0; object-fit: cover; opacity: 0; transition: opacity .25s; } .bris.joue video { opacity: 1; } .bris.feuille-pleine video { opacity: 0; transition-duration: .3s; }
 .bris button { position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 14px); translate: -50% 0; min-height: 44px; padding: 0 18px; border: 0; background: none; color: #fff; font: 700 1rem var(--corps, inherit); cursor: pointer; } .bris.feuille-pleine button { opacity: 0; } .bris.fini { opacity: 0; pointer-events: none; }
 @media (min-aspect-ratio: 3 / 4) { .bris video { min-width: 0; mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); } }
-.voyage .partie { position: absolute; left: 3cqw; top: 9cqh; }
 
 /* Pages */
 .page { width: 100%; max-width: 860px; margin: 0 auto; padding: clamp(1.6rem, 4vw, 3rem) clamp(1.1rem, 4vw, 1.5rem); flex: 1; }
@@ -229,12 +233,14 @@ strong.ecrit { font-family: var(--ecrit) !important; font-size: 1.6rem !importan
 @media (max-width: 899px) and (prefers-color-scheme: dark) { .plan-travail > .nuit { --doux: #A9C6D1; --erreur: #FFB4A5; --texte: #DDEBF0; } }
 
 /* Bouteille partie */
-.page > .depart { height: min(620px, 66dvh); margin-bottom: 1.6rem; } .depart .partie { position: absolute; left: 3cqw; top: 6%; } .depart .devant { left: 52%; top: 54%; height: min(74%, 118cqw); translate: -50% -50%; } .depart h1:not(.partie) { max-width: 60%; --place: 57cqi; }
+/* Le titre d'abord, la bouteille dans la place qui reste : l'un ne passe jamais devant l'autre. Un long titre agrandit la photo. */
+.page > .depart { display: flex; flex-direction: column; gap: 1.1rem; min-height: min(620px, 66dvh); margin-bottom: 1.6rem; } .depart h1 { --max: 4rem; } .depart .partie { font-size: 19cqw; } .depart .devant { position: static; flex: 1 0 min(300px, 38dvh); width: 100%; height: 0; object-fit: contain; }
+@media (min-width: 700px) { .page > .depart { flex-direction: row; align-items: center; height: min(520px, 66dvh); } .depart h1 { flex: 1 1 60%; --place: 56cqi; } .depart .partie { font-size: 11.5cqw; } .depart .devant { flex: 0 1 36%; width: 36%; height: 94%; } }
 
 /* Carnet de bord */
 .chiffres { display: flex; flex-wrap: wrap; gap: 1.2rem 3rem; margin: 1.2rem 0 1.5rem; font-weight: 700; } .chiffres strong { display: block; font: 900 clamp(4rem, 13vw, 7rem)/.82 var(--titre); letter-spacing: -.06em; margin-bottom: .1em; }
 .album { list-style: none; margin: 1rem 0 1.6rem; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(46%, 190px), 1fr)); gap: .7rem; }
-.album a { display: block; color: inherit; text-decoration: none; } .album .affichette { width: 100%; } .album a:hover .affichette img { scale: 1.06; } .album strong { position: absolute; inset: 6cqi 5cqi auto; font: 900 calc(1cqi * var(--corps))/.86 var(--titre); letter-spacing: -.045em; text-transform: uppercase; overflow-wrap: anywhere; } .album .detail { display: block; padding: .4rem 0 .3rem; font-size: .95rem; color: var(--doux); }
+.album a { display: block; color: inherit; text-decoration: none; } .album .affichette { width: 100%; } .album a:hover .affichette img { scale: 1.06; } /* Avec un nom, la bouteille est plus petite et se tient dessous. */ .album strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; position: absolute; inset: 6cqi 5cqi auto; font: 900 calc(1cqi * var(--corps))/.86 var(--titre); letter-spacing: -.045em; text-transform: uppercase; overflow-wrap: anywhere; } .album .detail { display: block; padding: .4rem 0 .3rem; font-size: .95rem; color: var(--doux); }
 .album .place { display: grid; place-items: center; aspect-ratio: 4 / 5; border: 4px dashed var(--bord); text-align: center; padding: 1rem; font-weight: 700; }
 .badges { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: .7rem; } .badges li { padding: 1.1rem; border: 3px solid var(--trait); color: var(--doux); } .badges strong, .badges span { display: block; } .badges strong { font: 900 1.2rem/1 var(--titre); letter-spacing: -.045em; text-transform: uppercase; margin-bottom: .4rem; } .badges .gagne { border-color: var(--bloc); background: var(--bloc); color: #fff; } .badges .gagne strong { color: var(--jaune); }
 
@@ -279,14 +285,18 @@ strong.ecrit { font-family: var(--ecrit) !important; font-size: 1.6rem !importan
   .ligne { grid-template-columns: 1fr auto; } .ligne input { grid-column: 1 / -1; grid-row: 2; }
   /* Sur l'accueil, la barre garde « Connexion » et « Écrire » : le reste est dans la page. */
   .haut nav a { padding-inline: .8rem; } .vitrine .haut nav .large { display: none; } .vitrine .marque { font-size: 1rem; }
-  .partie { font-size: 35cqw; } .partie span { display: block; }
 }
 @media (max-width: 379px) { .vitrine .haut nav a { padding-inline: .45rem; } }
 @media (max-width: 359px) {
   #app .haut nav a { padding: 0 .15rem; font-size: .7rem; }
 }
 @media (prefers-reduced-motion: no-preference) { .flotte { animation: flotter 5s ease-in-out infinite alternate; } } @keyframes flotter { from { rotate: -3deg; transform: translateY(-6px); } to { rotate: 4deg; transform: translateY(8px); } }
-@media (prefers-reduced-motion: reduce) { .deplie, .anime b { animation: none !important; } .voyage { transition: none; } }
+/* Copie à garder : une fenêtre en bas, qui laisse lire le message derrière. */
+.garder { position: fixed; z-index: 4; right: max(1rem, env(safe-area-inset-right)); bottom: calc(var(--onglets) + 1rem); width: min(25rem, calc(100% - 2rem)); max-height: calc(100dvh - var(--onglets) - 2rem); overflow-y: auto; padding: 1.1rem 1.2rem; background: var(--feuille); color: var(--encre); border: 3px solid var(--bord); --doux: var(--gris); --texte: var(--encre); --erreur: var(--alerte); animation: deplier-garder .3s ease-out; } @keyframes deplier-garder { from { transform: translateY(40px); opacity: 0; } }
+.garder p { margin: 0 0 .7rem; } .garder-titre { display: block; margin-bottom: .3rem; font-size: 1.2rem; line-height: 1.25; } .garder-gestes { display: flex; align-items: center; gap: 1.2rem; } .garder-formats { display: flex; flex-wrap: wrap; gap: .4rem 1.4rem; margin: .8rem 0; } .garder-formats label { display: flex; align-items: center; gap: .5rem; min-height: 44px; }
+.garder-couverture { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem; margin-bottom: .8rem; } .garder-couverture > * { min-width: 0; }
+.garder-styles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; margin: .8rem 0; padding: 0; border: 0; } .garder-styles legend { margin-bottom: .5rem; font-weight: 700; } .garder-styles label { display: grid; gap: .35rem; padding: .3rem; border: 3px solid transparent; font-size: .85rem; line-height: 1.2; text-align: center; cursor: pointer; } .garder-styles input { position: absolute; opacity: 0; } .garder-styles img { display: block; width: 100%; height: auto; } .garder-styles label:has(:checked) { border-color: var(--bord); font-weight: 700; } .garder-styles label:has(:focus-visible) { outline: 3px solid var(--bord); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .garder, .deplie, .anime b { animation: none !important; } .voyage { transition: none; } }
 
 /* « Guidez-moi » : flèche, distance et carte des environs. */
 .cap { display: flex; align-items: center; gap: 1rem; margin-bottom: .8rem; } .cap strong { display: block; font: 900 2rem/1 var(--titre); letter-spacing: -.045em; }

@@ -20,6 +20,7 @@ import { api, ApiError, fileUrl } from '../api';
 import { myKnown, refreshMine } from '../carte';
 import { dropFiles, sendFiles, waiting } from '../envoi';
 import { dropFile, keepFile, localFile, shrinkPhoto } from '../fichiers';
+import { Garder } from '../garder';
 import { Invitation } from '../invitation';
 import { FileItem } from '../lettre';
 import type { Props } from '../nav';
@@ -331,6 +332,7 @@ function Editor({ start, fresh, base, reset }: { start: Draft & { files?: FileVi
       <Text style={T.p}>{tr`Ta bouteille est gardée sur ce téléphone, avec l'endroit et l'heure où tu l'as jetée. ${session.get() ? tr('Elle partira au retour du réseau.') : tr('Elle partira dès que tu seras connecté à ton compte.')}`}</Text>
       <Text style={T.doux}>{tr`${formatPos({ lat: kept.draft.lat!, lon: kept.draft.lon! })}. App fermée, c'est le téléphone qui choisit le moment de l'envoi. Ouvre l'app pour l'envoyer tout de suite.`}</Text>
       {session.get() ? null : <Button label={tr("Me connecter")} onPress={() => navigate('connexion')} />}
+      <Garder what={{ id: kept.draft.id }} ask />
       <Button kind="contour" label={tr("En écrire une autre")} onPress={reset} />
       <Button kind="contour" label={tr("Voir mes bouteilles jetées")} onPress={() => { reset(); navigate('onglets', { screen: 'carnet', params: { part: 'jetees' } }); }} />
     </Page>

@@ -16,6 +16,8 @@ import { teaser } from '../../core/papier.ts';
 import { guideView, myTrail } from './guide.ts';
 import { chooseMap } from './fond.ts';
 import { findOf, forgetSteps, foundIds, syncFound, proof, receiptFor, remember, steps } from './trouvailles.ts';
+import { closeKeep, keepButton, offerCopy } from './garder.ts';
+import type { What } from '../../core/garder.ts';
 import { directions, placeSheet } from './lieu.ts';
 import { bottleThing } from '../../core/partage.ts';
 import { shareButton } from './partager.ts';
@@ -123,6 +125,7 @@ export function approach(b: PublicBottle, { panel, back, base, url, me, moved, o
     const status = h('p.etat', { role: 'status' });
     const known = findOf(id);
     const gone = taken(b);
+    const copy = (o: Opened): What => ({ ...(pub ? { id } : { secret: base.slice('/b/'.length) }), receipt: o.receipt || undefined });
     const open = async (e: Event) => {
       const button = e.currentTarget as HTMLButtonElement;
       button.disabled = true; status.className = 'etat'; status.textContent = known ? '' : tr('Recherche de ta position…');
@@ -134,12 +137,13 @@ export function approach(b: PublicBottle, { panel, back, base, url, me, moved, o
         const show = () => {
           done();
           fill(panel, back, page, legsBox(o.legs), pub ? null : myTrail(o, b, base), o.receipt ? afterFind(o, base, seen ? b : null) : null, placeSheet(o), o.next.length ? h('section.jeu', {}, h('h2', {}, tr('Le parcours continue')), h('p.doux', {}, tr('Cette étape n\'apparaît que pour toi, sur cet appareil et dans ton compte.')),
-          ...o.next.map((n) => h('button.bouton', { type: 'button', onclick: () => next(n.id) }, name(n)))) : null, pub && o.receipt && session.get() ? blockBox(id) : null);
+          ...o.next.map((n) => h('button.bouton', { type: 'button', onclick: () => next(n.id) }, name(n)))) : null, keepButton(copy(o)), pub && o.receipt && session.get() ? blockBox(id) : null);
           panel.scrollTo(0, 0);
           page.querySelector('header')!.focus({ preventScroll: true });
         };
         // Relire ne rejoue pas l'ouverture. Si la personne a changé de bouteille entre-temps, rien ne se joue.
         if (known || !status.isConnected) show(); else await breakOpen(show);
+        if (!known && o.receipt && page.isConnected) offerCopy(copy(o));
       } catch (e) {
         button.disabled = false; gesture(); status.className = 'etat erreur'; status.textContent = (e as Error).message;
         follow?.();
@@ -230,6 +234,7 @@ export function mapPage(wanted?: string): HTMLElement {
   };
 
   const list = () => {
+    closeKeep();
     box.set(bottles);
     drawList();
     fill(panel, intro(), boat,
@@ -253,6 +258,7 @@ export function mapPage(wanted?: string): HTMLElement {
   const select = (id: string) => {
     const b = bottles.find((q) => q.id === id);
     if (!b) return;
+    closeKeep();
     history.replaceState(null, '', `/carte/${id}`);
     const draw = () => { seen = foundIds(); map.setMarkers([...new Set([...box.result(), b])].map(marker), id); };
     draw();

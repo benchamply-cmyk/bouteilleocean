@@ -37,8 +37,10 @@ try {
     $from = $config['mail_from'];
     // Avec le mot de passe de la boîte, l'e-mail part par elle et porte la signature du domaine. Sans lui, ou si elle ne répond pas, l'envoi simple de l'hébergement prend le relais.
     $smtp = ($config['smtp_password'] ?? '') === '' ? null : new Smtp($config['smtp_host'] ?? 'ssl://ssl0.ovh.net:465', $from, $config['smtp_password']);
-    $box = isset($config['mail']) ? null : new Boite($store, $smtp, static fn(string $to, string $subject, string $body): bool => mail($to, mb_encode_mimeheader($subject, 'UTF-8'), $body,
-        "From: Bouteille Ocean <$from>\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: 8bit", "-f$from"), time(...));
+    $box = isset($config['mail']) ? null : new Boite($store, $smtp, static function (string $to, string $subject, string $body, ?array $file) use ($from): bool {
+        [$head, $content] = Smtp::content($body, $file);
+        return mail($to, mb_encode_mimeheader($subject, 'UTF-8'), $content, implode("\r\n", ["From: Bouteille Ocean <$from>", ...$head]), "-f$from");
+    }, time(...));
     $mail = $config['mail'] ?? $box->send(...);
     $api = new Api($store, $config['key'] ?? server_key($priv . '/cle'), $mail, time(...), new Media($config['media'] ?? $priv . '/fichiers'), $config['beta_emails'] ?? [], $config['contact'] ?? '', $config['site'] ?? 'https://bouteilleocean.com', $config['google_maps_key'] ?? '', $config['admin_emails'] ?? [], $config['review'] ?? [], $config['apple_team'] ?? '',
         ($config['google_routes_key'] ?? '') === '' ? null : (new Trajet($config['google_routes_key']))->find(...),

@@ -34,6 +34,7 @@ const CONFIDENTIALITE: Doc = { title: tr('Confidentialité'), path: '/confidenti
     tr('La trace de ton bateau, si tu l\'as envoyée depuis une autre app reliée à ton compte : positions et heures.'),
     tr('Les signalements, avec leur motif, et les personnes que tu bloques.'),
     tr('Une empreinte de ton adresse IP pendant 24 heures environ, pour limiter les abus.'),
+    tr('L\'adresse à laquelle tu fais envoyer la copie d\'une bouteille sert à cet envoi seulement. Le serveur n\'en garde qu\'une empreinte pendant 24 heures environ, pour limiter les abus. Ton appareil retient la dernière, pour te la proposer.'),
     tr('Des totaux, comme le nombre de bouteilles jetées dans la semaine. Ils ne désignent personne.'),
     tr('Il n\'y a ni publicité ni outil de suivi. Aucune donnée n\'est vendue.'),
   ] },

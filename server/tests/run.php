@@ -27,11 +27,12 @@ check($store->version() === Store::VERSION && $store->one('SELECT reason, find_i
 $store->run('DELETE FROM reports');
 $now = 1_800_000_000;
 $mails = [];
+$mailUp = true;
 $dir = sys_get_temp_dir() . '/bo-essais-' . bin2hex(random_bytes(4));
 $media = new Media($dir);
-$make = function (array $beta = [], array $more = [], ?Closure $route = null, ?Closure $plan = null) use ($store, $media, &$mails, &$now): Api {
+$make = function (array $beta = [], array $more = [], ?Closure $route = null, ?Closure $plan = null) use ($store, $media, &$mails, &$mailUp, &$now): Api {
     return new Api($store, str_repeat('k', 32),
-        function (string $to, string $s, string $b) use (&$mails): bool { $mails[] = [$to, $s, $b]; return true; },
+        function (string $to, string $s, string $b, ?array $file = null) use (&$mails, &$mailUp): bool { $mails[] = [$to, $s, $b, $file]; return $mailUp; },
         function () use (&$now): int { return $now; }, $media, $beta, 'contact@exemple.fr', adminEmails: ['modo@exemple.fr'], review: $more, itinerary: $route, plan: $plan);
 };
 $api = $make();
@@ -812,15 +813,20 @@ while (($l = fgets($c)) !== false) {
 }
 echo $body;
 PHP;
-$through = function (string $password) use ($fake): array {
+$through = function (string $password, ?array $file = null) use ($fake): array {
     $p = proc_open([PHP_BINARY, '-r', $fake], [1 => ['pipe', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes);
-    $ok = (new Smtp('tcp://' . trim((string)fgets($pipes[1])), 'contact@exemple.fr', $password))->send('lea@exemple.fr', 'Été', "Bonjour Léa\n.\nfin");
+    $ok = (new Smtp('tcp://' . trim((string)fgets($pipes[1])), 'contact@exemple.fr', $password))->send('lea@exemple.fr', 'Été', "Bonjour Léa\n.\nfin", $file);
     $got = (string)stream_get_contents($pipes[1]);
     proc_close($p);
     return [$ok, $got];
 };
 [$ok, $got] = $through('bon');
 check($ok && str_contains($got, 'To: <lea@exemple.fr>') && base64_decode(explode("\n\n", $got, 2)[1]) === "Bonjour Léa\n.\nfin", 'boîte e-mail : message remis en entier');
+$bytes = random_bytes(400_000);
+[$ok, $got] = $through('bon', ['name' => 'a.pdf', 'type' => 'application/pdf', 'data' => $bytes]);
+preg_match('/boundary="([^"]+)"/', $got, $m);
+$parts = explode("--$m[1]", $got);
+check($ok && count($parts) === 4 && $parts[3] === "--\n" && base64_decode(explode("\n\n", $parts[1], 2)[1]) === "Bonjour Léa\n.\nfin" && str_contains($parts[2], 'filename="a.pdf"') && base64_decode(explode("\n\n", $parts[2], 2)[1]) === $bytes, 'boîte e-mail : fichier joint remis en entier');
 $log = ini_set('error_log', '/dev/null');
 check($through('faux') === [false, ''] && !(new Smtp('tcp://127.0.0.1:1', 'contact@exemple.fr', 'x'))->send('a@exemple.fr', 's', 't'), 'boîte e-mail : mot de passe refusé ou serveur absent, l\'envoi simple prend le relais');
 
@@ -1108,6 +1114,108 @@ $call('POST', '/moderation/bouteilles/bouteille-kim', $login('modo@exemple.fr'),
 $last = $mail('kim@exemple.fr')[1] ?? ['', '', ''];
 check($last[1] === 'Your bottle has been deleted' && str_contains($last[2], 'Your bottle “Hello” was reviewed') && str_contains($last[2], 'Reason: Advertising or scam') && str_contains($last[2], "Don't agree?"), 'décision écrite dans la langue du compte');
 
+// ---------- Copie d'une bouteille à garder ----------
+@mkdir($dir);
+$jo = $login('copie-auteur@exemple.fr');
+$tom = $login('copie-tom@exemple.fr');
+$call('PATCH', '/me', $jo, ['name' => 'Jo']);
+$text = "Le trésor est sous la pierre plate & l'œil <veille>.";
+ob_start(); imagejpeg(imagecreatetruecolor(1600, 900)); $big = (string)ob_get_clean();
+$cast = function (string $id, array $x = [], bool $photo = false) use ($call, $jo, $send, $big): array {
+    $call('PUT', "/bottles/$id", $jo, $x + ['title' => 'Le vieux phare', 'body' => 'x', 'lat' => 48.38456, 'lon' => -4.49521, 'visibility' => 'publique', 'place' => 'quartier', 'spot' => 'Crique cachée', 'city' => 'Brest']);
+    if ($photo) $send("/bottles/$id/media", 'photo', $big, [], $jo);
+    return $call('POST', "/bottles/$id/throw", $jo, [])[1];
+};
+$cast('copie-pub', ['body' => $text], true);
+$store->run("UPDATE bottles SET held = 0 WHERE id = 'copie-pub'");
+/** Fichiers d'un ePub, relus par leur sommaire comme le fait un lecteur. */
+$unzip = function (string $z): array {
+    $e = unpack('vcount/Vsize/Vat', substr($z, -12, 10));
+    for ($i = 0, $p = $e['at'], $out = []; $i < $e['count']; $i++) {
+        $h = unpack('vmethod/vt/vd/Vcrc/Vpacked/Vsize/vname', substr($z, $p + 10, 20));
+        $at = unpack('V', substr($z, $p + 42, 4))[1];
+        $raw = substr($z, $at + 30 + $h['name'], $h['packed']);
+        $data = $h['method'] === 8 ? gzinflate($raw) : $raw;
+        if (crc32($data) !== $h['crc']) return [];
+        $out[substr($z, $p + 46, $h['name'])] = $data;
+        $p += 46 + $h['name'];
+    }
+    return $out;
+};
+$copy = function (array $in, ?string $token = null, string $ip = '7.7.7.7') use ($call): int { return $call('POST', '/copie', $token, $in + ['email' => 'ami@ailleurs.fr', 'format' => 'epub'], $ip)[0]; };
+$sent = count($mails);
+check($copy(['id' => 'copie-pub']) === 403 && $copy(['id' => 'copie-pub'], $tom) === 403 && $copy(['id' => 'copie-pub', 'receipt' => str_repeat('f', 32)]) === 403 && $copy(['id' => 'absente'], $jo) === 403 && count($mails) === $sent, 'copie : refusée à qui n\'a pas ouvert la bouteille');
+check($copy(['id' => 'copie-pub', 'email' => 'non'], $jo) === 422 && $copy(['id' => 'copie-pub', 'email' => "a@b.fr\r\nBcc: c@d.fr"], $jo) === 422 && $copy(['id' => 'copie-pub', 'format' => 'exe'], $jo) === 422, 'copie : adresse et format contrôlés');
+check($copy(['id' => 'copie-pub'], $jo) === 200, 'copie : envoyée à son auteur');
+[$to, $subject, $body, $file] = end($mails);
+$book = $unzip($file['data']);
+check($to === 'ami@ailleurs.fr' && $file['name'] === 'bouteille-1.epub' && array_key_first($book) === 'mimetype' && str_starts_with(substr($file['data'], 30), 'mimetypeapplication/epub+zip'), 'copie : ePub reconnu par les lecteurs');
+$page = $book['OEBPS/page.xhtml'];
+check((new DOMDocument())->loadXML($page) && (new DOMDocument())->loadXML($book['OEBPS/livre.opf']) && str_contains($page, htmlspecialchars($text, ENT_QUOTES | ENT_XML1)) && str_contains($page, 'Crique cachée, Brest') && str_contains($page, '48,3846° N, 4,4952° O'), 'copie : pour l\'auteur, tout y est, position exacte comprise');
+check(getimagesizefromstring($book['OEBPS/photo-0.jpg'])[0] === 1400 && str_contains($page, 'photo-0.jpg'), 'copie : photo jointe, allégée');
+check(!str_contains($subject . $body, 'phare') && !str_contains($body, 'trésor') && !str_contains($body, 'copie-auteur'), 'copie : l\'e-mail ne reprend ni le texte de la bouteille, ni l\'adresse de qui la demande');
+$receipt = str_repeat('c', 32);
+check($call('POST', '/carte/copie-pub/open', null, ['lat' => 48.38456, 'lon' => -4.49521, 'accuracy' => 5, 'receipt' => $receipt])[0] === 200 && $copy(['id' => 'copie-pub', 'receipt' => $receipt]) === 200, 'copie : sans compte, avec le reçu de la découverte');
+$page = $unzip(end($mails)[3]['data'])['OEBPS/page.xhtml'];
+check(str_contains($page, 'sous la pierre plate') && str_contains($page, 'Trouvée le ') && str_contains($page, 'Quelque part vers 48,38° N') && !str_contains($page, '48,3846') && !str_contains($page, 'Crique'), 'copie : le lieu exact caché par l\'auteur le reste');
+check($copy(['id' => 'copie-pub', 'format' => 'pdf', 'lang' => 'en'], $jo) === 200, 'copie : PDF en anglais');
+[, $subject, , $file] = end($mails);
+preg_match('/startxref\n(\d+)\n%%EOF\n$/', $file['data'], $m);
+check($subject === 'A copy of your bottle' && $file['name'] === 'bottle-1.pdf' && str_starts_with($file['data'], '%PDF-1.5') && substr($file['data'], (int)$m[1], 4) === 'xref' && str_contains($file['data'], '/DCTDecode'), 'copie : PDF complet, photo comprise');
+$ref = ['id' => 'copie-pub', 'ref' => 'demande-1'];
+$sent = count($mails);
+check($copy($ref, $jo) === 200 && $copy($ref, $jo) === 200 && count($mails) === $sent + 1, 'copie : une demande répétée ne part qu\'une fois');
+$mailUp = false;
+$first = $copy(['ref' => 'demande-2'] + $ref, $jo);
+$mailUp = true;
+check($first === 502 && $copy(['ref' => 'demande-2'] + $ref, $jo) === 200 && count($mails) === $sent + 3, 'copie : un envoi manqué se refait');
+$private = $cast('copie-priv', ['visibility' => 'privee', 'place' => 'exacte']);
+check($copy(['secret' => $private['secret'], 'email' => 'b@ailleurs.fr']) === 200 && $store->one("SELECT opened_at FROM bottles WHERE id = 'copie-priv'")['opened_at'] === null, 'copie : bouteille privée, avec son lien');
+$call('PUT', '/bottles/copie-tard', $jo, ['body' => 'x', 'lat' => 1.0, 'lon' => 1.0, 'visibility' => 'privee', 'place' => 'exacte']);
+check($copy(['id' => 'copie-tard', 'email' => 'b@ailleurs.fr'], $jo) === 409, 'copie : un brouillon ne se copie pas');
+$late = $call('POST', '/bottles/copie-tard/throw', $jo, ['opens_at' => $in(3)])[1]['secret'];
+check($copy(['secret' => $late, 'email' => 'b@ailleurs.fr']) === 403 && $copy(['id' => 'copie-tard', 'email' => 'b@ailleurs.fr'], $jo) === 200, 'copie : une bouteille encore en mer reste fermée pour qui a le lien');
+$atlas = fn(?string $t, array $x = []): int => $copy(['book' => true, 'email' => 'c@ailleurs.fr'] + $x, $t);
+check($atlas(null) === 401 && $atlas($jo) === 403, 'atlas : réservé aux comptes avec un mot de passe');
+$call('PUT', '/me/password', $jo, ['password' => 'une-longue-phrase-marine']);
+$call('PUT', '/me/password', $tom, ['password' => 'une-autre-phrase-marine']);
+check($atlas($tom) === 200, 'recueil vide : envoyé');
+$all = implode('', $unzip(end($mails)[3]['data']));
+check(str_contains($all, 'Ta première bouteille') && str_contains($all, 'Bouteille n° …') && str_contains($all, '0 bouteille') && !str_contains($all, 'Jetée le'), 'recueil vide : une page neutre');
+[$c, $r] = $call('POST', '/recueil/couvertures', $tom, ['name' => 'Tom', 'title' => 'Mes Ithaque']);
+$seen = array_map(static fn(string $u): array|false => getimagesizefromstring((string)base64_decode(substr($u, 23))), $r['covers'] ?? []);
+check($c === 200 && array_keys($seen) === Carnet::NAMES && array_unique(array_column($seen, 0)) === [360], 'recueil : les trois couvertures à choisir');
+check($call('POST', '/recueil/couvertures', null, [])[0] === 401 && $call('POST', '/recueil/couvertures', $tom, ['title' => str_repeat('a', 61)])[0] === 422, 'couvertures : compte et longueur contrôlés');
+check($atlas($tom, ['name' => 'Tom & Léa', 'title' => 'Mes  Ithaque & co']) === 200 && str_contains($opf = $unzip(end($mails)[3]['data'])['OEBPS/livre.opf'], '<dc:title>Mes Ithaque &amp; co</dc:title>') && str_contains($opf, '<dc:creator>Tom &amp; Léa</dc:creator>'), 'recueil : titre et prénom choisis par la personne');
+$store->run("UPDATE bottles SET body = ? WHERE id = 'copie-priv'", [str_repeat("Une ligne & sa suite.\n", 60)]);
+check($atlas($jo) === 200, 'atlas : envoyé');
+[, $subject, $body, $file] = end($mails);
+$book = $unzip($file['data']);
+$pages = array_filter($book, static fn(string $k): bool => (bool)preg_match('#/(page-|couverture|nav).*xhtml$#', $k), ARRAY_FILTER_USE_KEY);
+$all = implode('', $pages);
+check($subject === 'Ton recueil de bouteilles' && $file['name'] === 'mes-bouteilles.epub' && array_filter($pages, static fn(string $p): bool => !(new DOMDocument())->loadXML($p)) === [] && (new DOMDocument())->loadXML($book['OEBPS/livre.opf']), 'atlas : pages bien formées');
+check(str_contains($all, '3 bouteilles, jetées et trouvées') && substr_count($all, 'class="carte"') === 3 && isset($book['OEBPS/photo-0-0.jpg']) && substr_count($all, 'Une ligne &amp; sa suite.') === 60, 'atlas : une carte par bouteille, message entier sur plusieurs pages');
+$looks = [];
+foreach (Carnet::NAMES as $style) {
+    $sent = $atlas($jo, ['style' => $style]);
+    $b = $unzip(end($mails)[3]['data']);
+    $xhtml = array_filter($b, static fn(string $k): bool => str_ends_with($k, 'html') || str_ends_with($k, '.opf'), ARRAY_FILTER_USE_KEY);
+    preg_match_all('/href="([^"#]+)"/', $b['OEBPS/livre.opf'], $m);
+    $looks[$style] = $sent === 200 && array_filter($xhtml, static fn(string $p): bool => !(new DOMDocument())->loadXML($p)) === [] && array_filter($m[1], static fn(string $f): bool => ($b["OEBPS/$f"] ?? '') === '') === []
+        && substr_count(implode('', $xhtml), 'class="carte"') === 3 && substr_count(implode('', $xhtml), 'Une ligne &amp; sa suite.') === 60 && getimagesizefromstring($b['OEBPS/couverture.jpg'])[0] === 1350 ? md5($b['OEBPS/couverture.jpg']) : null;
+}
+check(count(array_unique(array_filter($looks))) === 3 && $atlas($jo, ['style' => 'autre']) === 422, 'recueil : trois styles au choix, complets, chacun avec sa couverture');
+$store->run("INSERT INTO finds (id, bottle_id, user_id, token_hash, name, note, lat, lon, found_at) SELECT 'atlas-tom', 'copie-pub', id, 'x', '', '', 0, 0, '2026-12-30T10:00:00Z' FROM users WHERE email = 'copie-tom@exemple.fr'");
+check($atlas($tom) === 200, 'atlas : bouteille trouvée');
+$all = implode('', $unzip(end($mails)[3]['data']));
+check(str_contains($all, 'Trouvée le 30 décembre 2026') && str_contains($all, 'stroke-dasharray') && !str_contains($all, '48,3846') && !str_contains($all, 'Crique'), 'atlas : le lieu exact caché par l\'auteur le reste');
+for ($i = 0, $codes = []; $i < 12; $i++) $codes[] = $copy(['id' => 'copie-pub', 'receipt' => $receipt], null, "7.7.8.$i");
+check($codes[0] === 200 && end($codes) === 429, 'copie : dix par jour au plus pour une même adresse, d\'où que vienne la demande');
+for ($i = 0, $codes = []; $i < 16; $i++) $codes[] = $copy(['id' => 'copie-pub', 'receipt' => $receipt, 'email' => "x$i@ailleurs.fr"], null, '7.7.9.9');
+check($codes[14] === 200 && $codes[15] === 429, 'copie : quinze par jour au plus par personne');
+foreach (['copie-pub', 'copie-priv', 'copie-tard'] as $id) $call('DELETE', "/bottles/$id", $jo);
+rmdir($dir);
+
 // ---------- Une bouteille qui voyage ----------
 $now += 86400;
 [$va, $vb, $vc] = array_map($login, ['voyage-a@exemple.fr', 'voyage-b@exemple.fr', 'voyage-c@exemple.fr']);
@@ -1168,6 +1276,7 @@ check($card['phrase'] === $phrase && $card['body'] === '', 'la phrase part avec 
 check(!str_contains(json_encode([$call('GET', '/carte.kml'), $page = $call('GET', '/bouteille/plume-publique')], JSON_UNESCAPED_UNICODE), 'banc bleu') && $page[0] === 200, 'la phrase ne va jamais chez Google');
 $r = $call('POST', '/carte/plume-publique/open', null, ['lat' => 47.5, 'lon' => -3.1, 'accuracy' => 5, 'receipt' => str_repeat('a', 32)]);
 check($r[0] === 200 && $r[1]['phrase'] === $phrase && $r[1]['paper'] === 'nuit' && $r[1]['motion'] === 'maree', 'bouteille ouverte : phrase, papier et mouvement');
+check($call('POST', '/copie', $plume, ['id' => 'plume-publique', 'email' => 'plume@ailleurs.fr', 'format' => 'epub'])[0] === 200 && preg_match('#Cherche le banc bleu.*Assieds-toi#s', $unzip(end($mails)[3]['data'])['OEBPS/page.xhtml']) === 1, 'copie : la phrase à découvrir y est, avant le message');
 check($call('PATCH', '/bottles/plume-publique', $plume, ['phrase' => ['text' => 'Plus loin'] + $phrase])[1]['phrase']['text'] === 'Plus loin' && $call('PATCH', '/bottles/plume-publique', $plume, ['spot' => 'Port'])[1]['phrase']['text'] === 'Plus loin' && $call('PATCH', '/bottles/plume-publique', $plume, ['phrase' => null])[1]['phrase'] === null, 'la phrase se corrige et se retire après le jet');
 $call('PUT', '/bottles/plume-partout', $plume, ['visibility' => 'privee', 'onsite' => false] + $look);
 $r = $call('POST', '/bottles/plume-partout/throw', $plume)[1];
