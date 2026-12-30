@@ -3,13 +3,9 @@ appId: com.bouteilleocean.app
 # Android : première connexion, puis une bouteille publique jetée avec le réseau, sans fichier.
 - tapOn: { id: 'code' }
 - inputText: ${CODE}
-- tapOn: 'Continuer'
 - extendedWaitUntil: { visible: 'Avant de commencer', timeout: 30000 }
 - tapOn: 'J.ai au moins 15 ans.*'
 - tapOn: 'Accepter'
-- extendedWaitUntil: { visible: 'Continuer sans mot de passe', timeout: 30000 }
-- takeScreenshot: vues/6-mot-de-passe
-- tapOn: 'Continuer sans mot de passe'
 - extendedWaitUntil: { visible: 'Jeter la première', timeout: 30000 }
 - tapOn: 'Jeter la première'
 - tapOn: 'Ajouter un titre'

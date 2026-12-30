@@ -24,13 +24,19 @@ final class ApiError extends RuntimeException
  */
 final class Api
 {
-    private const CODE_TTL = 600;
+    /** Une demi-heure : certaines messageries retardent le premier e-mail d'un expéditeur inconnu. */
+    private const CODE_TTL = 1800;
     private const CODE_TRIES = 5;
     /** Durée d'une connexion inutilisée. Chaque jour d'usage la fait repartir pour autant. */
     private const SESSION_TTL = 180 * 86400;
     /** Mot de passe : longueur, et temps après une connexion pendant lequel on peut en choisir un nouveau sans donner l'ancien. */
     private const PASSWORD_MIN = 10;
     private const FRESH = 900;
+    /**
+     * À la place de l'empreinte du mot de passe : compte créé sans code ni mot de passe, que son adresse ou son numéro suffit à ouvrir. Un mot de passe choisi la remplace.
+     * Suivent les appareils de confiance (« simple:empreinte:empreinte ») : celui qui a créé le compte, et ceux qui ont prouvé l'adresse par un code.
+     */
+    private const SIMPLE = 'simple';
     /** Cookie du site : il porte la même clé que l'en-tête Authorization de l'app, hors de portée des scripts de la page. */
     public const COOKIE = 'bo_session';
     /** Dates d'ouverture et de fin : dix ans au plus. */
@@ -172,6 +178,7 @@ final class Api
         if ($method === 'GET' && $path === '/google-earth.kml') return self::kml($this->networkLink());
         if ($method === 'POST' && $path === '/lieux') return $this->places($in, $ip);
         if ($method === 'POST' && $path === '/auth/code') return $this->sendCode($in, $ip);
+        if ($method === 'POST' && $path === '/auth/simple') return $this->enterSimply($in, $ip, $headers);
         if ($method === 'POST' && $path === '/auth/verify') return $this->verifyCode($in, $ip, $headers);
         if ($method === 'POST' && $path === '/auth/password') return $this->usePassword($in, $ip, $headers);
         // Le site demande s'il est connecté : le navigateur garde le cookie plus longtemps que la mémoire de la page.
@@ -215,9 +222,12 @@ final class Api
             }
         }
         if ($path === '/me') {
-            if ($method === 'GET') return ['email' => $user['email'], 'name' => $user['name'], 'moderator' => $this->isAdmin($user), 'terms' => $user['terms'] === self::TERMS, 'mail_news' => (bool)$user['mail_news'], 'password' => $user['password'] !== ''];
+            if ($method === 'GET') return ['email' => $user['email'], 'name' => $user['name'], 'moderator' => $this->isAdmin($user), 'terms' => $user['terms'] === self::TERMS, 'mail_news' => (bool)$user['mail_news'], 'password' => self::hasPassword($user), 'simple' => self::isSimple($user), 'proof' => $this->trusted($user) ? '' : (self::isPhone($user['email']) ? 'appareil' : 'code'), 'install' => $this->betaEmails === [] ? '' : (string)$this->store->recall('testflight')];
             if ($method === 'PATCH') return is_bool($in['mail_news'] ?? null) ? $this->wantNews($user, $in['mail_news']) : $this->rename($user, $in);
-            if ($method === 'DELETE') return $this->deleteAccount($user);
+            if ($method === 'DELETE') {
+                $this->mustTrust($user);
+                return $this->deleteAccount($user);
+            }
         }
         if ($method === 'POST' && $path === '/me/terms') {
             if (self::text($in, 'terms', 10) !== self::TERMS) throw new ApiError(409, 'conditions', 'Les conditions ont changé. Recharge la page, ou mets l\'app à jour.');
@@ -297,6 +307,72 @@ final class Api
         throw new ApiError(404, 'introuvable', 'Adresse inconnue.');
     }
 
+    // ---------- Compte simple : une adresse ou un numéro suffit, pendant la bêta entre proches ----------
+
+    /**
+     * Ouvre ou crée un compte avec une adresse e-mail ou un numéro, sans rien vérifier : choix assumé pour une bêta entre proches.
+     * Ne vaut que pour un compte créé ici et sans mot de passe. Sinon « need » dit ce qui manque : password, code ou invitation.
+     */
+    private function enterSimply(array $in, string $ip, array $headers): array
+    {
+        $id = $this->ident($in);
+        $now = ($this->clock)();
+        if (!$this->store->allow('simple-ip:' . $this->hash('ip', $ip), 30, 900, $now)) throw new ApiError(429, 'trop_de_demandes', 'Trop de demandes. Réessaie dans quelques minutes.');
+        // La modération et l'examinateur prouvent toujours leur adresse.
+        if (in_array($id, $this->adminEmails, true) || $this->reviewCode($id) !== null) return ['need' => 'code'];
+        $user = $this->store->one('SELECT * FROM users WHERE email = ?', [$id]);
+        if ($user !== null) {
+            if (self::hasPassword($user)) return ['need' => 'password'];
+            if (!self::isSimple($user)) return ['need' => 'code'];
+            // Revenir sur un appareil de confiance encore connecté le garde de confiance.
+            $before = $this->hash('session', $this->token($headers));
+            return $this->enter($user, $in, $headers, $this->trusted(['session' => $before] + $user) && $this->store->one('SELECT user_id FROM sessions WHERE token_hash = ? AND user_id = ?', [$before, $user['id']]) !== null);
+        }
+        // Inscription ouverte à tous : une adresse se prouve de nouveau à la création.
+        if ($this->betaEmails === []) {
+            if (self::isPhone($id)) throw new ApiError(422, 'email', 'Aucun compte à ce numéro. Donne une adresse e-mail.');
+            return ['need' => 'code'];
+        }
+        if (!in_array($id, $this->betaEmails, true) && !$this->invited(self::text($in, 'invitation', 100))) return ['need' => 'invitation'];
+        return ['created' => true] + $this->enter($this->addUser($id, self::SIMPLE), $in, $headers, true);
+    }
+
+    private static function isSimple(array $user): bool { return str_starts_with($user['password'], self::SIMPLE); }
+
+    private static function hasPassword(array $user): bool { return $user['password'] !== '' && !self::isSimple($user); }
+
+    /** Vrai pour tout compte protégé. Un compte simple s'ouvre partout, mais seuls ses appareils de confiance peuvent le supprimer ou en fermer l'accès. */
+    private function trusted(array $user): bool { return !self::isSimple($user) || in_array(substr($user['session'], 0, 32), array_slice(explode(':', $user['password']), 1), true); }
+
+    /** Connaître l'adresse ou le numéro de quelqu'un ne suffit pas pour lui prendre son compte. */
+    private function mustTrust(array $user): void
+    {
+        if ($this->trusted($user)) return;
+        throw new ApiError(403, 'preuve', self::isPhone($user['email'])
+            ? 'Fais-le depuis l\'appareil où tu as créé ton compte, ou écris-nous : l\'adresse est dans les mentions légales.'
+            : 'Confirme d\'abord ton adresse : reçois un code par e-mail sur la page de connexion.');
+    }
+
+    /** Un numéro tient la place de l'adresse dans users.email. Aucun message ne lui est envoyé. */
+    private static function isPhone(string $id): bool { return str_starts_with($id, '+'); }
+
+    /** Adresse e-mail en minuscules, ou numéro au format international. Un numéro à dix chiffres qui commence par 0 est français. */
+    private function ident(array $in): string
+    {
+        $s = self::text($in, 'email', 190);
+        if (str_contains($s, '@') || !preg_match('/\d{3}/', preg_replace('/\D/', '', $s))) return $this->email($in);
+        $n = (string)preg_replace(['/\(0\)/', '/[\s().\/-]|\x{00A0}|\x{202F}/u', '/^00/', '/^0(?=[1-9]\d{8}$)/', '/^\+330/'], ['', '', '+', '+33', '+33'], $s);
+        if (!preg_match('/^\+[1-9]\d{7,14}$/D', $n)) throw new ApiError(422, 'telephone', 'Numéro invalide. Hors de France, commence par + et l\'indicatif du pays.');
+        return $n;
+    }
+
+    private function addUser(string $email, string $password): array
+    {
+        $user = ['id' => bin2hex(random_bytes(16)), 'email' => $email, 'name' => '', 'blocked' => 0, 'terms' => '', 'password' => $password];
+        $this->store->run('INSERT INTO users (id, email, name, next_num, blocked, created_at, password) VALUES (?, ?, ?, 1, 0, ?, ?)', [$user['id'], $email, '', self::iso(($this->clock)()), $password]);
+        return $user;
+    }
+
     // ---------- Compte : code à 6 chiffres reçu par e-mail ----------
 
     private function sendCode(array $in, string $ip): array
@@ -310,19 +386,53 @@ final class Api
         if (!$this->store->allow('code:' . $this->hash('email', $email), 4, 900, $now)) throw $slow;
         // Même réponse pour une adresse non admise : on ne révèle pas qui participe à la bêta. Un compte déjà créé reste ouvert, même si l'invitation a changé.
         $fixed = $this->reviewCode($email);
+        $en = self::lang($in) === 'en';
         if ($fixed === null && $this->betaEmails && !$invited && !in_array($email, [...$this->betaEmails, ...$this->adminEmails], true)
-            && $this->store->one('SELECT id FROM users WHERE email = ?', [$email]) === null) return ['ok' => true];
-        $code = $fixed ?? str_pad((string)random_int(0, 999999), 6, '0', STR_PAD_LEFT);
-        $this->store->run('DELETE FROM login_codes WHERE email = ?', [$email]);
-        $this->store->run('INSERT INTO login_codes (email, code_hash, expires_at, attempts) VALUES (?, ?, ?, 0)',
-            [$email, $this->hash('code', $email . $code), self::iso($now + self::CODE_TTL)]);
+            && $this->store->one('SELECT id FROM users WHERE email = ?', [$email]) === null) {
+            // La personne attendrait un code qui ne viendra pas : l'e-mail lui dit pourquoi, à elle seule.
+            if (!$this->store->allow('sans-invitation:' . $this->hash('email', $email), 2, 86400, $now)) return ['ok' => true];
+            return $this->mailed('sans', $now, $en
+                ? ($this->mail)($email, 'Your invitation is missing', "You asked for a sign-in code, but there is no Bouteille Ocean account for this address yet.\n\nDuring the beta, an account is created with an invitation. Open the invitation link you were sent, then enter this same address. No link? Ask the person inviting you for it.\n\nYou can then sign in on the site and in the app. If you didn't ask for anything, ignore this message.\n")
+                : ($this->mail)($email, 'Il manque ton invitation', "Tu as demandé un code de connexion, mais aucun compte Bouteille Ocean n'existe encore à cette adresse.\n\nPendant la bêta, un compte se crée avec une invitation. Ouvre le lien d'invitation que tu as reçu, puis donne cette même adresse. Pas de lien ? Demande-le à la personne qui t'invite.\n\nTu pourras ensuite te connecter sur le site et dans l'app. Si tu n'as rien demandé, ignore ce message.\n"));
+        }
+        // Redemandé, le même code repart : le premier e-mail, arrivé en retard, marche encore. Les essais faux restent comptés.
+        $row = $this->store->one('SELECT code_hash FROM login_codes WHERE email = ? AND attempts < ? AND expires_at > ?', [$email, self::CODE_TRIES, self::iso($now)]);
+        $seed = $row['code_hash'] ?? bin2hex(random_bytes(32));
+        if ($row !== null) $this->store->run('UPDATE login_codes SET expires_at = ? WHERE email = ? AND code_hash = ?', [self::iso($now + self::CODE_TTL), $email, $seed]);
+        else {
+            $this->store->run('DELETE FROM login_codes WHERE email = ?', [$email]);
+            $this->store->run('INSERT INTO login_codes (email, code_hash, expires_at, attempts) VALUES (?, ?, ?, 0)', [$email, $seed, self::iso($now + self::CODE_TTL)]);
+        }
         if ($fixed !== null) return ['ok' => true];
-        $sent = self::lang($in) === 'en'
-            ? ($this->mail)($email, 'Your Bouteille Ocean code', "Your sign-in code: $code\n\nIt is valid for 10 minutes. If you didn't ask for it, ignore this message.\n")
-            : ($this->mail)($email, 'Ton code Bouteille Ocean', "Ton code de connexion : $code\n\nIl est valable 10 minutes. Si tu n'as rien demandé, ignore ce message.\n");
+        $code = $this->codeFrom($email, $seed);
+        // Le code est aussi dans l'objet : il se lit dans la notification, sans quitter la page.
+        return $this->mailed('code', $now, $en
+            ? ($this->mail)($email, "$code is your Bouteille Ocean code", "Your sign-in code: $code\n\nIt is valid for 30 minutes. If you didn't ask for it, ignore this message.\n")
+            : ($this->mail)($email, "$code : ton code Bouteille Ocean", "Ton code de connexion : $code\n\nIl est valable 30 minutes. Si tu n'as rien demandé, ignore ce message.\n"));
+    }
+
+    /** La base garde un tirage au hasard, pas le code : sans la clé du serveur, il ne se retrouve pas. */
+    private function codeFrom(string $email, string $seed): string { return str_pad((string)(hexdec(substr($this->hash('code', "$email|$seed"), 0, 12)) % 1000000), 6, '0', STR_PAD_LEFT); }
+
+    /** Suite d'un envoi, compté par jour sans aucune adresse : la modération voit ainsi pourquoi un proche n'a rien reçu. */
+    private function mailed(string $kind, int $now, bool $sent): array
+    {
+        $days = $this->codesAsked($now);
+        $day = (int)gmdate('ymd', $now);
+        // Codes partis, invitations manquantes, pannes. Court : la base garde 200 caractères.
+        $days[$day] ??= [0, 0, 0];
+        $days[$day][$sent ? ['code' => 0, 'sans' => 1][$kind] : 2]++;
+        $this->store->remember('codes', (string)json_encode($days));
         $this->store->remember('mail', $sent ? '' : self::iso($now));
         if (!$sent) throw new ApiError(502, 'mail', "L'e-mail n'est pas parti. Réessaie.");
         return ['ok' => true];
+    }
+
+    /** Demandes de code des sept derniers jours. */
+    private function codesAsked(int $now): array
+    {
+        $days = json_decode((string)$this->store->recall('codes'), true);
+        return array_filter(is_array($days) ? $days : [], fn($d) => (int)$d > (int)gmdate('ymd', $now - 7 * 86400), ARRAY_FILTER_USE_KEY);
     }
 
     // ---------- Invitation : un code partagé qui ouvre la création de compte pendant la bêta ----------
@@ -343,7 +453,7 @@ final class Api
         $code = preg_replace('/[^A-Z0-9]/', '', strtoupper($code));
         if ($code === '') return false;
         $now = $this->invitation();
-        if ($now === null || !hash_equals($now[0], $code)) throw new ApiError(403, 'invitation', 'Ce code d\'invitation n\'est pas valable. Déjà un compte ? Laisse ce champ vide.');
+        if ($now === null || !hash_equals($now[0], $code)) throw new ApiError(403, 'invitation', 'Ce code d\'invitation n\'est pas valable. Vérifie-le, ou demande le lien à la personne qui t\'invite.');
         if ($this->joined($now[1]) >= self::INVITE_MAX) throw new ApiError(403, 'invitation', 'Ce code d\'invitation a servi trop de fois. Demande le nouveau à la personne qui t\'invite.');
         return true;
     }
@@ -360,7 +470,18 @@ final class Api
         }
         [$code, $since] = $this->invitation();
         $code = substr($code, 0, 4) . '-' . substr($code, 4);
-        return ['invitation' => ['code' => $code, 'url' => "{$this->site}/invitation/$code", 'accounts' => $this->joined($since), 'max' => self::INVITE_MAX]];
+        $days = $this->codesAsked(($this->clock)());
+        return ['invitation' => ['code' => $code, 'url' => "{$this->site}/invitation/$code", 'accounts' => $this->joined($since), 'max' => self::INVITE_MAX],
+            'install' => (string)$this->store->recall('testflight'), 'codes' => array_map(fn($k) => array_sum(array_column($days, $k)), ['code' => 0, 'sans' => 1, 'panne' => 2])];
+    }
+
+    /** Lien TestFlight proposé une fois le compte créé : l'invitation reste ainsi le seul lien à envoyer. Vide, il n'est plus proposé. */
+    private function setInstall(array $in): array
+    {
+        $url = self::text($in, 'install', 100);
+        if ($url !== '' && !preg_match('#^https://testflight\.apple\.com/join/[A-Za-z0-9]{4,20}$#D', $url)) throw new ApiError(422, 'install', 'Colle le lien public de TestFlight, qui commence par https://testflight.apple.com/join/.');
+        $this->store->remember('testflight', $url);
+        return $this->shareInvitation(false);
     }
 
     /** Faux si le dernier code n'est pas parti, dans les deux dernières heures : la surveillance prévient alors. */
@@ -384,19 +505,14 @@ final class Api
         if ($n !== 1) throw $bad;
         $row = $this->store->one('SELECT code_hash FROM login_codes WHERE email = ?', [$email]);
         $code = preg_replace('/\D/', '', self::text($in, 'code', 20));
-        if ($row === null || !hash_equals($row['code_hash'], $this->hash('code', $email . $code))) throw $bad;
+        if ($row === null || !hash_equals($this->reviewCode($email) ?? $this->codeFrom($email, $row['code_hash']), $code)) throw $bad;
         // Un code ne sert qu'une fois.
         if ($this->store->run('DELETE FROM login_codes WHERE email = ? AND code_hash = ?', [$email, $row['code_hash']]) !== 1) throw $bad;
-        $user = $this->store->one('SELECT * FROM users WHERE email = ?', [$email]);
-        if ($user === null) {
-            $user = ['id' => bin2hex(random_bytes(16)), 'email' => $email, 'name' => '', 'blocked' => 0, 'terms' => '', 'password' => ''];
-            $this->store->run('INSERT INTO users (id, email, name, next_num, blocked, created_at) VALUES (?, ?, ?, 1, 0, ?)', [$user['id'], $email, '', self::iso($now)]);
-        }
-        return $this->enter($user, $in, $headers);
+        return $this->enter($this->store->one('SELECT * FROM users WHERE email = ?', [$email]) ?? $this->addUser($email, ''), $in, $headers, true);
     }
 
     /** Ouvre une connexion sur cet appareil. Elle remplace celle qu'il avait déjà sur le même compte. */
-    private function enter(array $user, array $in, array $headers): array
+    private function enter(array $user, array $in, array $headers, bool $trust = false): array
     {
         $now = ($this->clock)();
         if ($user['blocked']) throw new ApiError(403, 'bloque', 'Ce compte est bloqué.');
@@ -407,7 +523,12 @@ final class Api
         $token = self::secret();
         $this->store->run('INSERT INTO sessions (token_hash, user_id, expires_at, device, created_at, seen_at) VALUES (?, ?, ?, ?, ?, ?)',
             [$this->hash('session', $token), $user['id'], self::iso($now + self::SESSION_TTL), self::device($in), self::iso($now), self::iso($now)]);
-        return ['token' => $token, 'email' => $user['email'], 'name' => $user['name'], 'terms' => $user['terms'] === self::TERMS, 'password' => $user['password'] !== ''];
+        if ($trust && self::isSimple($user)) {
+            // Les cinq derniers appareils : la base garde 255 caractères.
+            $known = array_slice([...array_slice(explode(':', $user['password']), 1), substr($this->hash('session', $token), 0, 32)], -5);
+            $this->store->run('UPDATE users SET password = ? WHERE id = ? AND password = ?', [self::SIMPLE . ':' . implode(':', $known), $user['id'], $user['password']]);
+        }
+        return ['token' => $token, 'email' => $user['email'], 'name' => $user['name'], 'terms' => $user['terms'] === self::TERMS, 'password' => self::hasPassword($user)];
     }
 
     // ---------- Mot de passe : facultatif, le code par e-mail marche toujours ----------
@@ -415,14 +536,14 @@ final class Api
     /** Même réponse et même durée pour une adresse inconnue, un compte sans mot de passe et un mot de passe faux. */
     private function usePassword(array $in, string $ip, array $headers): array
     {
-        $email = $this->email($in);
+        $email = $this->ident($in);
         $now = ($this->clock)();
         // Au-delà, seul le mot de passe est refusé un moment : le code par e-mail et les appareils connectés marchent encore.
         if (!$this->store->allow('mdp-ip:' . $this->hash('ip', $ip), 30, 900, $now) || !$this->store->allow('mdp:' . $this->hash('email', $email), 10, 900, $now)) {
             throw new ApiError(429, 'trop_de_demandes', 'Trop d\'essais. Réessaie dans 15 minutes, ou reçois un code par e-mail.');
         }
         $user = $this->store->one('SELECT * FROM users WHERE email = ?', [$email]);
-        $known = $user !== null && $user['password'] !== '';
+        $known = $user !== null && self::hasPassword($user);
         $ok = password_verify($this->pepper($in['password'] ?? null), $known ? $user['password'] : self::NOBODY);
         if (!$known || !$ok) throw new ApiError(401, 'mot_de_passe', 'E-mail ou mot de passe incorrect.');
         return $this->enter($user, $in, $headers);
@@ -433,14 +554,15 @@ final class Api
     {
         $now = ($this->clock)();
         $s = $this->store->one('SELECT created_at FROM sessions WHERE token_hash = ?', [$user['session']]);
-        if ((string)($s['created_at'] ?? '') < self::iso($now - self::FRESH)) {
+        $this->mustTrust($user);
+        if (!self::isSimple($user) && (string)($s['created_at'] ?? '') < self::iso($now - self::FRESH)) {
             if (!$this->store->allow('mdp:' . $this->hash('email', $user['email']), 10, 900, $now)) throw new ApiError(429, 'trop_de_demandes', 'Trop d\'essais. Réessaie dans 15 minutes, ou reçois un code par e-mail.');
-            if ($user['password'] === '' || !password_verify($this->pepper($in['old'] ?? null), $user['password'])) throw new ApiError(403, 'ancien', 'Mot de passe actuel incorrect.');
+            if (!self::hasPassword($user) || !password_verify($this->pepper($in['old'] ?? null), $user['password'])) throw new ApiError(403, 'ancien', 'Mot de passe actuel incorrect.');
         }
         $new = is_string($in['password'] ?? null) ? $in['password'] : '';
         if (!mb_check_encoding($new, 'UTF-8') || mb_strlen($new) < self::PASSWORD_MIN || strlen($new) > 1000) throw new ApiError(422, 'password', 'Choisis un mot de passe d\'au moins 10 caractères.');
-        $name = strstr($user['email'], '@', true);
-        if (count(array_unique(mb_str_split($new))) < 5 || (strlen($name) > 3 && str_contains(mb_strtolower($new), $name))) throw new ApiError(422, 'password', 'Ce mot de passe est trop facile à deviner.');
+        $name = self::isPhone($user['email']) ? substr($user['email'], -8) : strstr($user['email'], '@', true);
+        if (count(array_unique(mb_str_split($new))) < 5 || (strlen($name) > 3 && str_contains(self::isPhone($user['email']) ? (string)preg_replace('/\D/', '', $new) : mb_strtolower($new), $name))) throw new ApiError(422, 'password', 'Ce mot de passe est trop facile à deviner.');
         $this->store->run('UPDATE users SET password = ? WHERE id = ?', [password_hash($this->pepper($new), PASSWORD_BCRYPT, ['cost' => 12]), $user['id']]);
         if ($user['password'] !== '') $this->store->run('DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?', [$user['id'], $user['session']]);
         $this->tell($user['id'], ['Ton mot de passe Bouteille Ocean', 'Your Bouteille Ocean password'], [
@@ -491,6 +613,7 @@ final class Api
             $rows = $this->store->all('SELECT token_hash, device, created_at, seen_at FROM sessions WHERE user_id = ? AND expires_at > ? ORDER BY COALESCE(seen_at, \'\') DESC, token_hash', [$user['id'], self::iso(($this->clock)())]);
             return ['sessions' => array_map(fn(array $s): array => ['id' => substr($s['token_hash'], 0, 32), 'device' => $s['device'], 'created_at' => $s['created_at'], 'seen_at' => $s['seen_at'], 'current' => $s['token_hash'] === $user['session']], $rows)];
         }
+        if ($method === 'DELETE') $this->mustTrust($user);
         if ($method === 'DELETE' && $rest === '') {
             $this->store->run('DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?', [$user['id'], $user['session']]);
             return ['ok' => true];
@@ -513,6 +636,7 @@ final class Api
     /** Les nouvelles d'avant ce choix ne partent pas : la personne les a sur ses bouteilles. */
     private function wantNews(array $user, bool $on): array
     {
+        if ($on && self::isPhone($user['email'])) throw new ApiError(422, 'email', 'Ce compte n\'a pas d\'adresse e-mail.');
         $this->store->run('UPDATE users SET mail_news = ? WHERE id = ?', [(int)$on, $user['id']]);
         $this->store->run('UPDATE bottles SET news = NULL WHERE user_id = ?', [$user['id']]);
         return ['ok' => true, 'mail_news' => $on];
@@ -1442,7 +1566,7 @@ final class Api
     private function tell(?string $userId, array $subject, array $text, bool $appeal = false): bool
     {
         $u = $userId === null ? null : $this->store->one('SELECT email, lang FROM users WHERE id = ?', [$userId]);
-        if ($u === null) return false;
+        if ($u === null || self::isPhone($u['email'])) return false;
         $i = $u['lang'] === 'en' ? 1 : 0;
         $more = !$appeal ? '' : [
             "\n\nTu n'es pas d'accord ? Écris à {$this->contact} en expliquant pourquoi : une personne relira ta demande. Tu peux aussi saisir la justice.\nRègles : {$this->site}/conditions",
@@ -1465,6 +1589,7 @@ final class Api
         if (!$this->isAdmin($user)) throw new ApiError(404, 'introuvable', 'Adresse inconnue.');
         if ($method === 'GET' && $path === '/moderation') return $this->toModerate();
         if ($path === '/moderation/invitation' && in_array($method, ['GET', 'POST'], true)) return $this->shareInvitation($method === 'POST');
+        if ($path === '/moderation/invitation' && $method === 'PUT') return $this->setInstall($in);
         if ($method === 'POST' && preg_match('#^/moderation/(bouteilles|mots)/([A-Za-z0-9-]{8,64})$#', $path, $m)) {
             $this->decide($m[1] === 'mots', $m[2], $in);
             return ['ok' => true];
@@ -1559,7 +1684,8 @@ final class Api
         // Effacé seulement après un e-mail parti depuis un mois. Revenir, même une fois, annule tout.
         foreach ($this->store->all("$idle AND warned_at < ? LIMIT 50", [$before(self::KEEP_IDLE), $before(self::WARN_BEFORE)]) as $u) $this->deleteAccount($u);
         foreach ($this->store->all("$idle AND warned_at IS NULL LIMIT 50", [$before(self::KEEP_IDLE - self::WARN_BEFORE)]) as $u) {
-            if ($this->tell($u['id'], ['Ton compte Bouteille Ocean va être effacé', 'Your Bouteille Ocean account is about to be erased'], [
+            // Un numéro ne reçoit rien : le même mois passe avant l'effacement.
+            if (self::isPhone($u['email']) || $this->tell($u['id'], ['Ton compte Bouteille Ocean va être effacé', 'Your Bouteille Ocean account is about to be erased'], [
                 "Tu n'as pas ouvert Bouteille Ocean depuis presque trois ans. Sans nouvelle de toi, ton compte et tes bouteilles seront effacés dans un mois.\n\nPour les garder, connecte-toi une fois : {$this->site}/connexion",
                 "You haven't opened Bouteille Ocean for almost three years. If we don't hear from you, your account and your bottles will be erased in one month.\n\nTo keep them, sign in once: {$this->site}/connexion"])) {
                 $this->store->run('UPDATE users SET warned_at = ? WHERE id = ?', [self::iso($now), $u['id']]);
