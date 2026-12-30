@@ -6,6 +6,7 @@ import { api } from '../api';
 import { load, save, session } from '../stock';
 import { claimFinds, localFinds, SEEN, type Found } from '../trouvailles';
 import { Affichette, big } from '../affiche';
+import { keepPrivate } from '../privees';
 import { countryName, loadCountries } from '../pays';
 import { Button, day, Link, Page, S, Status, useLook, themed } from '../ui';
 import { LOCALE, tr } from '../../../core/langue.ts';
@@ -52,7 +53,7 @@ export function Passeport({ head }: { head: ReactNode }) {
         <View style={A.album}>
           {finds.reverse().map((f) => {
             const name = f.title || (f.num ? tr`Bouteille n° ${f.num}` : tr('Bouteille disparue')), found = tr`Trouvée le ${day(f.found_at)}`;
-            return <Pressable key={`${f.bottle_id}${f.found_at}`} accessibilityRole="button" accessibilityLabel={`${name}, ${found}`} onPress={() => navigate('bouteille', { id: f.bottle_id })} style={{ width: side, gap: 5 }}>
+            return <Pressable key={`${f.bottle_id}${f.found_at}`} accessibilityRole="button" accessibilityLabel={`${name}, ${found}`} onPress={() => { if (f.secret) keepPrivate(f.bottle_id, f.secret); navigate('bouteille', { id: f.bottle_id }); }} style={{ width: side, gap: 5 }}>
               <Affichette id={f.bottle_id} name={name} width={side} /><Text style={T.doux}>{found}</Text>
             </Pressable>;
           })}

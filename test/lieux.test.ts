@@ -46,6 +46,8 @@ test('reprise : même étape, et un brouillon changé ailleurs l\'emporte', () =
   assert.equal(resume(store, 'b'), null);
   assert.equal(restore(store, saved).title, 'Après');
   assert.equal(restore(store, { ...saved, body: 'changé' }).title, 'Avant');
+  // Ce qui est visible ou caché, changé depuis un autre appareil, n'est pas écrasé.
+  for (const other of [{ parts: [{ text: 'x', hidden: true }] }, { files_shown: ['f'] }, { onsite: true }]) assert.equal(restore(store, { ...saved, ...other }).title, 'Avant');
   release(store);
   assert.equal(resume(store, 'a'), null);
 });

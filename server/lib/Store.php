@@ -13,7 +13,7 @@ final class Store
     }
 
     /** Version de la base attendue par ce code. Chaque évolution ajoute une étape à la fin de migrate(), sans toucher aux précédentes. */
-    public const VERSION = 10;
+    public const VERSION = 11;
 
     /**
      * Amène la base à la version du code, sans perdre de ligne. Appelé à chaque demande : une seule lecture quand il n'y a rien à faire.
@@ -38,6 +38,7 @@ final class Store
             if ($from < 8) $this->trace();
             if ($from < 9) $this->reglages();
             if ($from < 10) $this->appareils();
+            if ($from < 11) $this->visible();
             if ($from < self::VERSION) $this->remember('version', (string)self::VERSION);
         } finally {
             if ($mysql) $this->one("SELECT RELEASE_LOCK(CONCAT(DATABASE(), '-evolution')) AS n");
@@ -100,6 +101,20 @@ final class Store
             created_at VARCHAR(20) NOT NULL,
             UNIQUE (user_id, blocked_id)
         )');
+    }
+
+    /** Étape 11 : visible ou caché, élément par élément, et bouteille privée à ouvrir sur place. */
+    private function visible(): void
+    {
+        // veil : le message découpé en [caché, longueur], dans l'ordre. NULL : bouteille d'avant ce choix, où preview et shown disent tout.
+        $this->column('bottles', 'veil', 'TEXT NULL');
+        // files_shown : identifiants des fichiers visibles avant l'ouverture. onsite : bouteille privée qui s'ouvre seulement sur place.
+        $this->column('bottles', 'files_shown', 'TEXT NULL');
+        $this->column('bottles', 'onsite', 'INT NOT NULL DEFAULT 0');
+        // Le nom du lieu et la ville étaient toujours montrés : les bouteilles d'avant le restent. veil est NULL pour elles seules.
+        foreach ($this->all("SELECT DISTINCT shown FROM bottles WHERE veil IS NULL AND shown NOT LIKE '%spot%'") as $r) {
+            $this->run('UPDATE bottles SET shown = ? WHERE shown = ? AND veil IS NULL', [ltrim($r['shown'] . ',spot,city', ','), $r['shown']]);
+        }
     }
 
     /** Étape 10 : mot de passe facultatif, et appareils connectés. Les connexions d'avant n'ont ni nom ni date de départ. */

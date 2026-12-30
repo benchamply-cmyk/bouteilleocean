@@ -4,7 +4,7 @@ import { endOf, missing, reachOf, recap, setEnd, upToDate, warnings } from '../c
 import type { Draft } from '../core/types.ts';
 
 const NOW = Date.parse('2027-01-10T12:00:00Z');
-const d = (more: Partial<Draft> = {}): Draft => ({ id: 'x', title: 'Le phare', body: 'Bonjour', preview: '', shown: ['title', 'from'], recipient: '', lat: 1, lon: 2, visibility: 'publique', place: 'exacte',
+const d = (more: Partial<Draft> = {}): Draft => ({ id: 'x', title: 'Le phare', body: 'Bonjour', preview: '', shown: ['title', 'from', 'spot', 'city'], parts: null, files_shown: [], onsite: false, recipient: '', lat: 1, lon: 2, visibility: 'publique', place: 'exacte',
   once: false, hints: [], after_id: '', media: [], google: true, reach: 100, spot: '', city: '', opens_at: null, expires_at: null, ...more });
 const rows = (x: Draft, more = {}) => Object.fromEntries(recap(x, { name: 'Sam', cover: false, ...more }, (iso) => iso.slice(0, 10)).map(([, k, v]) => [k, v]));
 
@@ -19,9 +19,12 @@ test('rien ne part sans choix de l\'auteur', () => {
 });
 
 test('ancien brouillon : les nouveaux réglages prennent leur valeur de départ', () => {
-  const { google, reach, ...old } = d();
+  const { google, reach, files_shown, onsite, parts, ...rest } = d(), old = { ...rest, shown: ['title'] };
   assert.deepEqual([upToDate(old as Draft).google, upToDate(old as Draft).reach], [true, 100]);
   assert.deepEqual([upToDate(d({ google: false, reach: 50 })).google, upToDate(d({ google: false, reach: 50 })).reach], [false, 100]);
+  const kept = upToDate(old as Draft);
+  assert.deepEqual([kept.shown, kept.files_shown, kept.onsite, kept.parts], [['title', 'spot', 'city'], [], false, [{ text: 'Bonjour', hidden: true }]]);
+  assert.deepEqual(upToDate(d({ shown: ['title'] })).shown, ['title']);
   assert.deepEqual([reachOf({}), reachOf({ reach: 1000 })], [50, 1000]);
 });
 
@@ -32,13 +35,15 @@ test('récapitulatif : ce que chacun verra', () => {
   assert.equal(r['Ce que tout le monde verra'], 'titre, signature, aperçu, ville');
   assert.equal(r['Pour la trouver'], '1 indice');
   assert.equal(r.Fin, 'unique, pour la première personne sur place');
-  assert.equal(rows(d({ preview: 'Bonj' }))['Ce que tout le monde verra'], 'titre, signature, début du message');
+  assert.equal(rows(upToDate(d({ preview: 'Bonj' })))['Ce que tout le monde verra'], 'titre, signature, une partie du message');
   assert.deepEqual([rows(d()).Fin, rows(d())['Pour la trouver'], rows(d({ city: 'Brest' }), { cover: true })['La fiche du lieu']], ['intemporelle', 'aucun indice', 'Brest, photo du lieu']);
   assert.equal(rows(d(), { cover: true })['Ce que tout le monde verra'], 'titre, signature');
   assert.equal(rows(d({ shown: ['cover'] }), { cover: true })['Ce que tout le monde verra'], 'photo du lieu');
   assert.match(rows(d({ after_id: 'y' }))['Sur Google'], /étape reste cachée/);
   const p = rows(d({ visibility: 'privee', recipient: 'Alex', expires_at: '2027-02-01T00:00:00Z' }));
-  assert.deepEqual(p, { 'Pour qui': 'Alex, par un lien', 'Position montrée': 'Le point exact', Ouverture: 'avec le lien, tout de suite', Fin: 'disparaît le 2027-02-01', 'La fiche du lieu': 'rien' });
+  assert.deepEqual(p, { 'Pour qui': 'Alex, par un lien', 'Position montrée': 'Le point exact', 'Ce qui se voit avant de l\'ouvrir': 'titre, signature', Ouverture: 'avec le lien, de partout, tout de suite', Fin: 'disparaît le 2027-02-01', 'La fiche du lieu': 'rien' });
+  const s = rows(d({ visibility: 'privee', onsite: true, once: true, hints: [{ m: 500, text: 'x' }], files_shown: ['a'], spot: 'Le port', shown: [] }), { files: ['a', 'b'] });
+  assert.deepEqual([s.Ouverture, s.Fin, s['Pour la trouver'], s['Ce qui se voit avant de l\'ouvrir']], ['à moins de 100 m, tout de suite', 'unique, pour la première personne sur place', '1 indice', '1 fichier']);
   assert.equal(rows(d({ visibility: null, place: null }))['Pour qui'], 'à choisir');
 });
 
@@ -50,6 +55,7 @@ test('réglages qui se contredisent', () => {
   assert.deepEqual(warnings(d({ hints: [{ m: 500, text: 'b' }], reach: 1000, place: 'region' }), {}), []);
   assert.match(warnings(d({ after_id: 'y' }), { afterOnce: true })[0], /unique/);
   assert.deepEqual(warnings(d({ visibility: 'privee', shown: ['body'], once: true }), { afterOnce: true }), []);
+  assert.equal(warnings(d({ visibility: 'privee', onsite: true, shown: ['body'], once: true, after_id: 'y' }), { afterOnce: true }).length, 1);
 });
 
 test('fin : intemporelle, unique, ou la date d\'une bouteille plus ancienne', () => {

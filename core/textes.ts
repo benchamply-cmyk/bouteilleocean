@@ -51,7 +51,7 @@ const CONFIDENTIALITE: Doc = { title: tr('Confidentialité'), path: '/confidenti
   ] },
   { title: tr('Ce que les autres voient'), items: [
     tr('Une bouteille publique montre à tous l\'aperçu et les éléments que tu as choisis, sa position avec la précision choisie, et sa date.'),
-    tr('Le nom et la ville du lieu sont publics si la position est exacte. Avec une zone de 1 km, seule la ville l\'est. Avec une zone de 10 km, rien ne l\'est avant l\'ouverture. La photo du lieu reste cachée jusque-là, sauf si tu choisis de la montrer avec un point exact.'),
+    tr('Le nom et la ville du lieu sont publics si la position est exacte, sauf si tu les caches. Avec une zone de 1 km, seule la ville l\'est. Avec une zone de 10 km, rien ne l\'est avant l\'ouverture. La photo du lieu reste cachée jusque-là, sauf si tu choisis de la montrer avec un point exact.'),
     tr('Sa partie cachée est donnée aux personnes dont l\'appareil indique qu\'elles sont sur place. Un appareil peut mentir sur sa position : n\'y mets rien de confidentiel.'),
     tr('Une bouteille publique a une page que les moteurs de recherche comme Google peuvent montrer, avec ce que la carte montre à tous, sauf ta signature. Après une suppression, un moteur peut la citer encore quelque temps.'),
     tr('Tu peux refuser cette présence dans les moteurs de recherche et dans Google Earth, bouteille par bouteille, avec « Visible aussi sur Google ».'),
@@ -71,7 +71,7 @@ const CONFIDENTIALITE: Doc = { title: tr('Confidentialité'), path: '/confidenti
   ] },
   { title: tr('Photos, voix et vidéos'), items: [
     tr('Le lieu et la date de prise de vue des photos sont effacés, comme le lieu des vidéos. Ce qu\'on voit ou entend peut quand même révéler un endroit.'),
-    tr('Sauf une photo du lieu que son auteur choisit de montrer, seules les personnes qui ouvrent la bouteille y ont accès. Rien ne les empêche d\'en garder une copie.'),
+    tr('Sauf les fichiers que leur auteur choisit de montrer, seules les personnes qui ouvrent la bouteille y ont accès. Rien ne les empêche d\'en garder une copie.'),
     tr('app: En attendant le réseau, les fichiers restent sur ton téléphone. Ils en sont effacés après l\'envoi.'),
     tr('app: Les bouteilles que tu as ouvertes restent aussi sur ton téléphone, avec leurs photos et messages vocaux, pour être relues sans réseau.'),
   ] },

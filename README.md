@@ -6,15 +6,16 @@ Application indépendante, prévue pour [bouteilleocean.com](https://bouteilleoc
 ## Fonctionnement
 
 - **Jeter** : un message, un endroit, et ce que les autres verront avant de l'ouvrir.
+- **Visible ou caché** : chaque élément a une case « Cacher » : chaque paragraphe (ou seulement sa fin), titre, signature, chaque photo, message vocal ou vidéo, nom du lieu, ville, photo du lieu. Fichiers, photo du lieu et message sont cachés au départ. Un passage caché garde sa place à l'écran, jamais son texte ni sa longueur. Voir « Un élément visible ou caché » plus bas.
 - **Trouver l'endroit** : un seul champ prend une adresse, une ville, un nom de lieu, un lien Google Maps (court compris) ou des coordonnées (`core/lieux.ts`). La recherche passe par notre serveur (`server/lib/Lieux.php`), qui interroge [Photon](https://github.com/komoot/photon) sans clé : 200 recherches par heure et par connexion, 3 000 par jour en tout. Sans réseau, la carte, la position et les coordonnées suffisent.
 - **Reprendre** : l'étape, la recherche en cours et les changements d'un brouillon restent sur l'appareil (`core/reprise.ts`). Une page rechargée ou une app fermée après un détour par une autre app rouvre au même endroit.
-- **Fiche du lieu** : nom, ville et photo, facultatifs, avec les coordonnées et le code plus calculés sur l'appareil. Nom et ville sont publics si la position est exacte ; avec une zone de 1 km, seule la ville l'est ; avec une zone de 10 km, rien ne l'est avant l'ouverture (`Api::shownPlace`). La photo reste cachée jusqu'à l'ouverture, sauf si l'auteur coche « Montrer la photo du lieu » avec un point exact (`cover` dans `shown`). Aucun service extérieur n'est appelé pour la remplir.
+- **Fiche du lieu** : nom, ville et photo, facultatifs, avec les coordonnées et le code plus calculés sur l'appareil. Une zone de 1 km cache d'office le nom et la photo, une zone de 10 km cache aussi la ville (`Api::shownPlace`). Aucun service extérieur n'est appelé pour la remplir.
 - **Chercher** : une carte de toutes les bouteilles publiques. La page de chacune donne l'itinéraire : dans Google Maps sur le site, tracé sur la carte dans l'app, avec un bouton vers Google Maps pour le guidage vocal.
 - **Recherche Google** : `/bouteille/…` et `/sitemap.xml`, écrits par l'API (`server/lib/Page.php`), donnent à lire ce que la carte montre à tous, sans la signature. L'auteur peut l'éteindre, bouteille par bouteille (« Visible aussi sur Google ») : elle quitte alors aussi `/api/carte.kml`, lu par Google Earth. Le lien partagé reste `/carte/…`, dont l'aperçu ne dit rien de la bouteille.
 - **Filtrer** : par mot, pays, bouteilles trouvées ou non, parcours, bouteilles uniques. Les bouteilles trop proches se groupent.
 - **Ouvrir** : le serveur ne donne la partie cachée qu'à la distance choisie par l'auteur : 100 m, 1 km ou 10 km du vrai point (jusqu'à 50 m de plus si le GPS est imprécis). Les bouteilles jetées avant ce choix gardent 50 m.
 - **Avant de jeter** : l'essentiel d'abord, le reste dans « Plus d'options », puis un récapitulatif qui signale les réglages contradictoires (`core/recap.ts`, commun au site et à l'app). Aucune précision n'est choisie d'avance.
-- **Corriger** : après le jet, l'auteur change l'aperçu, la photo du lieu montrée ou cachée, la position montrée, la fiche du lieu, les indices, la date de fin et la présence sur Google. Jamais le message ni le vrai point. Une nouvelle photo du lieu repasse par la vérification.
+- **Corriger** : après le jet, l'auteur change ce qui est visible ou caché, la position montrée, la fiche du lieu, les indices, la date de fin et la présence sur Google. Jamais le message ni le vrai point. Une nouvelle photo du lieu repasse par la vérification.
 - **Fin** : « Intemporelle » (elle ne disparaît jamais) ou « Unique » (seule la première personne sur place l'ouvre, et la carte la montre ensuite « Déjà trouvée »).
 - **Photo, voix, vidéo** : cinq fichiers au plus par bouteille. Le lieu de prise de vue est effacé par le serveur.
 - **Indices** : jusqu'à cinq, dévoilés à mesure qu'on approche.
@@ -24,15 +25,31 @@ Application indépendante, prévue pour [bouteilleocean.com](https://bouteilleoc
 - **Carnet de bord** (`/passeport`) : bouteilles trouvées, pays, distance et badges.
 - **Nouvelles** : une bouteille trouvée ou un nouveau mot sont signalés sur « Carnet ». L'auteur peut demander un e-mail, au plus un par jour et par bouteille, et une notification dans l'app.
 - **Mes bouteilles dans Google Earth** : l'auteur connecté enregistre un fichier KML de ses bouteilles jetées, privées comprises (titre, date, position exacte, jamais le message). Il est composé sur l'appareil (`core/kml.ts`) : aucune adresse ne le donne. Sur Android, l'app ouvre le site pour cela.
-- **Bouteille privée** : absente de la carte, elle se lit avec un lien secret, fait de mots lisibles et d'un code (`/b/pour-lea-…`). Seul le code compte, donc les mots se changent sans couper un lien déjà envoyé. Les liens d'avant marchent toujours.
+- **Bouteille privée** : absente de la carte, elle a un lien secret et les mêmes réglages qu'une publique. L'auteur choisit : lisible de partout avec le lien, ou seulement sur place (`onsite`), avec indices, distance et « Unique ». Sur place, le destinataire n'a pas besoin de compte. Ni parcours ni présence sur Google. Son lien est fait de mots lisibles et d'un code (`/b/pour-lea-…`) : seul le code compte, donc les mots se changent sans couper un lien déjà envoyé. Les liens d'avant marchent toujours.
 - **Envoi direct** : WhatsApp, SMS, e-mail ou Instagram, message prêt, depuis l'app de messagerie de l'auteur (`core/partage.ts`). Le contact reste sur son appareil. Instagram ne laisse pas préparer un message : il est copié, à coller.
-- **Répondre** : le destinataire d'une bouteille privée laisse un mot sans compte, lu par l'auteur seulement. Une réponse par appareil, vingt par bouteille.
+- **Répondre** : le destinataire d'une bouteille privée laisse un mot sans compte, lu par l'auteur seulement. Une réponse par appareil, vingt par bouteille. Si elle s'ouvre sur place, il faut l'avoir ouverte.
 - **Jeter à nouveau** : une de ses bouteilles redevient un brouillon neuf, fichiers compris, à compléter puis à jeter au même endroit ou ailleurs. L'ancienne ne bouge pas.
 - **Montrer sa trouvaille** : une image à publier, dessinée sur l'appareil (`/trouvaille`), avec seulement ce que la carte montre déjà à tous.
 - **Contacts en bas de page** : `core/liens.ts`. Le lien Instagram apparaît dès que `INSTAGRAM` contient le nom du compte.
 - **Sans réseau** : la bouteille est gardée sur l'appareil avec le lieu et l'heure du dépôt, puis publiée au retour du réseau, quand le site est ouvert.
 
 La position vient de l'appareil : une personne décidée peut la falsifier. Ne rien cacher de confidentiel.
+
+## Un élément visible ou caché
+
+Ce qu'aucun de ces trois réglages ne montre ne quitte le serveur qu'à l'ouverture.
+
+| Champ | Contenu | En base |
+|---|---|---|
+| `shown` | liste parmi `title`, `from`, `spot`, `city`, `cover` ; `body` si tout le message est visible | `shown` |
+| `files_shown` | identifiants des photos, voix et vidéos visibles | `files_shown` |
+| `parts` | message entier, en passages `{ text, hidden }` | `veil`, en longueurs |
+
+- L'auteur envoie et relit ces champs (`PUT`, `PATCH`, `GET /bottles`). La carte et `GET /b/…/fiche` donnent `parts` avec un texte vide pour un passage caché, et `files` avec les seuls fichiers visibles.
+- `preview` est tiré de `parts` par le serveur, pour Google, la recherche et les apps 12 et précédentes. Si tout le message est caché, il porte l'accroche écrite à part.
+- Une app qui n'envoie pas `parts` ne défait pas les choix faits ailleurs, tant qu'elle ne change ni le message ni l'aperçu.
+- Calculs communs au site et à l'app : `core/voile.ts`. Écrans : `web/src/voile.ts`, `mobile/src/voile.tsx`.
+- `veil` vaut NULL pour une bouteille d'avant ce choix : elle garde son affichage, et une privée s'ouvre directement.
 
 ## Organisation
 

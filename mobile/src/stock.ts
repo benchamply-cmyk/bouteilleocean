@@ -24,3 +24,6 @@ export const session = {
     changed();
   },
 };
+
+/** Signature de l'auteur, la même pour toutes ses bouteilles. */
+export const SIGN = 'signature';

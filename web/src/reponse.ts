@@ -41,8 +41,8 @@ const after = (to: To, trophy: () => Trophy): HTMLElement => h('div.ensuite', {}
     session.get() ? null : inviteNote(tr('Pendant la bêta, il faut une invitation pour créer un compte.'))));
 
 /** `seen` : la bouteille telle que la carte la montre. Rien d'autre n'entre dans l'image. */
-export const afterFind = (o: Opened, seen: PublicBottle | null): HTMLElement =>
-  after({ path: `/carte/${o.id}`, from: o.from, receipt: o.receipt, signed: o.signed, done: () => markSigned(o.id) }, () => trophyOf(seen, false, findOf(o.id)?.found_at ?? new Date().toISOString()));
+export const afterFind = (o: Opened, path: string, seen: PublicBottle | null): HTMLElement =>
+  after({ path, from: o.from, receipt: o.receipt, signed: o.signed, done: () => markSigned(o.id) }, () => trophyOf(seen, path.startsWith('/b/'), findOf(o.id)?.found_at ?? new Date().toISOString()));
 
 const KEY = 'reponses';
 const answered = (): string[] => { try { return JSON.parse(localStorage.getItem(KEY) ?? '[]') as string[]; } catch { return []; } };

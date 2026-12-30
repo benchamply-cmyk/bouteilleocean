@@ -173,10 +173,10 @@ export function Options<V extends string>({ value, onPick, list }: { value: V | 
   );
 }
 
-export function Check({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
+export function Check({ label, say, on, onPress }: { label: string; /** Lu à voix haute, quand le texte à l'écran ne suffit pas. */ say?: string; on: boolean; onPress: () => void }) {
   const { P, T } = useLook();
   return (
-    <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: on }} onPress={onPress} style={[S.ligne, { minHeight: 44 }]}>
+    <Pressable accessibilityRole="checkbox" accessibilityLabel={say} accessibilityState={{ checked: on }} onPress={onPress} style={[S.ligne, { minHeight: 44 }]}>
       <View style={{ width: 24, height: 24, borderWidth: 2.5, alignItems: 'center', justifyContent: 'center', borderColor: on ? P.plein : P.encre, backgroundColor: on ? P.plein : P.carte }}>
         {on ? <Svg width={14} height={14} viewBox="0 0 14 14"><Path d="M2 7.5l3.5 3.5L12 3.5" stroke={P.surPlein} strokeWidth={2.4} fill="none" strokeLinecap="round" strokeLinejoin="round" /></Svg> : null}
       </View>

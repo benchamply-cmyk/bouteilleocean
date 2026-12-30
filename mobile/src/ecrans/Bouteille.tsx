@@ -1,14 +1,14 @@
 import { useIsFocused } from '@react-navigation/native';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Platform, ScrollView, Share, Text, Vibration, View } from 'react-native';
+import { Linking, Platform, ScrollView, Share, Text, Vibration, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { etapeOf } from '../../../core/etape.ts';
-import { bearing, distanceKm, windOf } from '../../../core/geo.ts';
+import { bearing, distanceKm, googleDirectionsUrl, windOf } from '../../../core/geo.ts';
 import { reachOf } from '../../../core/recap.ts';
 import type { Opened, PublicBottle } from '../../../core/types.ts';
-import { api, ApiError, SITE } from '../api';
+import { api, ApiError } from '../api';
 import { block } from '../blocage';
 import { knownBottles, refreshMap } from '../carte';
 import { copyOf, dropCopy, needsNetwork } from '../copies';
@@ -17,11 +17,14 @@ import { Reponse, Trouvaille } from '../reponse';
 import { trophyOf } from '../../../core/partage.ts';
 import { Indices } from '../indices';
 import { useMarche, type Marche } from '../marche';
-import { Letter } from '../lettre';
+import { Files, Letter } from '../lettre';
 import { FicheLieu } from '../lieu';
 import type { Props } from '../nav';
 import { forgetPassage, keepOpened, keepPassage, passageOf } from '../passages';
 import { locate, type Fix } from '../position';
+import { isPrivate, linkOf, pathOf, privateCard } from '../privees';
+import { TexteFerme } from '../voile';
+import { closedText, hiddenFiles } from '../../../core/voile.ts';
 import { unreachable } from '../reseau';
 import { session } from '../stock';
 import { findOf, proof, receiptFor, steps } from '../trouvailles';
@@ -36,11 +39,11 @@ import { tr } from '../../../core/langue.ts';
 export function Bouteille({ route, navigation }: Props<'bouteille'>) {
   const { P, T } = useLook();
   const { id } = route.params;
-  const [b, setB] = useState(() => knownBottles().find((q) => q.id === id)), [missing, setMissing] = useState('');
+  const [b, setB] = useState(() => knownBottles().find((q) => q.id === id) ?? privateCard(id)), prive = isPrivate(id), [missing, setMissing] = useState('');
   const [o, setO] = useState<Opened | null>(null);
   const [say, setSay, run] = useSay();
   useEffect(() => {
-    if (b) return;
+    if (b || prive) return;
     refreshMap().then((list) => { const f = list.find((q) => q.id === id); if (f) setB(f); else setMissing(tr('Cette bouteille n\'est plus sur la carte.')); }).catch((e: Error) => setMissing(e.message));
   }, [b, id]);
 
@@ -60,7 +63,7 @@ export function Bouteille({ route, navigation }: Props<'bouteille'>) {
     let p: Fix | null = null;
     if (!known) { setSay({ text: tr('Recherche de ta position…') }); p = await locate(); marche.setMe(p); setSay(null); }
     try {
-      const r = await api<Opened>('POST', `/carte/${id}/open`, { ...(p ?? {}), ...proof(id), receipt: receiptFor(id) });
+      const r = await api<Opened>('POST', `${pathOf(id)}/open`, { ...(p ?? {}), ...proof(id), receipt: receiptFor(id) });
       keepOpened(r);
       setO(copyOf<Opened>(id) ?? r);
     } catch (e) {
@@ -77,22 +80,22 @@ export function Bouteille({ route, navigation }: Props<'bouteille'>) {
 
   const marche = useMarche(id, b, !!known || !!o);
   const light = useIsFocused() ? <StatusBar style="light" /> : null;
-  useLayoutEffect(() => { navigation.setOptions({ headerRight: () => <Rond name="partager" kind="nu-clair" label={tr('Partager')} onPress={() => Share.share({ message: `${SITE}/carte/${id}` }).catch(() => {})} /> }); }, [navigation, id]);
+  useLayoutEffect(() => { navigation.setOptions({ headerRight: () => <Rond name="partager" kind="nu-clair" label={tr('Partager')} onPress={() => Share.share({ message: linkOf(id) }).catch(() => {})} /> }); }, [navigation, id]);
 
   // Une clé à part : la page ouverte commence en haut, même si la fiche avait défilé.
   if (o) return (
     <Page key="ouverte">
       {light}
-      <Letter heading={o.receipt ? tr('Tu l\'as trouvée.') : tr('Ta bouteille est bien là.')} found={o.receipt ? findOf(id)?.found_at : undefined} o={o} report={(r) => api('POST', `/carte/${id}/report`, { ...r, receipt: o.receipt })} />
+      <Letter heading={o.receipt ? tr('Tu l\'as trouvée.') : tr('Ta bouteille est bien là.')} found={o.receipt ? findOf(id)?.found_at : undefined} o={o} report={(r) => api('POST', `${pathOf(id)}/report`, { ...r, receipt: o.receipt })} />
       {o.receipt ? <>
-        <Reponse id={o.id} title={o.title} from={o.from} receipt={o.receipt} signed={o.signed} />
-        <Trouvaille t={trophyOf(b && !steps().some((q) => q.id === id) ? b : null, false, findOf(id)?.found_at ?? new Date().toISOString())} />
+        <Reponse id={o.id} title={o.title} from={o.from} receipt={o.receipt} signed={o.signed} path={prive ? pathOf(id) : undefined} />
+        <Trouvaille t={trophyOf(b && !prive && !steps().some((q) => q.id === id) ? b : null, prive, findOf(id)?.found_at ?? new Date().toISOString())} />
       </> : null}
       <FicheLieu b={o} />
       {needsNetwork(o.files) ? <Text style={T.doux}>{tr('Un fichier de cette bouteille ne se lit qu\'avec du réseau.')}</Text> : null}
       {o.next.length ? <View style={S.bloc}><Text accessibilityRole="header" style={T.h2}>{tr('Le parcours continue')}</Text><Text style={T.doux}>{tr('Cette étape n\'apparaît que pour toi, sur cet appareil et dans ton compte.')}</Text>
         {o.next.map((n) => <Button key={n.id} label={nameOf(n)} onPress={() => navigation.push('bouteille', { id: n.id })} />)}</View> : null}
-      {o.receipt && session.get() ? <View style={S.bloc}>
+      {o.receipt && !prive && session.get() ? <View style={S.bloc}>
         <Confirm label={tr("Bloquer cette personne")} sure={tr("Ne plus voir ses bouteilles, ni elle les tiennes ?")} act={() => run(async () => { await block({ bottle_id: id }); navigation.popToTop(); })} />
         <Status say={say} />
       </View> : null}
@@ -101,11 +104,11 @@ export function Bouteille({ route, navigation }: Props<'bouteille'>) {
   if (!b) return (
     <Page>
       {light}
-      {known ? <><Text style={T.p}>{known.title || tr('Une bouteille déjà trouvée')}</Text><Status say={say} /><Button label={tr("Relire la bouteille")} onPress={open} /></>
+      {known || prive ? <><Text style={T.p}>{known?.title || tr('Une bouteille déjà trouvée')}</Text><Status say={say} /><Button label={tr("Relire la bouteille")} onPress={open} /></>
         : <Text style={missing ? T.erreur : T.doux}>{missing || tr('Chargement…')}</Text>}
     </Page>
   );
-  const ready = Date.parse(b.arrives_at) <= Date.now(), gone = b.once && b.found > 0 && !known, title = nameOf(b);
+  const ready = Date.parse(b.arrives_at) <= Date.now(), gone = b.once && b.found > 0 && !known, title = nameOf(b), text = closedText(b), left = contents(hiddenFiles(b));
   return (
     <View style={{ flex: 1, backgroundColor: P.feuille }}>
       {light}
@@ -116,7 +119,8 @@ export function Bouteille({ route, navigation }: Props<'bouteille'>) {
         </View>
         <View style={S.page}>
           <View style={S.bloc}>
-            <Text style={T.lettre}>{teaser(b)}</Text>
+            {text.length ? <TexteFerme parts={text} /> : <Text style={T.lettre}>{teaser(b)}</Text>}
+            <Files files={b.files} />
             {b.body ? null : <Text style={T.doux}>{tr`La suite se lit là-bas, à moins de ${metres(reachOf(b))}.`}</Text>}
           </View>
           {passage ? <View style={S.bloc}>
@@ -125,7 +129,7 @@ export function Bouteille({ route, navigation }: Props<'bouteille'>) {
             <Link label={tr("Oublier ce passage")} onPress={() => forgetPassage(id)} />
           </View> : null}
           {b.hints && !known && !gone ? <Indices b={b} marche={marche} /> : null}
-          {Object.keys(b.contents).length ? <Text style={T.p}>{tr`Dedans : ${contents(b.contents)}.`}</Text> : null}
+          {left ? <Text style={T.p}>{tr`Dedans, à découvrir : ${left}.`}</Text> : null}
           {b.parcours && !known ? <Text style={T.p}>{tr('Elle fait partie d\'un parcours : en l\'ouvrant, tu découvres la suite.')}</Text> : null}
           {b.once ? <Text style={T.p}>{gone ? tr('Bouteille unique : une personne l\'a déjà ouverte.') : tr('Bouteille unique : seule la première personne sur place pourra l\'ouvrir.')}</Text> : null}
           {b.expires_at ? <Text style={T.p}>{tr`Elle disparaît le ${day(b.expires_at)}.`}</Text> : null}
@@ -135,7 +139,7 @@ export function Bouteille({ route, navigation }: Props<'bouteille'>) {
         </View>
       </ScrollView>
       <Geste b={b} marche={marche} known={!!known} say={say} open={open}
-        off={known ? '' : gone ? tr('Déjà trouvée') : ready ? '' : tr`S'ouvre le ${day(b.arrives_at)}`} again={!!passage} map={() => navigation.navigate('itineraire', { id })} />
+        off={known ? '' : gone ? tr('Déjà trouvée') : ready ? '' : tr`S'ouvre le ${day(b.arrives_at)}`} again={!!passage} map={() => (prive ? void Linking.openURL(googleDirectionsUrl(b)) : navigation.navigate('itineraire', { id }))} />
     </View>
   );
 }
