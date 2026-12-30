@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { aloud, arrivals, fromEdge, MOTIONS, PAPERS, PHRASE_MAX, progress, teaser, unveil, unveilFor } from '../core/papier.ts';
 import { recap, warnings } from '../core/recap.ts';
+import { baseOf } from '../core/reprise.ts';
 import type { Draft, Phrase, PublicBottle } from '../core/types.ts';
 
 const p = (more: Partial<Phrase> = {}): Phrase => ({ text: 'Cherche le banc bleu !', m: 1000, by: 'lettres', ...more });
@@ -74,4 +75,9 @@ test('le serveur accepte les mêmes papiers, mouvements et longueur', () => {
   const php = readFileSync('server/lib/Api.php', 'utf8'), list = (k: string) => [...php.match(new RegExp(`${k} = \\[([^\\]]*)`))![1].matchAll(/'(\w+)'/g)].map((m) => m[1]);
   assert.deepEqual([list('PAPERS'), list('MOTIONS')], [PAPERS.map(([k]) => k), MOTIONS.map(([k]) => k)]);
   assert.ok(php.includes(`self::text($p, 'text', ${PHRASE_MAX})`));
+});
+
+test('reprise d\'un brouillon : phrase, papier ou mouvement changés ailleurs comptent', () => {
+  const d = { id: 'a', phrase: null, paper: 'feuille', motion: 'pose' } as unknown as Draft;
+  for (const more of [{ phrase: p() }, { paper: 'nuit' }, { motion: 'maree' }] as Partial<Draft>[]) assert.notEqual(baseOf({ ...d, ...more }), baseOf(d));
 });
