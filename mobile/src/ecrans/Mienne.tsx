@@ -1,6 +1,6 @@
 import { randomUUID } from 'expo-crypto';
 import { useEffect, useState } from 'react';
-import { Image, Share, Text, View } from 'react-native';
+import { Image, Text, View } from 'react-native';
 import { formatPos } from '../../../core/geo.ts';
 import { motifLabel } from '../../../core/textes.ts';
 import { PLACES, toFind, upToDate } from '../../../core/recap.ts';
@@ -18,10 +18,12 @@ import { PhotoLieu, placeText } from '../lieu';
 import type { Props } from '../nav';
 import { Depart } from '../affiche';
 import { Envoyer } from '../envoyer';
+import { Partager } from '../partager';
+import { bottleThing } from '../../../core/partage.ts';
 import { dropFiles, sendFiles } from '../envoi';
 import { Voiles } from '../voile';
 import { load, SIGN } from '../stock';
-import { Cover, Indices, Moment, SurGoogle } from './Ecrire';
+import { Cover, Indices, Moment, SurGoogle, Voyager } from './Ecrire';
 import { Button, Confirm, day, Field, Link, Options, Page, Paper, S, Status, useSay, useLook, Nom } from '../ui';
 import { tr } from '../../../core/langue.ts';
 
@@ -64,8 +66,8 @@ function Correction({ b, done, close }: { b: MyBottle; done: () => Promise<void>
   const put = (more: Partial<Draft>) => setD((x) => ({ ...x, ...more }));
   const save = () => run(async () => {
     // Le message et le vrai point n'y sont pas : ils ne changent plus.
-    const { preview, shown, parts, files_shown, place, spot, city, expires_at, hints, phrase, google } = d;
-    await api('PATCH', `/bottles/${b.id}`, { preview, shown, parts, files_shown, place, spot, city, expires_at, ...(toFind(b) ? { hints, phrase } : {}), ...(pub ? { google } : {}) });
+    const { preview, shown, parts, files_shown, place, spot, city, expires_at, hints, phrase, google, relay } = d;
+    await api('PATCH', `/bottles/${b.id}`, { preview, shown, parts, files_shown, place, spot, city, expires_at, ...(toFind(b) ? { hints, phrase } : {}), ...(pub ? { google, relay } : {}) });
     await sendFiles({ id: b.id, media }, (text) => setSay({ text }));
     dropFiles({ media });
     await done();
@@ -85,6 +87,7 @@ function Correction({ b, done, close }: { b: MyBottle; done: () => Promise<void>
       <Cover bottle={b.id} media={media} setMedia={setMedia} sent={cover} setSent={setCover} />
       {toFind(b) ? <><EcrirePhrase phrase={d.phrase} onChange={(phrase) => put({ phrase })} /><Text style={T.label}>{tr('Indices')}</Text><Indices hints={d.hints} onChange={(hints) => put({ hints })} /></> : null}
       {d.expires_at ? <Moment label={tr("Disparaît")} value={new Date(d.expires_at)} onChange={(t) => put({ expires_at: t?.toISOString() ?? null })} /> : null}
+      {pub ? <Voyager on={d.relay} onChange={(relay) => put({ relay })} /> : null}
       {pub ? <SurGoogle on={d.google} onChange={(google) => put({ google })} /> : null}
       <Status say={say} />
       <Button kind="contour" label={tr("Enregistrer")} onPress={save} />
@@ -108,7 +111,7 @@ export function Mienne({ route, navigation }: Props<'mienne'>) {
       {just ? <Depart text={tr('Partie')} label={tr("Elle est partie.")} /> : <Depart ecrit={!!b.title} text={b.title || tr`Bouteille n° ${b.num}`} max={56} />}
       {b.suspended ? <Text style={T.erreur}>{tr`Cette bouteille a été signalée. Elle est retirée en attendant une vérification. Motif : ${motifLabel(b.motif ?? '')}.`}</Text> : null}
       <Text style={T.p}>{b.held ? tr('Elle est bien arrivée') : pub ? tr('Elle est sur la carte') : b.onsite ? tr('Elle s\'ouvre sur place, avec son lien') : tr('Elle se lit avec son lien')}. {b.held ? tr('Elle contient un fichier : elle paraîtra sur la carte après une vérification.') : open ? tr('Elle peut déjà être ouverte.') : tr`Elle s'ouvrira le ${day(b.arrives_at!)}.`}</Text>
-      {pub ? <><Button big label={tr("Partager le lien")} onPress={() => Share.share({ message: url }).catch(() => {})} /><Text selectable numberOfLines={1} style={T.doux}>{url}</Text></>
+      {pub ? <><Partager big thing={bottleThing(SITE, { id: b.id, lat: b.lat!, lon: b.lon!, place: b.place ?? '' })} /><Text selectable numberOfLines={1} style={T.doux}>{url}</Text></>
         : b.suspended || b.status === 'finie' ? null : <Envoyer b={b} />}
       {b.body || b.files?.length || (just && b.title) ? <Paper paper={b.paper}>{just && b.title ? <Nom said={b.title} or="" /> : null}<Feuille o={b} /><Files files={b.files} /></Paper> : null}
       {placeText(b) ? <Text style={T.signature}>{placeText(b)}</Text> : null}
@@ -117,6 +120,11 @@ export function Mienne({ route, navigation }: Props<'mienne'>) {
       <Text style={T.doux}>{formatPos({ lat: b.lat!, lon: b.lon! })}. {pub ? (b.found ? tr`Trouvée ${b.found} fois.` : tr('Pas encore trouvée.')) : b.onsite ? (b.found ? tr('Déjà ouverte sur place.') : tr('Pas encore ouverte.')) : b.status === 'ouverte' ? tr('Déjà lue.') : tr('Pas encore lue.')}</Text>
       {!pub && b.onsite && !b.suspended && b.status !== 'finie' ? <GuideAuteur b={b} /> : null}
       {(pub || b.onsite ? b.found : b.words) ? <LogBook id={b.id} letter={!pub && !b.onsite} /> : null}
+      {b.trips?.length ? <View style={S.bloc}>
+        <Text accessibilityRole="header" style={T.h2}>{tr('Elle voyage')}</Text>
+        <Text style={T.p}>{b.trips.length > 1 ? tr`${b.trips.length} personnes l'ont rejetée ailleurs, avec leur mot.` : tr('Une personne l\'a rejetée ailleurs, avec son mot.')}</Text>
+        {b.trips.map((t, i) => <Button key={t} kind="contour" label={b.trips!.length > 1 ? tr`Voir sur la carte (${i + 1})` : tr('Voir sur la carte')} onPress={() => navigation.navigate('bouteille', { id: t })} />)}
+      </View> : null}
       {b.suspended || b.held ? null : <View style={S.bloc}>
         <Text accessibilityRole="header" style={T.h2}>{tr('Donne-lui une suite')}</Text>
         <Text style={T.doux}>{tr('Reprends son message et ses fichiers, complète-les, puis jette-la au même endroit ou ailleurs. Celle-ci ne bouge pas.')}</Text>

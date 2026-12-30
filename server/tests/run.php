@@ -1216,6 +1216,50 @@ check($codes[14] === 200 && $codes[15] === 429, 'copie : quinze par jour au plus
 foreach (['copie-pub', 'copie-priv', 'copie-tard'] as $id) $call('DELETE', "/bottles/$id", $jo);
 rmdir($dir);
 
+// ---------- Une bouteille qui voyage ----------
+$now += 86400;
+[$va, $vb, $vc] = array_map($login, ['voyage-a@exemple.fr', 'voyage-b@exemple.fr', 'voyage-c@exemple.fr']);
+foreach ([[$va, 'Ada'], [$vb, 'Bea'], [$vc, 'Cid']] as [$t, $nom]) { $call('POST', '/me/terms', $t, ['terms' => Api::TERMS]); $call('PATCH', '/me', $t, ['name' => $nom]); }
+$pub = ['visibility' => 'publique', 'place' => 'region', 'shown' => [], 'hints' => []];
+$sea = fn(float $lat): array => ['lat' => $lat, 'lon' => -20.0, 'accuracy' => 5];
+$call('PUT', '/bottles/voyage-1', $va, $pub + ['title' => 'Partie', 'body' => 'Mot de Ada', 'lat' => 40.12345, 'lon' => -20.0]);
+$call('POST', '/bottles/voyage-1/throw', $va);
+[, $o] = $call('POST', '/carte/voyage-1/open', $vb, $sea(40.12345));
+check($o['relay'] === false && $o['legs'] === [] && $call('POST', '/carte/voyage-1/relay', $vb, ['id' => 'voyage-2'])[0] === 403, 'sans accord de l\'auteur, elle ne voyage pas');
+check($call('PATCH', '/bottles/voyage-1', $va, ['relay' => true])[1]['relay'] === true && $call('PATCH', '/bottles/voyage-1', $va, ['city' => ''])[1]['relay'] === true, 'l\'accord se donne après le jet, et une app d\'avant ne le retire pas');
+check($call('POST', '/carte/voyage-1/relay', $vc, ['id' => 'voyage-x'])[0] === 403 && $call('POST', '/carte/voyage-1/relay', null, ['id' => 'voyage-x'])[0] === 401, 'il faut l\'avoir trouvée, et un compte');
+[$c, $r2] = $call('POST', '/carte/voyage-1/relay', $vb, ['id' => 'voyage-2']);
+check($c === 200 && $r2['follows'] && $r2['relay'] && $r2['body'] === '' && $r2['status'] === 'brouillon' && $call('POST', '/carte/voyage-1/relay', $vb, ['id' => 'voyage-2'])[1] === $r2, 'un brouillon à son nom, une seule fois');
+$next = ['title' => '', 'body' => 'Mot de Bea', 'lat' => 10.5, 'lon' => -20.0, 'relay' => true];
+$call('PUT', '/bottles/voyage-2', $vb, ['visibility' => 'privee'] + $next + $pub);
+check($call('POST', '/bottles/voyage-2/throw', $vb)[0] === 422, 'une bouteille qui voyage reste publique');
+$call('PUT', '/bottles/voyage-2', $vb, $next + $pub);
+check($call('POST', '/bottles/voyage-2/throw', $vb)[0] === 200, 'rejetée ailleurs');
+$trips = fn(): array => array_column($call('GET', '/bottles', $va)[1]['bottles'], 'trips', 'id')['voyage-1'];
+check($trips() === ['voyage-2'], 'l\'auteur voit qu\'elle voyage');
+check(!str_contains(json_encode($call('GET', '/carte')[1]), 'Mot de Ada'), 'la carte ne dit rien des messages d\'avant');
+$now += 86400;
+[, $o] = $call('POST', '/carte/voyage-2/open', $vc, $sea(10.5));
+check(array_column($o['legs'], 'body') === ['Mot de Ada'] && $o['legs'][0]['from'] === 'Ada' && !str_contains(json_encode($o['legs']), '40.1') && !isset($o['legs'][0]['lat']), 'sur place : le message d\'avant, sans son endroit');
+$call('POST', '/carte/voyage-2/relay', $vc, ['id' => 'voyage-3']);
+$call('PUT', '/bottles/voyage-3', $vc, ['body' => 'Mot de Cid', 'lat' => -5.0, 'lon' => -20.0] + $pub);
+$call('POST', '/bottles/voyage-3/throw', $vc);
+$legs = fn(string $t): array => array_column($call('POST', '/carte/voyage-3/open', $t, $sea(-5.0))[1]['legs'], 'body');
+check($legs($vc) === ['Mot de Ada', 'Mot de Bea'], 'deux voyages : du premier message au dernier');
+$call('PATCH', '/bottles/voyage-1', $va, ['relay' => false]);
+check($legs($vc) === ['Mot de Bea'], 'accord retiré : son message quitte les bouteilles déjà rejetées');
+$call('PATCH', '/bottles/voyage-1', $va, ['relay' => true]);
+$store->run("UPDATE bottles SET suspended = 1 WHERE id = 'voyage-2'");
+check($legs($vc) === ['Mot de Ada'], 'message retiré par la modération : il disparaît aussi du voyage');
+$store->run("UPDATE bottles SET suspended = 0 WHERE id = 'voyage-2'");
+$call('POST', '/blocks', $vc, ['bottle_id' => 'voyage-1']);
+check($legs($vc) === ['Mot de Bea'], 'une personne bloquée ne se lit pas non plus en voyage');
+$store->run('DELETE FROM blocks');
+$call('DELETE', '/bottles/voyage-2', $vb);
+check($legs($vc) === ['Mot de Ada'] && $trips() === ['voyage-3'], 'une étape effacée : la suite rejoint celle d\'avant');
+$call('DELETE', '/me', $va);
+check($legs($vc) === [] && $store->one("SELECT origin_id FROM bottles WHERE id = 'voyage-3'")['origin_id'] === null, 'compte supprimé : plus rien de lui ne voyage');
+
 // ---------- Phrase à découvrir, papier et mouvement ----------
 $plume = $login('plume@exemple.fr');
 $call('POST', '/me/terms', $plume, ['terms' => Api::TERMS]);

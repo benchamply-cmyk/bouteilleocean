@@ -13,7 +13,7 @@ import { formatPos, plusCode, type Point } from '../../../core/geo.ts';
 import { enqueue, publish, type Waiting } from '../../../core/outbox.ts';
 import { baseOf, hold, release, restore, resume } from '../../../core/reprise.ts';
 import { rewrite } from '../../../core/voile.ts';
-import { endOf, ENDS, HINT_M, metres, missing, PLACES, REACH, recap, setEnd, toFind, upToDate, warnings, type Ligne } from '../../../core/recap.ts';
+import { FOLLOWS, RELAY, endOf, ENDS, HINT_M, metres, missing, PLACES, REACH, recap, setEnd, toFind, upToDate, warnings, type Ligne } from '../../../core/recap.ts';
 import type { Attached, Draft, FileView, Hint, Kind, MyBottle, Place } from '../../../core/types.ts';
 import { Adresse } from '../adresse';
 import { api, ApiError, fileUrl } from '../api';
@@ -38,7 +38,7 @@ import { ContactField } from '../envoyer';
 import { LOCALE, tr } from '../../../core/langue.ts';
 
 const LOCAL = 'brouillon', VOICE_MAX = 180;
-const blank = (): Draft => ({ id: randomUUID(), title: '', body: '', preview: '', shown: ['title', 'from', 'spot', 'city'], parts: [], files_shown: [], onsite: false, recipient: '', lat: null, lon: null, visibility: null, place: null, once: false, hints: [], after_id: '', media: [], spot: '', city: '', opens_at: null, expires_at: null, google: true, reach: REACH[0], phrase: null, paper: 'feuille', motion: 'pose' });
+const blank = (): Draft => ({ id: randomUUID(), title: '', body: '', preview: '', shown: ['title', 'from', 'spot', 'city'], parts: [], files_shown: [], onsite: false, recipient: '', lat: null, lon: null, visibility: null, place: null, once: false, hints: [], after_id: '', media: [], spot: '', city: '', opens_at: null, expires_at: null, google: true, reach: REACH[0], relay: false, phrase: null, paper: 'feuille', motion: 'pose' });
 
 /** Date choisie. L'iPhone montre son sélecteur dans la page, Android ouvre le sien. */
 export function Moment({ label, value, onChange }: { label: string; value: Date; onChange: (d: Date | null) => void }) {
@@ -185,7 +185,12 @@ export function SurGoogle({ on, onChange }: { on: boolean; onChange: (on: boolea
   </View>;
 }
 
-function Editor({ start, fresh, base, reset }: { start: Draft & { files?: FileView[]; cover?: FileView | null }; fresh: boolean; /** Contenu enregistré au serveur, pour un brouillon repris. */ base?: string; reset: () => void }) {
+export function Voyager({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
+  const { T } = useLook();
+  return <View><Check label={RELAY.label} on={on} onPress={() => onChange(!on)} /><Text style={T.doux}>{RELAY.hint}</Text></View>;
+}
+
+function Editor({ start, fresh, base, reset }: { start: Draft & { files?: FileView[]; cover?: FileView | null; follows?: boolean }; fresh: boolean; /** Contenu enregistré au serveur, pour un brouillon repris. */ base?: string; reset: () => void }) {
   const { P, T } = useLook();
   const E = useE();
   const { navigate } = useNavigation(), map = useRef<MapView>(null);
@@ -285,7 +290,8 @@ function Editor({ start, fresh, base, reset }: { start: Draft & { files?: FileVi
 
   /** Réglages de chaque ligne du récapitulatif. L'endroit se change à l'étape d'avant. */
   const edit: Partial<Record<Ligne, () => ReactNode>> = {
-    qui: () => <>
+    // Une bouteille qui voyage reste pour tout le monde.
+    qui: () => start.follows ? <Text style={T.p}>{tr('À trouver sur la carte')}</Text> : <>
       <Options value={d.visibility} onPick={(visibility) => { put({ visibility }); if (visibility === 'publique') setRow(null); }} list={[['publique', tr('À trouver sur la carte'), tr('Visible de tous. Il faut aller sur place pour l\'ouvrir.')], ['privee', tr('Pour quelqu\'un, par un lien'), tr('Absente de la carte. Le lien permet de la lire de partout, ou seulement sur place.')]]} />
       {d.visibility === 'privee' ? <Field ecrit label={tr("Son prénom")} maxLength={60} value={d.recipient} onChangeText={(recipient) => put({ recipient })} /> : null}
       {d.visibility === 'privee' ? <ContactField id={d.id} recipient={d.recipient} onRecipient={(recipient) => put({ recipient })} /> : null}
@@ -315,6 +321,7 @@ function Editor({ start, fresh, base, reset }: { start: Draft & { files?: FileVi
       <Cover bottle={d.id} media={d.media} setMedia={(media) => put({ media })} sent={cover} setSent={setCover} />
       <Text style={T.doux}>{tr('Tu choisis plus haut ce qui en est visible ou caché.')}</Text>
     </>,
+    voyage: () => <Voyager on={d.relay} onChange={(relay) => put({ relay })} />,
     google: () => <SurGoogle on={d.google} onChange={(google) => put({ google })} />,
   };
 
@@ -337,6 +344,7 @@ function Editor({ start, fresh, base, reset }: { start: Draft & { files?: FileVi
       {light}
       <Bandeau photo="houle" height={264} under={under}><Text style={T_NUIT.label}>{tr`${1} sur 3`}</Text><Titre text={tr("Écris ici")} max={100} color={C.jaune} />
         <Invitation covered={70} text={tr('Pendant la bêta, jeter une bouteille est réservé aux invités. Sans compte, ton texte reste sur cet appareil.')} /></Bandeau>
+      {start.follows ? <Text style={[T.p, { marginTop: 14, marginBottom: 80 }]}>{FOLLOWS}</Text> : null}
       <View ref={sheet} collapsable={false} style={{ marginTop: -70 }}><Paper paper={d.paper}><Champs>{({ P, T, SHEET }) => <>
         {titled ? <TextInput testID="titre" accessibilityLabel={tr("Titre")} autoFocus={!d.title} placeholder={tr("Ton titre")} placeholderTextColor={P.efface} maxLength={120} multiline scrollEnabled={false} submitBehavior="blurAndSubmit" value={d.title} onChangeText={(title) => put({ title: title.replace(/\n+/g, ' ') })} style={SHEET.titre} /> : null}
         <TextInput testID="message" accessibilityLabel={tr("Message")} placeholder={tr("Écris ce que tu veux…")} placeholderTextColor={P.efface} multiline scrollEnabled={false} maxLength={5000} value={d.body} onChangeText={(body) => setD((x) => ({ ...x, ...rewrite(x, body) }))} style={SHEET.corps} />

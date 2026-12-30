@@ -4,7 +4,7 @@ import { loadCountries } from './recherche.ts';
 import { distanceKm, frame, read3d } from '../../core/geo.ts';
 import { etapeOf } from '../../core/etape.ts';
 import { metres, reachOf, ZONE_M } from '../../core/recap.ts';
-import { api, session, type FileView, type Hint, type Look, type Opened, type Phrase, type Place, type PublicBottle } from './api.ts';
+import { api, session, type FileView, type Hint, type Leg, type Look, type Opened, type Phrase, type Place, type PublicBottle } from './api.ts';
 import { closedLines } from './voile.ts';
 import { closedText, hiddenFiles } from '../../core/voile.ts';
 import { contents, filesView } from './fichiers.ts';
@@ -18,7 +18,9 @@ import { chooseMap } from './fond.ts';
 import { findOf, forgetSteps, foundIds, syncFound, proof, receiptFor, remember, steps } from './trouvailles.ts';
 import { closeKeep, keepButton, offerCopy } from './garder.ts';
 import type { What } from '../../core/garder.ts';
-import { directions, placeSheet, shareButton } from './lieu.ts';
+import { directions, placeSheet } from './lieu.ts';
+import { bottleThing } from '../../core/partage.ts';
+import { shareButton } from './partager.ts';
 import { isBroken } from '../../core/ouverture.ts';
 import { breakOpen, loadFilm } from './ouverture.ts';
 import { reportZone } from './textes.ts';
@@ -43,6 +45,10 @@ export function opened(title: string, o: Look & { title?: string; body?: string;
     h(`${papier(o)}.deplie`, { role: 'article' }, o.phrase ? h('p.phrase.ecrit', {}, o.phrase.text) : null, o.body ? moving(o.body, o.motion) : null, filesView(o.files),
       said('p.signature', o.from, tr('Sans signature')), h('p.cachet', {}, tr`Bouteille n° ${o.num}, jetée le ${day(o.thrown_at)}${found ? tr`, trouvée le ${day(found)}` : ''}`)), zone);
 }
+
+/** Messages d'avant, dans une bouteille qui a voyagé. */
+const legsBox = (legs: Leg[] = []): HTMLElement | null => (legs.length ? h('section.voyages', {}, h('h2', {}, tr('Elle a voyagé')), h('p.doux', {}, tr('Ce qu\'elle disait avant d\'arriver ici, du premier message au dernier.')),
+  ...legs.map((l) => h('article.papier', {}, l.title ? said('h3', l.title) : null, l.body ? h('p.texte', {}, l.body) : null, filesView(l.files), h('p.signature', {}, l.from || tr('Sans signature')), h('p.cachet', {}, tr`Bouteille n° ${l.num}, jetée le ${day(l.thrown_at)}`)))) : null);
 
 /** Bloquer l'auteur : ses bouteilles quittent ma carte, et les miennes quittent la sienne. */
 function blockBox(id: string): HTMLElement {
@@ -110,7 +116,7 @@ export function closedView(b: PublicBottle, more: string): (HTMLElement | null)[
 }
 
 type Approach = {
-  panel: HTMLElement; back: HTMLElement | null; /** Adresse de la bouteille dans l'API : /carte/… ou, pour une privée, /b/… */ base: string; /** Lien à partager. */ url: string;
+  panel: HTMLElement; back: HTMLElement | null; /** Adresse de la bouteille dans l'API : /carte/… ou, pour une privée, /b/… */ base: string; /** Lien d'une privée, à partager. */ url?: string;
   me: () => Fix | null; moved: (p: Fix) => void; opened: () => void; next: (id: string) => void; /** La carte la montre à tous. */ seen: boolean;
 };
 /** Fiche d'une bouteille à trouver, jusqu'à son ouverture sur place. La même pour la carte et pour une bouteille privée. */
@@ -131,7 +137,7 @@ export function approach(b: PublicBottle, { panel, back, base, url, me, moved, o
         const page = opened(o.receipt ? tr('Tu l\'as trouvée.') : tr('Ta bouteille est bien là.'), o, (r) => api('POST', `${base}/report`, { ...r, receipt: o.receipt }), o.receipt ? findOf(id)?.found_at : undefined);
         const show = () => {
           done();
-          fill(panel, back, page, pub ? null : myTrail(o, b, base), o.receipt ? afterFind(o, base, seen ? b : null) : null, placeSheet(o), o.next.length ? h('section.jeu', {}, h('h2', {}, tr('Le parcours continue')), h('p.doux', {}, tr('Cette étape n\'apparaît que pour toi, sur cet appareil et dans ton compte.')),
+          fill(panel, back, page, legsBox(o.legs), pub ? null : myTrail(o, b, base), o.receipt ? afterFind(o, base, seen ? b : null) : null, placeSheet(o), o.next.length ? h('section.jeu', {}, h('h2', {}, tr('Le parcours continue')), h('p.doux', {}, tr('Cette étape n\'apparaît que pour toi, sur cet appareil et dans ton compte.')),
           ...o.next.map((n) => h('button.bouton', { type: 'button', onclick: () => next(n.id) }, name(n)))) : null, keepButton(copy(o)), pub && o.receipt && session.get() ? blockBox(id) : null);
           panel.scrollTo(0, 0);
           page.querySelector('header')!.focus({ preventScroll: true });
@@ -155,7 +161,7 @@ export function approach(b: PublicBottle, { panel, back, base, url, me, moved, o
         off || here ? null : directions(b, 'a.bouton.grand'),
         !off && here ? h('button.bouton.grand', { type: 'button', onclick: open }, known ? tr('Relire la bouteille') : tr('Ouvrir la bouteille')) : null,
         off || here ? null : h('button.lien', { type: 'button', onclick: open }, tr('Je suis déjà sur place')),
-        shareButton(name(b), url));
+        shareButton(() => bottleThing(location.origin, b, pub ? undefined : url)));
     };
     gesture();
     const sea = h('p.conseil', { hidden: true }, SEA_ADVICE);
@@ -270,7 +276,7 @@ export function mapPage(wanted?: string): HTMLElement {
     draw();
     map.center(b, b.place === 'exacte' ? 1000 : 40);
     const back = h('button.lien', { type: 'button', onclick: () => { visit('/carte'); toList(); } }, tr('← Toutes les bouteilles'));
-    approach(b, { panel, back, base: `/carte/${id}`, url: `${location.origin}/carte/${id}`, me: () => me, moved: (p) => { me = p; map.setUser(p); }, opened: draw, next: (n) => { merge(); select(n); }, seen: publicOnes.has(id) });
+    approach(b, { panel, back, base: `/carte/${id}`, me: () => me, moved: (p) => { me = p; map.setUser(p); }, opened: draw, next: (n) => { merge(); select(n); }, seen: publicOnes.has(id) });
   };
 
   panel.append(intro(), h('p.doux', {}, tr('Chargement des bouteilles…')));

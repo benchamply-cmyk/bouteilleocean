@@ -64,7 +64,7 @@ test('la liste dit si le texte vient de l\'auteur ou de l\'app', () => {
 });
 
 test('récapitulatif et conseils tiennent compte de la phrase', () => {
-  const d = { id: 'x', title: '', body: 'a', preview: '', shown: [], parts: null, files_shown: [], onsite: false, recipient: '', lat: 1, lon: 2, visibility: 'publique', place: 'exacte', once: false, hints: [], after_id: '', media: [], google: true, reach: 1000, spot: '', city: '',
+  const d = { id: 'x', title: '', body: 'a', preview: '', shown: [], parts: null, files_shown: [], onsite: false, relay: false, recipient: '', lat: 1, lon: 2, visibility: 'publique', place: 'exacte', once: false, hints: [], after_id: '', media: [], google: true, reach: 1000, spot: '', city: '',
     opens_at: null, expires_at: null, phrase: p(), paper: 'feuille', motion: 'pose' } satisfies Draft;
   assert.ok(recap(d, { name: '', cover: false }, (x) => x).some(([k, , v]) => k === 'jeu' && v === 'une phrase à découvrir'));
   assert.equal(warnings(d, {}).length, 1);

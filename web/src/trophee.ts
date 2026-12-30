@@ -1,7 +1,8 @@
-import { readTrophy, trophyHead, trophyText, type Trophy } from '../../core/partage.ts';
+import { readTrophy, trophyHead, trophyText, trophyThing, type Trophy } from '../../core/partage.ts';
 import { SITE_NAME } from '../../core/liens.ts';
 import { tr } from '../../core/langue.ts';
 import { day, fill, h } from './dom.ts';
+import { shareButton } from './partager.ts';
 
 /** Format portrait d'Instagram. */
 const W = 1080, H = 1350, PAD = 72;
@@ -70,10 +71,9 @@ async function shown(t: Trophy): Promise<HTMLElement> {
   const file = new File([blob], NAME, { type: 'image/png' }), url = URL.createObjectURL(blob), text = trophyText(t);
   const share = 'canShare' in navigator && navigator.canShare({ files: [file] })
     ? h('button.bouton', { type: 'button', onclick: () => navigator.share({ files: [file], text }).catch(() => {}) }, tr('Partager l\'image')) : null;
-  const copy = h('button.contour', { type: 'button', onclick: async () => { try { await navigator.clipboard.writeText(text); copy.textContent = tr('Copié'); } catch { copy.textContent = text; } } }, tr('Copier le texte'));
   return h('div.trophee', {}, h('img', { src: url, alt: trophyHead(t), width: W, height: H }),
     h('p.doux', {}, t.letter ? tr('L\'image ne dit ni de qui elle vient, ni ce qu\'elle contient.') : tr('L\'image montre seulement ce que tout le monde voit déjà sur la carte. Le message reste secret.')),
-    h('div.actions', {}, share, h(share ? 'a.contour' : 'a.bouton', { href: url, download: NAME }, tr('Enregistrer l\'image')), copy));
+    h('div.actions', {}, share, h(share ? 'a.contour' : 'a.bouton', { href: url, download: NAME }, tr('Enregistrer l\'image')), shareButton(() => trophyThing(t), tr('Partager un lien'))));
 }
 
 /** Page ouverte par l'app : elle dessine l'image, et la rend à l'app si celle-ci l'attend. */

@@ -1,9 +1,11 @@
 import { memo, useEffect } from 'react';
-import { Share, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { Polyline } from 'react-native-maps';
 import { DELAY, type TraceLine } from '../../core/trace.ts';
 import { tr } from '../../core/langue.ts';
 import { api, SITE } from './api';
+import { traceThing } from '../../core/partage.ts';
+import { Partager } from './partager';
 import { knownTrace, refreshTrace } from './trace';
 import { Button, C, Confirm, day, S, Status, useSay, useStock, useLook } from './ui';
 
@@ -32,7 +34,7 @@ export function MaTrace() {
       <Text style={T.doux}>{tr`Mise à jour le ${day(t.updated_at)}. ${t.secret ? tr('Toute personne qui a le lien peut la voir.') : tr('Toi seul la vois, sur la carte, une fois ton compte connecté.')}`}</Text>
       {t.secret ? <>
         <Text style={T.doux}>{t.delay ? tr`Le lien ne montre pas les ${t.delay} derniers jours.` : tr('Le lien montre aussi ta dernière position.')}</Text>
-        <Button kind="contour" label={tr('Partager le lien')} onPress={() => Share.share({ message: `${SITE}/trace/${t.secret}` }).catch(() => {})} />
+        <Partager kind="contour" thing={traceThing(SITE, t.secret)} />
         <Button kind="contour" label={tr('Arrêter le partage')} onPress={() => act('DELETE', '/trace/partage')} />
       </> : <>
         <Button kind="contour" label={tr`Créer un lien, avec ${DELAY} jours de retard`} onPress={() => act('POST', '/trace/partage', { delay: DELAY })} />

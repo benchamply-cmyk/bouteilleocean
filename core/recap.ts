@@ -22,7 +22,7 @@ export const PLACES: [Place, string, string][] = [
 const placeLabel = (p: Place): string => PLACES.find(([k]) => k === p)![1];
 
 /** Brouillon repris tel qu'il était gardé : les réglages arrivés depuis prennent leur valeur de départ. */
-export const upToDate = <D extends Draft>(d: D): D => ({ ...d, google: d.google ?? true, reach: REACH.some((m) => m === d.reach) ? d.reach : REACH[0], onsite: d.onsite ?? false, phrase: d.phrase ?? null, paper: d.paper ?? 'feuille', motion: d.motion ?? 'pose',
+export const upToDate = <D extends Draft>(d: D): D => ({ ...d, google: d.google ?? true, reach: REACH.some((m) => m === d.reach) ? d.reach : REACH[0], onsite: d.onsite ?? false, relay: d.relay ?? false, phrase: d.phrase ?? null, paper: d.paper ?? 'feuille', motion: d.motion ?? 'pose',
   // Le nom du lieu et la ville ne pouvaient pas se cacher.
   files_shown: d.files_shown ?? [], ...veil({ ...d, shown: d.files_shown ? d.shown : [...new Set([...d.shown, 'spot' as const, 'city' as const])] }) });
 /** Il faut aller sur place pour l'ouvrir : publique, ou privée réglée ainsi. */
@@ -38,6 +38,9 @@ export function missing(d: Draft, files: boolean, now = Date.now()): string {
   return '';
 }
 
+export const RELAY = { label: tr('Elle peut voyager'), hint: tr('Qui la trouve peut ajouter son mot et la jeter ailleurs. Ton message se lira aussi là-bas. La tienne reste à sa place, et tu peux changer d\'avis.') };
+export const FOLLOWS = tr('Tu fais voyager une bouteille trouvée. Écris ton mot : les messages d\'avant se liront avec, une fois sur place.');
+
 export type End = 'jamais' | 'unique' | 'date';
 /** Fin d'une bouteille. Une date ne se choisit plus : elle reste proposée à celles qui en ont déjà une. */
 export const endOf = (d: Pick<Draft, 'once' | 'expires_at'>): End => (d.expires_at ? 'date' : d.once ? 'unique' : 'jamais');
@@ -50,7 +53,7 @@ export const setEnd = (e: End, date: string | null): Pick<Draft, 'once' | 'expir
 type More = { name: string; cover: boolean; /** Fichiers dans la bouteille. */ files?: string[]; /** La bouteille précédente du parcours est unique. */ afterOnce?: boolean };
 
 /** Une ligne du récapitulatif se touche pour changer son réglage. */
-export type Ligne = 'qui' | 'endroit' | 'vu' | 'ouverture' | 'fin' | 'lieu' | 'jeu' | 'google';
+export type Ligne = 'qui' | 'endroit' | 'vu' | 'ouverture' | 'fin' | 'lieu' | 'jeu' | 'google' | 'voyage';
 /** Récapitulatif avant de jeter : le réglage, son intitulé et sa valeur. `day` écrit une date comme le reste de l'écran. */
 export function recap(d: Draft, { name, cover, files = [] }: More, day: (iso: string) => string): [Ligne, string, string][] {
   const later = tr('à choisir'), none = tr('rien'), pub = d.visibility === 'publique', find = toFind(d), open = files.filter((f) => d.files_shown.includes(f)).length, shows = (k: Shown) => d.shown.includes(k);
@@ -68,6 +71,7 @@ export function recap(d: Draft, { name, cover, files = [] }: More, day: (iso: st
     !!d.visibility && ['vu', pub ? tr('Ce que tout le monde verra') : tr('Ce qui se voit avant de l\'ouvrir'), seen.length ? seen.join(', ') : tr('rien, sauf la position')],
     !!d.visibility && ['ouverture', tr('Ouverture'), find ? tr`à moins de ${metres(d.reach)}, ${from}` : tr`avec le lien, de partout, ${from}`],
     (find || !!d.expires_at) && ['fin', tr('Fin'), [d.expires_at && tr`disparaît le ${day(d.expires_at)}`, find && d.once && tr('unique, pour la première personne sur place')].filter(Boolean).join(', ') || tr('intemporelle')],
+    pub && ['voyage', tr('Peut-elle voyager ?'), d.relay ? tr('oui, qui la trouve peut la rejeter ailleurs') : tr('non, elle reste où tu la jettes')],
     find && ['jeu', tr('Pour la trouver'), game.join(', ') || tr('ni phrase ni indice')],
     !!d.visibility && ['lieu', tr('La fiche du lieu'), sheet.join(', ') || none],
     pub && ['google', tr('Sur Google'), !d.google ? tr('non') : d.after_id ? tr('non, une étape reste cachée') : tr('oui, dans la recherche et Google Earth')],

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { SITE_URL } from '../core/liens.ts';
-import { codeOf, letterText, letterUrl, mention, readContact, readTrophy, slug, trophyOf, trophyPath, trophyText, wayOf, wayUrl } from '../core/partage.ts';
+import { codeOf, letterUrl, mention, readContact, readTrophy, slug, trophyOf, trophyPath, trophyText } from '../core/partage.ts';
 
 const CODE = 'abcdefgh2345', OLD = 'Ab_-cdefghijklmnopqrst-abcdefghi';
 
@@ -28,17 +28,6 @@ test('un contact est reconnu, un autre texte non', () => {
   assert.deepEqual(readContact('@Lea.mer'), { kind: 'instagram', value: 'lea.mer' });
   assert.deepEqual(readContact('https://www.instagram.com/lea.mer/?hl=fr'), { kind: 'instagram', value: 'lea.mer' });
   for (const t of ['', 'Léa', '12', 'a@b', 'a@b.fr?bcc=c@d.fr', 'javascript:alert(1)']) assert.equal(readContact(t), null, t);
-});
-
-test('chaque moyen ouvre un message prêt', () => {
-  const tel = readContact('+33612345678'), text = 'Ça & là ?';
-  assert.equal(wayOf(tel), 'sms');
-  assert.equal(wayUrl('sms', tel, text, ''), 'sms:+33612345678?&body=%C3%87a%20%26%20l%C3%A0%20%3F');
-  assert.ok(wayUrl('whatsapp', tel, text, '').startsWith('https://wa.me/33612345678?text='));
-  assert.ok(wayUrl('whatsapp', readContact('0612345678'), text, '').startsWith('https://wa.me/?text='), 'sans indicatif, la personne se choisit dans WhatsApp');
-  assert.ok(wayUrl('mail', readContact('lea@exemple.fr'), text, 'S').startsWith('mailto:lea@exemple.fr?subject=S&body='));
-  assert.equal(wayUrl('instagram', readContact('@lea'), text, ''), 'https://www.instagram.com/lea/');
-  assert.match(letterText('Léa @lea.mer', 'https://x.fr/b/y'), /^Léa, je/);
 });
 
 test('la mention ne s\'écrit qu\'une fois', () => {

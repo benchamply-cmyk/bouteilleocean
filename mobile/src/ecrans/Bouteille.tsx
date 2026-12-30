@@ -1,25 +1,26 @@
 import { useIsFocused } from '@react-navigation/native';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Linking, Platform, ScrollView, Share, Text, Vibration, View } from 'react-native';
+import { Linking, Platform, ScrollView, Text, Vibration, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { etapeOf } from '../../../core/etape.ts';
 import { bearing, distanceKm, googleDirectionsUrl, windOf } from '../../../core/geo.ts';
 import { reachOf } from '../../../core/recap.ts';
 import type { Opened, PublicBottle } from '../../../core/types.ts';
-import { api, ApiError } from '../api';
+import { api, ApiError, SITE } from '../api';
 import { block } from '../blocage';
 import { knownBottles, refreshMap } from '../carte';
 import { copyOf, dropCopy, needsNetwork } from '../copies';
 import { contents } from '../fichiers';
-import { Reponse, Trouvaille } from '../reponse';
-import { trophyOf } from '../../../core/partage.ts';
+import { FaireVoyager, Reponse, Trouvaille } from '../reponse';
+import { bottleThing, trophyOf } from '../../../core/partage.ts';
+import { RondPartager } from '../partager';
 import { Garder } from '../garder';
 import { GuidezMoi, MonChemin } from '../guide';
 import { Indices } from '../indices';
 import { useMarche, type Marche } from '../marche';
-import { Files, Letter } from '../lettre';
+import { Files, Letter, Voyages } from '../lettre';
 import { FicheLieu } from '../lieu';
 import type { Props } from '../nav';
 import { Ouverture } from '../ouverture';
@@ -95,16 +96,18 @@ function Fiche({ route, navigation, playing, breakOpen }: Props<'bouteille'> & {
 
   const marche = useMarche(id, b, !!known || !!o);
   const light = useIsFocused() ? <StatusBar style="light" /> : null;
-  useLayoutEffect(() => { navigation.setOptions({ headerRight: () => <Rond name="partager" kind="nu-clair" label={tr('Partager')} onPress={() => Share.share({ message: linkOf(id) }).catch(() => {})} /> }); }, [navigation, id]);
+  useLayoutEffect(() => { navigation.setOptions({ headerRight: () => <RondPartager thing={bottleThing(SITE, b ?? { id, lat: 0, lon: 0, place: '' }, prive ? linkOf(id) : undefined)} /> }); }, [navigation, id, b, prive]);
 
   // Une clé à part : la page ouverte commence en haut, même si la fiche avait défilé.
   if (o) return (
     <Page key="ouverte">
       {light}
       <Letter heading={o.receipt ? tr('Tu l\'as trouvée.') : tr('Ta bouteille est bien là.')} found={o.receipt ? findOf(id)?.found_at : undefined} o={o} report={(r) => api('POST', `${pathOf(id)}/report`, { ...r, receipt: o.receipt })} />
+      <Voyages legs={o.legs} />
       {prive ? <MonChemin o={o} /> : null}
       {o.receipt ? <>
         <Reponse id={o.id} title={o.title} from={o.from} receipt={o.receipt} signed={o.signed} path={prive ? pathOf(id) : undefined} />
+        {o.relay ? <FaireVoyager id={o.id} receipt={o.receipt} /> : null}
         <Trouvaille t={trophyOf(b && !prive && !steps().some((q) => q.id === id) ? b : null, prive, findOf(id)?.found_at ?? new Date().toISOString())} />
       </> : null}
       <FicheLieu b={o} />
