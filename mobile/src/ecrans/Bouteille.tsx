@@ -21,6 +21,7 @@ import { useMarche, type Marche } from '../marche';
 import { Files, Letter } from '../lettre';
 import { FicheLieu } from '../lieu';
 import type { Props } from '../nav';
+import { Ouverture } from '../ouverture';
 import { forgetPassage, keepOpened, keepPassage, passageOf } from '../passages';
 import { locate, type Fix } from '../position';
 import { isPrivate, linkOf, pathOf, privateCard, secretOf } from '../privees';
@@ -37,7 +38,12 @@ import { loadCountries } from '../pays';
 import { nameOf, teaser } from './Carte';
 import { tr } from '../../../core/langue.ts';
 
-export function Bouteille({ route, navigation }: Props<'bouteille'>) {
+/** La fiche, et par-dessus, une seule fois, la bouteille qui se casse. */
+export function Bouteille(props: Props<'bouteille'>) {
+  const [film, setFilm] = useState<(() => void) | null>(null);
+  return <><Fiche {...props} playing={!!film} breakOpen={(show) => setFilm(() => show)} />{film ? <Ouverture onFull={film} onDone={() => setFilm(null)} /> : null}</>;
+}
+function Fiche({ route, navigation, playing, breakOpen }: Props<'bouteille'> & { /** L'ouverture se joue : la question de la copie attend, iPhone ne montre qu'une fenêtre à la fois. */ playing: boolean; /** Joue l'ouverture, puis montre le message. */ breakOpen: (show: () => void) => void }) {
   const { P, T } = useLook();
   const { id } = route.params;
   const [b, setB] = useState(() => knownBottles().find((q) => q.id === id) ?? privateCard(id)), prive = isPrivate(id), [missing, setMissing] = useState('');
@@ -56,7 +62,8 @@ export function Bouteille({ route, navigation }: Props<'bouteille'>) {
   const known = findOf(id), passage = passageOf(id), waited = useRef(false);
   // Passage validé pendant que la fiche est affichée : la bouteille s'ouvre d'elle-même.
   useEffect(() => {
-    if (waited.current && !passage && !o) setO(copyOf<Opened>(id));
+    const read = waited.current && !passage && !o ? copyOf<Opened>(id) : null;
+    if (read) breakOpen(() => setO(read));
     waited.current = !!passage;
   }, [passage, o, id]);
   const open = () => run(async () => {
@@ -68,7 +75,9 @@ export function Bouteille({ route, navigation }: Props<'bouteille'>) {
     try {
       const r = await api<Opened>('POST', `${pathOf(id)}/open`, { ...(p ?? {}), ...proof(id), receipt: receiptFor(id) });
       keepOpened(r);
-      setO(copyOf<Opened>(id) ?? r);
+      const read = copyOf<Opened>(id) ?? r;
+      // Relire ne rejoue pas l'ouverture.
+      if (known) setO(read); else breakOpen(() => setO(read));
     } catch (e) {
       // Supprimée ou signalée depuis : la copie disparaît aussi.
       if (copy && e instanceof ApiError && e.status === 404) { dropCopy(id); setO(null); throw e; }
@@ -98,7 +107,7 @@ export function Bouteille({ route, navigation }: Props<'bouteille'>) {
       {needsNetwork(o.files) ? <Text style={T.doux}>{tr('Un fichier de cette bouteille ne se lit qu\'avec du réseau.')}</Text> : null}
       {o.next.length ? <View style={S.bloc}><Text accessibilityRole="header" style={T.h2}>{tr('Le parcours continue')}</Text><Text style={T.doux}>{tr('Cette étape n\'apparaît que pour toi, sur cet appareil et dans ton compte.')}</Text>
         {o.next.map((n) => <Button key={n.id} label={nameOf(n)} onPress={() => navigation.push('bouteille', { id: n.id })} />)}</View> : null}
-      <Garder what={prive ? { secret: secretOf(id), receipt: o.receipt || undefined } : { id, receipt: o.receipt || undefined }} ask={first && !!o.receipt} />
+      <Garder what={prive ? { secret: secretOf(id), receipt: o.receipt || undefined } : { id, receipt: o.receipt || undefined }} ask={first && !!o.receipt && !playing} />
       {o.receipt && !prive && session.get() ? <View style={S.bloc}>
         <Confirm label={tr("Bloquer cette personne")} sure={tr("Ne plus voir ses bouteilles, ni elle les tiennes ?")} act={() => run(async () => { await block({ bottle_id: id }); navigation.popToTop(); })} />
         <Status say={say} />
