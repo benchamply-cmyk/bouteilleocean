@@ -31,10 +31,10 @@ export function Reglages() {
   const { navigate } = useNavigation();
   useStock();
   const [email, setEmail] = useState(''), [busy, setBusy] = useState(false), [say, , run] = useSay(), [mine, , runMine] = useSay();
-  const [terms, setTerms] = useState(true), [mail, setMail] = useState(false), [secret, setSecret] = useState(false), [simple, setSimple] = useState(false), [chief, setChief] = useState(false), [told, , runTold] = useSay();
+  const [terms, setTerms] = useState(true), [mail, setMail] = useState(false), [secret, setSecret] = useState(false), [simple, setSimple] = useState(false), [proof, setProof] = useState(''), [chief, setChief] = useState(false), [told, , runTold] = useSay();
   const token = session.get(), [blocks, setBlocks] = useState<Block[]>([]);
   const loadBlocks = async () => setBlocks((await api<{ blocks: Block[] }>('GET', '/blocks')).blocks);
-  useEffect(() => { if (token) api<{ email: string; moderator?: boolean; terms?: boolean; mail_news?: boolean; password?: boolean; simple?: boolean }>('GET', '/me').then((m) => { setEmail(m.email); setChief(!!m.moderator); setSecret(!!m.password); setSimple(!!m.simple); setMail(!!m.mail_news); setTerms(m.terms !== false); }).catch(() => {}); if (token) void loadBlocks().catch(() => {}); else setBlocks([]); }, [token]);
+  useEffect(() => { if (token) api<{ email: string; moderator?: boolean; terms?: boolean; mail_news?: boolean; password?: boolean; simple?: boolean; proof?: string }>('GET', '/me').then((m) => { setEmail(m.email); setChief(!!m.moderator); setSecret(!!m.password); setSimple(!!m.simple); setProof(m.proof ?? ''); setMail(!!m.mail_news); setTerms(m.terms !== false); }).catch(() => {}); if (token) void loadBlocks().catch(() => {}); else setBlocks([]); }, [token]);
   const leave = () => { session.set(null); forget('miennes'); forget('nouvelles-vues'); forget('nouvelles-dites'); forget(SENDS); forget('passeport'); forgetTrace(); save('signature', ''); };
   return (
     <Page>
@@ -68,11 +68,11 @@ export function Reglages() {
         {token ? <>
           {email ? <Text style={T.doux}>{email}</Text> : null}
           {terms ? null : <Accord done={() => setTerms(true)} />}
-          {email ? <MonMotDePasse email={email} has={secret} simple={simple} /> : null}
+          {email ? <MonMotDePasse email={email} has={secret} simple={simple && proof !== 'code'} /> : null}
           <Appareils />
           <Link label={tr("Me déconnecter")} onPress={async () => { await api('POST', '/logout').catch(() => {}); leave(); }} />
           <Link label={tr("Télécharger mes données")} onPress={() => runMine(copyData)} />
-          <Confirm label={tr("Supprimer mon compte")} sure={tr("Supprimer le compte et toutes ses bouteilles ?")} act={() => runMine(async () => { await api('DELETE', '/me'); leave(); })} />
+          {proof === 'code' ? <Link label={tr('Supprimer mon compte : confirme d\'abord ton e-mail')} onPress={() => navigate('connexion', { code: true })} /> : <Confirm label={tr("Supprimer mon compte")} sure={tr("Supprimer le compte et toutes ses bouteilles ?")} act={() => runMine(async () => { await api('DELETE', '/me'); leave(); })} />}
           <Status say={mine} />
         </> : <Button label={tr("Me connecter")} onPress={() => navigate('connexion')} />}
       </View>

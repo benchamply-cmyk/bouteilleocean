@@ -60,7 +60,7 @@ export function Connexion({ navigation, route }: Props<'connexion'>) {
   const head = <Bandeau photo="houle" height={150}><Titre text={tr('Connexion')} color={C.jaune} /></Bandeau>;
 
   if (step === 'accord') return <Page><Titre text={tr('Avant de commencer')} /><Accord done={next} /></Page>;
-  if (step === 'choix') return <Page><Titre text={tr('Mot de passe')} /><MotDePasse email={id} done={() => navigation.goBack()} /></Page>;
+  if (step === 'choix') return <Page><Titre text={tr('Mot de passe')} /><MotDePasse email={id} done={() => navigation.goBack()} /><Link label={tr('Revenir à mon compte')} onPress={() => navigation.goBack()} /></Page>;
   if (step === 'code') return (
     <Page>
       <Titre text={tr('Ton code')} />

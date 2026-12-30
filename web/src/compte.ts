@@ -139,7 +139,7 @@ export function loginPage(back: string, byCode = false, invitation = localStorag
     fill(page, h('h1', {}, tr('Ton compte est prêt')), h('p', {}, tr`Sur iPhone, installe l'app, puis entre avec : ${id}.`),
       h('a.bouton.grand', { href: install, target: '_blank', rel: 'noopener' }, tr('Installer l\'app iPhone')), h('a.contour.grand', { href: '/carte' }, tr('Continuer sur le site')));
   };
-  const choose = (email: string) => fill(page, h('h1', {}, tr('Mot de passe')), passwordForm(email, false, () => go(back)));
+  const choose = (email: string) => fill(page, h('h1', {}, tr('Mot de passe')), passwordForm(email, false, () => go(back)), other(tr('Revenir à mon compte'), () => go(back)));
   const waited = asked();
   if (waited) askCode(waited.email); else if (byCode) askEmail(); else start();
   return page;
@@ -193,14 +193,16 @@ export function accountPage(): HTMLElement {
   };
   void load().then(() => { if (lost) comeBack(); });
   const who = h('p.doux');
+  const remove = h('span', {}, confirm(tr('Supprimer mon compte'), tr('Supprimer le compte et toutes ses bouteilles ?'), async () => { await api('DELETE', '/me'); session.set(null); go('/carte'); }));
   const secret = h('div'), manage = h('span'), guests = h('div'), accord = h('section');
   const mail = h('input', { type: 'checkbox', onchange: () => { mail.disabled = true; void api('PATCH', '/me', { mail_news: mail.checked }).catch((e: Error) => { mail.checked = !mail.checked; fail(e); }).finally(() => { mail.disabled = false; }); } });
-  api<{ email: string; moderator: boolean; terms?: boolean; mail_news?: boolean; password?: boolean; simple?: boolean }>('GET', '/me').then((m) => {
+  api<{ email: string; moderator: boolean; terms?: boolean; mail_news?: boolean; password?: boolean; simple?: boolean; proof?: string }>('GET', '/me').then((m) => {
     mail.checked = !!m.mail_news;
     // Un compte créé avec un numéro n'a pas d'adresse où écrire.
     if (!m.email.includes('@')) mail.closest('label')?.remove();
     who.textContent = m.email;
-    secret.append(passwordBox(m.email, !!m.password, !!m.simple));
+    secret.append(passwordBox(m.email, !!m.password, !!m.simple && m.proof !== 'code'));
+    if (m.proof === 'code') remove.replaceChildren(h('a', { href: '/connexion?code=1&retour=/mes-bouteilles' }, tr('Supprimer mon compte : confirme d\'abord ton e-mail')));
     if (m.terms === false) fill(accord, h('h2', {}, tr('Conditions d\'utilisation')), termsForm(() => accord.replaceChildren()));
     if (m.moderator) { manage.append(h('a', { href: '/moderation' }, tr('Modération'))); guests.append(inviteBox()); }
   }).catch(() => {});
@@ -213,5 +215,5 @@ export function accountPage(): HTMLElement {
   return h('main.page', {}, logbookHead('jetees'), accord, waitingList(), error, list, paths, earth, traceBox(), guests, blocked, h('section.compte', {}, h('h2', {}, tr('Mon compte')), who, h('label.coche', {}, mail, tr('M\'écrire quand on trouve une de mes bouteilles, au plus une fois par jour et par bouteille')), manage, secret, devicesBox(),
     h('button.lien', { type: 'button', onclick: async () => { await api('POST', '/logout').catch(() => {}); session.set(null); localStorage.removeItem('mes-publiques'); forgetNews(); go('/carte'); } }, tr('Me déconnecter')),
     h('button.lien', { type: 'button', onclick: () => void api<object>('GET', '/me/export').then((all) => download('bouteille-ocean-mes-donnees.json', 'application/json', JSON.stringify(all, null, 2))).catch(fail) }, tr('Télécharger mes données')),
-    confirm(tr('Supprimer mon compte'), tr('Supprimer le compte et toutes ses bouteilles ?'), async () => { await api('DELETE', '/me'); session.set(null); go('/carte'); })));
+    remove));
 }

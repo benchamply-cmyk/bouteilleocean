@@ -32,7 +32,10 @@ final class Api
     /** Mot de passe : longueur, et temps après une connexion pendant lequel on peut en choisir un nouveau sans donner l'ancien. */
     private const PASSWORD_MIN = 10;
     private const FRESH = 900;
-    /** À la place de l'empreinte du mot de passe : compte créé sans code ni mot de passe, que son adresse ou son numéro suffit à ouvrir. Un mot de passe choisi la remplace. */
+    /**
+     * À la place de l'empreinte du mot de passe : compte créé sans code ni mot de passe, que son adresse ou son numéro suffit à ouvrir. Un mot de passe choisi la remplace.
+     * Suivent les appareils de confiance (« simple:empreinte:empreinte ») : celui qui a créé le compte, et ceux qui ont prouvé l'adresse par un code.
+     */
     private const SIMPLE = 'simple';
     /** Cookie du site : il porte la même clé que l'en-tête Authorization de l'app, hors de portée des scripts de la page. */
     public const COOKIE = 'bo_session';
@@ -217,9 +220,12 @@ final class Api
             }
         }
         if ($path === '/me') {
-            if ($method === 'GET') return ['email' => $user['email'], 'name' => $user['name'], 'moderator' => $this->isAdmin($user), 'terms' => $user['terms'] === self::TERMS, 'mail_news' => (bool)$user['mail_news'], 'password' => self::hasPassword($user), 'simple' => $user['password'] === self::SIMPLE, 'install' => $this->betaEmails === [] ? '' : (string)$this->store->recall('testflight')];
+            if ($method === 'GET') return ['email' => $user['email'], 'name' => $user['name'], 'moderator' => $this->isAdmin($user), 'terms' => $user['terms'] === self::TERMS, 'mail_news' => (bool)$user['mail_news'], 'password' => self::hasPassword($user), 'simple' => self::isSimple($user), 'proof' => $this->trusted($user) ? '' : (self::isPhone($user['email']) ? 'appareil' : 'code'), 'install' => $this->betaEmails === [] ? '' : (string)$this->store->recall('testflight')];
             if ($method === 'PATCH') return is_bool($in['mail_news'] ?? null) ? $this->wantNews($user, $in['mail_news']) : $this->rename($user, $in);
-            if ($method === 'DELETE') return $this->deleteAccount($user);
+            if ($method === 'DELETE') {
+                $this->mustTrust($user);
+                return $this->deleteAccount($user);
+            }
         }
         if ($method === 'POST' && $path === '/me/terms') {
             if (self::text($in, 'terms', 10) !== self::TERMS) throw new ApiError(409, 'conditions', 'Les conditions ont changé. Recharge la page, ou mets l\'app à jour.');
@@ -315,7 +321,10 @@ final class Api
         $user = $this->store->one('SELECT * FROM users WHERE email = ?', [$id]);
         if ($user !== null) {
             if (self::hasPassword($user)) return ['need' => 'password'];
-            return $user['password'] === self::SIMPLE ? $this->enter($user, $in, $headers) : ['need' => 'code'];
+            if (!self::isSimple($user)) return ['need' => 'code'];
+            // Revenir sur un appareil de confiance encore connecté le garde de confiance.
+            $before = $this->hash('session', $this->token($headers));
+            return $this->enter($user, $in, $headers, $this->trusted(['session' => $before] + $user) && $this->store->one('SELECT user_id FROM sessions WHERE token_hash = ? AND user_id = ?', [$before, $user['id']]) !== null);
         }
         // Inscription ouverte à tous : une adresse se prouve de nouveau à la création.
         if ($this->betaEmails === []) {
@@ -323,10 +332,24 @@ final class Api
             return ['need' => 'code'];
         }
         if (!in_array($id, $this->betaEmails, true) && !$this->invited(self::text($in, 'invitation', 100))) return ['need' => 'invitation'];
-        return ['created' => true] + $this->enter($this->addUser($id, self::SIMPLE), $in, $headers);
+        return ['created' => true] + $this->enter($this->addUser($id, self::SIMPLE), $in, $headers, true);
     }
 
-    private static function hasPassword(array $user): bool { return !in_array($user['password'], ['', self::SIMPLE], true); }
+    private static function isSimple(array $user): bool { return str_starts_with($user['password'], self::SIMPLE); }
+
+    private static function hasPassword(array $user): bool { return $user['password'] !== '' && !self::isSimple($user); }
+
+    /** Vrai pour tout compte protégé. Un compte simple s'ouvre partout, mais seuls ses appareils de confiance peuvent le supprimer ou en fermer l'accès. */
+    private function trusted(array $user): bool { return !self::isSimple($user) || in_array(substr($user['session'], 0, 32), array_slice(explode(':', $user['password']), 1), true); }
+
+    /** Connaître l'adresse ou le numéro de quelqu'un ne suffit pas pour lui prendre son compte. */
+    private function mustTrust(array $user): void
+    {
+        if ($this->trusted($user)) return;
+        throw new ApiError(403, 'preuve', self::isPhone($user['email'])
+            ? 'Fais-le depuis l\'appareil où tu as créé ton compte, ou écris-nous : l\'adresse est dans les mentions légales.'
+            : 'Confirme d\'abord ton adresse : reçois un code par e-mail sur la page de connexion.');
+    }
 
     /** Un numéro tient la place de l'adresse dans users.email. Aucun message ne lui est envoyé. */
     private static function isPhone(string $id): bool { return str_starts_with($id, '+'); }
@@ -483,11 +506,11 @@ final class Api
         if ($row === null || !hash_equals($this->reviewCode($email) ?? $this->codeFrom($email, $row['code_hash']), $code)) throw $bad;
         // Un code ne sert qu'une fois.
         if ($this->store->run('DELETE FROM login_codes WHERE email = ? AND code_hash = ?', [$email, $row['code_hash']]) !== 1) throw $bad;
-        return $this->enter($this->store->one('SELECT * FROM users WHERE email = ?', [$email]) ?? $this->addUser($email, ''), $in, $headers);
+        return $this->enter($this->store->one('SELECT * FROM users WHERE email = ?', [$email]) ?? $this->addUser($email, ''), $in, $headers, true);
     }
 
     /** Ouvre une connexion sur cet appareil. Elle remplace celle qu'il avait déjà sur le même compte. */
-    private function enter(array $user, array $in, array $headers): array
+    private function enter(array $user, array $in, array $headers, bool $trust = false): array
     {
         $now = ($this->clock)();
         if ($user['blocked']) throw new ApiError(403, 'bloque', 'Ce compte est bloqué.');
@@ -498,6 +521,11 @@ final class Api
         $token = self::secret();
         $this->store->run('INSERT INTO sessions (token_hash, user_id, expires_at, device, created_at, seen_at) VALUES (?, ?, ?, ?, ?, ?)',
             [$this->hash('session', $token), $user['id'], self::iso($now + self::SESSION_TTL), self::device($in), self::iso($now), self::iso($now)]);
+        if ($trust && self::isSimple($user)) {
+            // Les cinq derniers appareils : la base garde 255 caractères.
+            $known = array_slice([...array_slice(explode(':', $user['password']), 1), substr($this->hash('session', $token), 0, 32)], -5);
+            $this->store->run('UPDATE users SET password = ? WHERE id = ? AND password = ?', [self::SIMPLE . ':' . implode(':', $known), $user['id'], $user['password']]);
+        }
         return ['token' => $token, 'email' => $user['email'], 'name' => $user['name'], 'terms' => $user['terms'] === self::TERMS, 'password' => self::hasPassword($user)];
     }
 
@@ -524,8 +552,8 @@ final class Api
     {
         $now = ($this->clock)();
         $s = $this->store->one('SELECT created_at FROM sessions WHERE token_hash = ?', [$user['session']]);
-        // Un compte simple s'ouvre avec sa seule adresse : se reconnecter d'abord ne prouverait rien de plus.
-        if ($user['password'] !== self::SIMPLE && (string)($s['created_at'] ?? '') < self::iso($now - self::FRESH)) {
+        $this->mustTrust($user);
+        if (!self::isSimple($user) && (string)($s['created_at'] ?? '') < self::iso($now - self::FRESH)) {
             if (!$this->store->allow('mdp:' . $this->hash('email', $user['email']), 10, 900, $now)) throw new ApiError(429, 'trop_de_demandes', 'Trop d\'essais. Réessaie dans 15 minutes, ou reçois un code par e-mail.');
             if (!self::hasPassword($user) || !password_verify($this->pepper($in['old'] ?? null), $user['password'])) throw new ApiError(403, 'ancien', 'Mot de passe actuel incorrect.');
         }
@@ -583,6 +611,7 @@ final class Api
             $rows = $this->store->all('SELECT token_hash, device, created_at, seen_at FROM sessions WHERE user_id = ? AND expires_at > ? ORDER BY COALESCE(seen_at, \'\') DESC, token_hash', [$user['id'], self::iso(($this->clock)())]);
             return ['sessions' => array_map(fn(array $s): array => ['id' => substr($s['token_hash'], 0, 32), 'device' => $s['device'], 'created_at' => $s['created_at'], 'seen_at' => $s['seen_at'], 'current' => $s['token_hash'] === $user['session']], $rows)];
         }
+        if ($method === 'DELETE') $this->mustTrust($user);
         if ($method === 'DELETE' && $rest === '') {
             $this->store->run('DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?', [$user['id'], $user['session']]);
             return ['ok' => true];

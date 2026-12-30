@@ -137,11 +137,23 @@ check($simple('0612345678')[1] === ['need' => 'password'] && $call('POST', '/aut
     && $call('POST', '/auth/password', null, ['email' => '06 12 34 56 78', 'password' => 'Cap au large, vent 3'], '8.8.2.3')[0] === 200, 'mot de passe choisi : il est demandé ensuite');
 check($call('PUT', '/me/password', $tel['token'], ['password' => 'Un autre cap, vent 4'])[0] === 403, 'mot de passe choisi : l\'actuel est demandé pour le changer');
 check($call('POST', '/auth/password', null, ['email' => 'marin@exemple.fr', 'password' => 'simple'], '8.8.2.3')[0] === 401 && $call('GET', '/me', $marin['token'])[1]['password'] === false, 'compte simple : aucun mot de passe caché');
+// Un autre appareil entré avec la seule adresse ou le seul numéro ne peut ni supprimer le compte, ni en fermer l'accès.
+$intrus = function (string $t) use ($call): bool { return $call('DELETE', '/me', $t)[0] === 403 && $call('PUT', '/me/password', $t, ['password' => 'Pris par un inconnu'])[0] === 403 && $call('DELETE', '/me/sessions', $t)[0] === 403; };
 $old2 = $simple('marin@exemple.fr')[1]['token'];
+check($intrus($old2) && $call('GET', '/me', $old2)[1]['proof'] === 'code' && $call('GET', '/me', $marin['token'])[1]['proof'] === '', 'compte simple : supprimer ou bloquer est réservé à l\'appareil qui l\'a créé');
+$marin = $simple('marin@exemple.fr', '', '8.8.2.1', $marin['token'])[1];
+check($call('GET', '/me', $marin['token'])[1]['proof'] === '' && $intrus($simple('marin@exemple.fr', '', '8.8.2.1', 'x' . $marin['token'])[1]['token']), 'compte simple : la confiance suit l\'appareil encore connecté, lui seul');
+$sms = $simple('+44 7911 123456')[1]['token'];
+check($intrus($sms) && $call('GET', '/me', $sms)[1]['proof'] === 'appareil' && $call('GET', '/me/sessions', $sms)[0] === 200, 'téléphone : même règle, sans code possible');
+$call('POST', '/auth/code', null, ['email' => 'marin@exemple.fr'], '8.8.2.4');
+$sure = $call('POST', '/auth/verify', null, ['email' => 'marin@exemple.fr', 'code' => $code()], '8.8.2.4')[1]['token'];
+check($call('GET', '/me', $sure)[1]['proof'] === '' && $call('GET', '/me', $marin['token'])[1]['proof'] === '' && isset($simple('marin@exemple.fr')[1]['token']), 'compte simple : un code par e-mail donne confiance à un autre appareil, et l\'adresse seule ouvre toujours');
 check($call('PUT', '/me/password', $marin['token'], ['password' => 'Grand voile, deux ris'])[0] === 200 && $call('GET', '/me', $old2)[0] === 401 && $call('GET', '/me', $marin['token'])[1]['simple'] === false, 'premier mot de passe : les autres appareils sont déconnectés');
 $api = $make();
 check($simple('nouveau@exemple.fr')[1] === ['need' => 'code'] && $simple('+33699999999')[0] === 422, 'inscription ouverte : une nouvelle adresse se prouve par un code');
 $api = $make(['proche@exemple.fr']);
+for ($i = 0; $i < 8; $i++) { $call('POST', '/auth/code', null, ['email' => 'proche@exemple.fr'], '8.8.2.5'); $kept = $call('POST', '/auth/verify', null, ['email' => 'proche@exemple.fr', 'code' => $code()], '8.8.2.5')[1]['token']; $now += 901; }
+check($call('DELETE', '/me', $kept)[0] === 200 && isset($simple('proche@exemple.fr')[1]['created']), 'compte simple : cinq appareils de confiance au plus, le dernier supprime le compte');
 $store->run("UPDATE users SET blocked = 1 WHERE email = '+447911123456'");
 check($simple('+447911123456')[0] === 403, 'compte simple bloqué : fermé');
 for ($i = 0; $i < 30; $i++) $simple('marin@exemple.fr', '', '8.8.2.9');
