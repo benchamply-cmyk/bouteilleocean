@@ -64,6 +64,7 @@ EXPO_PUBLIC_SITE=http://localhost:8080 npx expo run:ios
 
 - À chaque PR qui touche l'app, « App iPhone » contrôle les types et le paquet JavaScript, sans Mac. La compilation et les essais dans un simulateur (`mobile/essai/`) se lancent seulement à la main : Actions › App iPhone › Run workflow. Les captures sont jointes au passage, 7 jours.
 - « TestFlight » se lance à la main. Il lui faut une clé App Store Connect propre à cette app : `BO_ASC_KEY_P8`, `BO_ASC_KEY_ID`, `BO_ASC_ISSUER_ID`, `BO_APPLE_TEAM`, et une clé Google Maps limitée à l'app iPhone : `BO_GOOGLE_MAPS_IOS_KEY`.
+- Avant chaque envoi, écrire dans `mobile/testflight/a-tester.txt` les fonctions à tester de la version. Le workflow remplit « Éléments à tester » avec l'invitation, reprise de la version précédente dans TestFlight, puis cette liste. Si le code d'invitation change, corriger le lien dans TestFlight sur la dernière version : les suivantes le reprendront. Ne jamais l'écrire dans le dépôt, qui est public.
 - « Vérifier les secrets » se lance à la main : il dit si Google reconnaît encore la clé de l'iPhone et si la boîte contact@ accepte son mot de passe, sans rien afficher.
 - « Fiche App Store » se lance à la main : il remplit le brouillon chez Apple avec `mobile/store/` (textes, build, images). Il ne soumet jamais l'app. Relire `fiche.json` avant.
 
