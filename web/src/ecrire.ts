@@ -8,6 +8,7 @@ import { api, ApiError, session, type Attached, type Draft, type Hint, type MyBo
 import { RADIUS } from './chasse.ts';
 import { rewrite } from '../../core/voile.ts';
 import { veilBox } from './voile.ts';
+import { authorGuide, guideEditor } from './guide.ts';
 import { lookBox, moving, papier, phraseEditor } from './papier.ts';
 import { FOLLOWS, RELAY, endOf, ENDS, HINT_M, metres, missing, PLACES, REACH, recap, setEnd, toFind, upToDate, warnings, type Ligne } from '../../core/recap.ts';
 import { placeLine } from './lieu.ts';
@@ -180,6 +181,8 @@ function editor(page: HTMLElement, start: Draft, base?: string) {
     radio('sur-place', d.onsite, tr('Seulement sur place'), tr('Le lien montre la bouteille fermée : il faut aller la chercher.'), () => { d.onsite = true; keep(); }));
   const reachBox = h('label.champ', {}, tr('Elle s\'ouvre'), reach), zoneNote = h('p.doux', {}, tr('La carte montre une zone : les distances des indices se comptent depuis son bord, et tous sont dévoilés à l\'intérieur.'));
 
+  const guideBox = guideEditor(d.guide, (g) => { d.guide = g; keep(); });
+
   // ---------- 4. Jeter ----------
   const filled = () => inside().length > 0;
   const save = async () => {
@@ -237,7 +240,7 @@ function editor(page: HTMLElement, start: Draft, base?: string) {
     vu: [veils.el],
     ouverture: [placeOf, reachBox, opening, opensBox],
     fin: [end],
-    jeu: [phraseEditor(d.phrase, (p) => { d.phrase = p; keep(); }), h('p.legende', {}, tr('Indices')), hintList, zoneNote, trailBox],
+    jeu: [guideBox, phraseEditor(d.phrase, (p) => { d.phrase = p; keep(); }), h('p.legende', {}, tr('Indices')), hintList, zoneNote, trailBox],
     lieu: [h('div.reglages', {}, h('label.champ', {}, tr('Nom du lieu (facultatif)'), spot), h('label.champ', {}, tr('Ville (facultatif)'), city)), cover, sheetNote],
     voyage: [relayBox(d.relay, (on) => { d.relay = on; keep(); })],
     google: [googleBox(d.google, (on) => { d.google = on; keep(); })],
@@ -250,7 +253,7 @@ function editor(page: HTMLElement, start: Draft, base?: string) {
   const summary = h('div.recap', {}, rows.qui!, placeRow, ...(['vu', 'ouverture', 'fin', 'voyage', 'jeu', 'lieu', 'google'] as const).map((k) => rows[k]!)), advice = h('div.recap-avis');
   const update = () => {
     const pub = d.visibility === 'publique';
-    toBox.hidden = placeOf.hidden = d.visibility !== 'privee'; reachBox.hidden = !toFind(d); trailBox.hidden = !pub; zoneNote.hidden = d.place === 'exacte' || !d.hints.length;
+    toBox.hidden = placeOf.hidden = d.visibility !== 'privee'; reachBox.hidden = !toFind(d); trailBox.hidden = !pub; guideBox.hidden = pub || !d.onsite; zoneNote.hidden = d.place === 'exacte' || !d.hints.length;
     veils.draw();
     cast.textContent = d.opens_at ? tr`Jeter, ouverture le ${day(d.opens_at)}` : tr('Jeter la bouteille');
     const p = d.lat === null || d.lon === null ? null : { lat: d.lat, lon: d.lon };
@@ -377,6 +380,7 @@ function thrown(page: HTMLElement, b: MyBottle, justNow = false) {
     placeLine(b), b.cover ? h('img.photo-lieu', { src: b.cover.url, alt: tr('Photo du lieu') }) : null,
     b.expires_at ? h('p', {}, tr`${b.status === 'finie' ? tr('Elle a disparu') : tr('Elle disparaît')} le ${day(b.expires_at)}.`) : null,
     h('p.doux', {}, `${formatPos({ lat: b.lat!, lon: b.lon! })}. ${pub ? (b.found ? tr`Trouvée ${b.found} fois.` : tr('Pas encore trouvée.')) : b.onsite ? (b.found ? tr('Déjà ouverte sur place.') : tr('Pas encore ouverte.')) : b.status === 'ouverte' ? tr('Déjà lue.') : tr('Pas encore lue.')}`),
+    !pub && b.onsite && !b.suspended && b.status !== 'finie' ? authorGuide(b) : null,
     (pub || b.onsite ? b.found : b.words) ? logBook(b) : null,
     b.trips?.length ? h('section', {}, h('h2', {}, tr('Elle voyage')), h('p', {}, b.trips.length > 1 ? tr`${b.trips.length} personnes l'ont rejetée ailleurs, avec leur mot.` : tr('Une personne l\'a rejetée ailleurs, avec son mot.')), h('div.actions', {}, ...b.trips.map((id, i) => h('a.contour', { href: `/carte/${id}` }, b.trips!.length > 1 ? tr`Voir sur la carte (${i + 1})` : tr('Voir sur la carte'))))) : null,
     b.suspended || b.held ? null : againBox(b),
