@@ -3,7 +3,7 @@ import { atSea } from '../../core/passeport.ts';
 import { loadCountries } from './recherche.ts';
 import { distanceKm, frame, read3d } from '../../core/geo.ts';
 import { etapeOf } from '../../core/etape.ts';
-import { metres, reachOf, ZONE_M } from '../../core/recap.ts';
+import { isAnywhere, metres, restOf, ZONE_M } from '../../core/recap.ts';
 import { api, session, type FileView, type Hint, type Leg, type Look, type Opened, type Phrase, type Place, type PublicBottle } from './api.ts';
 import { closedLines } from './voile.ts';
 import { closedText, hiddenFiles } from '../../core/voile.ts';
@@ -123,14 +123,14 @@ export function approach(b: PublicBottle, { panel, back, base, url, me, moved, o
     const id = b.id, pub = base.startsWith('/carte/');
     const ready = Date.parse(b.arrives_at) <= Date.now();
     const status = h('p.etat', { role: 'status' });
-    const known = findOf(id);
+    const known = findOf(id), any = isAnywhere(b);
     const gone = taken(b);
     const copy = (o: Opened): What => ({ ...(pub ? { id } : { secret: base.slice('/b/'.length) }), receipt: o.receipt || undefined });
     const open = async (e: Event) => {
       const button = e.currentTarget as HTMLButtonElement;
-      button.disabled = true; status.className = 'etat'; status.textContent = known ? '' : tr('Recherche de ta position…');
+      button.disabled = true; status.className = 'etat'; status.textContent = known || any ? '' : tr('Recherche de ta position…');
       try {
-        if (!known) { stopWatch(); moved(await locate()); }
+        if (!known && !any) { stopWatch(); moved(await locate()); }
         const o = await api<Opened>('POST', `${base}/open`, { ...(known ? {} : me()), ...proof(id), receipt: receiptFor(id) });
         remember(o, pub ? undefined : base.slice('/b/'.length));
         const page = opened(o.receipt ? tr('Tu l\'as trouvée.') : tr('Ta bouteille est bien là.'), o, (r) => api('POST', `${base}/report`, { ...r, receipt: o.receipt }), o.receipt ? findOf(id)?.found_at : undefined);
@@ -153,23 +153,24 @@ export function approach(b: PublicBottle, { panel, back, base, url, me, moved, o
     const actions = h('div.actions'), far = h('p.distance');
     const gesture = () => {
       const p = me(), m = p ? distanceKm(p, b) : null, off = known ? '' : gone ? tr('Déjà trouvée') : ready ? '' : tr`S'ouvre le ${day(b.arrives_at)}`;
-      const here = known || m !== null && etapeOf(b, m * 1000, p!.accuracy).at === 'place';
+      const here = known || any || m !== null && etapeOf(b, m * 1000, p!.accuracy).at === 'place';
       if (here && !known && !off) void loadFilm();
       far.hidden = m === null; far.textContent = m === null ? '' : away(m);
       fill(actions, off ? h('button.bouton.grand', { type: 'button', disabled: true }, off) : null,
         off || here ? null : directions(b, 'a.bouton.grand'),
         !off && here ? h('button.bouton.grand', { type: 'button', onclick: open }, known ? tr('Relire la bouteille') : tr('Ouvrir la bouteille')) : null,
+        any && !known ? directions(b) : null,
         off || here ? null : h('button.lien', { type: 'button', onclick: open }, tr('Je suis déjà sur place')),
         shareButton(() => bottleThing(location.origin, b, pub ? undefined : url)));
     };
     gesture();
     const sea = h('p.conseil', { hidden: true }, SEA_ADVICE);
     if (!known) void loadCountries().then((c) => { sea.hidden = !atSea(c, b); });
-    const game = (b.hints || b.phrase || !pub) && !known && !gone ? hintBox(b, base, pub ? null : guideView(b, base), (p) => { moved(p); gesture(); }) : null;
+    const game = (b.hints || b.phrase || !pub) && !known && !any && !gone ? hintBox(b, base, pub ? null : guideView(b, base), (p) => { moved(p); gesture(); }) : null;
     fill(panel, back,
       h('div', {}, h(b.title ? 'h1.ecrit' : 'h1', { tabIndex: -1 }, name(b)), far),
       h('p.doux', {}, [b.from && tr`Par ${b.from}`, tr`jetée le ${day(b.thrown_at)}`, b.found ? tr`trouvée ${b.found} fois` : tr('jamais trouvée')].filter(Boolean).join(', ')),
-      ...closedView(b, tr`La suite se lit là-bas, à moins de ${metres(reachOf(b))}.`),
+      ...closedView(b, restOf(b)),
       actions, status,
       // Privée : la carte des environs est ce qu'on vient chercher, juste sous le bouton.
       pub ? null : game,

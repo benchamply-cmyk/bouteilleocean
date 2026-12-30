@@ -1,7 +1,7 @@
 /** Personnaliser sa bouteille : la phrase qui se dévoile en approchant, le papier de la lettre et le mouvement de son texte. Les mêmes sur le site et dans l'app. */
 import { distanceKm, type Point } from './geo.ts';
 import { tr } from './langue.ts';
-import { HINT_M, metres, reachOf, ZONE_M } from './recap.ts';
+import { HINT_M, isAnywhere, metres, reachOf, ZONE_M } from './recap.ts';
 import type { By, Motion, Paper, Phrase, PublicBottle } from './types.ts';
 
 // ---------- Papiers et mouvements ----------
@@ -85,7 +85,8 @@ export const aloud = (bits: Bit[]): string => bits.map((b) => (b.shown ? b.text 
 // ---------- Listes ----------
 
 /** Ce qu'une bouteille laisse lire dans une liste. `said` : écrit par son auteur, et non par l'app. */
-export function teaser(b: Pick<PublicBottle, 'body' | 'preview' | 'hints' | 'phrase'>): { text: string; said: boolean } {
+export function teaser(b: Pick<PublicBottle, 'body' | 'preview' | 'hints' | 'phrase'> & { reach?: number }): { text: string; said: boolean } {
   const text = b.body || b.preview;
+  if (!text && isAnywhere(b)) return { said: false, text: tr('S\'ouvre de partout') };
   return text ? { text, said: true } : { said: false, text: b.phrase ? tr('Une phrase à découvrir en approchant') : b.hints ? tr`${b.hints} indice${b.hints > 1 ? 's' : ''} à découvrir en approchant` : tr('Aucun indice') };
 }

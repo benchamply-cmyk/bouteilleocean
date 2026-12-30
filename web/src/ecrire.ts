@@ -10,7 +10,7 @@ import { rewrite } from '../../core/voile.ts';
 import { veilBox } from './voile.ts';
 import { authorGuide, guideEditor } from './guide.ts';
 import { lookBox, moving, papier, phraseEditor } from './papier.ts';
-import { FOLLOWS, RELAY, endOf, ENDS, HINT_M, metres, missing, PLACES, REACH, recap, setEnd, toFind, upToDate, warnings, type Ligne } from '../../core/recap.ts';
+import { FOLLOWS, RELAY, endOf, ENDS, HINT_M, metres, missing, PLACES, REACH, reaches, reachFor, reachLabel, recap, setEnd, toFind, upToDate, warnings, type Ligne } from '../../core/recap.ts';
 import { placeLine } from './lieu.ts';
 import { bottle, day, fill, h, said, sureButton } from './dom.ts';
 import { chooseMap } from './fond.ts';
@@ -118,7 +118,7 @@ function editor(page: HTMLElement, start: Draft, base?: string) {
 
   // ---------- 2. Pour qui, et ce qui se voit ----------
   const who = h('div.options', { role: 'radiogroup', 'aria-label': tr('Pour qui') },
-    radio('qui', d.visibility === 'publique', tr('À trouver sur la carte'), tr('Visible de tous. Il faut aller sur place pour l\'ouvrir.'), () => { d.visibility = 'publique'; keep(); }),
+    radio('qui', d.visibility === 'publique', tr('À trouver sur la carte'), tr('Visible de tous. À ouvrir sur place, sauf si tu choisis « De partout ».'), () => { d.visibility = 'publique'; keep(); }),
     radio('qui', d.visibility === 'privee', tr('Pour quelqu\'un, par un lien'), tr('Absente de la carte. Le lien permet de la lire de partout, ou seulement sur place.'), () => { d.visibility = 'privee'; keep(); }));
   const to = h('input.ecrit', { value: d.recipient, maxLength: 60, oninput: () => { d.recipient = to.value; keep(); } });
   const toBox = h('div', {}, h('label.champ', {}, tr('Son prénom'), to), contactField(d.id, to));
@@ -166,7 +166,7 @@ function editor(page: HTMLElement, start: Draft, base?: string) {
   const cover = coverPicker(d.id, d.media, (start as Partial<MyBottle>).cover ?? null, (has) => { hasCover = has; keep(); });
   const sheetNote = h('p.doux');
   const precision = h('div.options', { role: 'radiogroup', 'aria-label': tr('Position montrée') }, ...PLACES.map(([v, t, hint]) => radio('precision', v === d.place, t, hint, () => { d.place = v; keep(); })));
-  const reach = h('select', { onchange: () => { d.reach = Number(reach.value); keep(); } }, ...REACH.map((m) => h('option', { value: String(m), selected: m === d.reach }, tr`À moins de ${metres(m)}`)));
+  const reach = h('select', { onchange: () => { d.reach = Number(reach.value); keep(); } });
   const opens = dateField(d.opens_at, (at) => { d.opens_at = at; say(''); keep(); });
   const opensBox = h('label.champ', { hidden: !d.opens_at }, tr('Date et heure d\'ouverture'), opens);
   const opening = h('div.options', { role: 'radiogroup', 'aria-label': tr('S\'ouvre') },
@@ -254,7 +254,7 @@ function editor(page: HTMLElement, start: Draft, base?: string) {
   const summary = h('div.recap', {}, rows.qui!, placeRow, ...(['vu', 'ouverture', 'fin', 'voyage', 'jeu', 'lieu', 'google'] as const).map((k) => rows[k]!)), advice = h('div.recap-avis');
   const update = () => {
     const pub = d.visibility === 'publique';
-    toBox.hidden = placeOf.hidden = d.visibility !== 'privee'; reachBox.hidden = !toFind(d); trailBox.hidden = !pub; guideBox.hidden = pub || !d.onsite; zoneNote.hidden = d.place === 'exacte' || !d.hints.length;
+    toBox.hidden = placeOf.hidden = d.visibility !== 'privee'; reachBox.hidden = !toFind(d); fill(reach, ...reaches(d).map((m) => h('option', { value: String(m), selected: m === reachFor(d) }, reachLabel(m)))); trailBox.hidden = !pub; guideBox.hidden = pub || !d.onsite; zoneNote.hidden = d.place === 'exacte' || !d.hints.length;
     veils.draw();
     cast.textContent = d.opens_at ? tr`Jeter, ouverture le ${day(d.opens_at)}` : tr('Jeter la bouteille');
     const p = d.lat === null || d.lon === null ? null : { lat: d.lat, lon: d.lon };

@@ -61,6 +61,7 @@ test('la liste dit si le texte vient de l\'auteur ou de l\'app', () => {
   assert.deepEqual(teaser({ body: '', preview: 'Viens', hints: 2 }), { text: 'Viens', said: true });
   assert.deepEqual(teaser({ body: '', preview: '', hints: 2, phrase: p() }), { text: 'Une phrase à découvrir en approchant', said: false });
   assert.equal(teaser({ body: '', preview: '', hints: 0 }).said, false);
+  assert.deepEqual(teaser({ body: '', preview: '', hints: 0, reach: 0 }), { text: 'S\'ouvre de partout', said: false });
 });
 
 test('récapitulatif et conseils tiennent compte de la phrase', () => {

@@ -13,6 +13,19 @@ export const ZONE_M: Record<Place, number> = { exacte: 0, quartier: 800, region:
 /** Distances proposées pour un indice, de la plus grande à la plus petite. */
 export const HINT_M = [50_000, 10_000, 5000, 2000, 1000, 500, 200, 100];
 
+/** Distance qui veut dire « de partout » : pour une publique que chacun peut ouvrir. */
+export const ANYWHERE = 0;
+export const isAnywhere = (b: { reach?: number }): boolean => b.reach === ANYWHERE;
+/** Vrai si l'auteur peut la laisser s'ouvrir de partout : une unique ou une privée se cherche sur place. */
+export const mayAnywhere = (d: Pick<Draft, 'visibility' | 'once'>): boolean => d.visibility === 'publique' && !d.once;
+/** Distance qui s'applique vraiment, comme au serveur. */
+export const reachFor = (d: Pick<Draft, 'visibility' | 'once' | 'reach'>): number => (isAnywhere(d) && !mayAnywhere(d) ? REACH[0] : d.reach);
+export const reachLabel = (m: number): string => (m === ANYWHERE ? tr('De partout, sans se déplacer') : tr`À moins de ${metres(m)}`);
+/** Distances à proposer à l'auteur. */
+export const reaches = (d: Pick<Draft, 'visibility' | 'once'>): number[] => [...REACH, ...(mayAnywhere(d) ? [ANYWHERE] : [])];
+/** Où lire la suite d'une bouteille encore fermée. */
+export const restOf = (b: { reach?: number }): string => (isAnywhere(b) ? tr('La suite se lit d\'ici : ouvre-la.') : tr`La suite se lit là-bas, à moins de ${metres(reachOf(b))}.`);
+
 export const metres = (m: number): string => (m < 1000 ? `${m} m` : `${(m / 1000).toLocaleString(LOCALE)} km`);
 
 export const PLACES: [Place, string, string][] = [
@@ -22,7 +35,7 @@ export const PLACES: [Place, string, string][] = [
 const placeLabel = (p: Place): string => PLACES.find(([k]) => k === p)![1];
 
 /** Brouillon repris tel qu'il était gardé : les réglages arrivés depuis prennent leur valeur de départ. */
-export const upToDate = <D extends Draft>(d: D): D => ({ ...d, google: d.google ?? true, reach: REACH.some((m) => m === d.reach) ? d.reach : REACH[0], onsite: d.onsite ?? false, relay: d.relay ?? false, phrase: d.phrase ?? null, paper: d.paper ?? 'feuille', motion: d.motion ?? 'pose',
+export const upToDate = <D extends Draft>(d: D): D => ({ ...d, google: d.google ?? true, reach: isAnywhere(d) || REACH.some((m) => m === d.reach) ? d.reach : REACH[0], onsite: d.onsite ?? false, relay: d.relay ?? false, phrase: d.phrase ?? null, paper: d.paper ?? 'feuille', motion: d.motion ?? 'pose',
   // Le nom du lieu et la ville ne pouvaient pas se cacher.
   files_shown: d.files_shown ?? [], ...veil({ ...d, shown: d.files_shown ? d.shown : [...new Set([...d.shown, 'spot' as const, 'city' as const])] }) });
 /** Il faut aller sur place pour l'ouvrir : publique, ou privée réglée ainsi. */
@@ -69,7 +82,7 @@ export function recap(d: Draft, { name, cover, files = [] }: More, day: (iso: st
     ['qui', tr('Pour qui'), pub ? tr('tout le monde, sur la carte') : d.visibility ? (d.recipient.trim() ? tr`${d.recipient.trim()}, par un lien` : tr('une personne, par un lien')) : later],
     ['endroit', tr('Position montrée'), d.place ? placeLabel(d.place) : later],
     !!d.visibility && ['vu', pub ? tr('Ce que tout le monde verra') : tr('Ce qui se voit avant de l\'ouvrir'), seen.length ? seen.join(', ') : tr('rien, sauf la position')],
-    !!d.visibility && ['ouverture', tr('Ouverture'), find ? tr`à moins de ${metres(d.reach)}, ${from}` : tr`avec le lien, de partout, ${from}`],
+    !!d.visibility && ['ouverture', tr('Ouverture'), find ? (reachFor(d) === ANYWHERE ? tr`de partout, ${from}` : tr`à moins de ${metres(reachFor(d))}, ${from}`) : tr`avec le lien, de partout, ${from}`],
     (find || !!d.expires_at) && ['fin', tr('Fin'), [d.expires_at && tr`disparaît le ${day(d.expires_at)}`, find && d.once && tr('unique, pour la première personne sur place')].filter(Boolean).join(', ') || tr('intemporelle')],
     pub && ['voyage', tr('Peut-elle voyager ?'), d.relay ? tr('oui, qui la trouve peut la rejeter ailleurs') : tr('non, elle reste où tu la jettes')],
     find && ['jeu', tr('Pour la trouver'), game.join(', ') || tr('ni phrase ni indice')],
@@ -82,10 +95,11 @@ export function recap(d: Draft, { name, cover, files = [] }: More, day: (iso: st
 /** Réglages qui se contredisent. Ils n'empêchent pas de jeter la bouteille. */
 export function warnings(d: Draft, { afterOnce }: Pick<More, 'afterOnce'>): string[] {
   if (!toFind(d)) return [];
-  const zone = d.place ? ZONE_M[d.place] : 0, hints = d.hints.filter((h) => h.text.trim());
+  const zone = d.place ? ZONE_M[d.place] : 0, hints = d.hints.filter((h) => h.text.trim()), any = reachFor(d) === ANYWHERE;
   const useless = hints.filter((h) => h.m + zone <= d.reach);
   return [
     d.shown.includes('body') && (hints.length || d.once) && tr('Tout le message se lit déjà avant l\'ouverture : les indices ou la bouteille unique n\'y changent rien.'),
+    any && (hints.length || d.phrase?.text.trim()) && tr('Elle s\'ouvre de partout : les indices et la phrase à découvrir n\'y changent rien.'),
     hints.length < d.hints.length && tr('Un indice sans texte ne sera pas gardé.'),
     useless.length && tr`Un indice à ${metres(Math.max(...useless.map((h) => h.m)))} arrive trop tard : la bouteille s'ouvre déjà à ${metres(d.reach)}.`,
     d.phrase?.text.trim() && !zone && d.phrase.m <= d.reach && tr`La phrase commence à ${metres(d.phrase.m)} : la bouteille s'ouvre déjà à ${metres(d.reach)}, elle apparaîtra d'un coup.`,

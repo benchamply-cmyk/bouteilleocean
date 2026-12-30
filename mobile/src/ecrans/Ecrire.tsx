@@ -13,7 +13,7 @@ import { formatPos, plusCode, type Point } from '../../../core/geo.ts';
 import { enqueue, publish, type Waiting } from '../../../core/outbox.ts';
 import { baseOf, hold, release, restore, resume } from '../../../core/reprise.ts';
 import { rewrite } from '../../../core/voile.ts';
-import { FOLLOWS, RELAY, endOf, ENDS, HINT_M, metres, missing, PLACES, REACH, recap, setEnd, toFind, upToDate, warnings, type Ligne } from '../../../core/recap.ts';
+import { FOLLOWS, RELAY, endOf, ENDS, HINT_M, metres, missing, PLACES, REACH, reaches, reachFor, reachLabel, recap, setEnd, toFind, upToDate, warnings, type Ligne } from '../../../core/recap.ts';
 import type { Attached, Draft, FileView, Hint, Kind, MyBottle, Place } from '../../../core/types.ts';
 import { Adresse } from '../adresse';
 import { api, ApiError, fileUrl } from '../api';
@@ -293,14 +293,14 @@ function Editor({ start, fresh, base, reset }: { start: Draft & { files?: FileVi
   const edit: Partial<Record<Ligne, () => ReactNode>> = {
     // Une bouteille qui voyage reste pour tout le monde.
     qui: () => start.follows ? <Text style={T.p}>{tr('À trouver sur la carte')}</Text> : <>
-      <Options value={d.visibility} onPick={(visibility) => { put({ visibility }); if (visibility === 'publique') setRow(null); }} list={[['publique', tr('À trouver sur la carte'), tr('Visible de tous. Il faut aller sur place pour l\'ouvrir.')], ['privee', tr('Pour quelqu\'un, par un lien'), tr('Absente de la carte. Le lien permet de la lire de partout, ou seulement sur place.')]]} />
+      <Options value={d.visibility} onPick={(visibility) => { put({ visibility }); if (visibility === 'publique') setRow(null); }} list={[['publique', tr('À trouver sur la carte'), tr('Visible de tous. À ouvrir sur place, sauf si tu choisis « De partout ».')], ['privee', tr('Pour quelqu\'un, par un lien'), tr('Absente de la carte. Le lien permet de la lire de partout, ou seulement sur place.')]]} />
       {d.visibility === 'privee' ? <Field ecrit label={tr("Son prénom")} maxLength={60} value={d.recipient} onChangeText={(recipient) => put({ recipient })} /> : null}
       {d.visibility === 'privee' ? <ContactField id={d.id} recipient={d.recipient} onRecipient={(recipient) => put({ recipient })} /> : null}
     </>,
     vu: () => <Voiles d={d} put={put} name={name} cover={hasCover} files={inside} />,
     ouverture: () => <>
       {pub ? null : <Options value={d.onsite ? 'la' : 'partout'} onPick={(v) => put({ onsite: v === 'la' })} list={[['partout', tr('De partout, avec le lien'), tr('Pour quelqu\'un qui est loin.')], ['la', tr('Seulement sur place'), tr('Le lien montre la bouteille fermée : il faut aller la chercher.')]]} />}
-      {find ? <Options value={String(d.reach)} onPick={(m) => put({ reach: Number(m) })} list={REACH.map((m): [string, string] => [String(m), tr`À moins de ${metres(m)}`])} /> : null}
+      {find ? <Options value={String(reachFor(d))} onPick={(m) => put({ reach: Number(m) })} list={reaches(d).map((m): [string, string] => [String(m), reachLabel(m)])} /> : null}
       <Options value={opens ? 'date' : 'maintenant'} list={[['maintenant', tr('S\'ouvre tout de suite')], ['date', tr('S\'ouvre à une date')]]}
         onPick={(v) => put({ opens_at: v === 'maintenant' ? null : d.opens_at ?? new Date(Date.now() + 86_400_000).toISOString() })} />
       {opens ? <Moment label={tr('Date et heure d\'ouverture')} value={opens} onChange={(t) => put({ opens_at: t?.toISOString() ?? null })} /> : null}

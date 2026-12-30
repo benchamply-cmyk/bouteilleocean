@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { etapeOf } from '../../../core/etape.ts';
 import { bearing, distanceKm, googleDirectionsUrl, windOf } from '../../../core/geo.ts';
-import { reachOf } from '../../../core/recap.ts';
+import { isAnywhere, reachOf, restOf } from '../../../core/recap.ts';
 import type { Opened, PublicBottle } from '../../../core/types.ts';
 import { api, ApiError, SITE } from '../api';
 import { block } from '../blocage';
@@ -33,7 +33,7 @@ import { unreachable } from '../reseau';
 import { session } from '../stock';
 import { findOf, proof, receiptFor, steps } from '../trouvailles';
 import { Titre } from '../affiche';
-import { away, Button, C, Confirm, day, metres, moment, Link, Page, Rond, S, Status, T_NUIT, useSay, useStock, type Say, useLook } from '../ui';
+import { away, Button, C, Confirm, day, moment, Link, Page, Rond, S, Status, T_NUIT, useSay, useStock, type Say, useLook } from '../ui';
 import { atSea } from '../../../core/passeport.ts';
 import { SEA_ADVICE } from '../../../core/textes.ts';
 import { loadCountries } from '../pays';
@@ -63,7 +63,7 @@ function Fiche({ route, navigation, playing, breakOpen }: Props<'bouteille'> & {
   useStock();
   // Une bouteille déjà trouvée en arrivant ici se relit : la copie n'est plus proposée d'elle-même.
   const [first] = useState(() => !findOf(id));
-  const known = findOf(id), passage = passageOf(id), waited = useRef(false);
+  const known = findOf(id), any = !!b && isAnywhere(b), passage = passageOf(id), waited = useRef(false);
   // Passage validé pendant que la fiche est affichée : la bouteille s'ouvre d'elle-même.
   useEffect(() => {
     const read = waited.current && !passage && !o ? copyOf<Opened>(id) : null;
@@ -75,7 +75,7 @@ function Fiche({ route, navigation, playing, breakOpen }: Props<'bouteille'> & {
     const copy = known ? copyOf<Opened>(id) : null;
     if (copy) setO(copy);
     let p: Fix | null = null;
-    if (!known) { setSay({ text: tr('Recherche de ta position…') }); p = await locate(); marche.setMe(p); setSay(null); }
+    if (!known && !any) { setSay({ text: tr('Recherche de ta position…') }); p = await locate(); marche.setMe(p); setSay(null); }
     try {
       const r = await api<Opened>('POST', `${pathOf(id)}/open`, { ...(p ?? {}), ...proof(id), receipt: receiptFor(id) });
       keepOpened(r);
@@ -141,7 +141,7 @@ function Fiche({ route, navigation, playing, breakOpen }: Props<'bouteille'> & {
           <View style={S.bloc}>
             {text.length ? <TexteFerme parts={text} /> : <Text style={T.p}>{teaser(b).text}</Text>}
             <Files files={b.files} />
-            {b.body ? null : <Text style={T.doux}>{tr`La suite se lit là-bas, à moins de ${metres(reachOf(b))}.`}</Text>}
+            {b.body ? null : <Text style={T.doux}>{restOf(b)}</Text>}
           </View>
           {passage ? <View style={S.bloc}>
             <Text style={passage.error ? T.erreur : T.fort}>{passage.error ? tr`Le réseau est revenu, mais elle ne s'est pas ouverte : ${passage.error}` : tr('Tu y étais, c\'est noté.')}</Text>
@@ -149,8 +149,8 @@ function Fiche({ route, navigation, playing, breakOpen }: Props<'bouteille'> & {
             <Link label={tr("Oublier ce passage")} onPress={() => forgetPassage(id)} />
           </View> : null}
           {prive && !known && !gone ? <GuidezMoi b={b} me={marche.me} on={marche.on} /> : null}
-          {b.phrase && !known && !gone ? <PhraseFloue b={b} phrase={b.phrase} me={marche.me} /> : null}
-          {b.hints && !known && !gone ? <Indices b={b} marche={marche} /> : null}
+          {b.phrase && !known && !gone && !any ? <PhraseFloue b={b} phrase={b.phrase} me={marche.me} /> : null}
+          {b.hints && !known && !gone && !any ? <Indices b={b} marche={marche} /> : null}
           {left ? <Text style={T.p}>{tr`Dedans, à découvrir : ${left}.`}</Text> : null}
           {b.parcours && !known ? <Text style={T.p}>{tr('Elle fait partie d\'un parcours : en l\'ouvrant, tu découvres la suite.')}</Text> : null}
           {b.once ? <Text style={T.p}>{gone ? tr('Bouteille unique : une personne l\'a déjà ouverte.') : tr('Bouteille unique : seule la première personne sur place pourra l\'ouvrir.')}</Text> : null}
@@ -170,7 +170,7 @@ function Fiche({ route, navigation, playing, breakOpen }: Props<'bouteille'> & {
 function Geste({ b, marche, known, off, again, say, open, map, guided }: { b: PublicBottle; marche: Marche; known: boolean; /** Privée : la carte des environs est sur la fiche, elle guide sans changer d'écran. */ guided: boolean; /** Pourquoi elle ne s'ouvre pas, même sur place. */ off: string; again: boolean; say: Say | null; open: () => unknown; map: () => void }) {
   const { P, T } = useLook();
   const inset = useSafeAreaInsets(), { me, on, north } = marche;
-  const m = me ? distanceKm(me, b) * 1000 : null, here = m === null ? null : etapeOf(b, m, me!.accuracy), to = me ? bearing(me, b) : 0;
+  const m = me ? distanceKm(me, b) * 1000 : null, here = m === null && !isAnywhere(b) ? null : etapeOf(b, m ?? 0, me?.accuracy), to = me ? bearing(me, b) : 0;
   // Un petit élan du téléphone quand la bouteille devient ouvrable. Sur Android, il demanderait une autorisation de plus.
   const near = on && !known && !off && here?.at === 'place', felt = useRef(false);
   useEffect(() => { if (near && !felt.current && Platform.OS === 'ios') Vibration.vibrate(); felt.current = near; }, [near]);

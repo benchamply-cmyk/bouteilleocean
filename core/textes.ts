@@ -53,7 +53,7 @@ const CONFIDENTIALITE: Doc = { title: tr('Confidentialité'), path: '/confidenti
   { title: tr('Ce que les autres voient'), items: [
     tr('Une bouteille publique montre à tous l\'aperçu et les éléments que tu as choisis, sa position avec la précision choisie, et sa date.'),
     tr('Le nom et la ville du lieu sont publics si la position est exacte, sauf si tu les caches. Avec une zone de 1 km, seule la ville l\'est. Avec une zone de 10 km, rien ne l\'est avant l\'ouverture. La photo du lieu reste cachée jusque-là, sauf si tu choisis de la montrer avec un point exact.'),
-    tr('Sa partie cachée est donnée aux personnes dont l\'appareil indique qu\'elles sont sur place. Un appareil peut mentir sur sa position : n\'y mets rien de confidentiel.'),
+    tr('Sa partie cachée est donnée aux personnes dont l\'appareil indique qu\'elles sont sur place, ou à tous si tu choisis « De partout ». Un appareil peut mentir sur sa position : n\'y mets rien de confidentiel.'),
     tr('L\'auteur d\'une bouteille privée sait quel jour son lien a été ouvert pour la première fois, puis quel jour elle a été ouverte.'),
     tr('Une bouteille publique a une page que les moteurs de recherche comme Google peuvent montrer, avec ce que la carte montre à tous, sauf ta signature. Après une suppression, un moteur peut la citer encore quelque temps.'),
     tr('Tu peux refuser cette présence dans les moteurs de recherche et dans Google Earth, bouteille par bouteille, avec « Visible aussi sur Google ».'),

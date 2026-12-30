@@ -24,7 +24,7 @@ final class Page
         $text = $b['body'] !== '' ? $b['body'] : $b['preview'];
         $exact = $b['place'] === 'exacte';
         $url = "$site/bouteille/{$b['id']}";
-        $about = mb_strimwidth(trim((string)preg_replace('/\s+/u', ' ', $text !== '' ? $text : 'Un message en bouteille à trouver' . ($where !== '' ? " : $where" : '') . '. Va sur place pour le lire en entier.')), 0, 160, '…');
+        $about = mb_strimwidth(trim((string)preg_replace('/\s+/u', ' ', $text !== '' ? $text : 'Un message en bouteille à trouver' . ($where !== '' ? " : $where" : '') . ($b['reach'] === 0 ? '. Ouvre-la pour le lire en entier.' : '. Va sur place pour le lire en entier.'))), 0, 160, '…');
         $data = ['@context' => 'https://schema.org', '@type' => 'CreativeWork', 'name' => $name, 'description' => $about, 'url' => $url, 'inLanguage' => 'fr', 'datePublished' => $b['thrown_at'],
             'contentLocation' => ['@type' => 'Place', 'name' => $where !== '' ? $where : $name] + ($exact ? ['geo' => ['@type' => 'GeoCoordinates', 'latitude' => $b['lat'], 'longitude' => $b['lon']]] : [])]
             + ($b['cover'] === null ? [] : ['image' => $site . $b['cover']]);
@@ -39,7 +39,7 @@ final class Page
             . ($where === '' ? '' : '<p class="lieu">' . self::e($where) . '</p>')
             . ($exact ? sprintf('<p class="doux">%.4F, %.4F</p>', $b['lat'], $b['lon']) : '<p class="doux">La position est approximative.</p>')
             . ($text === '' ? '' : '<p class="indice">' . self::e($text) . '</p>')
-            . ($b['body'] !== '' ? '' : '<p>Le reste du message se lit sur place, à moins de ' . Api::metres($b['reach']) . '.</p>')
+            . ($b['body'] !== '' ? '' : '<p>' . Api::where($b['reach']) . '</p>')
             . '<p class="doux">Jetée le ' . gmdate('d/m/Y', (int)strtotime($b['thrown_at'])) . ', ' . ($found ? "trouvée $found fois" : 'jamais trouvée') . '.</p>'
             . "<p class=\"actions\"><a class=\"bouton grand\" href=\"/carte/{$b['id']}\">Voir la bouteille sur la carte</a><a class=\"contour grand\" href=\"/ecrire\">Jeter une bouteille</a></p>");
     }

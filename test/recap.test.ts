@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { endOf, missing, reachOf, recap, setEnd, upToDate, warnings } from '../core/recap.ts';
+import { endOf, missing, reaches, reachFor, reachOf, recap, setEnd, upToDate, warnings } from '../core/recap.ts';
+import { etapeOf } from '../core/etape.ts';
 import type { Draft } from '../core/types.ts';
 
 const NOW = Date.parse('2027-01-10T12:00:00Z');
@@ -45,6 +46,14 @@ test('récapitulatif : ce que chacun verra', () => {
   const s = rows(d({ visibility: 'privee', onsite: true, once: true, hints: [{ m: 500, text: 'x' }], files_shown: ['a'], spot: 'Le port', shown: [] }), { files: ['a', 'b'] });
   assert.deepEqual([s.Ouverture, s.Fin, s['Pour la trouver'], s['Ce qui se voit avant de l\'ouvrir']], ['à moins de 100 m, tout de suite', 'unique, pour la première personne sur place', '1 indice, guidée par une carte des environs', '1 fichier']);
   assert.equal(rows(d({ visibility: null, place: null }))['Pour qui'], 'à choisir');
+});
+
+test('de partout : seulement une publique que chacun peut ouvrir', () => {
+  const any = d({ reach: 0 });
+  assert.deepEqual([rows(any).Ouverture, upToDate(any).reach, reaches(any).includes(0)], ['de partout, tout de suite', 0, true]);
+  for (const x of [d({ reach: 0, once: true }), d({ reach: 0, visibility: 'privee', onsite: true })]) assert.deepEqual([reachFor(x), reaches(x).includes(0), rows(x).Ouverture], [100, false, 'à moins de 100 m, tout de suite']);
+  assert.match(warnings(d({ reach: 0, hints: [{ m: 500, text: 'a' }] }), {})[0], /de partout/);
+  assert.deepEqual([etapeOf({ place: 'exacte', reach: 0 }, 9e6).at, etapeOf({ place: 'exacte', reach: 100 }, 9e6).at], ['place', 'loin']);
 });
 
 test('réglages qui se contredisent', () => {
