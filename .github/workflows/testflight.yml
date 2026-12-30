@@ -3,6 +3,7 @@ name: TestFlight
 # Signature : l'archive est faite sans certificat, puis signée à l'envoi avec le certificat de distribution géré par Apple.
 # Aucun certificat de développement n'est créé ni révoqué : les autres apps du même compte Apple ne sont pas touchées.
 # Secrets propres à cette app : BO_ASC_KEY_P8, BO_ASC_KEY_ID, BO_ASC_ISSUER_ID (clé App Store Connect, rôle Admin), BO_APPLE_TEAM, BO_GOOGLE_MAPS_IOS_KEY.
+# Le texte « Éléments à tester » est rempli après l'envoi : l'invitation, puis mobile/testflight/a-tester.txt, à mettre à jour avant chaque envoi.
 # Clé Google distincte de celle du site, limitée à com.bouteilleocean.app.
 on:
   workflow_dispatch:
@@ -82,3 +83,18 @@ jobs:
         if: always()
         working-directory: .
         run: rm -f "$RUNNER_TEMP/asc.p8"
+  # Dès qu'Apple a reçu la version, sans attendre la fin de son traitement : les testeurs sont prévenus avec le bon texte.
+  elements:
+    needs: envoyer
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - name: Éléments à tester
+        run: node mobile/testflight/remplir.mjs ${{ github.run_number }}
+        env:
+          ASC_P8: ${{ secrets.BO_ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.BO_ASC_KEY_ID }}
+          ASC_ISSUER: ${{ secrets.BO_ASC_ISSUER_ID }}
