@@ -47,6 +47,8 @@ export type Invited = { invitation: Invite; /** Lien TestFlight proposé une foi
 
 /** Réponse à une connexion, par code ou par mot de passe. */
 export interface Entered { token: string; terms?: boolean; password?: boolean }
+/** Réponse de /auth/simple : le compte s'ouvre (`created` s'il vient d'être créé), ou il manque quelque chose. */
+export interface Need { need?: 'password' | 'code' | 'invitation'; created?: boolean }
 
 /** Appareil connecté au compte. seen_at est au jour près ; null : connexion d'avant ce suivi. */
 export interface Device { id: string; device: string; created_at: string | null; seen_at: string | null; current: boolean }

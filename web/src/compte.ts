@@ -9,13 +9,13 @@ import { claimFinds } from './trouvailles.ts';
 import { motifLabel } from '../../core/textes.ts';
 import { termsForm } from './textes.ts';
 import { traceBox } from './trace.ts';
-import type { Entered } from '../../core/types.ts';
+import type { Entered, Need } from '../../core/types.ts';
 import { passwordBox, passwordForm } from './motdepasse.ts';
 import { deviceName, devicesBox, protect } from './appareils.ts';
 import { trailList } from './parcours.ts';
 import { forgetNews, freshNews } from './nouvelles.ts';
 import { sixDigits } from '../../core/invitation.ts';
-import { ifBeta, inviteField, inviteNote } from './invitation.ts';
+import { inviteField } from './invitation.ts';
 import { inviteBox } from './inviter.ts';
 import { again, go } from './nav.ts';
 import { LANG, tr } from '../../core/langue.ts';
@@ -37,19 +37,18 @@ function waitingList(): HTMLElement | null {
 
 /** Demande de code en cours, et invitation reçue : aller lire son e-mail ferme souvent la page, qui reprend alors au même endroit. */
 const ASKED = 'code-demande', INVITED = 'invitation';
-type Asked = { email: string; fresh: boolean; at: number };
+type Asked = { email: string; at: number };
 const asked = (): Asked | null => {
   try { const a = JSON.parse(localStorage.getItem(ASKED) ?? 'null') as Asked | null; return a && Date.now() - a.at < 30 * 60_000 ? a : null; } catch { return null; }
 };
 
-/** La personne préfère le code : on ne lui repropose plus de mot de passe sur cet appareil. */
-const NO_PASSWORD = 'sans-mot-de-passe';
-
-/** Connexion par mot de passe, rempli par le gestionnaire. Le code par e-mail sert la première fois et en cas d'oubli : `byCode` y mène tout de suite. `invitation` : code reçu dans un lien, déjà rempli. */
+/**
+ * Une seule case, e-mail ou téléphone, pour créer son compte comme pour y revenir. Le reste (mot de passe, code, invitation) ne se montre que si le serveur le demande.
+ * `byCode` : choisir un mot de passe après un code par e-mail. `invitation` : code reçu dans un lien, envoyé sans être montré.
+ */
 export function loginPage(back: string, byCode = false, invitation = localStorage.getItem(INVITED) ?? ''): HTMLElement {
   if (invitation) localStorage.setItem(INVITED, invitation);
   const page = h('main.page.connexion');
-  const invited = inviteField(invitation);
   const error = h('p.erreur', { role: 'alert' });
   const form = (submit: () => Promise<void>, ...children: (Node | string | null)[]) => {
     const b = h('button.bouton.grand', { type: 'submit' }, tr('Continuer'));
@@ -59,10 +58,9 @@ export function loginPage(back: string, byCode = false, invitation = localStorag
       b.disabled = false;
     } }, ...children, error, b);
   };
-  const head = () => h('header.affiche.houle.nuit', {}, h('h1', {}, tr('Connexion')));
-  const why = () => h('p', {}, h('strong', {}, tr('Un compte pour jeter tes bouteilles et garder ton carnet. Pour chercher, pas besoin.')));
-  const invite = () => inviteNote(tr('Pendant la bêta, les comptes sont ouverts sur invitation.'));
+  const head = () => h('header.affiche.houle.nuit', {}, h('h1', {}, invitation ? tr('Bienvenue à bord') : tr('Connexion')));
   const other = (label: string, act: () => void) => h('button.lien', { type: 'button', onclick: () => { error.textContent = ''; act(); } }, label);
+  const idField = (value: string) => h('input', { type: 'text', inputMode: 'email', name: 'username', required: true, autocomplete: 'username', autocapitalize: 'none', spellcheck: false, value });
   const enter = async (r: Entered, next: () => void) => {
     session.set(r.token);
     localStorage.removeItem(ASKED);
@@ -72,31 +70,51 @@ export function loginPage(back: string, byCode = false, invitation = localStorag
     void claimFinds().catch(() => {});
     if (r.terms === false) fill(page, h('h1', {}, tr('Avant de commencer')), termsForm(next)); else next();
   };
-  const askPassword = (value = '') => {
-    const email = h('input', { type: 'email', name: 'username', required: true, autocomplete: 'username', value });
-    const password = h('input', { type: 'password', name: 'current-password', required: true, autocomplete: 'current-password' });
-    fill(page, head(), waitingList(), why(),
-      form(async () => enter(await api<Entered>('POST', '/auth/password', { email: email.value, password: password.value, lang: LANG, device: deviceName() }), () => go(back)),
-        h('label.champ', {}, tr('Ton adresse e-mail'), email), h('label.champ', {}, tr('Mot de passe'), password)),
-      h('p.doux', {}, tr('Première fois ?')),
-      h('button.contour.grand', { type: 'button', onclick: () => { error.textContent = ''; askEmail(email.value, true); } }, tr('Créer mon compte')), invite(),
-      other(tr('Recevoir un code par e-mail'), () => askEmail(email.value)));
-    (value ? password : email).focus();
+  /** Le serveur ouvre le compte, le crée, ou dit ce qui manque. */
+  const open = async (id: string, code: string) => {
+    const r = await api<Entered & Need>('POST', '/auth/simple', { email: id, ...(code ? { invitation: code } : {}), lang: LANG, device: deviceName() });
+    if (r.need === 'password') askPassword(id);
+    else if (r.need === 'code') { await send(id); askCode(id); }
+    else if (r.need === 'invitation') askInvite(id);
+    else await enter(r, () => (r.created ? void ready(id) : go(back)));
   };
-  const send = async (email: string, fresh: boolean) => {
-    await api('POST', '/auth/code', { email, lang: LANG, ...(fresh ? invited.value() : {}) });
-    localStorage.setItem(ASKED, JSON.stringify({ email, fresh, at: Date.now() } satisfies Asked));
-  };
-  /** `fresh` : création de compte. L'invitation est alors demandée d'abord, tant que la bêta est fermée. */
-  const askEmail = (value = '', fresh = !!invitation) => {
+  const start = (value = '') => {
     localStorage.removeItem(ASKED);
-    const email = h('input', { type: 'email', name: 'username', required: true, autocomplete: 'username', value });
-    fill(page, invitation || fresh ? h('header.affiche.houle.nuit', {}, h('h1', {}, invitation ? tr('Bienvenue à bord') : tr('Créer mon compte'))) : head(), waitingList(), invitation ? h('p', {}, h('strong', {}, tr('Quelqu\'un t\'invite sur Bouteille Ocean. Crée ton compte avec ton e-mail : il servira aussi dans l\'app.'))) : null, h('p.doux', {}, tr('On t\'envoie un code par e-mail. Tu pourras ensuite choisir un mot de passe, à enregistrer sur ton appareil.')),
-      form(async () => { await send(email.value, fresh); askCode(email.value, fresh); }, fresh ? invited.box : null, h('label.champ', {}, tr('Ton adresse e-mail'), email)),
-      other(fresh ? tr('J\'ai déjà un compte') : tr('J\'ai un mot de passe'), () => askPassword(email.value)));
-    if (!fresh || invitation) email.focus();
+    const id = idField(value);
+    fill(page, head(), waitingList(), h('p', {}, h('strong', {}, invitation ? tr('Quelqu\'un t\'invite sur Bouteille Ocean. Ton e-mail ou ton numéro suffit pour monter à bord.') : tr('Un compte pour jeter tes bouteilles et garder ton carnet. Pour chercher, pas besoin.'))),
+      form(async () => {
+        // Un lien d'invitation périmé ou mal copié : la case s'ouvre pour le corriger.
+        try { await open(id.value, invitation); } catch (x) { if (!(invitation && x instanceof ApiError && x.status === 403)) throw x; askInvite(id.value); error.textContent = x.message; }
+      }, h('label.champ', {}, tr('E-mail ou numéro de téléphone'), id)),
+      h('p.doux', {}, tr('La même case sert à créer ton compte et à y revenir. Sans mot de passe, qui connaît ton e-mail ou ton numéro peut ouvrir ton compte. Tu peux en ajouter un ensuite dans « Mon compte ».')));
+    id.focus();
   };
-  const askCode = (email: string, fresh = !!invitation) => {
+  const askInvite = (id: string) => {
+    const invited = inviteField(invitation);
+    fill(page, h('h1', {}, tr('Première fois ?')), h('p', {}, tr`Pas encore de compte pour ${id}. Il se crée avec ton invitation.`),
+      form(() => open(id, invited.value()), invited.box), other(tr('Changer d\'adresse ou de numéro'), () => start(id)));
+    invited.box.querySelector('input')!.focus();
+  };
+  const askPassword = (value: string) => {
+    const id = idField(value);
+    const password = h('input', { type: 'password', name: 'current-password', required: true, autocomplete: 'current-password' });
+    fill(page, head(), form(async () => enter(await api<Entered>('POST', '/auth/password', { email: id.value, password: password.value, lang: LANG, device: deviceName() }), () => go(back)),
+      h('label.champ', {}, tr('E-mail ou numéro de téléphone'), id), h('label.champ', {}, tr('Mot de passe'), password)),
+      value.includes('@') ? other(tr('Recevoir un code par e-mail'), () => void send(value).then(() => askCode(value), (x: Error) => { error.textContent = x.message; })) : null,
+      other(tr('Changer d\'adresse ou de numéro'), () => start(value)));
+    password.focus();
+  };
+  const send = async (email: string) => {
+    await api('POST', '/auth/code', { email, lang: LANG });
+    localStorage.setItem(ASKED, JSON.stringify({ email, at: Date.now() } satisfies Asked));
+  };
+  const askEmail = () => {
+    const email = h('input', { type: 'email', name: 'username', required: true, autocomplete: 'username' });
+    fill(page, h('h1', {}, tr('Mot de passe')), h('p.doux', {}, tr('On t\'envoie un code par e-mail. Tu pourras ensuite choisir un mot de passe, à enregistrer sur ton appareil.')),
+      form(async () => { await send(email.value); askCode(email.value); }, h('label.champ', {}, tr('Ton adresse e-mail'), email)));
+    email.focus();
+  };
+  const askCode = (email: string) => {
     // Collé avec du texte autour, seul le code est gardé. Complet, il part sans autre appui.
     const code = h('input.code', { inputMode: 'numeric', autocomplete: 'one-time-code', required: true, oninput: () => {
       const n = sixDigits(code.value);
@@ -105,28 +123,25 @@ export function loginPage(back: string, byCode = false, invitation = localStorag
     const told = h('p', { role: 'status' });
     const resend = h('button.contour', { type: 'button', onclick: async () => {
       resend.disabled = true; error.textContent = told.textContent = '';
-      try { await send(email, fresh); told.textContent = tr('E-mail renvoyé. Si deux e-mails arrivent, leur code est le même.'); } catch (x) { error.textContent = (x as Error).message; }
+      try { await send(email); told.textContent = tr('E-mail renvoyé. Si deux e-mails arrivent, leur code est le même.'); } catch (x) { error.textContent = (x as Error).message; }
       resend.disabled = false;
     } }, tr('Renvoyer l\'e-mail'));
     fill(page, h('h1', {}, tr('Ton code')), h('p', {}, tr`Un e-mail part vers ${email}. Le code à 6 chiffres est dans son objet. Tu peux quitter cette page pour le lire, puis revenir.`),
-      form(async () => enter(await api<Entered>('POST', '/auth/verify', { email, code: code.value, lang: LANG, device: deviceName() }), () => (byCode || !localStorage.getItem(NO_PASSWORD) ? choose(email, fresh) : go(back))), h('label.champ', {}, tr('Code à 6 chiffres'), code)),
+      form(async () => enter(await api<Entered>('POST', '/auth/verify', { email, code: code.value, lang: LANG, device: deviceName() }), () => (byCode ? choose(email) : go(back))), h('label.champ', {}, tr('Code à 6 chiffres'), code)),
       h('p.doux', {}, tr('Rien reçu ? Vérifie l\'adresse ci-dessus, puis les indésirables et l\'onglet « Promotions ». L\'e-mail peut mettre quelques minutes.')), resend, told,
-      other(tr('Changer d\'adresse'), () => askEmail(email, fresh)),
-      fresh ? null : ifBeta(h('div', {}, h('p.doux', {}, tr('Pas encore de compte ? Il se crée avec ton invitation.')), other(tr('Créer mon compte'), () => askEmail(email, true)))));
+      other(tr('Changer d\'adresse ou de numéro'), () => start(email)));
     code.focus();
   };
   /** Compte créé : l'app se propose ici, pour que l'invitation soit le seul lien à recevoir. */
-  const ready = async (email: string) => {
+  const ready = async (id: string) => {
     const install = await api<{ install?: string }>('GET', '/me').then((m) => m.install, () => '');
     if (!install) { go(back); return; }
-    fill(page, h('h1', {}, tr('Ton compte est prêt')), h('p', {}, tr`Sur iPhone, installe l'app, puis connecte-toi avec la même adresse : ${email}.`),
+    fill(page, h('h1', {}, tr('Ton compte est prêt')), h('p', {}, tr`Sur iPhone, installe l'app, puis entre avec : ${id}.`),
       h('a.bouton.grand', { href: install, target: '_blank', rel: 'noopener' }, tr('Installer l\'app iPhone')), h('a.contour.grand', { href: '/carte' }, tr('Continuer sur le site')));
   };
-  const choose = (email: string, fresh: boolean) => fill(page, h('h1', {}, tr('Mot de passe')), h('p.doux', {}, tr('C\'est facultatif. Avec un mot de passe enregistré sur ton appareil, tu n\'attends plus de code la prochaine fois.')),
-    passwordForm(email, false, () => (fresh ? void ready(email) : go(back))), h('button.contour.grand', { type: 'button', onclick: () => { localStorage.setItem(NO_PASSWORD, '1'); if (fresh) void ready(email); else go(back); } }, tr('Continuer sans mot de passe')));
+  const choose = (email: string) => fill(page, h('h1', {}, tr('Mot de passe')), passwordForm(email, false, () => go(back)));
   const waited = asked();
-  // Une demande faite sans l'invitation n'a pas donné de code : le lien d'invitation reprend alors au début.
-  if (waited && (waited.fresh || !invitation)) askCode(waited.email, waited.fresh); else if (byCode || invitation) askEmail(); else askPassword();
+  if (waited) askCode(waited.email); else if (byCode) askEmail(); else start();
   return page;
 }
 
@@ -180,10 +195,12 @@ export function accountPage(): HTMLElement {
   const who = h('p.doux');
   const secret = h('div'), manage = h('span'), guests = h('div'), accord = h('section');
   const mail = h('input', { type: 'checkbox', onchange: () => { mail.disabled = true; void api('PATCH', '/me', { mail_news: mail.checked }).catch((e: Error) => { mail.checked = !mail.checked; fail(e); }).finally(() => { mail.disabled = false; }); } });
-  api<{ email: string; moderator: boolean; terms?: boolean; mail_news?: boolean; password?: boolean }>('GET', '/me').then((m) => {
+  api<{ email: string; moderator: boolean; terms?: boolean; mail_news?: boolean; password?: boolean; simple?: boolean }>('GET', '/me').then((m) => {
     mail.checked = !!m.mail_news;
+    // Un compte créé avec un numéro n'a pas d'adresse où écrire.
+    if (!m.email.includes('@')) mail.closest('label')?.remove();
     who.textContent = m.email;
-    secret.append(passwordBox(m.email, !!m.password));
+    secret.append(passwordBox(m.email, !!m.password, !!m.simple));
     if (m.terms === false) fill(accord, h('h2', {}, tr('Conditions d\'utilisation')), termsForm(() => accord.replaceChildren()));
     if (m.moderator) { manage.append(h('a', { href: '/moderation' }, tr('Modération'))); guests.append(inviteBox()); }
   }).catch(() => {});

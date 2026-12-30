@@ -6,8 +6,6 @@ appId: com.bouteilleocean.app
 - tapOn: 'J.ai au moins 15 ans.*'
 - takeScreenshot: vues/6-accord
 - tapOn: 'Accepter'
-- extendedWaitUntil: { visible: 'Continuer sans mot de passe', timeout: 20000 }
-- tapOn: 'Continuer sans mot de passe'
 - extendedWaitUntil: { visible: 'Jeter la première', timeout: 20000 }
 - tapOn: 'Jeter la première'
 - tapOn: 'Ajouter un titre'

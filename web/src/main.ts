@@ -27,7 +27,7 @@ const pages: [RegExp, string, (arg?: string) => HTMLElement][] = [
   [/^\/mes-bouteilles$/, tr('Mes bouteilles'), () => (session.get() ? accountPage() : loginPage('/mes-bouteilles'))],
   [/^\/passeport$/, tr('Mon carnet de bord'), () => passportPage()],
   [/^\/connexion$/, tr('Connexion'), () => { const q = new URLSearchParams(location.search); return loginPage(q.get('retour') ?? '/mes-bouteilles', q.has('code')); }],
-  [/^\/invitation\/([A-Za-z0-9-]{4,40})[^/]*$/, tr('Une invitation'), (code) => (session.get() ? h('main.page', {}, h('h1', {}, tr('Bienvenue à bord')), h('p', {}, tr('Ton compte est déjà ouvert sur cet appareil.')), h('a.bouton', { href: '/carte' }, tr('Voir la carte'))) : loginPage('/carte', true, code))],
+  [/^\/invitation\/([A-Za-z0-9-]{4,40})[^/]*$/, tr('Une invitation'), (code) => (session.get() ? h('main.page', {}, h('h1', {}, tr('Bienvenue à bord')), h('p', {}, tr('Ton compte est déjà ouvert sur cet appareil.')), h('a.bouton', { href: '/carte' }, tr('Voir la carte'))) : loginPage('/carte', false, code))],
   [/^\/b\/([A-Za-z0-9_-]{20,64})$/, tr('Une bouteille pour toi'), letterPage],
   [/^\/trace\/([A-Za-z0-9_-]{32})$/, tr('Un trajet en mer'), tracePage],
   [/^\/moderation$/, tr('Modération'), () => (session.get() ? moderationPage() : loginPage('/moderation'))],

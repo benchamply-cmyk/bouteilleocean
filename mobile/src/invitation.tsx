@@ -8,7 +8,7 @@ import { session } from './stock';
 import { Button, Confirm, F, Field, S, Status, useLook, useSay, useStock } from './ui';
 
 /** Vrai pour une personne sans compte ouvert ici, pendant la bêta. */
-export function useBeta(): boolean {
+function useBeta(): boolean {
   useStock();
   const out = !session.get(), [beta, setBeta] = useState(false);
   useEffect(() => { if (out) void getConfig().then((c) => setBeta(c.beta)).catch(() => {}); }, [out]);
@@ -21,10 +21,9 @@ export function Invitation({ text, covered = 0 }: { text: string; /** Hauteur du
   return useBeta() ? <Text style={[T.p, { fontFamily: F.gras, marginBottom: covered }]}>{text}</Text> : null;
 }
 
-/** Code d'invitation, demandé à la création d'un compte pendant la bêta. Le lien reçu peut y être collé en entier. */
+/** Code d'invitation, demandé seulement à la création d'un compte, pendant la bêta. Le lien reçu peut y être collé en entier. */
 export function ChampInvitation({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const { T } = useLook();
-  if (!useBeta()) return null;
   return (
     <View style={{ gap: 6 }}>
       <Field testID="invitation" label={tr('Ton invitation')} value={value} onChangeText={onChange} autoCapitalize="characters" autoCorrect={false} autoComplete="off" />
