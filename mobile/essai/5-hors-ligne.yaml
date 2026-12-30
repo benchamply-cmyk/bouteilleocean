@@ -21,6 +21,11 @@ appId: com.bouteilleocean.app
       - swipe: { start: '3%,60%', end: '3%,40%' }
 - scrollUntilVisible: { element: 'Le point exact.*', centerElement: true, timeout: 120000 }
 - tapOn: 'Le point exact.*'
+- repeat:
+    times: 10
+    while: { notVisible: 'Continuer' }
+    commands:
+      - swipe: { start: '3%,60%', end: '3%,40%' }
 - scrollUntilVisible: { element: 'Continuer', timeout: 120000 }
 - tapOn: 'Continuer'
 - extendedWaitUntil: { visible: 'Avant de jeter', timeout: 60000 }
