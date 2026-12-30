@@ -50,6 +50,12 @@ function hintsBox(hints: Hint[], changed: () => void): HTMLElement {
   return box;
 }
 
+/** Photo du lieu : cachée jusqu'à l'ouverture, sauf si l'auteur coche. */
+const coverEye = (on: boolean, changed: (on: boolean) => void) => h('div', {},
+  h('label.oeil', {}, h('input', { type: 'checkbox', checked: on, onchange: (e: Event) => changed((e.target as HTMLInputElement).checked) }), tr('Montrer la photo du lieu avant l\'ouverture')),
+  h('p.doux', {}, tr('Sinon, elle se découvre en ouvrant la bouteille.')));
+const without = (shown: Shown[], k: Shown, on: boolean): Shown[] => [...shown.filter((x) => x !== k), ...(on ? [k] : [])];
+
 /** Présence sur Google, avec ce qu'elle change. */
 const googleBox = (on: boolean, changed: (on: boolean) => void) => h('div', {},
   h('label.oeil', {}, h('input', { type: 'checkbox', checked: on, onchange: (e: Event) => changed((e.target as HTMLInputElement).checked) }), tr('Visible aussi sur Google')),
@@ -107,7 +113,7 @@ function editor(page: HTMLElement, start: Draft) {
   const preview = h('textarea', { value: d.preview, maxLength: PREVIEW_MAX, rows: 2, placeholder: tr('Un indice, le début de l\'histoire…'), oninput: () => { d.preview = preview.value; grow(preview); keep(); } });
   const previewBox = h('label.champ', {}, tr('Un aperçu à lire sur la carte (facultatif)'), preview);
   const eye = (k: Shown, label: string) => h('label.oeil', {}, h('input', { type: 'checkbox', checked: d.shown.includes(k), onchange: (e: Event) => {
-    d.shown = (e.target as HTMLInputElement).checked ? [...d.shown, k] : d.shown.filter((x) => x !== k); keep();
+    d.shown = without(d.shown, k, (e.target as HTMLInputElement).checked); keep();
   } }), label);
   const eyeTitle = eye('title', tr('Montrer le titre')), eyeFrom = eye('from', tr('Montrer ma signature'));
   const card = h('div.apercu-carte.nuit', { 'aria-live': 'off' });
@@ -177,7 +183,7 @@ function editor(page: HTMLElement, start: Draft) {
   const city = h('input', { value: d.city, maxLength: 80, placeholder: tr('Brest'), autocomplete: 'off', oninput: () => { d.city = city.value; keep(); } });
   let hasCover = !!(start as Partial<MyBottle>).cover || d.media.some((m) => m.cover);
   const cover = coverPicker(d.id, d.media, (start as Partial<MyBottle>).cover ?? null, (has) => { hasCover = has; keep(); });
-  const sheetNote = h('p.doux');
+  const eyeCover = coverEye(d.shown.includes('cover'), (on) => { d.shown = without(d.shown, 'cover', on); keep(); }), sheetNote = h('p.doux');
   const precision = h('div.options', { role: 'radiogroup', 'aria-label': tr('Position montrée') }, ...PLACES.map(([v, t, hint]) => radio('precision', v === d.place, t, hint, () => { d.place = v; keep(); })));
   const reach = h('select', { onchange: () => { d.reach = Number(reach.value); keep(); } }, ...REACH.map((m) => h('option', { value: String(m), selected: m === d.reach }, tr`À moins de ${metres(m)}`)));
   const opens = dateField(d.opens_at, (at) => { d.opens_at = at; say(''); keep(); });
@@ -248,7 +254,7 @@ function editor(page: HTMLElement, start: Draft) {
     ouverture: [reachBox, opening, opensBox],
     fin: [end],
     jeu: [hintList, zoneNote, h('label.champ.parcours', {}, tr('Elle apparaît'), after)],
-    lieu: [h('div.reglages', {}, h('label.champ', {}, tr('Nom du lieu (facultatif)'), spot), h('label.champ', {}, tr('Ville (facultatif)'), city)), cover, sheetNote],
+    lieu: [h('div.reglages', {}, h('label.champ', {}, tr('Nom du lieu (facultatif)'), spot), h('label.champ', {}, tr('Ville (facultatif)'), city)), sheetNote, cover, eyeCover],
     google: [googleBox(d.google, (on) => { d.google = on; keep(); })],
   };
   const rows: Partial<Record<Ligne, HTMLDetailsElement>> = {}, values: Partial<Record<Ligne, HTMLElement>> = {};
@@ -258,8 +264,8 @@ function editor(page: HTMLElement, start: Draft) {
   if (!d.visibility) rows.qui!.open = true;
   const summary = h('div.recap', {}, rows.qui!, placeRow, ...(['vu', 'ouverture', 'fin', 'jeu', 'lieu', 'google'] as const).map((k) => rows[k]!)), advice = h('div.recap-avis');
   const update = () => {
-    eyeTitle.hidden = !d.title.trim(); eyeFrom.hidden = !myName.trim();
     const pub = d.visibility === 'publique';
+    eyeTitle.hidden = !d.title.trim(); eyeFrom.hidden = !myName.trim(); eyeCover.hidden = !pub || d.place !== 'exacte' || !hasCover;
     toBox.hidden = d.visibility !== 'privee'; reachBox.hidden = !pub; zoneNote.hidden = d.place === 'exacte' || !d.hints.length;
     paint();
     const shows = (k: Shown) => d.shown.includes(k);
@@ -270,7 +276,7 @@ function editor(page: HTMLElement, start: Draft) {
     fill(where, ...(p ? [tr`${formatPos(p)}. Code plus : ${plusCode(p)}. `, h('a', { href: googleMapsUrl(p), target: '_blank', rel: 'noopener' }, tr('Vérifier dans Google Maps'))] : [tr('Touche la carte, ou colle des coordonnées copiées depuis Google Maps.')]));
     map.setMarkers(p ? [{ id: d.id, ...p, label: d.title || tr('Ta bouteille'), radius: d.place ? RADIUS[d.place] : 0 }] : []);
     sheetNote.textContent = !pub ? tr('La personne qui reçoit le lien les verra en ouvrant la bouteille.')
-      : d.place === 'exacte' ? !d.google ? tr('Visibles de tous sur la carte.') : tr('Visibles de tous sur la carte. Google peut aussi les montrer dans ses résultats.')
+      : d.place === 'exacte' ? !d.google ? tr('Le nom et la ville sont visibles de tous sur la carte.') : tr('Le nom et la ville sont visibles de tous sur la carte. Google peut aussi les montrer dans ses résultats.')
       : d.place === 'quartier' ? tr('La carte montre une zone : seule la ville est visible de tous. Le nom et la photo se découvrent à l\'ouverture.')
       : tr('La carte montre une grande zone : le nom, la ville et la photo se découvrent à l\'ouverture.');
     const lines = recap(d, { name: myName, cover: hasCover }, day), alerts = warnings(d, { afterOnce: before.some(([id, , once]) => id === d.after_id && once) });
@@ -320,7 +326,7 @@ function editor(page: HTMLElement, start: Draft) {
 /** Ce qui se corrige encore après le jet : tout ce qui entoure la bouteille, jamais son message ni son vrai point. */
 function amendBox(page: HTMLElement, b: MyBottle): HTMLElement {
   const pub = b.visibility === 'publique', hints = b.hints.map((x) => ({ ...x })), media: Attached[] = [];
-  const next = { preview: b.preview, place: b.place!, spot: b.spot, city: b.city, google: b.google, expires_at: b.expires_at };
+  const next = { preview: b.preview, place: b.place!, spot: b.spot, city: b.city, google: b.google, expires_at: b.expires_at, shown: b.shown };
   const status = h('p.etat', { role: 'status' });
   const say = (text: string, bad = false) => { status.className = bad ? 'etat erreur' : 'etat'; status.textContent = text; };
   const text = h('textarea', { maxLength: 280, rows: 3, value: b.preview, oninput: () => { next.preview = text.value; } });
@@ -330,8 +336,8 @@ function amendBox(page: HTMLElement, b: MyBottle): HTMLElement {
   const save = h('button.contour', { type: 'button', onclick: async () => {
     save.disabled = true; say('');
     try {
-      const { preview, google, ...both } = next;
-      await api('PATCH', `/bottles/${b.id}`, pub ? { ...both, preview, google, hints } : both);
+      const { preview, google, shown, ...both } = next;
+      await api('PATCH', `/bottles/${b.id}`, pub ? { ...both, preview, google, shown, hints } : both);
       await sendFiles({ id: b.id, media }, say);
       const fresh = (await api<{ bottles: MyBottle[] }>('GET', '/bottles')).bottles.find((q) => q.id === b.id);
       if (fresh) thrown(page, fresh);
@@ -343,6 +349,7 @@ function amendBox(page: HTMLElement, b: MyBottle): HTMLElement {
     h('label.champ', {}, tr('Position montrée'), place), known,
     h('div.reglages', {}, h('label.champ', {}, tr('Nom du lieu (facultatif)'), spot), h('label.champ', {}, tr('Ville (facultatif)'), city)),
     coverPicker(b.id, media, b.cover ?? null, () => {}),
+    pub ? coverEye(b.shown.includes('cover'), (on) => { next.shown = without(next.shown, 'cover', on); }) : null,
     pub ? h('div', {}, h('p.legende', {}, tr('Indices')), hintsBox(hints, () => {})) : null,
     b.expires_at ? h('label.champ', {}, tr('Disparaît le (vide : jamais)'), dateField(next.expires_at, (at) => { next.expires_at = at; })) : null,
     pub ? googleBox(next.google, (on) => { next.google = on; }) : null, status, save);

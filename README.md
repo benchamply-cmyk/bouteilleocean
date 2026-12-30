@@ -6,13 +6,13 @@ Application indépendante, prévue pour [bouteilleocean.com](https://bouteilleoc
 ## Fonctionnement
 
 - **Jeter** : un message, un endroit, et ce que les autres verront avant de l'ouvrir.
-- **Fiche du lieu** : nom, ville et photo, facultatifs, avec les coordonnées et le code plus calculés sur l'appareil. Publics si la position est exacte ; avec une zone de 1 km, seule la ville l'est ; avec une zone de 10 km, rien ne l'est avant l'ouverture (`Api::shownPlace`). Aucun service extérieur n'est appelé.
+- **Fiche du lieu** : nom, ville et photo, facultatifs, avec les coordonnées et le code plus calculés sur l'appareil. Nom et ville sont publics si la position est exacte ; avec une zone de 1 km, seule la ville l'est ; avec une zone de 10 km, rien ne l'est avant l'ouverture (`Api::shownPlace`). La photo reste cachée jusqu'à l'ouverture, sauf si l'auteur coche « Montrer la photo du lieu » avec un point exact (`cover` dans `shown`). Aucun service extérieur n'est appelé.
 - **Chercher** : une carte de toutes les bouteilles publiques. La page de chacune donne l'itinéraire : dans Google Maps sur le site, tracé sur la carte dans l'app, avec un bouton vers Google Maps pour le guidage vocal.
 - **Recherche Google** : `/bouteille/…` et `/sitemap.xml`, écrits par l'API (`server/lib/Page.php`), donnent à lire ce que la carte montre à tous, sans la signature. L'auteur peut l'éteindre, bouteille par bouteille (« Visible aussi sur Google ») : elle quitte alors aussi `/api/carte.kml`, lu par Google Earth. Le lien partagé reste `/carte/…`, dont l'aperçu ne dit rien de la bouteille.
 - **Filtrer** : par mot, pays, bouteilles trouvées ou non, parcours, bouteilles uniques. Les bouteilles trop proches se groupent.
 - **Ouvrir** : le serveur ne donne la partie cachée qu'à la distance choisie par l'auteur : 100 m, 1 km ou 10 km du vrai point (jusqu'à 50 m de plus si le GPS est imprécis). Les bouteilles jetées avant ce choix gardent 50 m.
 - **Avant de jeter** : l'essentiel d'abord, le reste dans « Plus d'options », puis un récapitulatif qui signale les réglages contradictoires (`core/recap.ts`, commun au site et à l'app). Aucune précision n'est choisie d'avance.
-- **Corriger** : après le jet, l'auteur change l'aperçu, la position montrée, la fiche du lieu, les indices, la date de fin et la présence sur Google. Jamais le message ni le vrai point. Une nouvelle photo du lieu repasse par la vérification.
+- **Corriger** : après le jet, l'auteur change l'aperçu, la photo du lieu montrée ou cachée, la position montrée, la fiche du lieu, les indices, la date de fin et la présence sur Google. Jamais le message ni le vrai point. Une nouvelle photo du lieu repasse par la vérification.
 - **Fin** : « Intemporelle » (elle ne disparaît jamais) ou « Unique » (seule la première personne sur place l'ouvre, et la carte la montre ensuite « Déjà trouvée »).
 - **Photo, voix, vidéo** : cinq fichiers au plus par bouteille. Le lieu de prise de vue est effacé par le serveur.
 - **Indices** : jusqu'à cinq, dévoilés à mesure qu'on approche.

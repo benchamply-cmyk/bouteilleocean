@@ -34,6 +34,8 @@ test('récapitulatif : ce que chacun verra', () => {
   assert.equal(r.Fin, 'unique, pour la première personne sur place');
   assert.equal(rows(d({ preview: 'Bonj' }))['Ce que tout le monde verra'], 'titre, signature, début du message');
   assert.deepEqual([rows(d()).Fin, rows(d())['Pour la trouver'], rows(d({ city: 'Brest' }), { cover: true })['La fiche du lieu']], ['intemporelle', 'aucun indice', 'Brest, photo du lieu']);
+  assert.equal(rows(d(), { cover: true })['Ce que tout le monde verra'], 'titre, signature');
+  assert.equal(rows(d({ shown: ['cover'] }), { cover: true })['Ce que tout le monde verra'], 'photo du lieu');
   assert.match(rows(d({ after_id: 'y' }))['Sur Google'], /étape reste cachée/);
   const p = rows(d({ visibility: 'privee', recipient: 'Alex', expires_at: '2027-02-01T00:00:00Z' }));
   assert.deepEqual(p, { 'Pour qui': 'Alex, par un lien', 'Position montrée': 'Le point exact', Ouverture: 'avec le lien, tout de suite', Fin: 'disparaît le 2027-02-01', 'La fiche du lieu': 'rien' });

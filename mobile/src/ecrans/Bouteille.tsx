@@ -161,7 +161,7 @@ export function Bouteille({ route, navigation }: Props<'bouteille'>) {
           {b.once ? <Text style={T.p}>{gone ? tr('Bouteille unique : une personne l\'a déjà ouverte.') : tr('Bouteille unique : seule la première personne sur place pourra l\'ouvrir.')}</Text> : null}
           {b.expires_at ? <Text style={T.p}>{tr`Elle disparaît le ${day(b.expires_at)}.`}</Text> : null}
           {sea && !known ? <Text style={T.fort}>{SEA_ADVICE}</Text> : null}
-          <FicheLieu b={b} />
+          <FicheLieu b={b} before />
           {b.place === 'exacte' ? null : <Text style={T.doux}>{tr('Le point est approximatif. La bouteille est quelque part dans la zone entourée.')}</Text>}
         </View>
       </ScrollView>
