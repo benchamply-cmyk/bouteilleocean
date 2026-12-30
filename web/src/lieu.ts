@@ -5,7 +5,7 @@ import { tr } from '../../core/langue.ts';
 
 export const placeLine = (b: Pick<Spot, 'spot' | 'city'>): HTMLElement | null => {
   const text = [b.spot, b.city].filter(Boolean).join(', ');
-  return text ? h('p.lieu', {}, text) : null;
+  return text ? h('p.lieu.ecrit', {}, text) : null;
 };
 
 /** Bouton qui copie un texte et le dit. */

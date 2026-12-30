@@ -23,7 +23,7 @@ export function FicheLieu({ b, before = false }: { b: Spot & Point & { place?: P
   return (
     <View style={S.bloc}>
       {b.cover ? <PhotoLieu uri={fileUrl(b.cover)} small={before} /> : null}
-      {text ? <Text style={T.fort}>{text}</Text> : null}
+      {text ? <Text style={T.signature}>{text}</Text> : null}
       {exact ? <Text selectable style={T.doux}>{formatPos(b)}{'\n'}{tr`Code plus : ${plusCode(b)}`}</Text> : null}
     </View>
   );

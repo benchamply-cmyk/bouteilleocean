@@ -1,9 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, useColorScheme, View, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, useColorScheme, View, type StyleProp, type TextInputProps, type TextProps, type TextStyle, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { ICONS } from '../../core/affiche.ts';
 import { LOCALE } from '../../core/langue.ts';
+import { PAPER_COLORS } from '../../core/papier.ts';
+import type { Paper as PaperKind } from '../../core/types.ts';
 import { onChange } from './stock';
 
 /** Mêmes couleurs que le site. */
@@ -12,8 +14,10 @@ export const C = {
 } as const;
 /** Polices embarquées dans l'app (assets/polices), nommées comme leur fichier. */
 export const F = { titre: 'ArchivoExpanded-Black', texte: 'Archivo-Medium', gras: 'Archivo-Bold' } as const;
+/** Écriture des membres, jamais celle de l'app : celle de tous les jours, et celle du papier « À la main ». */
+export const ECRIT = { texte: 'Newsreader-Medium', gras: 'Newsreader-Bold' }, STYLO = { texte: 'ShantellSans-Medium', gras: 'ShantellSans-Bold' };
 
-const styles = (encre: string, doux: string, accent: string, alerte: string) => StyleSheet.create({
+const styles = (encre: string, doux: string, accent: string, alerte: string, main: typeof ECRIT = ECRIT) => StyleSheet.create({
   h2: { fontFamily: F.titre, fontSize: 26, lineHeight: 27, letterSpacing: -1.1, textTransform: 'uppercase', paddingTop: 2, color: accent },
   nom: { fontFamily: F.titre, fontSize: 21, lineHeight: 22, letterSpacing: -0.9, textTransform: 'uppercase', paddingTop: 2, color: accent },
   chiffre: { fontFamily: F.titre, fontSize: 30, lineHeight: 34, letterSpacing: -1.2, color: accent },
@@ -22,8 +26,12 @@ const styles = (encre: string, doux: string, accent: string, alerte: string) => 
   label: { fontFamily: F.gras, fontSize: 16, lineHeight: 21, color: encre },
   erreur: { fontFamily: F.gras, fontSize: 16, lineHeight: 23, color: alerte },
   fort: { fontFamily: F.gras, fontSize: 20, lineHeight: 27, color: encre },
-  lettre: { fontFamily: F.texte, fontSize: 20, lineHeight: 30, color: encre },
-  signature: { fontFamily: F.gras, fontSize: 19, lineHeight: 26, color: encre },
+  // Écrit par un membre : titre, message, extrait dans une liste, signature et phrase à découvrir.
+  titreEcrit: { fontFamily: main.gras, fontSize: 24, lineHeight: 28, letterSpacing: -0.3, color: accent },
+  lettre: { fontFamily: main.texte, fontSize: 21, lineHeight: 31, color: encre },
+  extrait: { fontFamily: main.texte, fontSize: 18, lineHeight: 24, color: doux },
+  signature: { fontFamily: main.gras, fontSize: 20, lineHeight: 27, color: encre },
+  phrase: { fontFamily: main.gras, fontSize: 28, lineHeight: 36, color: encre },
 });
 /** Textes sur une photo ou sur le bleu nuit, de jour comme de nuit. */
 export const T_NUIT = styles(C.blanc, '#DDEBF0', C.jaune, '#FFE58A');
@@ -44,9 +52,9 @@ const SOMBRE: Palette = {
 };
 const PHOTO: Palette = { ...JOUR, encre: C.blanc, titre: C.jaune, bord: C.blanc, plein: C.jaune, surPlein: C.nuit, surPleinTexte: C.nuit };
 /** Styles qui dépendent des couleurs : préparés une fois par palette. */
-export function themed<V>(make: (P: Palette) => V): () => V {
+export function themed<V>(make: (P: Palette, T: typeof T_NUIT) => V): () => V {
   const kept = new Map<Palette, V>();
-  return () => { const { P } = useLook(); if (!kept.has(P)) kept.set(P, make(P)); return kept.get(P)!; };
+  return () => { const { P, T } = useLook(); if (!kept.has(P)) kept.set(P, make(P, T)); return kept.get(P)!; };
 }
 const cadres = (P: Palette) => StyleSheet.create({
   rangee: { paddingVertical: 14, borderBottomWidth: 3, borderBottomColor: P.bord, gap: 4 },
@@ -58,11 +66,26 @@ const LOOKS = {
   sombre: { sombre: true, P: SOMBRE, T: styles(SOMBRE.encre, '#A9C6D1', C.jaune, '#FFB4A5'), L: cadres(SOMBRE) },
   photo: { sombre: false, P: PHOTO, T: T_NUIT, L: cadres(PHOTO) },
 };
+/** Papiers de la lettre : leurs couleurs et leur écriture ne changent pas la nuit. « Feuille » suit le mode du téléphone. */
+const papier = (k: keyof typeof PAPER_COLORS, main: typeof ECRIT) => {
+  const { fond, encre, doux, trait } = PAPER_COLORS[k], sombre = k === 'nuit';
+  const P: Palette = { ...(sombre ? SOMBRE : JOUR), fond, feuille: fond, encre, titre: encre, trait, ...(sombre ? {} : { bord: encre }) }, T = styles(encre, doux, encre, sombre ? '#FFB4A5' : C.alerte, main), L = cadres(P);
+  // L'affiche s'écrit en grandes capitales, plus serrées.
+  const caps = { fontFamily: F.titre, textTransform: 'uppercase', letterSpacing: -0.6 } as const;
+  return { sombre, P, L: { ...L, papier: { ...L.papier, backgroundColor: fond, ...(k === 'affiche' ? { borderWidth: 3, borderBottomWidth: 0, borderColor: encre } : {}) } }, T: k !== 'affiche' ? T : { ...T, titreEcrit: { ...T.titreEcrit, ...caps, fontSize: 23, lineHeight: 24 }, lettre: { ...T.lettre, ...caps, fontSize: 18, lineHeight: 23 }, signature: { ...T.signature, ...caps, fontSize: 16, lineHeight: 20 }, phrase: { ...T.phrase, ...caps, fontSize: 24, lineHeight: 27 } } };
+};
+const PAPIERS = { affiche: papier('affiche', ECRIT), main: papier('main', STYLO), nuit: papier('nuit', ECRIT) };
+const SurPapier = createContext<PaperKind>('feuille');
 /** Apparence du moment : couleurs P, textes T et cadres L. */
 export function useLook() {
   const night = useColorScheme() === 'dark';
-  return useContext(SurNuit) ? LOOKS.photo : night ? LOOKS.sombre : LOOKS.jour;
+  const paper = useContext(SurPapier);
+  if (useContext(SurNuit)) return LOOKS.photo;
+  if (paper !== 'feuille') return PAPIERS[paper];
+  return night ? LOOKS.sombre : LOOKS.jour;
 }
+/** Titre d'une bouteille dans une liste : dans l'écriture de son auteur, ou dans celle de l'app quand il vient d'elle. */
+export function Nom({ said, or, style, ...more }: TextProps & { said: string | undefined; or: string; style?: StyleProp<TextStyle> }) { const { T } = useLook(); return <Text {...more} style={[said ? T.titreEcrit : T.nom, style]}>{said || or}</Text>; }
 export const useT = () => useLook().T;
 
 export const S = StyleSheet.create({
@@ -144,12 +167,13 @@ export function Confirm({ label, sure, act }: { label: string; sure: string; act
   return <Link label={asked ? sure : label} danger={asked} onPress={() => { if (asked) return act(); setAsked(true); }} />;
 }
 
-export function Field({ label, style, ...more }: TextInputProps & { label: string; style?: StyleProp<TextStyle> }) {
+/** `ecrit` : ce champ sera lu par d'autres, il s'écrit déjà dans l'écriture des membres. */
+export function Field({ label, style, ecrit = false, ...more }: TextInputProps & { label: string; style?: StyleProp<TextStyle>; ecrit?: boolean }) {
   const { P, T, L } = useLook();
   return (
     <View style={{ gap: 6 }}>
       <Text style={T.label}>{label}</Text>
-      <TextInput accessibilityLabel={label} placeholderTextColor={L.champ.color === C.nuit ? '#4C6B77' : P.efface} style={[L.champ, more.multiline ? { minHeight: 84, textAlignVertical: 'top' } : null, style]} {...more} />
+      <TextInput accessibilityLabel={label} placeholderTextColor={L.champ.color === C.nuit ? '#4C6B77' : P.efface} style={[L.champ, more.multiline ? { minHeight: 84, textAlignVertical: 'top' } : null, ecrit && { fontFamily: ECRIT.texte, fontSize: 19 }, style]} {...more} />
     </View>
   );
 }
@@ -192,16 +216,16 @@ export function Status({ say }: { say: Say | null }) {
   return say?.text ? <Text accessibilityLiveRegion="polite" accessibilityRole={say.bad ? 'alert' : undefined} style={say.bad ? T.erreur : T.doux}>{say.text}</Text> : null;
 }
 
-/** Feuille blanche, un peu enroulée en bas. `flat` : sans ce bord. */
-export function Paper(p: { children: ReactNode; style?: StyleProp<ViewStyle>; flat?: boolean }) { return <SurNuit.Provider value={false}><Sheet {...p} /></SurNuit.Provider>; }
+/** Feuille d'une lettre, sur son papier, un peu enroulée en bas. `flat` : sans ce bord. */
+export function Paper({ paper = 'feuille', ...p }: { children: ReactNode; style?: StyleProp<ViewStyle>; flat?: boolean; paper?: PaperKind }) { return <SurNuit.Provider value={false}><SurPapier.Provider value={paper}><Sheet {...p} /></SurPapier.Provider></SurNuit.Provider>; }
 function Sheet({ children, style, flat = false }: { children: ReactNode; style?: StyleProp<ViewStyle>; flat?: boolean }) {
   const { L } = useLook();
   return <View style={[L.papier, !flat && { marginBottom: 8 }, style]}>{children}{flat ? null : <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: -8 }}><Curl width="100%" height={17} /></View>}</View>;
 }
 /** Bord de la feuille qui commence à se rouler. */
 export function Curl({ width, height, back = false }: { width: number | `${number}%`; height: number; /** Dos de la lettre, jaune comme la feuille roulée dans la bouteille. */ back?: boolean }) {
-  const { sombre } = useLook();
-  const [light, mid, low, dark] = back ? ['#FFD76A', '#FFC93C', '#DB9A17', '#9C6B10'] : sombre ? ['#0F4154', '#0D3A4B', '#082B39', '#042230'] : ['#fff', '#EDEFEE', '#B9C4C6', '#8B999D'], id = back ? 'dos' : 'pli';
+  const { sombre, L } = useLook(), paper = useContext(SurPapier), own = L.papier.backgroundColor;
+  const [light, mid, low, dark] = back ? ['#FFD76A', '#FFC93C', '#DB9A17', '#9C6B10'] : paper === 'affiche' ? ['#FFD76A', '#FFC93C', '#DB9A17', '#9C6B10'] : paper !== 'feuille' ? [own, sombre ? '#0B384A' : '#E3EEF1', sombre ? '#0F4154' : '#B9C4C6', sombre ? '#1F5A70' : '#8B999D'] : sombre ? ['#0F4154', '#0D3A4B', '#082B39', '#042230'] : ['#fff', '#EDEFEE', '#B9C4C6', '#8B999D'], id = back ? 'dos' : 'pli';
   return <Svg width={width} height={height}><Defs><LinearGradient id={id} x1="0" y1="0" x2="0" y2="1"><Stop offset="0.3" stopColor={light} /><Stop offset="0.55" stopColor={mid} /><Stop offset="0.88" stopColor={low} /><Stop offset="1" stopColor={dark} /></LinearGradient></Defs><Rect width="100%" height="100%" fill={`url(#${id})`} /></Svg>;
 }
 

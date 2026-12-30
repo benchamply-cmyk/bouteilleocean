@@ -10,7 +10,7 @@ import type { Props } from '../nav';
 import { around, Plan, span } from '../plan';
 import { locate, type Fix } from '../position';
 import { proof } from '../trouvailles';
-import { away, Button, Link, S, Status, useSay, useLook } from '../ui';
+import { away, Button, Link, S, Status, useSay, useLook, Nom } from '../ui';
 import { nameOf } from './Carte';
 import { tr } from '../../../core/langue.ts';
 
@@ -50,7 +50,7 @@ export function Itineraire({ route }: Props<'itineraire'>) {
     <View style={{ flex: 1, backgroundColor: P.fond }}>
       <Plan ref={map} pins={[{ id, lat: b.lat, lon: b.lon, label: nameOf(b), place: b.place }]} route={line} initialRegion={around(b, span(b.place))} showsUserLocation={me !== null} />
       <View style={[S.page, { gap: 12, paddingBottom: inset.bottom + 20 }]}>
-        <Text accessibilityRole="header" numberOfLines={2} style={T.nom}>{nameOf(b)}</Text>
+        <Nom accessibilityRole="header" numberOfLines={2} said={b.title} or={nameOf(b)} />
         {way ? <Text style={T.chiffre}>{away(way.m / 1000)}, {duration(way.s)}</Text>
           : me ? <Text style={T.p}>{tr`À ${away(distanceKm(me, b))} à vol d'oiseau.`}</Text> : null}
         <Status say={say} />

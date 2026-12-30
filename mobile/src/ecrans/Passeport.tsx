@@ -54,7 +54,7 @@ export function Passeport({ head }: { head: ReactNode }) {
           {finds.reverse().map((f) => {
             const name = f.title || (f.num ? tr`Bouteille n° ${f.num}` : tr('Bouteille disparue')), found = tr`Trouvée le ${day(f.found_at)}`;
             return <Pressable key={`${f.bottle_id}${f.found_at}`} accessibilityRole="button" accessibilityLabel={`${name}, ${found}`} onPress={() => { if (f.secret) keepPrivate(f.bottle_id, f.secret); navigate('bouteille', { id: f.bottle_id }); }} style={{ width: side, gap: 5 }}>
-              <Affichette id={f.bottle_id} name={name} width={side} /><Text style={T.doux}>{found}</Text>
+              <Affichette id={f.bottle_id} name={name} ecrit={!!f.title} width={side} /><Text style={T.doux}>{found}</Text>
             </Pressable>;
           })}
           <View style={[A.vide, { width: side, height: side * 1.25 }]}><Text style={[T.doux, { textAlign: 'center' }]}>{finds.length ? tr('La place de la prochaine') : tr('La place de la première')}</Text></View>

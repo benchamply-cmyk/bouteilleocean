@@ -1,13 +1,17 @@
 @font-face { font-family: Archivo; font-weight: 500; src: url(/polices/archivo-500.woff2) format("woff2"); font-display: swap; }
 @font-face { font-family: Archivo; font-weight: 700; src: url(/polices/archivo-700.woff2) format("woff2"); font-display: swap; }
 @font-face { font-family: "Archivo Large"; font-weight: 900; src: url(/polices/archivo-large-900.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: Newsreader; font-weight: 500; src: url(/polices/newsreader-500.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: Newsreader; font-weight: 700; src: url(/polices/newsreader-700.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: "Shantell Sans"; font-weight: 500; src: url(/polices/shantell-sans-500.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: "Shantell Sans"; font-weight: 700; src: url(/polices/shantell-sans-700.woff2) format("woff2"); font-display: swap; }
 :root {
   --jaune: #FFD447; --nuit: #063A4F; --profond: #042230;
   /* Rôles, sur fond jaune. Redéfinis sur le blanc par .papier, sur la nuit et les photos par .nuit. */
   --fond: var(--jaune); --texte: var(--nuit); --doux: #17485B; --trait: rgb(6 58 79 / .3); --plein: var(--nuit); --sur-plein: var(--jaune); --accent: var(--nuit); --erreur: #8E1B0C;
   /* Surfaces : barre du menu, feuille de lettre, carte ou champ, bord d'un cadre, choix coché, bloc plein. La nuit les redéfinit plus bas, d'un seul endroit. */
   --barre: var(--nuit); --feuille: #fff; --carte: #fff; --encre: var(--nuit); --gris: #335E6E; --filet: #C9D6DA; --bord: var(--nuit); --choisi: var(--nuit); --bloc: var(--nuit); --efface: #4C6B77; --alerte: #A3200D; --rouleau: linear-gradient(#fff 0 30%, #EDEFEE 55%, #B9C4C6 88%, #8B999D);
-  --titre: "Archivo Large", "Arial Black", Arial, sans-serif; --haut: 64px; --onglets: 0px;
+  --titre: "Archivo Large", "Arial Black", Arial, sans-serif; /* Tout ce qu'un membre écrit. Les textes de l'app restent en Archivo. */ --ecrit: Newsreader, Georgia, "Times New Roman", serif; --haut: 64px; --onglets: 0px;
   color-scheme: light;
 }
 /* Même nuit que l'app (mobile/src/ui.tsx) : elle suit le réglage de l'appareil. */
@@ -54,6 +58,7 @@ button { cursor: pointer; } button:disabled { cursor: default; }
 .actions { display: flex; flex-wrap: wrap; gap: .7rem; margin: 1.1rem 0; }
 input:not([type=radio], [type=checkbox]), select, textarea { width: 100%; min-height: 52px; padding: .55rem .8rem; border: 3px solid var(--bord); border-radius: 0; background: var(--carte); color: var(--encre); }
 ::placeholder { color: var(--efface); opacity: 1; }
+textarea, input.ecrit { font-family: var(--ecrit); font-size: 1.2rem; }
 textarea { resize: vertical; display: block; } input[type=radio], input[type=checkbox] { accent-color: var(--choisi); width: 22px; height: 22px; flex: none; margin: 0; }
 .champ { display: grid; gap: .3rem; font-weight: 700; } .champ > * { font-weight: 500; }
 
@@ -68,6 +73,13 @@ textarea { resize: vertical; display: block; } input[type=radio], input[type=che
 .affichette { position: relative; display: block; flex: none; width: 104px; aspect-ratio: 4 / 5; overflow: hidden; container-type: inline-size; } .affichette img { position: absolute; left: 50%; top: 53%; height: 78%; translate: -50% -50%; }
 .affichette.mini { width: 58px; }
 
+/* Textes des membres : une autre écriture que celle de l'app, sans capitales forcées. */
+.ecrit { font-family: var(--ecrit); }
+h1.ecrit, h2.ecrit, h3.ecrit { font-weight: 700; text-transform: none; letter-spacing: -.02em; line-height: 1; font-size: max(1.5rem, min(calc(var(--max, 2rem) * var(--serre, 1) * 1.15), calc(var(--place, 96cqi) * 1.35 / var(--mot, 6)))); }
+strong.ecrit { font-family: var(--ecrit) !important; font-size: 1.6rem !important; font-weight: 700 !important; line-height: 1.05 !important; letter-spacing: -.01em !important; text-transform: none !important; }
+.album strong.ecrit { font-size: calc(1.05cqi * var(--corps)) !important; line-height: .95 !important; }
+.extrait.ecrit { font-size: 1.15rem; line-height: 1.35; } p.lieu.ecrit { font-size: 1.3rem; }
+
 /* Carte */
 .fond, .carte { position: relative; width: 100%; height: 100%; overflow: hidden; background: var(--profond); }
 .carte canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
@@ -75,9 +87,10 @@ textarea { resize: vertical; display: block; } input[type=radio], input[type=che
 .google-carte { position: absolute; inset: 0; }
 .zoom { position: absolute; right: .8rem; top: .8rem; z-index: 1; display: grid; }
 .zoom button { width: 48px; height: 48px; border: 0; background: var(--nuit); font-size: 1.5rem; font-weight: 700; color: var(--jaune); } .zoom button + button { border-top: 2px solid rgb(255 255 255 / .25); }
+.sans-reseau { position: absolute; left: .8rem; top: .8rem; z-index: 1; display: grid; place-items: center; width: 44px; height: 44px; border: 0; padding: 0; background: var(--nuit); color: var(--jaune); } .sans-reseau[hidden] { display: none; } .sans-reseau svg { width: 24px; height: 24px; display: block; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 .choix-carte { position: absolute; left: .8rem; bottom: .8rem; z-index: 2; display: grid; gap: .6rem; max-width: min(330px, calc(100% - 1.6rem)); padding: .9rem; background: var(--nuit); color: #fff; font-size: .95rem; line-height: 1.35; } .choix-carte p { margin: 0; }
 .choix-carte button { min-height: 46px; border: 0; padding: 0 1rem; background: var(--jaune); color: var(--nuit); font-weight: 700; font-size: 1.05rem; }
-.choix-carte.fait { padding: 0; bottom: auto; top: .8rem; } .choix-carte a { padding: .5rem .9rem .8rem; color: var(--jaune); font-weight: 700; } .choix-carte select { width: auto; min-height: 48px; border: 0; border-radius: 0; padding: 0 2.6rem 0 .9rem; appearance: none; background: var(--nuit) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9'%3E%3Cpath d='M1 1l6 6 6-6' fill='none' stroke='%23FFD447' stroke-width='3'/%3E%3C/svg%3E") no-repeat right .9rem center; color: var(--jaune); font-weight: 700; font-size: 1.05rem; } .choix-carte.fait + .avis { top: 4.4rem; }
+.choix-carte.fait { padding: 0; bottom: auto; top: .8rem; } .choix-carte a { padding: .5rem .9rem .8rem; color: var(--jaune); font-weight: 700; } .choix-carte select { width: auto; min-height: 48px; border: 0; border-radius: 0; padding: 0 2.6rem 0 .9rem; appearance: none; background: var(--nuit) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9'%3E%3Cpath d='M1 1l6 6 6-6' fill='none' stroke='%23FFD447' stroke-width='3'/%3E%3C/svg%3E") no-repeat right .9rem center; color: var(--jaune); font-weight: 700; font-size: 1.05rem; } .choix-carte.fait:not([hidden]) + .avis, .choix-carte.fait:not([hidden]) ~ .sans-reseau { top: 4.4rem; }
 .grappe { display: grid; place-items: center; border-radius: 50%; background: var(--nuit); border: 3px solid #fff; color: var(--jaune); font-weight: 700; }
 .etapes li { flex-wrap: wrap; gap: .3rem 1rem; } .etapes li > a:first-child { flex: 1 0 min(100%, 18rem); } .miennes.etapes a.suite { flex: none; margin: 0 0 0 calc(44px + 1rem); text-decoration: underline; font-weight: 700; }
 .rang { display: grid; place-items: center; flex: none; width: 44px; height: 44px; background: var(--bloc); color: var(--jaune); font: 900 1.3rem/1 var(--titre); }
@@ -106,6 +119,7 @@ textarea { resize: vertical; display: block; } input[type=radio], input[type=che
 /* Feuille blanche */
 .papier { position: relative; padding: clamp(1.4rem, 4vw, 2.4rem); margin: 1rem 0; }
 .papier .texte { font-size: 1.25rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
+.papier .texte, .papier .signature, .papier .phrase { font-family: var(--ecrit); } .papier .phrase { font-size: 1.7rem; margin: 0 0 1rem; }
 .papier .signature { font-size: 1.2rem; font-weight: 700; margin: 1.3rem 0 0; } .cachet { margin: .3rem 0 0; font-size: .95rem; color: var(--doux); }
 .papier::after, .bourrelet { content: ""; position: absolute; left: 0; right: 0; background: var(--rouleau); } /* Le dos de la lettre est jaune, comme la feuille roulée dans la bouteille. */ .bourrelet { background: linear-gradient(#FFD76A 0 30%, #FFC93C 55%, #DB9A17 88%, #9C6B10); } .papier::after { bottom: -8px; height: 17px; border-radius: 0 0 3px 3px / 0 0 8px 8px; }
 .deplie { animation: deplier .6s ease-out; } @keyframes deplier { from { transform: translateY(60px) rotate(3deg); opacity: 0; } }
@@ -113,14 +127,31 @@ textarea { resize: vertical; display: block; } input[type=radio], input[type=che
 .panneau .ouverte .affiche { margin: 0 calc(-1 * clamp(1.2rem, 2.4vw, 2.2rem)); }
 .feuille { display: flex; flex-direction: column; gap: 1rem; min-height: 24rem; cursor: text; margin: 0 0 1.4rem; }
 .feuille input, .feuille textarea { border: 0 !important; background: transparent !important; padding: 0 !important; font-size: 1.25rem; line-height: 1.6; min-height: 0; }
-.feuille textarea { resize: none; overflow: hidden; flex: 1 0 auto; } .feuille textarea.titre, .copie p.titre { flex: none; font: 900 1.7rem/1 var(--titre); letter-spacing: -.045em; text-transform: uppercase; } .feuille .signature { margin: 0; font-weight: 700; }
+.feuille textarea { resize: none; overflow: hidden; flex: 1 0 auto; } .feuille textarea.titre, .copie p.titre { flex: none; font: 700 1.9rem/1.1 var(--ecrit); letter-spacing: -.02em; } .feuille .signature { margin: 0; font-weight: 700; }
 /* Le curseur suffit à montrer où on écrit : pas de cadre sur la feuille. */
 .feuille :focus-visible { outline: none; }
 .ajouts { display: flex; flex-wrap: wrap; gap: 0 1.4rem; }
 
+/* Papiers de la lettre (core/papier.ts). Trois ont leurs couleurs de jour comme de nuit ; « feuille » suit le réglage de l'appareil. */
+.papier.p-affiche { --feuille: #FFD447; --encre: #063A4F; --gris: #17485B; --filet: #C79A17; --bord: var(--nuit); --alerte: #8E1B0C; --efface: #5B4A10; --ecrit: var(--titre); --rouleau: linear-gradient(#FFD76A 0 30%, #FFC93C 55%, #DB9A17 88%, #9C6B10); color-scheme: light; }
+.papier.p-affiche :is(.texte, .signature, .phrase, textarea, .ecrit, .copie p) { font-weight: 900; text-transform: uppercase; letter-spacing: -.035em; } .papier.p-affiche.p-affiche :is(.texte, textarea, p.corps) { font-size: 1.15rem; line-height: 1.25; } .papier.p-affiche.p-affiche .signature { font-size: 1rem; line-height: 1.25; } .papier.p-affiche.p-affiche :is(textarea.titre, p.titre) { font-size: 1.5rem; line-height: 1.05; }
+.papier.p-main { --feuille: #F4FAFB; --encre: #0B5A86; --gris: #335E6E; --filet: #BFD8E2; --bord: #0B5A86; --alerte: #A3200D; --efface: #4C6B77; --ecrit: "Shantell Sans", "Comic Sans MS", cursive; --rouleau: linear-gradient(#F4FAFB 0 30%, #E3EEF1 55%, #B9C4C6 88%, #8B999D); color-scheme: light; }
+.papier.p-nuit { --feuille: #042230; --encre: #FFE9A6; --gris: #A9C6D1; --filet: #1F5A70; --bord: #6FA3B5; --carte: #0F4154; --alerte: #FFB4A5; --efface: #9DBAC5; --accent: var(--jaune); --plein: var(--jaune); --sur-plein: var(--nuit); --rouleau: linear-gradient(#0F4154 0 30%, #0B384A 55%, #052734 88%, #031A24); color-scheme: dark; }
+.papier.p-affiche:not(.copie, .echantillon) { border: 3px solid var(--nuit); border-bottom: 0; }
+.papiers { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; margin: .6rem 0 1.2rem; } .papier.echantillon { display: flex; align-items: center; gap: .6rem; margin: 0; padding: 1rem .8rem; cursor: pointer; border: 2px solid var(--filet); } .echantillon::after { display: none; } .echantillon input { accent-color: var(--encre); } .echantillon:has(:checked), .echantillon:has(:focus-visible) { outline: 4px solid var(--choisi); outline-offset: 2px; }
+.personnaliser { margin-top: 1.4rem; } .personnaliser > summary { cursor: pointer; padding: .7rem 0; font-weight: 700; } .personnaliser > div > .papier { margin: 0 0 1rem; }
+
+/* Mouvement du texte à l'ouverture */
+.lu { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } .anime b { display: inline-block; font-weight: inherit; }
+.anime.mots b { animation: ecrire .5s both; } @keyframes ecrire { from { opacity: 0; clip-path: inset(0 100% 0 0); } to { clip-path: inset(-20% -10% -20% 0); } }
+.anime.maree b { animation: maree 1.4s cubic-bezier(.2, .8, .3, 1) both; } @keyframes maree { 0% { opacity: 0; transform: translateY(70px) rotate(8deg); } 55% { opacity: 1; transform: translateY(-10px) rotate(-3deg); } 100% { transform: none; } }
+
+/* Phrase à découvrir : les lettres cachées sont fausses, et floues */
+.phrase { font-size: 1.9rem; line-height: 1.25; font-weight: 700; margin: 0 0 .5rem; overflow-wrap: anywhere; } .flou { color: transparent; text-shadow: 0 0 .42em var(--texte); user-select: none; }
+
 /* La feuille se roule, la bouteille part */
 .voyage { position: fixed; inset: 0 0 var(--onglets); z-index: 4; overflow: hidden; container-type: size; transition: opacity .35s; } .fond-voyage { position: absolute; inset: 0; }
-.copie { position: absolute; margin: 0 !important; } .copie::after { display: none; } .copie p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 1.25rem; line-height: 1.6; } .copie p.signature { font-weight: 700; }
+.copie { position: absolute; margin: 0 !important; } .copie::after { display: none; } .copie p { font-family: var(--ecrit); margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 1.25rem; line-height: 1.6; } .copie p.signature { font-weight: 700; }
 .piece { position: absolute; left: 0; top: 0; will-change: transform; } .piece img { display: block; width: 100%; height: 100%; }
 .partie { font: 900 21cqw/.82 var(--titre); letter-spacing: -.055em; text-transform: uppercase; color: var(--jaune); } .partie span { display: inline; }
 .bris { position: fixed; inset: 0; z-index: 50; overflow: hidden; cursor: pointer; transition: opacity .35s, backdrop-filter .45s, -webkit-backdrop-filter .45s, background-color .45s; backdrop-filter: blur(0); -webkit-backdrop-filter: blur(0); }
@@ -171,9 +202,9 @@ textarea { resize: vertical; display: block; } input[type=radio], input[type=che
 .segment { display: grid; grid-template-columns: 1fr 1fr; max-width: 28rem; margin: 1rem 0 1.8rem; border: 3px solid var(--bord); } .segment a { display: flex; align-items: center; justify-content: center; gap: .5rem; min-height: 50px; font-weight: 700; text-decoration: none; } .segment [aria-current] { background: var(--bloc); color: var(--jaune); }
 .segment [data-nouveau]::after { content: ""; width: 10px; height: 10px; border-radius: 50%; background: currentColor; }
 .corriger { width: 100%; } .corriger summary { cursor: pointer; padding: .7rem 0; font-weight: 700; } .corriger > :not(summary) { margin: 0 0 1rem; } .corriger p:empty { display: none; }
-.mot { font-size: 1.2rem; font-weight: 700; line-height: 1.4; margin: .2rem 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.mot { font-family: var(--ecrit); font-size: 1.25rem; font-weight: 700; line-height: 1.4; margin: .2rem 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .ligne { display: grid; grid-template-columns: 190px 1fr auto; gap: .6rem; align-items: center; margin-bottom: .7rem; } .parcours { margin: 1.2rem 0 .8rem; }
-.jeu { margin: 1.8rem 0; padding: 1.4rem 0; border-block: 3px solid var(--texte); } .indices { padding-left: 1.4rem; font-size: 1.15rem; font-weight: 700; } .indices:empty { display: none; }
+.jeu { margin: 1.8rem 0; padding: 1.4rem 0; border-block: 3px solid var(--texte); } .indices { font-family: var(--ecrit); padding-left: 1.4rem; font-size: 1.25rem; font-weight: 700; } .indices:empty { display: none; }
 .fichiers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 1rem; margin: 1rem 0; align-items: start; } .fichiers:empty { display: none; }
 .fichiers img, .fichiers video, .souvenir { display: block; width: 100%; max-height: 420px; object-fit: contain; background: rgb(6 58 79 / .08); } .fichiers audio { width: 100%; } .fichiers figure { margin: 0; } .souvenir { max-width: 260px; margin: .5rem 0; }
 .enregistre { background: #A3200D; border-color: #A3200D; color: #fff; font-variant-numeric: tabular-nums; }
@@ -218,6 +249,7 @@ textarea { resize: vertical; display: block; } input[type=radio], input[type=che
 .vitrine-carte { display: grid; grid-template-columns: 1fr minmax(380px, 34vw); } .vitrine-carte .fond { min-height: 640px; } .vitrine-carte canvas { touch-action: auto; cursor: pointer; } .vitrine-carte h2 { --max: 3.6rem; } .vitrine-carte .actions > * { flex: 1; }
 .liste > li > a { display: grid; gap: .3rem; padding: 1rem 0; color: inherit; text-decoration: none; } .liste > li > a:hover strong { text-decoration: underline; }
 .vitrine .bas { border-top: 4px solid var(--bord); }
+.connexion > .contour { margin-top: 1rem; } .inviter form { display: grid; gap: .8rem; justify-items: start; margin-top: 1.4rem; } .inviter .champ { width: 100%; }
 .invitation { margin: 1.4rem 0; padding-top: 1rem; border-top: 3px solid var(--texte); font-weight: 700; }
 /* Sur téléphone, la page d'écriture commence sur la mer : la note y passe en blanc. */
 @media (max-width: 820px) { .titre-feuille .invitation { border-color: #fff; color: #fff; } }
@@ -254,4 +286,4 @@ textarea { resize: vertical; display: block; } input[type=radio], input[type=che
   #app .haut nav a { padding: 0 .15rem; font-size: .7rem; }
 }
 @media (prefers-reduced-motion: no-preference) { .flotte { animation: flotter 5s ease-in-out infinite alternate; } } @keyframes flotter { from { rotate: -3deg; transform: translateY(-6px); } to { rotate: 4deg; transform: translateY(8px); } }
-@media (prefers-reduced-motion: reduce) { .deplie { animation: none; } .voyage { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .deplie, .anime b { animation: none !important; } .voyage { transition: none; } }

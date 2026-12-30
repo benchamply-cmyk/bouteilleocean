@@ -5,7 +5,7 @@ import type { Draft } from '../core/types.ts';
 
 const NOW = Date.parse('2027-01-10T12:00:00Z');
 const d = (more: Partial<Draft> = {}): Draft => ({ id: 'x', title: 'Le phare', body: 'Bonjour', preview: '', shown: ['title', 'from', 'spot', 'city'], parts: null, files_shown: [], onsite: false, recipient: '', lat: 1, lon: 2, visibility: 'publique', place: 'exacte',
-  once: false, hints: [], after_id: '', media: [], google: true, reach: 100, relay: false, spot: '', city: '', opens_at: null, expires_at: null, ...more });
+  once: false, hints: [], after_id: '', media: [], google: true, reach: 100, relay: false, spot: '', city: '', opens_at: null, expires_at: null, phrase: null, paper: 'feuille', motion: 'pose', ...more });
 const rows = (x: Draft, more = {}) => Object.fromEntries(recap(x, { name: 'Sam', cover: false, ...more }, (iso) => iso.slice(0, 10)).map(([, k, v]) => [k, v]));
 
 test('rien ne part sans choix de l\'auteur', () => {
@@ -36,7 +36,7 @@ test('récapitulatif : ce que chacun verra', () => {
   assert.equal(r['Pour la trouver'], '1 indice');
   assert.equal(r.Fin, 'unique, pour la première personne sur place');
   assert.equal(rows(upToDate(d({ preview: 'Bonj' })))['Ce que tout le monde verra'], 'titre, signature, une partie du message');
-  assert.deepEqual([rows(d()).Fin, rows(d())['Pour la trouver'], rows(d({ city: 'Brest' }), { cover: true })['La fiche du lieu']], ['intemporelle', 'aucun indice', 'Brest, photo du lieu']);
+  assert.deepEqual([rows(d()).Fin, rows(d())['Pour la trouver'], rows(d({ city: 'Brest' }), { cover: true })['La fiche du lieu']], ['intemporelle', 'ni phrase ni indice', 'Brest, photo du lieu']);
   assert.equal(rows(d(), { cover: true })['Ce que tout le monde verra'], 'titre, signature');
   assert.equal(rows(d({ shown: ['cover'] }), { cover: true })['Ce que tout le monde verra'], 'photo du lieu');
   assert.match(rows(d({ after_id: 'y' }))['Sur Google'], /étape reste cachée/);

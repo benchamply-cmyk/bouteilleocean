@@ -15,7 +15,7 @@ type To = { path: string; from: string; receipt: string; signed: boolean; done: 
 function replyForm(o: To): HTMLElement {
   if (o.signed) return h('p.doux', {}, tr('Tu as répondu. Ton mot est dans la bouteille.'));
   const box = h('section.carnet.reponse');
-  const note = h('textarea', { maxLength: 280, rows: 3 }), who = h('input', { maxLength: 60, autocomplete: 'given-name' });
+  const note = h('textarea', { maxLength: 280, rows: 3 }), who = h('input.ecrit', { maxLength: 60, autocomplete: 'given-name' });
   const error = h('p.erreur', { role: 'alert' });
   let photo: Attached | null = null;
   const pick = h('input', { type: 'file', accept: 'image/*', onchange: () => { photo = null; } });
