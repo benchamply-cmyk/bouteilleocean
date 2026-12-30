@@ -15,7 +15,10 @@ Application indépendante, prévue pour [bouteilleocean.com](https://bouteilleoc
 - **Filtrer** : par mot, pays, bouteilles trouvées ou non, parcours, bouteilles uniques. Les bouteilles trop proches se groupent.
 - **Ouvrir** : le serveur ne donne la partie cachée qu'à la distance choisie par l'auteur : 100 m, 1 km ou 10 km du vrai point (jusqu'à 50 m de plus si le GPS est imprécis). Les bouteilles jetées avant ce choix gardent 50 m.
 - **Avant de jeter** : l'essentiel d'abord, le reste dans « Plus d'options », puis un récapitulatif qui signale les réglages contradictoires (`core/recap.ts`, commun au site et à l'app). Aucune précision n'est choisie d'avance.
-- **Corriger** : après le jet, l'auteur change ce qui est visible ou caché, la position montrée, la fiche du lieu, les indices, la date de fin et la présence sur Google. Jamais le message ni le vrai point. Une nouvelle photo du lieu repasse par la vérification.
+- **Phrase à découvrir** : courte phrase floue, plus nette en approchant (`core/papier.ts`), lettre par lettre ou mot par mot. Elle part en entier avec la carte, pour marcher sans réseau : c'est un jeu, pas un secret. La distance se compte depuis le bord de la zone montrée. Jamais donnée à Google.
+- **Papier et mouvement** : quatre papiers (Feuille, Affiche, À la main, Nuit) et trois mouvements du texte à l'ouverture (Posé, Mot à mot, Marée), éteints si la personne a demandé moins de mouvement.
+- **Deux écritures** : l'app parle en Archivo ; tout ce qu'un membre écrit est en Newsreader, ou dans l'écriture de son papier. `.ecrit` et `said()` sur le site, `ECRIT`, `Nom` et `ecrit` dans l'app.
+- **Corriger** : après le jet, l'auteur change ce qui est visible ou caché, la position montrée, la fiche du lieu, les indices, la phrase à découvrir, la date de fin et la présence sur Google. Jamais le message ni le vrai point. Une nouvelle photo du lieu repasse par la vérification.
 - **Fin** : « Intemporelle » (elle ne disparaît jamais) ou « Unique » (seule la première personne sur place l'ouvre, et la carte la montre ensuite « Déjà trouvée »).
 - **Photo, voix, vidéo** : cinq fichiers au plus par bouteille. Le lieu de prise de vue est effacé par le serveur.
 - **Indices** : jusqu'à cinq, dévoilés à mesure qu'on approche.
@@ -116,7 +119,7 @@ Même code que l'iPhone. « App Android » la compile et l'essaie dans un émula
 | « Google Earth » | Google Maps 3D, dans la page | la même, par la page `/globe` du site affichée dans l'app (`core/globe.ts`) |
 | Projet Google Earth partagé | lien, quand « Google Earth » est affiché | lien, dans le menu, quand « Google Earth » est affiché |
 
-Google Earth ne s'intègre ni dans un site ni dans une app : l'entrée « Google Earth » montre la vue 3D de Google Maps. Choisir « Bouteille Ocean » dans le menu fait rester sur cette carte et, sur le site, retire l'accord donné à Google.
+Google Earth ne s'intègre ni dans un site ni dans une app : l'entrée « Google Earth » montre la vue 3D de Google Maps. Choisir « Notre Carte » dans le menu fait rester sur cette carte et, sur le site, retire l'accord donné à Google.
 
 L'itinéraire de l'app vient de la Routes API : le serveur la demande avec sa propre clé (`server/lib/Trajet.php`), au plus 300 fois par jour en tout, vers la position montrée et jamais vers le vrai point d'une zone.
 

@@ -29,13 +29,14 @@ import { locate } from '../position';
 import { changed, forget, load, save, session, SIGN, store } from '../stock';
 import { Bandeau, Depart, Titre } from '../affiche';
 import { Button, C, Check, day, Field, Link, Options, Page, Paper, S, Status, T_NUIT, useSay, useLook, themed } from '../ui';
+import { EcrirePhrase, Papiers } from '../papier';
 import { Voiles } from '../voile';
 import { RollUp, SMALL_BOTTLE, useSheet, SmallBottle, ThrowAway, useCalm, type Box } from '../voyage';
 import { ContactField } from '../envoyer';
 import { LOCALE, tr } from '../../../core/langue.ts';
 
 const LOCAL = 'brouillon', VOICE_MAX = 180;
-const blank = (): Draft => ({ id: randomUUID(), title: '', body: '', preview: '', shown: ['title', 'from', 'spot', 'city'], parts: [], files_shown: [], onsite: false, recipient: '', lat: null, lon: null, visibility: null, place: null, once: false, hints: [], after_id: '', media: [], spot: '', city: '', opens_at: null, expires_at: null, google: true, reach: REACH[0] });
+const blank = (): Draft => ({ id: randomUUID(), title: '', body: '', preview: '', shown: ['title', 'from', 'spot', 'city'], parts: [], files_shown: [], onsite: false, recipient: '', lat: null, lon: null, visibility: null, place: null, once: false, hints: [], after_id: '', media: [], spot: '', city: '', opens_at: null, expires_at: null, google: true, reach: REACH[0], phrase: null, paper: 'feuille', motion: 'pose' });
 
 /** Date choisie. L'iPhone montre son sélecteur dans la page, Android ouvre le sien. */
 export function Moment({ label, value, onChange }: { label: string; value: Date; onChange: (d: Date | null) => void }) {
@@ -164,7 +165,7 @@ export function Indices({ hints, onChange }: { hints: Hint[]; onChange: (h: Hint
           <View style={S.ligne}>{([[tr('Plus loin'), '+', -1], [tr('Plus près'), '−', 1]] as const).map(([label, sign, by]) =>
             <Pressable key={label} accessibilityRole="button" accessibilityLabel={label} disabled={x.m === HINT_M.at(by === 1 ? -1 : 0)} onPress={() => turn(by)} style={E.rond}><Text style={T.h2}>{sign}</Text></Pressable>)}</View>
         </View>
-        <Field label={tr`Indice ${i + 1}`} maxLength={280} value={x.text} onChangeText={(text) => change({ text })} />
+        <Field ecrit label={tr`Indice ${i + 1}`} maxLength={280} value={x.text} onChangeText={(text) => change({ text })} />
         <Link label={tr("Retirer cet indice")} onPress={() => onChange(hints.filter((_, j) => j !== i))} />
       </View>;
     })}
@@ -185,7 +186,6 @@ export function SurGoogle({ on, onChange }: { on: boolean; onChange: (on: boolea
 function Editor({ start, fresh, base, reset }: { start: Draft & { files?: FileView[]; cover?: FileView | null }; fresh: boolean; /** Contenu enregistré au serveur, pour un brouillon repris. */ base?: string; reset: () => void }) {
   const { P, T } = useLook();
   const E = useE();
-  const SHEET = useSheet();
   const { navigate } = useNavigation(), map = useRef<MapView>(null);
   const [d, setD] = useState<Draft>(() => upToDate({ ...blank(), ...start })), [sent, setSent] = useState(start.files ?? []), [cover, setCover] = useState(start.cover ?? null);
   const [name, setName] = useState(() => load(SIGN, ''));
@@ -285,7 +285,7 @@ function Editor({ start, fresh, base, reset }: { start: Draft & { files?: FileVi
   const edit: Partial<Record<Ligne, () => ReactNode>> = {
     qui: () => <>
       <Options value={d.visibility} onPick={(visibility) => { put({ visibility }); if (visibility === 'publique') setRow(null); }} list={[['publique', tr('À trouver sur la carte'), tr('Visible de tous. Il faut aller sur place pour l\'ouvrir.')], ['privee', tr('Pour quelqu\'un, par un lien'), tr('Absente de la carte. Le lien permet de la lire de partout, ou seulement sur place.')]]} />
-      {d.visibility === 'privee' ? <Field label={tr("Son prénom")} maxLength={60} value={d.recipient} onChangeText={(recipient) => put({ recipient })} /> : null}
+      {d.visibility === 'privee' ? <Field ecrit label={tr("Son prénom")} maxLength={60} value={d.recipient} onChangeText={(recipient) => put({ recipient })} /> : null}
       {d.visibility === 'privee' ? <ContactField id={d.id} recipient={d.recipient} onRecipient={(recipient) => put({ recipient })} /> : null}
     </>,
     vu: () => <Voiles d={d} put={put} name={name} cover={hasCover} files={inside} />,
@@ -299,14 +299,16 @@ function Editor({ start, fresh, base, reset }: { start: Draft & { files?: FileVi
     // Une date de fin ne se choisit plus : un brouillon qui en a une la garde tant qu'on ne choisit pas autre chose.
     fin: () => <Options value={endOf(d)} onPick={(e) => put(setEnd(e, dated))} list={[...ENDS, ...(dated ? [['date', tr`Le ${day(dated)}`] as ['date', string]] : [])]} />,
     jeu: () => <>
+      <EcrirePhrase phrase={d.phrase} onChange={(phrase) => put({ phrase })} />
+      <Text style={T.label}>{tr('Indices')}</Text>
       <Indices hints={d.hints} onChange={(hints) => put({ hints })} />
       {d.place !== 'exacte' && d.hints.length ? <Text style={T.doux}>{tr('La carte montre une zone : les distances des indices se comptent depuis son bord, et tous sont dévoilés à l\'intérieur.')}</Text> : null}
       {pub && before.length ? <><Text style={T.label}>{tr('Elle apparaît')}</Text>
         <Options value={before.some(([id]) => id === d.after_id) ? d.after_id : ''} onPick={(after_id) => put({ after_id })} list={[['', tr('Tout de suite, sur la carte')], ...before.map(([id, t]): [string, string] => [id, tr`Seulement après avoir ouvert « ${t} »`])]} /></> : null}
     </>,
     lieu: () => <>
-      <Field label={tr("Nom du lieu (facultatif)")} maxLength={80} placeholder={tr("Plage du Moulin Blanc")} value={d.spot} onChangeText={(spot) => put({ spot })} />
-      <Field label={tr("Ville (facultatif)")} maxLength={80} placeholder={tr("Brest")} value={d.city} onChangeText={(city) => put({ city })} />
+      <Field ecrit label={tr("Nom du lieu (facultatif)")} maxLength={80} placeholder={tr("Plage du Moulin Blanc")} value={d.spot} onChangeText={(spot) => put({ spot })} />
+      <Field ecrit label={tr("Ville (facultatif)")} maxLength={80} placeholder={tr("Brest")} value={d.city} onChangeText={(city) => put({ city })} />
       <Cover bottle={d.id} media={d.media} setMedia={(media) => put({ media })} sent={cover} setSent={setCover} />
       <Text style={T.doux}>{tr('Tu choisis plus haut ce qui en est visible ou caché.')}</Text>
     </>,
@@ -331,16 +333,17 @@ function Editor({ start, fresh, base, reset }: { start: Draft & { files?: FileVi
       {light}
       <Bandeau photo="houle" height={264} under={under}><Text style={T_NUIT.label}>{tr`${1} sur 3`}</Text><Titre text={tr("Écris ici")} max={100} color={C.jaune} />
         <Invitation covered={70} text={tr('Pendant la bêta, jeter une bouteille est réservé aux invités. Sans compte, ton texte reste sur cet appareil.')} /></Bandeau>
-      <View ref={sheet} collapsable={false} style={{ marginTop: -70 }}><Paper>
+      <View ref={sheet} collapsable={false} style={{ marginTop: -70 }}><Paper paper={d.paper}><Champs>{({ P, T, SHEET }) => <>
         {titled ? <TextInput testID="titre" accessibilityLabel={tr("Titre")} autoFocus={!d.title} placeholder={tr("Ton titre")} placeholderTextColor={P.efface} maxLength={120} multiline scrollEnabled={false} submitBehavior="blurAndSubmit" value={d.title} onChangeText={(title) => put({ title: title.replace(/\n+/g, ' ') })} style={SHEET.titre} /> : null}
         <TextInput testID="message" accessibilityLabel={tr("Message")} placeholder={tr("Écris ce que tu veux…")} placeholderTextColor={P.efface} multiline scrollEnabled={false} maxLength={5000} value={d.body} onChangeText={(body) => setD((x) => ({ ...x, ...rewrite(x, body) }))} style={SHEET.corps} />
         {signed ? <TextInput accessibilityLabel={tr("Signature, la même pour toutes tes bouteilles")} autoFocus={!name} placeholder={tr("Ta signature")} placeholderTextColor={P.efface} maxLength={60} value={name} onChangeText={setName} style={[T.signature, { padding: 0 }]} /> : null}
-      </Paper></View>
+      </>}</Champs></Paper></View>
       {titled && signed ? null : <View style={[S.ligne, { flexWrap: 'wrap', gap: 22 }]}>
         {titled ? null : <Link label={tr("Ajouter un titre")} onPress={() => setTitled(true)} />}
         {signed ? null : <Link label={tr("Signer")} onPress={() => setSigned(true)} />}
       </View>}
 
+      <Papiers d={d} put={put} />
       <Picker bottle={d.id} media={d.media.filter((a) => !a.cover)} setMedia={(media) => put({ media: [...media, ...d.media.filter((a) => a.cover)] })} sent={sent} setSent={setSent} />
 
       <Text style={T.doux}>{tr('Une fois jetée, son message ne change plus.')}</Text>
@@ -390,7 +393,7 @@ function Editor({ start, fresh, base, reset }: { start: Draft & { files?: FileVi
       <Button big label={opens ? tr`Jeter, ouverture le ${day(opens.toISOString())}` : tr('Jeter la bouteille')} onPress={cast} />
       <Button kind="contour" label={tr("Garder en brouillon")} onPress={later} />
     </Page>}
-    {rolling ? <RollUp sheet={rolling} title={d.title} body={d.body} name={name} to={{ x: 20 + SMALL_BOTTLE.width / 2, y: head + SMALL_BOTTLE.height / 2 }} onRolled={() => turn(2)} onDone={() => setRolling(null)} /> : null}
+    {rolling ? <RollUp sheet={rolling} title={d.title} body={d.body} name={name} paper={d.paper} to={{ x: 20 + SMALL_BOTTLE.width / 2, y: head + SMALL_BOTTLE.height / 2 }} onRolled={() => turn(2)} onDone={() => setRolling(null)} /> : null}
     {landed ? <ThrowAway onDone={() => { setLanded(null); landed(); }} /> : null}
     </View>
   );
@@ -400,6 +403,9 @@ const useE = themed((P) => StyleSheet.create({
   alerte: { paddingLeft: 12, borderLeftWidth: 4, borderLeftColor: P.bord },
   rond: { width: 44, height: 44, borderRadius: 22, borderWidth: 2.5, borderColor: P.bord, alignItems: 'center', justifyContent: 'center' },
 }));
+
+/** Champs posés sur la feuille : leurs couleurs et leur écriture sont celles du papier choisi. */
+function Champs({ children }: { children: (look: ReturnType<typeof useLook> & { SHEET: ReturnType<typeof useSheet> }) => ReactNode }) { return children({ ...useLook(), SHEET: useSheet() }); }
 
 const stored = () => load<Draft | null>(LOCAL, null);
 /** Prépare la prochaine étape d'un parcours, en gardant ce qui est déjà écrit. */

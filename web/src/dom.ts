@@ -22,7 +22,7 @@ export function h<K extends string>(tag: K, props: Props = {}, ...children: Chil
   return el as never;
 }
 
-/** Icône du menu, la même que dans l'app. Elle ne se montre que sur téléphone (style.css). */
+/** Icône tracée d’un trait, la même que dans l’app. Dans le menu, elle ne se montre que sur téléphone (style.css). */
 export function menuIcon(name: keyof typeof ICONS): SVGElement {
   const make = (tag: string, props: Record<string, string | number>) => { const el = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const [k, v] of Object.entries(props)) el.setAttribute(k, String(v)); return el; };
   const { path, ring } = ICONS[name], svg = make('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }) as SVGElement;
@@ -34,15 +34,18 @@ export function menuIcon(name: keyof typeof ICONS): SVGElement {
 /** La bouteille, en image de synthèse. `droite` : debout. `pose` : penchée, pour l'envoi. */
 export const bottle = (kind: 'droite' | 'pose', cls = ''): HTMLImageElement => h(`img${cls}`, { src: `/images/${kind}.webp`, alt: '' }) as HTMLImageElement;
 
-/** Affichette d'une bouteille, avec son nom en grand si on le donne. */
-export function poster(b: { id: string }, tag = 'span.affichette', name = ''): HTMLElement {
+/** Affichette d'une bouteille, avec son nom en grand si on le donne. `own` : nom écrit par un membre. */
+export function poster(b: { id: string }, tag = 'span.affichette', name = '', own = false): HTMLElement {
   const p = POSTERS[posterOf(b.id)], el = h(p.photo ? `${tag}.${p.photo}` : tag, name ? {} : { 'aria-hidden': 'true' }), pic = bottle('droite');
   if (p.photo) el.style.backgroundPositionX = `${p.at * 100}%`; else el.style.backgroundColor = p.color;
   pic.style.rotate = `${p.tilt}deg`;
-  if (name) { const s = h('strong', {}, name); s.style.color = p.ink; s.style.setProperty('--corps', String(titleSize(name, 900, 230) / 10)); el.append(s); pic.style.top = '60%'; }
+  if (name) { const s = h(own ? 'strong.ecrit' : 'strong', {}, name); s.style.color = p.ink; s.style.setProperty('--corps', String(titleSize(name, 900, 230) / 10)); el.append(s); pic.style.top = '60%'; }
   el.append(pic);
   return el;
 }
+
+/** Texte écrit par un membre, dans sa propre typographie ; à défaut, le texte de l'app dans la sienne. */
+export const said = <K extends string>(tag: K, text: string | undefined, or = ''): Tag<K> => h((text ? `${tag}.ecrit` : tag) as K, {}, text || or);
 
 export const day = (iso: string): string => new Date(iso).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long', year: 'numeric' });
 

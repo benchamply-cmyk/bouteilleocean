@@ -1,5 +1,5 @@
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, Text, View } from 'react-native';
 import type MapView from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -7,23 +7,22 @@ import { distanceKm, frame } from '../../../core/geo.ts';
 import { isBroken } from '../../../core/ouverture.ts';
 import type { Country } from '../../../core/passeport.ts';
 import { ALL, filtering, search, type Search } from '../../../core/recherche.ts';
-import type { PublicBottle } from '../../../core/types.ts';
+import { teaser } from '../../../core/papier.ts';
 import { knownBottles, mapDate, partialMap, refreshMap } from '../carte';
 import { around, Plan } from '../plan';
 import { lastFix, locate, type Fix } from '../position';
-import { unreachable } from '../reseau';
+import { unreachable, useOffline } from '../reseau';
 import { countryOf, Recherche } from '../recherche';
 import { foundIds } from '../trouvailles';
 import { pointsOf } from '../../../core/trace.ts';
 import { knownTrace, refreshTrace } from '../trace';
 import { alertsOn } from '../taches';
 import { session } from '../stock';
-import { away, Button, C, Icone, Link, moment, Rond, S, Status, useSay, useStock, useLook } from '../ui';
+import { away, Button, C, Icone, Link, moment, Nom, Rond, S, Status, useSay, useStock, useLook } from '../ui';
 import { heights, Volet, type Cran } from '../volet';
 import { LOCALE, tr } from '../../../core/langue.ts';
 
 export const nameOf = (b: { title: string; num: number }): string => b.title || tr`Bouteille n° ${b.num}`;
-export const teaser = (b: PublicBottle): string => b.body || b.preview || (b.hints ? tr`${b.hints} indice${b.hints > 1 ? 's' : ''} à découvrir en approchant` : tr('Aucun indice'));
 
 export function Carte() {
   const { P, T } = useLook();
@@ -32,6 +31,8 @@ export function Carte() {
   const [fresh, setFresh] = useState(0), [loading, setLoading] = useState(false), [me, setMe] = useState<Fix | null>(lastFix);
   const [room, setRoom] = useState(0), [at, setAt] = useState<Cran>('milieu'), [looking, setLooking] = useState(false);
   const [say, setSay, run] = useSay();
+  /** Carte gardée d'avant, à mettre à jour dès que possible. L'icône, elle, ne se montre que sans connexion. */
+  const [stale, setStale] = useState(false), off = useOffline();
   const all = useMemo(knownBottles, [fresh, stock]), found = useMemo(foundIds, [fresh, stock]);
   const trace = useMemo(knownTrace, [stock]), route = useMemo(() => (trace ? pointsOf(trace) : []), [trace]);
   const [query, setQuery] = useState<Search>(ALL), [countries, setCountries] = useState<Country[]>([]), [stack, setStack] = useState<string[] | null>(null), [shown, setShown] = useState(100);
@@ -48,15 +49,23 @@ export function Carte() {
   const refresh = useCallback(async () => {
     setLoading(true);
     await run(async () => {
-      try { await refreshMap(); setFresh((n) => n + 1); }
+      try { await refreshMap(); setStale(false); setFresh((n) => n + 1); }
       catch (e) {
-        const at = mapDate();
-        if (!at || !unreachable(e)) throw e;
-        setSay({ text: tr`Pas de réseau. Voici la carte du ${moment(at)}, avec ses bouteilles et leurs aperçus.` });
+        if (!mapDate() || !unreachable(e)) throw e;
+        setStale(true);
       }
     });
     setLoading(false);
   }, [run, setSay]);
+  // Au retour du réseau, ou du serveur, la carte se met à jour seule.
+  useFocusEffect(useCallback(() => {
+    if (!stale) return;
+    const again = () => void refreshMap().then(() => { setStale(false); setSay(null); setFresh((n) => n + 1); }).catch(() => {});
+    if (!off) again();
+    const timer = setInterval(again, 30_000);
+    return () => clearInterval(timer);
+  }, [stale, off, setSay]));
+  useEffect(() => { if (!off) setSay(null); }, [off, setSay]);
   useFocusEffect(useCallback(() => { void refresh(); void refreshTrace().catch(() => {}); }, [refresh]));
 
   const near = useMemo(() => {
@@ -87,6 +96,7 @@ export function Carte() {
               <Text maxFontSizeMultiplier={1.4} style={[T.label, { color: C.nuit }]}>{tr('Connexion')}</Text>
             </Pressable> : null}
           </View>
+          {off && mapDate() ? <View style={{ position: 'absolute', left: 14, top: inset.top + 70 }}><Rond name="coupe" label={tr('Sans réseau. Appuie pour savoir de quand date la carte.')} onPress={() => { setSay(say ? null : { text: tr`Pas de réseau. Voici la carte du ${moment(mapDate()!)}, avec ses bouteilles et leurs aperçus.` }); setAt((c) => (c === 'bas' ? 'milieu' : c)); }} /></View> : null}
           <View style={{ position: 'absolute', right: 14, bottom: (at === 'bas' ? size.bas : size.milieu) + 14 }}><Rond name="viser" label={me ? tr('Actualiser ma position') : tr('Autour de moi')} onPress={find} /></View>
         </>} />
       {room ? <Volet size={size} at={at} onAt={setAt} head={
@@ -111,10 +121,10 @@ export function Carte() {
           renderItem={({ item: b }) => (
             <Pressable accessibilityRole="button" onPress={() => navigate('bouteille', { id: b.id })} style={({ pressed }) => [{ gap: 3, paddingVertical: 13, borderTopWidth: 2, borderTopColor: P.trait }, pressed && { opacity: 0.6 }]}>
               <View style={[S.ligne, { justifyContent: 'space-between' }]}>
-                <Text style={[T.nom, { flex: 1 }]}>{nameOf(b)}</Text>
+                <Nom said={b.title} or={nameOf(b)} style={{ flex: 1 }} />
                 {me ? <Text style={T.label}>{away(distanceKm(me, b))}</Text> : null}
               </View>
-              <Text numberOfLines={2} style={T.doux}>{teaser(b)}</Text>
+              <Text numberOfLines={2} style={teaser(b).said ? T.extrait : T.doux}>{teaser(b).text}</Text>
               {found.has(b.id) || b.parcours ? <Text style={[T.label, { alignSelf: 'flex-start', paddingHorizontal: 8, backgroundColor: P.plein, color: P.surPleinTexte, fontSize: 14 }]}>{found.has(b.id) ? tr('Trouvée') : tr('Parcours')}</Text> : null}
             </Pressable>
           )} />

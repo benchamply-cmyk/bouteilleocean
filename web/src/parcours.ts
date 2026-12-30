@@ -19,7 +19,7 @@ export const keepTrail = (bottles: MyBottle[]) => localStorage.setItem(TRAIL, JS
 export function trailList(bottles: MyBottle[]): HTMLElement | null {
   const all = trails(bottles);
   return all.length ? h('section', {}, h('h2', {}, tr('Mes parcours')), h('ul.miennes', {}, ...all.map((t) => h('li', {}, h('a', { href: `/parcours/${t[0].b.id}` },
-    h('span', {}, h('strong', {}, title(t[0].b)), h('span.detail', {}, tr`${t.length} étapes, ${t[0].b.found} départ${t[0].b.found > 1 ? 's' : ''}`))))))) : null;
+    h('span', {}, h(t[0].b.title ? 'strong.ecrit' : 'strong', {}, title(t[0].b)), h('span.detail', {}, tr`${t.length} étapes, ${t[0].b.found} départ${t[0].b.found > 1 ? 's' : ''}`))))))) : null;
 }
 
 /** Un parcours vu par son auteur : ses étapes sur la carte et dans l'ordre. */
@@ -32,9 +32,9 @@ export function trailPage(id?: string): HTMLElement {
     if (!steps) return fill(page, h('h1', {}, tr('Parcours introuvable')), h('a', { href: '/mes-bouteilles' }, tr('Voir mes bouteilles jetées')));
     const map = chooseMap({ onSelect: (b) => go(`/ecrire/${b}`) }), placed = steps.filter(({ b }) => b.lat !== null);
     const last = [...steps].reverse().find(({ b }) => b.thrown_at && b.status !== 'finie');
-    const row = (s: Step) => h('li', {}, h('a', { href: `/ecrire/${s.b.id}` }, h('span.rang', {}, String(s.rank)), h('span', {}, h('strong', {}, title(s.b)), h('span.detail', {}, reached(s)))),
+    const row = (s: Step) => h('li', {}, h('a', { href: `/ecrire/${s.b.id}` }, h('span.rang', {}, String(s.rank)), h('span', {}, h(s.b.title ? 'strong.ecrit' : 'strong', {}, title(s.b)), h('span.detail', {}, reached(s)))),
       s.b.thrown_at && s.b.status !== 'finie' ? h('a.suite', { href: `/ecrire?apres=${s.b.id}`, 'aria-label': tr`Ajouter une étape après ${title(s.b)}` }, tr('Ajouter après')) : null);
-    fill(page, h('h1', {}, title(steps[0].b)), h('p.doux', {}, tr('Chaque étape se dévoile à qui a ouvert la précédente. Toi seul vois cette page.')),
+    fill(page, h(steps[0].b.title ? 'h1.ecrit' : 'h1', {}, title(steps[0].b)), h('p.doux', {}, tr('Chaque étape se dévoile à qui a ouvert la précédente. Toi seul vois cette page.')),
       h('div.carte-lettre', {}, map.el), h('ol.miennes.etapes', {}, ...steps.map(row)),
       h('div.actions', {}, last ? h('a.bouton', { href: `/ecrire?apres=${last.b.id}` }, tr('Ajouter une étape à la fin')) : null, h('a.contour', { href: '/mes-bouteilles' }, tr('Voir mes bouteilles jetées'))));
     map.setMarkers(placed.map(({ b, rank }) => ({ id: b.id, lat: b.lat!, lon: b.lon!, label: tr`Étape ${rank} : ${title(b)}`, radius: RADIUS[b.place!] })));
