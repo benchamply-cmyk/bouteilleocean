@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import { ICONS } from '../../core/affiche.ts';
 import { LOCALE } from '../../core/langue.ts';
 import { onChange } from './stock';
 
@@ -41,9 +42,15 @@ export const S = StyleSheet.create({
   champ: { minHeight: 52, paddingHorizontal: 12, paddingVertical: 10, borderWidth: 3, borderColor: C.nuit, backgroundColor: C.blanc, fontFamily: F.texte, fontSize: 17, color: C.nuit },
 });
 
-/** Page défilante, dégagée de l'encoche et du clavier. */
-export function Page({ children, top = false }: { children: ReactNode; top?: boolean }) {
+/** Page défilante, dégagée de l'encoche et du clavier. `head` : haut de page en jaune, la suite se lit alors sur du blanc. */
+export function Page({ children, top = false, head }: { children: ReactNode; top?: boolean; head?: ReactNode }) {
   const inset = useSafeAreaInsets();
+  if (head) return (
+    <ScrollView style={{ flex: 1, backgroundColor: C.jaune }} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" contentContainerStyle={{ flexGrow: 1 }}>
+      <View style={[S.page, { paddingTop: top ? inset.top + 16 : 20 }]}>{head}</View>
+      <View style={[S.page, { flexGrow: 1, backgroundColor: C.blanc, paddingBottom: 40 }]}>{children}</View>
+    </ScrollView>
+  );
   return (
     <ScrollView style={{ flex: 1, backgroundColor: C.jaune }} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive"
       contentContainerStyle={[S.page, { paddingTop: top ? inset.top + 16 : 20, paddingBottom: inset.bottom + 40 }]}>
@@ -72,6 +79,21 @@ const B = StyleSheet.create({
   petit: { flexGrow: 1, flexBasis: '45%', paddingHorizontal: 8 },
   texte: { fontFamily: F.gras, fontSize: 18, textAlign: 'center', flexShrink: 1 },
 });
+
+/** Icône tracée d'un trait, la même que sur le site. */
+export function Icone({ name, color = C.nuit, size = 24 }: { name: keyof typeof ICONS; color?: string; size?: number }) {
+  const { path, ring } = ICONS[name];
+  return <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><Path d={path} />{ring ? <Circle cx={12} cy={ring[0]} r={ring[1]} /> : null}</Svg>;
+}
+/** Bouton carré, sans autre texte que celui lu à voix haute. */
+export function Rond({ name, label, onPress, kind = 'nuit' }: { name: keyof typeof ICONS; label: string; onPress: () => unknown; kind?: 'nuit' | 'contour' | 'nu' | 'nu-clair' }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={() => void onPress()} hitSlop={4}
+      style={({ pressed }) => ({ width: 50, height: 50, alignItems: 'center', justifyContent: 'center', backgroundColor: kind === 'nuit' ? C.nuit : 'transparent', borderWidth: kind === 'contour' ? 3 : 0, borderColor: C.nuit, opacity: pressed ? 0.7 : 1 })}>
+      <Icone name={name} color={kind === 'nuit' ? C.jaune : kind === 'nu-clair' ? C.blanc : C.nuit} />
+    </Pressable>
+  );
+}
 
 export function Link({ label, onPress, danger = false }: { label: string; onPress: () => unknown; danger?: boolean }) {
   const T = useT();

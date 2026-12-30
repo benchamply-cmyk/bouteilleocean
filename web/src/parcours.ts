@@ -29,14 +29,14 @@ export function trailPage(id?: string): HTMLElement {
   api<{ bottles: MyBottle[] }>('GET', '/bottles').then(({ bottles }) => {
     keepTrail(bottles);
     const steps = trails(bottles).find((t) => t.some((s) => s.b.id === id));
-    if (!steps) return fill(page, h('h1', {}, tr('Parcours introuvable')), h('a', { href: '/mes-bouteilles' }, tr('Mes bouteilles')));
+    if (!steps) return fill(page, h('h1', {}, tr('Parcours introuvable')), h('a', { href: '/mes-bouteilles' }, tr('Voir mes bouteilles jetées')));
     const map = chooseMap({ onSelect: (b) => go(`/ecrire/${b}`) }), placed = steps.filter(({ b }) => b.lat !== null);
     const last = [...steps].reverse().find(({ b }) => b.thrown_at && b.status !== 'finie');
     const row = (s: Step) => h('li', {}, h('a', { href: `/ecrire/${s.b.id}` }, h('span.rang', {}, String(s.rank)), h('span', {}, h('strong', {}, title(s.b)), h('span.detail', {}, reached(s)))),
       s.b.thrown_at && s.b.status !== 'finie' ? h('a.suite', { href: `/ecrire?apres=${s.b.id}`, 'aria-label': tr`Ajouter une étape après ${title(s.b)}` }, tr('Ajouter après')) : null);
     fill(page, h('h1', {}, title(steps[0].b)), h('p.doux', {}, tr('Chaque étape se dévoile à qui a ouvert la précédente. Toi seul vois cette page.')),
       h('div.carte-lettre', {}, map.el), h('ol.miennes.etapes', {}, ...steps.map(row)),
-      h('div.actions', {}, last ? h('a.bouton', { href: `/ecrire?apres=${last.b.id}` }, tr('Ajouter une étape à la fin')) : null, h('a.contour', { href: '/mes-bouteilles' }, tr('Mes bouteilles'))));
+      h('div.actions', {}, last ? h('a.bouton', { href: `/ecrire?apres=${last.b.id}` }, tr('Ajouter une étape à la fin')) : null, h('a.contour', { href: '/mes-bouteilles' }, tr('Voir mes bouteilles jetées'))));
     map.setMarkers(placed.map(({ b, rank }) => ({ id: b.id, lat: b.lat!, lon: b.lon!, label: tr`Étape ${rank} : ${title(b)}`, radius: RADIUS[b.place!] })));
     if (placed.length) map.look(frame(placed.map(({ b }) => ({ lat: b.lat!, lon: b.lon! }))));
   }).catch((e: Error) => fill(page, h('p.erreur', { role: 'alert' }, e.message)));

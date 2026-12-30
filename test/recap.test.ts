@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { endOf, missing, optionCount, reachOf, recap, setEnd, upToDate, warnings } from '../core/recap.ts';
+import { endOf, missing, reachOf, recap, setEnd, upToDate, warnings } from '../core/recap.ts';
 import type { Draft } from '../core/types.ts';
 
 const NOW = Date.parse('2027-01-10T12:00:00Z');
 const d = (more: Partial<Draft> = {}): Draft => ({ id: 'x', title: 'Le phare', body: 'Bonjour', preview: '', shown: ['title', 'from'], recipient: '', lat: 1, lon: 2, visibility: 'publique', place: 'exacte',
   once: false, hints: [], after_id: '', media: [], google: true, reach: 100, spot: '', city: '', opens_at: null, expires_at: null, ...more });
-const rows = (x: Draft, more = {}) => Object.fromEntries(recap(x, { name: 'Sam', cover: false, ...more }, (iso) => iso.slice(0, 10)));
+const rows = (x: Draft, more = {}) => Object.fromEntries(recap(x, { name: 'Sam', cover: false, ...more }, (iso) => iso.slice(0, 10)).map(([, k, v]) => [k, v]));
 
 test('rien ne part sans choix de l\'auteur', () => {
   assert.equal(missing(d(), false, NOW), '');
@@ -29,13 +29,14 @@ test('récapitulatif : ce que chacun verra', () => {
   const r = rows(d({ spot: 'Le port', city: 'Brest', reach: 1000, place: 'quartier', preview: 'Un début', hints: [{ m: 500, text: 'x' }, { m: 200, text: ' ' }], once: true }));
   assert.equal(r['Position montrée'], 'Une zone d\'environ 1 km');
   assert.equal(r['Ouverture'], 'à moins de 1 km, tout de suite');
-  assert.equal(r['Visible avant l\'ouverture'], 'titre, signature, aperçu, ville');
-  assert.equal(r['Le jeu'], '1 indice');
+  assert.equal(r['Ce que tout le monde verra'], 'titre, signature, aperçu, ville');
+  assert.equal(r['Pour la trouver'], '1 indice');
   assert.equal(r.Fin, 'unique, pour la première personne sur place');
-  assert.equal(rows(d()).Fin, 'intemporelle');
+  assert.equal(rows(d({ preview: 'Bonj' }))['Ce que tout le monde verra'], 'titre, signature, début du message');
+  assert.deepEqual([rows(d()).Fin, rows(d())['Pour la trouver'], rows(d({ city: 'Brest' }), { cover: true })['La fiche du lieu']], ['intemporelle', 'aucun indice', 'Brest, photo du lieu']);
   assert.match(rows(d({ after_id: 'y' }))['Sur Google'], /étape reste cachée/);
   const p = rows(d({ visibility: 'privee', recipient: 'Alex', expires_at: '2027-02-01T00:00:00Z' }));
-  assert.deepEqual(p, { 'Pour qui': 'Alex, par un lien', 'Position montrée': 'Le point exact', Ouverture: 'avec le lien, tout de suite', Fin: 'disparaît le 2027-02-01' });
+  assert.deepEqual(p, { 'Pour qui': 'Alex, par un lien', 'Position montrée': 'Le point exact', Ouverture: 'avec le lien, tout de suite', Fin: 'disparaît le 2027-02-01', 'La fiche du lieu': 'rien' });
   assert.equal(rows(d({ visibility: null, place: null }))['Pour qui'], 'à choisir');
 });
 
@@ -52,10 +53,4 @@ test('réglages qui se contredisent', () => {
 test('fin : intemporelle, unique, ou la date d\'une bouteille plus ancienne', () => {
   assert.deepEqual([endOf(d()), endOf(d({ once: true })), endOf(d({ expires_at: 'x' }))], ['jamais', 'unique', 'date']);
   assert.deepEqual([setEnd('jamais', 'x'), setEnd('unique', 'x'), setEnd('date', 'x')], [{ once: false, expires_at: null }, { once: true, expires_at: null }, { once: false, expires_at: 'x' }]);
-});
-
-test('réglages facultatifs comptés', () => {
-  assert.equal(optionCount(d(), false), 0);
-  assert.equal(optionCount(d({ city: 'Brest', once: true, google: false, reach: 1000, opens_at: 'x' }), true), 5);
-  assert.equal(optionCount(d({ visibility: 'privee', once: true, google: false }), false), 0);
 });

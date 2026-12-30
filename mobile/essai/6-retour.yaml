@@ -2,11 +2,12 @@ appId: com.bouteilleocean.app
 ---
 - launchApp: { stopApp: true }
 # Au retour du serveur, une machine lente met du temps à montrer les onglets.
-- extendedWaitUntil: { visible: 'Mes bouteilles.*', timeout: 90000 }
-- tapOn: 'Mes bouteilles.*'
+- extendedWaitUntil: { visible: 'Carnet(, .*)?', timeout: 90000 }
+- tapOn: 'Carnet(, .*)?'
+- tapOn: 'Jetées.*'
 - extendedWaitUntil: { visible: '.*Bouteille n° .*', timeout: 60000 }
 - extendedWaitUntil: { notVisible: '.*attente de réseau.*', timeout: 90000 }
 - takeScreenshot: vues/11-miennes
-- tapOn: 'Carnet de bord.*'
+- tapOn: 'Trouvées.*'
 - extendedWaitUntil: { visible: 'France', timeout: 20000 }
 - takeScreenshot: vues/12-carnet-de-bord

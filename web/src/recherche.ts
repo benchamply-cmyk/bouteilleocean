@@ -22,7 +22,7 @@ export function searchBox(found: () => Set<string>, changed: (moved: boolean) =>
     country.replaceChildren(h('option', { value: '' }, tr('Partout')), ...codes.map(([c, name]) => h('option', { value: c, selected: c === s.country }, name)));
   };
   const el = h('details.chercher', { ontoggle: () => { if (el.open && !countries.length) void loadCountries().then((c) => { countries = c; places.clear(); if (c.length) drawCountries(); }); } },
-    h('summary', {}, tr('Chercher et filtrer')),
+    h('summary', {}, tr('Chercher')),
     h('label.champ', {}, tr('Contient'), text), h('label.champ', {}, tr('Lesquelles'), kind), h('label.champ', {}, tr('Pays'), country)) as HTMLDetailsElement;
   return {
     el,

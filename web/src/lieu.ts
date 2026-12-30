@@ -27,9 +27,9 @@ export function placeSheet(b: Spot & Point & { place?: Place }): HTMLElement | n
 }
 
 /** Itinéraire dans Google Maps. */
-export const directions = (b: Point & { place: Place }): HTMLElement => {
-  const label = b.place === 'exacte' ? tr('Itinéraire') : tr('Itinéraire vers la zone');
-  return h('a.contour', { href: googleDirectionsUrl(b), target: '_blank', rel: 'noopener' }, label);
+export const directions = (b: Point & { place: Place }, tag = 'a.contour'): HTMLElement => {
+  const label = b.place === 'exacte' ? tr('Y aller') : tr('Aller vers la zone');
+  return h(tag, { href: googleDirectionsUrl(b), target: '_blank', rel: 'noopener' }, label);
 };
 
 /** Feuille de partage du téléphone, ou lien copié sur un ordinateur qui n'en a pas. */
