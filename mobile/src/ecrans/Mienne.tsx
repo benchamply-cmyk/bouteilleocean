@@ -1,6 +1,6 @@
 import { randomUUID } from 'expo-crypto';
 import { useEffect, useState } from 'react';
-import { Image, Share, Text, View } from 'react-native';
+import { Image, Text, View } from 'react-native';
 import { formatPos } from '../../../core/geo.ts';
 import { motifLabel } from '../../../core/textes.ts';
 import { PLACES, toFind, upToDate } from '../../../core/recap.ts';
@@ -15,6 +15,8 @@ import { PhotoLieu, placeText } from '../lieu';
 import type { Props } from '../nav';
 import { Depart } from '../affiche';
 import { Envoyer } from '../envoyer';
+import { Partager } from '../partager';
+import { bottleThing } from '../../../core/partage.ts';
 import { dropFiles, sendFiles } from '../envoi';
 import { Voiles } from '../voile';
 import { load, SIGN } from '../stock';
@@ -105,7 +107,7 @@ export function Mienne({ route, navigation }: Props<'mienne'>) {
       {just ? <Depart text={tr('Par\ntie')} label={tr("Elle est partie.")} /> : <Depart text={b.title || tr`Bouteille n° ${b.num}`} max={76} />}
       {b.suspended ? <Text style={T.erreur}>{tr`Cette bouteille a été signalée. Elle est retirée en attendant une vérification. Motif : ${motifLabel(b.motif ?? '')}.`}</Text> : null}
       <Text style={T.p}>{b.held ? tr('Elle est bien arrivée') : pub ? tr('Elle est sur la carte') : b.onsite ? tr('Elle s\'ouvre sur place, avec son lien') : tr('Elle se lit avec son lien')}. {b.held ? tr('Elle contient un fichier : elle paraîtra sur la carte après une vérification.') : open ? tr('Elle peut déjà être ouverte.') : tr`Elle s'ouvrira le ${day(b.arrives_at!)}.`}</Text>
-      {pub ? <><Button big label={tr("Partager le lien")} onPress={() => Share.share({ message: url }).catch(() => {})} /><Text selectable numberOfLines={1} style={T.doux}>{url}</Text></>
+      {pub ? <><Partager big thing={bottleThing(SITE, { id: b.id, lat: b.lat!, lon: b.lon!, place: b.place ?? '' })} /><Text selectable numberOfLines={1} style={T.doux}>{url}</Text></>
         : b.suspended || b.status === 'finie' ? null : <Envoyer b={b} />}
       {b.body || b.files?.length || (just && b.title) ? <Paper>{just && b.title ? <Text style={T.h2}>{b.title}</Text> : null}{b.body ? <Text style={T.lettre}>{b.body}</Text> : null}<Files files={b.files} /></Paper> : null}
       {placeText(b) ? <Text style={T.fort}>{placeText(b)}</Text> : null}

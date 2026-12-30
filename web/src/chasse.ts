@@ -13,7 +13,9 @@ import { footLinks } from './pied.ts';
 import { day, fill, h, sureButton } from './dom.ts';
 import { chooseMap } from './fond.ts';
 import { findOf, forgetSteps, foundIds, syncFound, proof, receiptFor, remember, steps } from './trouvailles.ts';
-import { directions, placeSheet, shareButton } from './lieu.ts';
+import { directions, placeSheet } from './lieu.ts';
+import { bottleThing } from '../../core/partage.ts';
+import { shareButton } from './partager.ts';
 import { reportZone } from './textes.ts';
 import { searchBox } from './recherche.ts';
 import { myTrace } from './trace.ts';
@@ -99,7 +101,7 @@ export function closedView(b: PublicBottle, more: string): (HTMLElement | null)[
 }
 
 type Approach = {
-  panel: HTMLElement; back: HTMLElement | null; /** Adresse de la bouteille dans l'API : /carte/… ou, pour une privée, /b/… */ base: string; /** Lien à partager. */ url: string;
+  panel: HTMLElement; back: HTMLElement | null; /** Adresse de la bouteille dans l'API : /carte/… ou, pour une privée, /b/… */ base: string; /** Lien d'une privée, à partager. */ url?: string;
   me: () => Fix | null; moved: (p: Fix) => void; opened: () => void; next: (id: string) => void; /** La carte la montre à tous. */ seen: boolean;
 };
 /** Fiche d'une bouteille à trouver, jusqu'à son ouverture sur place. La même pour la carte et pour une bouteille privée. */
@@ -137,7 +139,7 @@ export function approach(b: PublicBottle, { panel, back, base, url, me, moved, o
         off || here ? null : directions(b, 'a.bouton.grand'),
         !off && here ? h('button.bouton.grand', { type: 'button', onclick: open }, known ? tr('Relire la bouteille') : tr('Ouvrir la bouteille')) : null,
         off || here ? null : h('button.lien', { type: 'button', onclick: open }, tr('Je suis déjà sur place')),
-        shareButton(name(b), url));
+        shareButton(() => bottleThing(location.origin, b, pub ? undefined : url)));
     };
     gesture();
     const sea = h('p.conseil', { hidden: true }, SEA_ADVICE);
@@ -237,7 +239,7 @@ export function mapPage(wanted?: string): HTMLElement {
     draw();
     map.center(b, b.place === 'exacte' ? 1000 : 40);
     const back = h('button.lien', { type: 'button', onclick: () => { history.replaceState(null, '', '/carte'); list(); } }, tr('← Toutes les bouteilles'));
-    approach(b, { panel, back, base: `/carte/${id}`, url: `${location.origin}/carte/${id}`, me: () => me, moved: (p) => { me = p; map.setUser(p); }, opened: draw, next: (n) => { merge(); select(n); }, seen: publicOnes.has(id) });
+    approach(b, { panel, back, base: `/carte/${id}`, me: () => me, moved: (p) => { me = p; map.setUser(p); }, opened: draw, next: (n) => { merge(); select(n); }, seen: publicOnes.has(id) });
   };
 
   panel.append(intro(), h('p.doux', {}, tr('Chargement des bouteilles…')));

@@ -1,7 +1,7 @@
 import { useIsFocused } from '@react-navigation/native';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Linking, Platform, ScrollView, Share, Text, Vibration, View } from 'react-native';
+import { Linking, Platform, ScrollView, Text, Vibration, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { etapeOf } from '../../../core/etape.ts';
@@ -14,7 +14,8 @@ import { knownBottles, refreshMap } from '../carte';
 import { copyOf, dropCopy, needsNetwork } from '../copies';
 import { contents } from '../fichiers';
 import { Reponse, Trouvaille } from '../reponse';
-import { trophyOf } from '../../../core/partage.ts';
+import { bottleThing, trophyOf } from '../../../core/partage.ts';
+import { RondPartager } from '../partager';
 import { Indices } from '../indices';
 import { useMarche, type Marche } from '../marche';
 import { Files, Letter } from '../lettre';
@@ -80,7 +81,7 @@ export function Bouteille({ route, navigation }: Props<'bouteille'>) {
 
   const marche = useMarche(id, b, !!known || !!o);
   const light = useIsFocused() ? <StatusBar style="light" /> : null;
-  useLayoutEffect(() => { navigation.setOptions({ headerRight: () => <Rond name="partager" kind="nu-clair" label={tr('Partager')} onPress={() => Share.share({ message: linkOf(id) }).catch(() => {})} /> }); }, [navigation, id]);
+  useLayoutEffect(() => { navigation.setOptions({ headerRight: () => <RondPartager thing={bottleThing(SITE, b ?? { id, lat: 0, lon: 0, place: '' }, prive ? linkOf(id) : undefined)} /> }); }, [navigation, id, b, prive]);
 
   // Une clé à part : la page ouverte commence en haut, même si la fiche avait défilé.
   if (o) return (

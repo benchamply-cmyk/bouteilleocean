@@ -20,6 +20,8 @@ import { keepTrail, myTrail, type Before } from './parcours.ts';
 import { locate } from './position.ts';
 import { inviteNote } from './invitation.ts';
 import { contactField, sendBox } from './envoi.ts';
+import { bottleThing } from '../../core/partage.ts';
+import { shareButton } from './partager.ts';
 import { rollUp, throwAway } from './voyage.ts';
 import { tr } from '../../core/langue.ts';
 
@@ -350,17 +352,16 @@ function thrown(page: HTMLElement, b: MyBottle, justNow = false) {
   const pub = b.visibility === 'publique';
   const url = `${location.origin}/carte/${b.id}`;
   const link = h('input', { value: url, readOnly: true, 'aria-label': tr('Lien à partager'), onfocus: () => link.select() });
-  const copy = h('button.bouton', { type: 'button', onclick: async () => {
+  const copy = h('button.contour', { type: 'button', onclick: async () => {
     try { await navigator.clipboard.writeText(url); copy.textContent = tr('Lien copié'); } catch { link.focus(); }
   } }, tr('Copier le lien'));
-  const share = 'share' in navigator ? h('button.contour', { type: 'button', onclick: () => navigator.share({ title: tr('Une bouteille à la mer'), url }).catch(() => {}) }, tr('Partager')) : null;
   const count = Object.fromEntries((['photo', 'voix', 'video'] as const).map((k) => [k, (b.media ?? []).filter((m) => m.kind === k && !m.cover).length]).filter(([, n]) => n));
   const open = Date.parse(b.arrives_at!) <= Date.now();
   page.classList.remove('temps-feuille');
   fill(page, departure(justNow ? h('h1.partie', { 'aria-label': tr('Elle est partie.') }, h('span', {}, tr('Par')), h('span', {}, tr('tie'))) : h('h1', {}, b.title || tr`Bouteille n° ${b.num}`)),
     b.suspended ? h('p.erreur', {}, tr`Cette bouteille a été signalée. Elle est retirée en attendant une vérification. Motif : ${motifLabel(b.motif ?? '')}.`) : null,
     h('p.grand-texte', {}, `${b.held ? tr('Elle est bien arrivée') : pub ? tr('Elle est sur la carte') : b.onsite ? tr('Elle s\'ouvre sur place, avec son lien') : tr('Elle se lit avec son lien')}. ${b.held ? tr('Elle contient un fichier : elle paraîtra sur la carte après une vérification.') : open ? tr('Elle peut déjà être ouverte.') : tr`Elle s'ouvrira le ${day(b.arrives_at!)}.`}`),
-    pub ? h('div.partage', {}, link, copy, share) : b.suspended || b.status === 'finie' ? null : sendBox(b),
+    pub ? h('div.partage', {}, link, shareButton(() => bottleThing(location.origin, { id: b.id, lat: b.lat!, lon: b.lon!, place: b.place ?? '' }), tr('Partager'), 'button.bouton'), copy) : b.suspended || b.status === 'finie' ? null : sendBox(b),
     b.body || justNow && b.title ? h('div.papier', {}, justNow && b.title ? h('h2', {}, b.title) : null, h('p.texte', {}, b.body)) : null,
     filesView(b.files) ?? (Object.keys(count).length ? h('p', {}, tr`Avec ${contents(count)}.`) : null),
     placeLine(b), b.cover ? h('img.photo-lieu', { src: b.cover.url, alt: tr('Photo du lieu') }) : null,

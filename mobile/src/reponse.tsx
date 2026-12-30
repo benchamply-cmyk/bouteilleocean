@@ -1,12 +1,13 @@
 import * as ImagePicker from 'expo-image-picker';
 import { useState } from 'react';
-import { Linking, Platform, Share, Text, View } from 'react-native';
+import { Linking, Platform, Text, View } from 'react-native';
 import { WebView } from 'react-native-webview';
-import { trophyPath, trophyText, type Trophy } from '../../core/partage.ts';
+import { trophyPath, trophyThing, type Trophy } from '../../core/partage.ts';
 import type { Attached } from '../../core/types.ts';
 import { SITE } from './api';
 import { dropFile, keepFile, shareImage, shrinkPhoto } from './fichiers';
 import { keepWord, sendWord, words } from './passages';
+import { Partager } from './partager';
 import { unreachable } from './reseau';
 import { Button, C, Field, S, Status, useLook, useSay } from './ui';
 import { tr } from '../../core/langue.ts';
@@ -65,7 +66,7 @@ export function Trouvaille({ t }: { t: Trophy }) {
       <Status say={say} />
       {on ? <Button disabled={!image} label={image ? tr('Partager l\'image') : tr('L\'image se prépare…')} onPress={share} />
         : <Button label={tr('Montrer ma trouvaille')} onPress={() => { setSay(null); if (Platform.OS === 'ios') setOn(true); else void run(() => Linking.openURL(uri)); }} />}
-      <Button kind="contour" label={tr('Partager seulement un texte')} onPress={() => Share.share({ message: trophyText(t) }).catch(() => {})} />
+      <Partager thing={trophyThing(t)} kind="contour" label={tr('Partager un lien')} />
     </View>
   );
 }

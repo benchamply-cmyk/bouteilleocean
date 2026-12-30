@@ -31,12 +31,3 @@ export const directions = (b: Point & { place: Place }, tag = 'a.contour'): HTML
   const label = b.place === 'exacte' ? tr('Y aller') : tr('Aller vers la zone');
   return h(tag, { href: googleDirectionsUrl(b), target: '_blank', rel: 'noopener' }, label);
 };
-
-/** Feuille de partage du téléphone, ou lien copié sur un ordinateur qui n'en a pas. */
-export function shareButton(title: string, url: string): HTMLButtonElement {
-  const b = h('button.contour', { type: 'button', onclick: async () => {
-    if ('share' in navigator) return void navigator.share({ title, url }).catch(() => {});
-    try { await (navigator as Navigator).clipboard.writeText(url); b.textContent = tr('Lien copié'); } catch { b.textContent = url; }
-  } }, tr('Partager'));
-  return b;
-}

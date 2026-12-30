@@ -17,6 +17,7 @@
         "CFBundleLocalizations": ["fr", "en"],
         "CFBundleAllowMixedLocalizations": true,
         "ITSAppUsesNonExemptEncryption": false,
+        "LSApplicationQueriesSchemes": ["whatsapp", "instagram", "fb", "tg", "googlegmail"],
         "NSAppTransportSecurity": { "NSAllowsArbitraryLoads": false, "NSAllowsLocalNetworking": true }
       }
     },
