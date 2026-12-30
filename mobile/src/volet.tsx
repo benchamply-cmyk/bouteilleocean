@@ -1,7 +1,7 @@
 // Volet posé sur la carte : il se tire du doigt et s'arrête à trois hauteurs. Fait avec ce que React Native contient, sans module natif de plus.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Animated, PanResponder, Pressable, View } from 'react-native';
-import { C } from './ui';
+import { useLook } from './ui';
 import { useCalm } from './voyage';
 import { tr } from '../../core/langue.ts';
 
@@ -11,6 +11,7 @@ export const heights = (room: number, top: number): Record<Cran, number> => ({ b
 
 /** `head` : partie qui se tire, et qui reste visible au plus bas. */
 export function Volet({ size, at, onAt, head, children }: { size: Record<Cran, number>; at: Cran; onAt: (c: Cran) => void; head: ReactNode; children: ReactNode }) {
+  const { P } = useLook();
   const calm = useCalm(), down = useRef(new Animated.Value(size.haut - size[at])).current, now = useRef({ size, at, onAt, calm });
   now.current = { size, at, onAt, calm };
   const [held, setHeld] = useState(false);
@@ -35,10 +36,10 @@ export function Volet({ size, at, onAt, head, children }: { size: Record<Cran, n
     });
   }, []);
   return (
-    <Animated.View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: size.haut, backgroundColor: C.blanc, transform: [{ translateY: down }] }}>
+    <Animated.View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: size.haut, backgroundColor: P.feuille, transform: [{ translateY: down }] }}>
       <View {...pan.panHandlers}>
         <Pressable accessibilityRole="button" accessibilityLabel={at === 'haut' ? tr('Réduire la liste') : tr('Agrandir la liste')} onPress={() => onAt(at === 'haut' ? 'milieu' : 'haut')} style={{ height: 26, alignItems: 'center', justifyContent: 'center' }}>
-          <View style={{ width: 54, height: 5, backgroundColor: C.trait }} />
+          <View style={{ width: 54, height: 5, backgroundColor: P.bord }} />
         </Pressable>
         {head}
       </View>

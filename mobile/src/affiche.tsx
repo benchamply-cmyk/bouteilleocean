@@ -2,7 +2,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Image, StyleSheet, Text, useWindowDimensions, View, type ImageRequireSource, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { BOTTLE, POSE_RATIO, POSTERS, posterOf, TIGHT, titleSize, type Photo } from '../../core/affiche.ts';
-import { C, F, SurNuit } from './ui';
+import { C, F, SurNuit, useLook } from './ui';
 
 export const PHOTOS: Record<Photo, ImageRequireSource> = { houle: require('../assets/images/houle.jpg'), soir: require('../assets/images/soir.jpg'), plage: require('../assets/images/plage.jpg') };
 export const PICTURES = {
@@ -14,9 +14,10 @@ export const PICTURES = {
 const RATIO = 1.5, FOCUS: Record<Photo, [number, number]> = { houle: [0.5, 0.7], soir: [0.32, 0.5], plage: [0.7, 0.5] };
 
 /** Titre géant, en capitales : son corps suit la place et ses mots restent entiers. */
-export function Titre({ text, max = 62, min, room, color = C.nuit, label = text, header = true, style }: { text: string; max?: number; min?: number; /** Largeur disponible, celle de la page par défaut. */ room?: number; color?: string; label?: string; header?: boolean; style?: StyleProp<TextStyle> }) {
+export function Titre({ text, max = 62, min, room, color, label = text, header = true, style }: { text: string; max?: number; min?: number; /** Largeur disponible, celle de la page par défaut. */ room?: number; color?: string; label?: string; header?: boolean; style?: StyleProp<TextStyle> }) {
+  const { P } = useLook();
   const { width } = useWindowDimensions(), shown = text.replace(/ ([?!:»])/g, '\u00a0$1'), size = titleSize(shown, room ?? width - 40, max, min);
-  return <Text accessibilityRole={header ? 'header' : undefined} accessibilityLabel={label} maxFontSizeMultiplier={1} style={[big(size), { color }, style]}>{shown}</Text>;
+  return <Text accessibilityRole={header ? 'header' : undefined} accessibilityLabel={label} maxFontSizeMultiplier={1} style={[big(size), { color: color ?? P.titre }, style]}>{shown}</Text>;
 }
 /** Lettres d'affiche. La marge du haut garde les accents des capitales. */
 export const big = (size: number): TextStyle => ({ fontFamily: F.titre, fontSize: size, lineHeight: Math.round(size * 0.94), letterSpacing: -TIGHT * size, textTransform: 'uppercase', paddingTop: Math.round(size * 0.1) });

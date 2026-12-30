@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, useColorScheme, View, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { ICONS } from '../../core/affiche.ts';
@@ -25,34 +25,65 @@ const styles = (encre: string, doux: string, accent: string, alerte: string) => 
   lettre: { fontFamily: F.texte, fontSize: 20, lineHeight: 30, color: encre },
   signature: { fontFamily: F.gras, fontSize: 19, lineHeight: 26, color: encre },
 });
-export const T = styles(C.nuit, C.doux, C.nuit, C.alerte);
-/** Mêmes textes sur une photo ou sur le bleu nuit. */
+/** Textes sur une photo ou sur le bleu nuit, de jour comme de nuit. */
 export const T_NUIT = styles(C.blanc, '#DDEBF0', C.jaune, '#FFE58A');
 /** Vrai sur une photo ou un bloc bleu nuit : les boutons, champs et liens s'y adaptent. */
 export const SurNuit = createContext(false);
-export const useT = () => (useContext(SurNuit) ? T_NUIT : T);
+
+/** Couleurs selon leur rôle. Elles changent avec le mode sombre du téléphone ; celles de `C` ne changent jamais. */
+const JOUR = {
+  /** Fond des pages. */ fond: C.jaune as string, /** Fond de ce qui se lit longtemps. */ feuille: C.blanc as string, /** Champs et cartes posés dessus. */ carte: C.blanc as string, /** Bas de la fiche. */ panneau: C.jaune as string, /** Barres du haut et du bas. */ barre: C.nuit as string,
+  encre: C.nuit as string, titre: C.nuit as string, bord: C.nuit as string, trait: C.trait as string, efface: '#4C6B77',
+  /** Boutons et choix pleins, et ce qui s'écrit dessus. */ plein: C.nuit as string, surPlein: C.jaune as string, surPleinTexte: C.blanc as string,
+  /** Carte dessinée par l'app. */ mer: '#1C5468', terre: C.jaune as string, cote: C.nuit as string,
+};
+export type Palette = typeof JOUR;
+const SOMBRE: Palette = {
+  fond: '#042230', feuille: '#07303F', carte: '#0F4154', panneau: '#0F4154', barre: '#042230', encre: '#DDEBF0', titre: C.jaune, bord: '#6FA3B5', trait: '#1F5A70', efface: '#9DBAC5',
+  plein: C.jaune, surPlein: C.nuit, surPleinTexte: C.nuit, mer: '#042230', terre: '#0F4154', cote: '#3F7F96',
+};
+const PHOTO: Palette = { ...JOUR, encre: C.blanc, titre: C.jaune, bord: C.blanc, plein: C.jaune, surPlein: C.nuit, surPleinTexte: C.nuit };
+/** Styles qui dépendent des couleurs : préparés une fois par palette. */
+export function themed<V>(make: (P: Palette) => V): () => V {
+  const kept = new Map<Palette, V>();
+  return () => { const { P } = useLook(); if (!kept.has(P)) kept.set(P, make(P)); return kept.get(P)!; };
+}
+const cadres = (P: Palette) => StyleSheet.create({
+  rangee: { paddingVertical: 14, borderBottomWidth: 3, borderBottomColor: P.bord, gap: 4 },
+  papier: { backgroundColor: P.feuille === C.blanc ? C.blanc : P.carte, padding: 22, gap: 12 },
+  champ: { minHeight: 52, paddingHorizontal: 12, paddingVertical: 10, borderWidth: 3, borderColor: P.bord, backgroundColor: P.carte, fontFamily: F.texte, fontSize: 17, color: P === SOMBRE ? P.encre : C.nuit },
+});
+const LOOKS = {
+  jour: { sombre: false, P: JOUR, T: styles(C.nuit, C.doux, C.nuit, C.alerte), L: cadres(JOUR) },
+  sombre: { sombre: true, P: SOMBRE, T: styles(SOMBRE.encre, '#A9C6D1', C.jaune, '#FFB4A5'), L: cadres(SOMBRE) },
+  photo: { sombre: false, P: PHOTO, T: T_NUIT, L: cadres(PHOTO) },
+};
+/** Apparence du moment : couleurs P, textes T et cadres L. */
+export function useLook() {
+  const night = useColorScheme() === 'dark';
+  return useContext(SurNuit) ? LOOKS.photo : night ? LOOKS.sombre : LOOKS.jour;
+}
+export const useT = () => useLook().T;
 
 export const S = StyleSheet.create({
   page: { padding: 20, gap: 18 },
   bloc: { gap: 10 },
   ligne: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  rangee: { paddingVertical: 14, borderBottomWidth: 3, borderBottomColor: C.nuit, gap: 4 },
-  papier: { backgroundColor: C.blanc, padding: 22, gap: 12 },
-  champ: { minHeight: 52, paddingHorizontal: 12, paddingVertical: 10, borderWidth: 3, borderColor: C.nuit, backgroundColor: C.blanc, fontFamily: F.texte, fontSize: 17, color: C.nuit },
 });
 
 /** Page défilante, dégagée de l'encoche et du clavier. `head` : haut de page en jaune, la suite se lit alors sur du blanc. */
 export function Page({ children, top = false, head }: { children: ReactNode; top?: boolean; head?: ReactNode }) {
+  const { P } = useLook();
   const inset = useSafeAreaInsets();
   if (head) return (
-    <ScrollView style={{ flex: 1, backgroundColor: C.jaune }} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" contentContainerStyle={{ flexGrow: 1 }}>
+    <ScrollView style={{ flex: 1, backgroundColor: P.fond }} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" contentContainerStyle={{ flexGrow: 1 }}>
       <View style={[S.page, { paddingTop: top ? inset.top + 16 : 20 }]}>{head}</View>
-      <View style={[S.page, { flexGrow: 1, backgroundColor: C.blanc, paddingBottom: 40 }]}>{children}</View>
+      <View style={[S.page, { flexGrow: 1, backgroundColor: P.feuille, paddingBottom: 40 }]}>{children}</View>
     </ScrollView>
   );
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: C.jaune }} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive"
+    <ScrollView style={{ flex: 1, backgroundColor: P.fond }} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive"
       contentContainerStyle={[S.page, { paddingTop: top ? inset.top + 16 : 20, paddingBottom: inset.bottom + 40 }]}>
       {children}
     </ScrollView>
@@ -60,9 +91,10 @@ export function Page({ children, top = false, head }: { children: ReactNode; top
 }
 
 export function Button({ label, onPress, kind = 'plein', disabled = false, big = false, small = false }: { label: string; onPress: () => unknown; kind?: 'plein' | 'contour'; disabled?: boolean; big?: boolean; /** Pour une rangée de deux boutons. */ small?: boolean; }) {
+  const { P } = useLook();
   const [busy, setBusy] = useState(false);
-  const nuit = useContext(SurNuit), full = kind === 'plein', off = disabled || busy;
-  const fill = nuit ? C.jaune : C.nuit, ink = full ? (nuit ? C.nuit : C.jaune) : nuit ? C.blanc : C.nuit;
+  const full = kind === 'plein', off = disabled || busy;
+  const fill = P.plein, ink = full ? P.surPlein : P.encre;
   // Un seul appui à la fois : le bouton attend la fin de son action.
   const press = async () => { Keyboard.dismiss(); setBusy(true); try { await onPress(); } finally { setBusy(false); } };
   return (
@@ -81,22 +113,24 @@ const B = StyleSheet.create({
 });
 
 /** Icône tracée d'un trait, la même que sur le site. */
-export function Icone({ name, color = C.nuit, size = 24 }: { name: keyof typeof ICONS; color?: string; size?: number }) {
+export function Icone({ name, color, size = 24 }: { name: keyof typeof ICONS; color?: string; size?: number }) {
+  const { P } = useLook();
   const { path, ring } = ICONS[name];
-  return <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><Path d={path} />{ring ? <Circle cx={12} cy={ring[0]} r={ring[1]} /> : null}</Svg>;
+  return <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color ?? P.encre} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><Path d={path} />{ring ? <Circle cx={12} cy={ring[0]} r={ring[1]} /> : null}</Svg>;
 }
 /** Bouton carré, sans autre texte que celui lu à voix haute. */
 export function Rond({ name, label, onPress, kind = 'nuit' }: { name: keyof typeof ICONS; label: string; onPress: () => unknown; kind?: 'nuit' | 'contour' | 'nu' | 'nu-clair' }) {
+  const { P } = useLook();
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={() => void onPress()} hitSlop={4}
-      style={({ pressed }) => ({ width: 50, height: 50, alignItems: 'center', justifyContent: 'center', backgroundColor: kind === 'nuit' ? C.nuit : 'transparent', borderWidth: kind === 'contour' ? 3 : 0, borderColor: C.nuit, opacity: pressed ? 0.7 : 1 })}>
-      <Icone name={name} color={kind === 'nuit' ? C.jaune : kind === 'nu-clair' ? C.blanc : C.nuit} />
+      style={({ pressed }) => ({ width: 50, height: 50, alignItems: 'center', justifyContent: 'center', backgroundColor: kind === 'nuit' ? C.nuit : 'transparent', borderWidth: kind === 'contour' ? 3 : 0, borderColor: P.bord, opacity: pressed ? 0.7 : 1 })}>
+      <Icone name={name} color={kind === 'nuit' ? C.jaune : kind === 'nu-clair' ? C.blanc : P.encre} />
     </Pressable>
   );
 }
 
 export function Link({ label, onPress, danger = false }: { label: string; onPress: () => unknown; danger?: boolean }) {
-  const T = useT();
+  const { T } = useLook();
   return (
     <Pressable accessibilityRole="button" onPress={() => void onPress()} hitSlop={8} style={({ pressed }) => ({ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start', opacity: pressed ? 0.6 : 1 })}>
       <Text style={[T.doux, { fontFamily: F.gras, textDecorationLine: 'underline' }, danger && T.erreur]}>{label}</Text>
@@ -111,25 +145,26 @@ export function Confirm({ label, sure, act }: { label: string; sure: string; act
 }
 
 export function Field({ label, style, ...more }: TextInputProps & { label: string; style?: StyleProp<TextStyle> }) {
-  const T = useT();
+  const { P, T, L } = useLook();
   return (
     <View style={{ gap: 6 }}>
       <Text style={T.label}>{label}</Text>
-      <TextInput accessibilityLabel={label} placeholderTextColor="#4C6B77" style={[S.champ, more.multiline ? { minHeight: 84, textAlignVertical: 'top' } : null, style]} {...more} />
+      <TextInput accessibilityLabel={label} placeholderTextColor={L.champ.color === C.nuit ? '#4C6B77' : P.efface} style={[L.champ, more.multiline ? { minHeight: 84, textAlignVertical: 'top' } : null, style]} {...more} />
     </View>
   );
 }
 
 /** Choix unique : une carte par possibilité. */
 export function Options<V extends string>({ value, onPick, list }: { value: V | null; onPick: (v: V) => void; list: [V, string, string?][] }) {
+  const { P, T } = useLook();
   return (
     <View accessibilityRole="radiogroup" style={{ gap: 8 }}>
       {list.map(([v, label, hint]) => {
         const on = v === value;
         return (
           <Pressable key={v} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => { Keyboard.dismiss(); onPick(v); }}
-            style={[S.ligne, { padding: 14, borderWidth: 4, borderColor: on ? C.nuit : C.blanc, backgroundColor: C.blanc }]}>
-            <View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: on ? 6 : 2, borderColor: C.nuit }} />
+            style={[S.ligne, { padding: 14, borderWidth: 4, borderColor: on ? P.plein : P.carte, backgroundColor: P.carte }]}>
+            <View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: on ? 6 : 2, borderColor: on ? P.plein : P.encre }} />
             <View style={{ flex: 1 }}><Text style={T.label}>{label}</Text>{hint ? <Text style={T.doux}>{hint}</Text> : null}</View>
           </Pressable>
         );
@@ -139,10 +174,11 @@ export function Options<V extends string>({ value, onPick, list }: { value: V | 
 }
 
 export function Check({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
+  const { P, T } = useLook();
   return (
     <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: on }} onPress={onPress} style={[S.ligne, { minHeight: 44 }]}>
-      <View style={{ width: 24, height: 24, borderWidth: 2.5, alignItems: 'center', justifyContent: 'center', borderColor: C.nuit, backgroundColor: on ? C.nuit : C.blanc }}>
-        {on ? <Svg width={14} height={14} viewBox="0 0 14 14"><Path d="M2 7.5l3.5 3.5L12 3.5" stroke={C.jaune} strokeWidth={2.4} fill="none" strokeLinecap="round" strokeLinejoin="round" /></Svg> : null}
+      <View style={{ width: 24, height: 24, borderWidth: 2.5, alignItems: 'center', justifyContent: 'center', borderColor: on ? P.plein : P.encre, backgroundColor: on ? P.plein : P.carte }}>
+        {on ? <Svg width={14} height={14} viewBox="0 0 14 14"><Path d="M2 7.5l3.5 3.5L12 3.5" stroke={P.surPlein} strokeWidth={2.4} fill="none" strokeLinecap="round" strokeLinejoin="round" /></Svg> : null}
       </View>
       <Text style={[T.p, { flex: 1 }]}>{label}</Text>
     </Pressable>
@@ -152,17 +188,20 @@ export function Check({ label, on, onPress }: { label: string; on: boolean; onPr
 /** Message d'état ou d'erreur, lu à voix haute par VoiceOver quand il change. */
 export type Say = { text: string; bad?: boolean };
 export function Status({ say }: { say: Say | null }) {
-  const T = useT();
+  const { T } = useLook();
   return say?.text ? <Text accessibilityLiveRegion="polite" accessibilityRole={say.bad ? 'alert' : undefined} style={say.bad ? T.erreur : T.doux}>{say.text}</Text> : null;
 }
 
 /** Feuille blanche, un peu enroulée en bas. `flat` : sans ce bord. */
-export function Paper({ children, style, flat = false }: { children: ReactNode; style?: StyleProp<ViewStyle>; flat?: boolean }) {
-  return <SurNuit.Provider value={false}><View style={[S.papier, !flat && { marginBottom: 8 }, style]}>{children}{flat ? null : <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: -8 }}><Curl width="100%" height={17} /></View>}</View></SurNuit.Provider>;
+export function Paper(p: { children: ReactNode; style?: StyleProp<ViewStyle>; flat?: boolean }) { return <SurNuit.Provider value={false}><Sheet {...p} /></SurNuit.Provider>; }
+function Sheet({ children, style, flat = false }: { children: ReactNode; style?: StyleProp<ViewStyle>; flat?: boolean }) {
+  const { L } = useLook();
+  return <View style={[L.papier, !flat && { marginBottom: 8 }, style]}>{children}{flat ? null : <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: -8 }}><Curl width="100%" height={17} /></View>}</View>;
 }
 /** Bord de la feuille qui commence à se rouler. */
 export function Curl({ width, height, back = false }: { width: number | `${number}%`; height: number; /** Dos de la lettre, jaune comme la feuille roulée dans la bouteille. */ back?: boolean }) {
-  const [light, mid, low, dark] = back ? ['#FFD76A', '#FFC93C', '#DB9A17', '#9C6B10'] : ['#fff', '#EDEFEE', '#B9C4C6', '#8B999D'], id = back ? 'dos' : 'pli';
+  const { sombre } = useLook();
+  const [light, mid, low, dark] = back ? ['#FFD76A', '#FFC93C', '#DB9A17', '#9C6B10'] : sombre ? ['#0F4154', '#0D3A4B', '#082B39', '#042230'] : ['#fff', '#EDEFEE', '#B9C4C6', '#8B999D'], id = back ? 'dos' : 'pli';
   return <Svg width={width} height={height}><Defs><LinearGradient id={id} x1="0" y1="0" x2="0" y2="1"><Stop offset="0.3" stopColor={light} /><Stop offset="0.55" stopColor={mid} /><Stop offset="0.88" stopColor={low} /><Stop offset="1" stopColor={dark} /></LinearGradient></Defs><Rect width="100%" height="100%" fill={`url(#${id})`} /></Svg>;
 }
 

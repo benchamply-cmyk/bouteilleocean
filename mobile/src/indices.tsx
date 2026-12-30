@@ -3,17 +3,21 @@ import { distanceKm } from '../../core/geo.ts';
 import { ZONE_M } from '../../core/recap.ts';
 import type { PublicBottle } from '../../core/types.ts';
 import type { Marche } from './marche';
-import { away, C, metres, T } from './ui';
+import { away, metres, useLook } from './ui';
 import { tr } from '../../core/langue.ts';
 
-const Ligne = ({ m, text, strong = false }: { m: number; text: string; strong?: boolean }) => (
-  <View style={{ flexDirection: 'row', gap: 14, paddingVertical: 12, borderTopWidth: 2, borderTopColor: C.trait }}>
+const Ligne = ({ m, text, strong = false }: { m: number; text: string; strong?: boolean }) => {
+  const { P, T } = useLook();
+  return (
+  <View style={{ flexDirection: 'row', gap: 14, paddingVertical: 12, borderTopWidth: 2, borderTopColor: P.trait }}>
     <Text style={[T.label, { width: 68 }]}>{metres(m)}</Text><Text style={[strong ? T.label : T.doux, { flex: 1 }]}>{text}</Text>
   </View>
-);
+  );
+};
 
 /** Indices d'une bouteille : ceux déjà dévoilés, puis ce qui reste à parcourir avant le prochain. Ils suivent la marche, sans autre bouton. */
 export function Indices({ b, marche: { hints, next, me } }: { b: PublicBottle; marche: Marche }) {
+  const { T } = useLook();
   // Les distances des indices se comptent depuis le bord de la zone, quand la carte n'en montre qu'une.
   const from = me ? Math.max(0, distanceKm(me, b) * 1000 - ZONE_M[b.place]) : null, left = b.hints - hints.length - (next ? 1 : 0);
   return (

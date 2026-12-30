@@ -4,7 +4,7 @@ import { Text, View } from 'react-native';
 import type { Access, Mode, Ticket } from '../../core/types.ts';
 import { api } from './api';
 import { DEVICE } from './appareils';
-import { Button, Field, Link, S, Status, T, useSay } from './ui';
+import { Button, Field, Link, S, Status, useLook, useSay } from './ui';
 import { LANG, tr } from '../../core/langue.ts';
 
 export type Outside = 'apple' | 'google';
@@ -24,6 +24,7 @@ export async function outside(who: Outside, link = false): Promise<Swap | null> 
 
 /** Dans les réglages : ajouter ou retirer un téléphone, Google ou Apple. Rien ne paraît tant que le serveur n'en propose aucun. */
 export function Acces() {
+  const { T } = useLook();
   const [a, setA] = useState<Access>({ linked: [], offered: [] }), [step, setStep] = useState<'' | 'numero' | 'code'>('');
   const [phone, setPhone] = useState(''), [code, setCode] = useState(''), [say, , run] = useSay();
   const load = async () => setA(await api<Access>('GET', '/me/acces'));

@@ -4,17 +4,18 @@ import { countryAt, type Country } from '../../core/passeport.ts';
 import { ALL, KINDS, type Search } from '../../core/recherche.ts';
 import type { PublicBottle } from '../../core/types.ts';
 import { countryName, loadCountries } from './pays';
-import { C, Field, Link, S, T } from './ui';
+import { Field, Link, S, useLook } from './ui';
 import { tr } from '../../core/langue.ts';
 
 function Puces<V extends string>({ label, value, list, onPick }: { label: string; value: V; list: [V, string][]; onPick: (v: V) => void }) {
+  const { P, T } = useLook();
   return (
     <View style={{ gap: 6 }}>
       <Text style={T.label}>{label}</Text>
       <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {list.map(([v, text]) => <Pressable key={v} accessibilityRole="radio" accessibilityState={{ checked: v === value }} onPress={() => onPick(v)}
-          style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, borderWidth: 3, borderColor: C.nuit, backgroundColor: v === value ? C.nuit : 'transparent' }}>
-          <Text style={[T.label, v === value && { color: C.jaune }]}>{text}</Text>
+          style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, borderWidth: 3, borderColor: P.bord, backgroundColor: v === value ? P.plein : 'transparent' }}>
+          <Text style={[T.label, v === value && { color: P.surPlein }]}>{text}</Text>
         </Pressable>)}
       </View>
     </View>

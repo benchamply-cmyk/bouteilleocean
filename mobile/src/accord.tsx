@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Text, View } from 'react-native';
 import { AGE, MOTIFS, TERMS, type Motif } from '../../core/textes.ts';
 import { api } from './api';
-import { Button, Check, Field, Link, Options, S, Status, T, useSay } from './ui';
+import { Button, Check, Field, Link, Options, S, Status, useSay, useLook } from './ui';
 import { tr } from '../../core/langue.ts';
 
 /** Accord demandé une fois par compte, et de nouveau si les conditions changent. */
@@ -22,6 +22,7 @@ export function Accord({ done }: { done: () => void }) {
 
 /** Lien puis formulaire de signalement : un motif, et quelques mots si on veut. */
 export function Signaler({ label, what, send, sent }: { label: string; what: 'message' | 'mot'; send: (r: { kind: Motif; reason: string }) => Promise<{ removed?: boolean }>; sent?: () => unknown }) {
+  const { T } = useLook();
   const [open, setOpen] = useState(false), [kind, setKind] = useState<Motif | null>(null), [why, setWhy] = useState(''), [thanks, setThanks] = useState(''), [say, , run] = useSay();
   if (thanks) return <Text style={T.p}>{thanks}</Text>;
   if (!open) return <Link label={label} onPress={() => setOpen(true)} />;

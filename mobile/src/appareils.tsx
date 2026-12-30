@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Platform, Text, View } from 'react-native';
 import type { Device } from '../../core/types.ts';
 import { api } from './api';
-import { Button, day, Link, S, Status, T, useSay } from './ui';
+import { Button, day, Link, S, Status, useSay, useLook } from './ui';
 import { tr } from '../../core/langue.ts';
 
 /** Nom de cet appareil dans la liste des appareils connectés. */
@@ -10,6 +10,7 @@ export const DEVICE = `App · ${Platform.OS === 'ios' ? (Platform.isPad ? 'iPad'
 
 /** Appareils connectés au compte, dans les réglages. */
 export function Appareils() {
+  const { T } = useLook();
   const [list, setList] = useState<Device[]>([]), [say, , run] = useSay();
   const load = async () => setList((await api<{ sessions: Device[] }>('GET', '/me/sessions')).sessions);
   useEffect(() => { void load().catch(() => {}); }, []);

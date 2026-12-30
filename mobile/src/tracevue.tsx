@@ -5,7 +5,7 @@ import { DELAY, type TraceLine } from '../../core/trace.ts';
 import { tr } from '../../core/langue.ts';
 import { api, SITE } from './api';
 import { knownTrace, refreshTrace } from './trace';
-import { Button, C, Confirm, day, S, Status, T, useSay, useStock } from './ui';
+import { Button, C, Confirm, day, S, Status, useSay, useStock, useLook } from './ui';
 
 /** Trait blanc bordé de nuit : lisible sur la mer, la terre et le satellite. Pointillé : trajet estimé. */
 export const Trajet = memo(function Trajet({ lines }: { lines: TraceLine[] }) {
@@ -20,6 +20,7 @@ export const Trajet = memo(function Trajet({ lines }: { lines: TraceLine[] }) {
 
 /** Réglages de la trace. Rien ne s'affiche tant que le compte n'en a pas. */
 export function MaTrace() {
+  const { T } = useLook();
   useStock();
   const [say, , run] = useSay(), t = knownTrace();
   useEffect(() => { void refreshTrace(true).catch(() => {}); }, []);

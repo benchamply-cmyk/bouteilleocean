@@ -6,12 +6,13 @@ import type { FileView, Kind } from '../../core/types.ts';
 import { fileUrl } from './api';
 import { Signaler } from './accord';
 import { Bandeau, Titre } from './affiche';
-import { Button, C, day, Paper, S, T, T_NUIT } from './ui';
+import { Button, C, day, Paper, S, T_NUIT, useLook } from './ui';
 import { tr } from '../../core/langue.ts';
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 function Voice({ uri }: { uri: string }) {
+  const { P, T } = useLook();
   const player = useAudioPlayer(uri), s = useAudioPlayerStatus(player);
   const play = async () => {
     if (s.playing) return player.pause();
@@ -19,7 +20,7 @@ function Voice({ uri }: { uri: string }) {
     player.play();
   };
   return (
-    <View style={[S.ligne, { backgroundColor: C.blanc, padding: 12, borderWidth: 2, borderColor: C.trait }]}>
+    <View style={[S.ligne, { backgroundColor: P.carte, padding: 12, borderWidth: 2, borderColor: P.trait }]}>
       <Button kind="contour" label={s.playing ? tr('Pause') : tr('Écouter')} onPress={play} />
       <Text style={[T.doux, { fontVariant: ['tabular-nums'] }]}>{clock(s.currentTime)}{s.duration ? ` / ${clock(s.duration)}` : ''}</Text>
     </View>
@@ -44,6 +45,7 @@ export function Files({ files }: { files?: FileView[] }) {
 
 /** Bouteille ouverte : son titre en grand sur la photo, sa feuille, le signalement. `found` est la date de découverte, si elle compte : commune à la chasse et au lien privé. */
 export function Letter({ heading, found, o, report }: { heading: string; found?: string; o: { title?: string; body?: string; from: string; num: number; thrown_at: string; files?: FileView[] }; report: ComponentProps<typeof Signaler>['send'] }) {
+  const { T } = useLook();
   return (
     <View style={S.bloc}>
       <Bandeau photo="plage" height={340} covered={100}>

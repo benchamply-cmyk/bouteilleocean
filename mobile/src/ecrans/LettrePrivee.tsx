@@ -9,11 +9,12 @@ import { FicheLieu } from '../lieu';
 import type { Props } from '../nav';
 import { around, Plan } from '../plan';
 import { Depart } from '../affiche';
-import { day, Page, Status, T, useSay } from '../ui';
+import { day, Page, Status, useSay, useLook } from '../ui';
 import { tr } from '../../../core/langue.ts';
 
 /** Bouteille reçue par lien : son départ, puis le message une fois la date passée. */
 export function LettrePrivee({ route }: Props<'lettre'>) {
+  const { T } = useLook();
   const { secret } = route.params;
   const [b, setB] = useState<Data | null>(null), [say, setSay, run] = useSay();
   useEffect(() => { void run(async () => {

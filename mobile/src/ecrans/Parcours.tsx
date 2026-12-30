@@ -7,7 +7,7 @@ import { Titre } from '../affiche';
 import { myKnown, refreshMine } from '../carte';
 import type { Props } from '../nav';
 import { around, Plan } from '../plan';
-import { Button, C, F, Link, Page, S, Status, T, useSay } from '../ui';
+import { Button, F, Link, Page, S, Status, useSay, useLook } from '../ui';
 import { continueAfter } from './Ecrire';
 import { tr } from '../../../core/langue.ts';
 
@@ -15,6 +15,7 @@ export const titleOf = (b: MyBottle): string => b.title || (b.num ? tr`Bouteille
 
 /** Un parcours vu par son auteur : ses étapes sur la carte et dans l'ordre. */
 export function Parcours({ route, navigation }: Props<'parcours'>) {
+  const { P, T, L } = useLook();
   const { id } = route.params, [all, setAll] = useState(myKnown), [say, , run] = useSay();
   useEffect(() => { void run(async () => setAll(await refreshMine())); }, [id, run]);
   const steps = trails(all).find((t) => t.some((s) => s.b.id === id));
@@ -31,9 +32,9 @@ export function Parcours({ route, navigation }: Props<'parcours'>) {
       {view ? <View style={{ height: 280, overflow: 'hidden' }}><Plan pins={placed.map(({ b, rank }) => ({ id: b.id, lat: b.lat!, lon: b.lon!, label: tr`Étape ${rank} : ${titleOf(b)}`, place: b.place }))} initialRegion={around(view.p, view.km)}
         onPin={(p) => { const s = placed.find(({ b }) => b.id === p); if (s) open(s.b); }} /></View> : null}
       <View>{steps.map((s) => (
-        <View key={s.b.id} style={S.rangee}>
+        <View key={s.b.id} style={L.rangee}>
           <Pressable accessibilityRole="button" onPress={() => open(s.b)} style={S.ligne}>
-            <View style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', backgroundColor: C.nuit }}><Text style={{ fontFamily: F.titre, fontSize: 20, color: C.jaune }}>{s.rank}</Text></View>
+            <View style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', backgroundColor: P.plein }}><Text style={{ fontFamily: F.titre, fontSize: 20, color: P.surPlein }}>{s.rank}</Text></View>
             <View style={{ flex: 1 }}><Text style={T.nom}>{titleOf(s.b)}</Text><Text style={T.doux}>{reached(s)}</Text></View>
           </Pressable>
           {live(s.b) ? <Link label={tr("Ajouter une étape après")} onPress={() => add(s.b.id)} /> : null}

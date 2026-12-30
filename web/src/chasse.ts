@@ -52,7 +52,7 @@ function logForm(o: Opened): HTMLElement {
       box.replaceChildren(h('p', { role: 'status' }, tr('Ton mot est dans la bouteille.')));
     } catch (e) { send.disabled = false; error.textContent = (e as Error).message; }
   } }, tr('Laisser ce mot'));
-  box.append(h('h2', {}, tr('Laisse un mot dans la bouteille')), h('p.doux', {}, tr('Seule la personne qui a écrit la bouteille le lira.')),
+  box.append(h('h2', {}, o.from ? tr`Laisse un mot à ${o.from}` : tr('Laisse un mot dans la bouteille')), h('p.doux', {}, tr('Seule la personne qui a écrit la bouteille le lira.')),
     h('label.champ', {}, tr('Ton mot'), note), h('label.champ', {}, tr('Ton prénom'), who), h('label.champ', {}, tr('Une photo (facultatif)'), pick), error, send);
   return box;
 }
