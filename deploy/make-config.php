@@ -26,4 +26,6 @@ echo "<?php\nreturn " . var_export([
     'apple_team' => trim((string)getenv('BO_APPLE_TEAM')),
     'proxy_key' => $need('BO_PROXY_KEY'),
     'google_maps_key' => trim((string)getenv('BO_GOOGLE_MAPS_KEY')),
+    // Clé à part, jamais montrée : limitée à « Routes API ». Sans elle, l'app ouvre Google Maps.
+    'google_routes_key' => trim((string)getenv('BO_GOOGLE_ROUTES_KEY')),
 ], true) . ";\n";

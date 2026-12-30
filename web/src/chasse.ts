@@ -116,7 +116,7 @@ export function mapPage(wanted?: string): HTMLElement {
   const panel = h('section.panneau', { 'aria-label': tr('Bouteilles') });
   /** Bouteilles d'un même endroit, touchées ensemble sur la carte. */
   let stack: string[] | null = null, shown = 100, partial = false;
-  // L'app ouvre ici la vue 3D sur un endroit. L'adresse s'efface : recharger la page ne la relance pas.
+  // Une version plus ancienne de l'app ouvre ici la vue 3D sur un endroit. L'adresse s'efface : recharger la page ne la relance pas.
   const relief = wanted ? null : read3d(location.hash);
   if (relief) history.replaceState(null, '', '/carte');
   const map = chooseMap({ onSelect: (id) => select(id), onStack: (ids) => { stack = ids; list(); panel.scrollTo(0, 0); } }, relief);
@@ -134,7 +134,7 @@ export function mapPage(wanted?: string): HTMLElement {
   const results = h('div'), box = searchBox(foundIds, (moved) => {
     stack = null; shown = 100; drawList();
     const found = box.result();
-    if (moved && box.on() && found.length) map.look(frame(found));
+    if (moved && box.on() && found.length) { map.look(frame(found)); map.wake(); }
   });
 
   const intro = () => me ? h('h2', {}, tr('Les plus proches de toi')) : h('div', {}, h('h1', {}, tr('Va les chercher')),

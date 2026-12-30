@@ -11,7 +11,7 @@ import type MapView from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatPos, googleMapsUrl, parsePos, plusCode, type Point } from '../../../core/geo.ts';
 import { enqueue, publish, type Waiting } from '../../../core/outbox.ts';
-import { HINT_M, metres, missing, optionCount, PLACES, REACH, recap, upToDate, warnings } from '../../../core/recap.ts';
+import { endOf, ENDS, HINT_M, metres, missing, optionCount, PLACES, REACH, recap, setEnd, upToDate, warnings } from '../../../core/recap.ts';
 import type { Attached, Draft, FileView, Hint, Kind, MyBottle, Place, Shown } from '../../../core/types.ts';
 import { api, ApiError, fileUrl } from '../api';
 import { myKnown, refreshMine } from '../carte';
@@ -31,12 +31,10 @@ import { LOCALE, tr } from '../../../core/langue.ts';
 const LOCAL = 'brouillon', SIGN = 'signature', VOICE_MAX = 180;
 const blank = (): Draft => ({ id: randomUUID(), title: '', body: '', preview: '', shown: ['title', 'from'], recipient: '', lat: null, lon: null, visibility: null, place: null, once: false, hints: [], after_id: '', media: [], spot: '', city: '', opens_at: null, expires_at: null, google: true, reach: REACH[0] });
 
-/** Date facultative. L'iPhone montre son sélecteur dans la page, Android ouvre le sien. */
-export function Moment({ label, empty, value, onChange }: { label: string; empty: string; value: Date | null; onChange: (d: Date | null) => void }) {
-  const add = () => {
-    const start = value ?? new Date(Date.now() + 86_400_000);
-    if (Platform.OS !== 'android') return onChange(start);
-    DateTimePickerAndroid.open({ value: start, mode: 'date', onChange: (e, d) => {
+/** Date choisie. L'iPhone montre son sélecteur dans la page, Android ouvre le sien. */
+export function Moment({ label, value, onChange }: { label: string; value: Date; onChange: (d: Date | null) => void }) {
+  const change = () => {
+    DateTimePickerAndroid.open({ value, mode: 'date', onChange: (e, d) => {
       if (e.type === 'set' && d) DateTimePickerAndroid.open({ value: d, mode: 'time', is24Hour: true, onChange: (f, t) => { if (f.type === 'set' && t) onChange(t); } });
     } });
   };
@@ -44,10 +42,9 @@ export function Moment({ label, empty, value, onChange }: { label: string; empty
     <View style={{ gap: 6 }}>
       <Text style={T.label}>{label}</Text>
       <View style={[S.ligne, { flexWrap: 'wrap' }]}>
-        {!value ? <Button kind="contour" label={empty} onPress={add} />
-          : <>{Platform.OS === 'ios' ? <DateTimePicker value={value} mode="datetime" display="compact" locale={LOCALE} accentColor={C.nuit} onChange={(_, d) => d && onChange(d)} style={{ marginLeft: -10 }} />
-              : <Button kind="contour" label={value.toLocaleString(LOCALE, { dateStyle: 'medium', timeStyle: 'short' })} onPress={add} />}
-              <Link label={tr("Retirer")} onPress={() => onChange(null)} /></>}
+        {Platform.OS === 'ios' ? <DateTimePicker value={value} mode="datetime" display="compact" locale={LOCALE} accentColor={C.nuit} onChange={(_, d) => d && onChange(d)} style={{ marginLeft: -10 }} />
+              : <Button kind="contour" label={value.toLocaleString(LOCALE, { dateStyle: 'medium', timeStyle: 'short' })} onPress={change} />}
+        <Link label={tr("Retirer")} onPress={() => onChange(null)} />
       </View>
     </View>
   );
@@ -180,7 +177,7 @@ function Editor({ start, fresh, reset }: { start: Draft & { files?: FileView[]; 
   const [name, setName] = useState(() => load(SIGN, ''));
   // Titre et signature sont facultatifs : chacun arrive sur la feuille quand on le demande.
   const [titled, setTitled] = useState(!!d.title), [signed, setSigned] = useState(!!name);
-  const opens = d.opens_at ? new Date(d.opens_at) : null, ends = d.expires_at ? new Date(d.expires_at) : null;
+  const opens = d.opens_at ? new Date(d.opens_at) : null, [dated] = useState(d.expires_at);
   const [coords, setCoords] = useState(d.lat === null ? '' : `${d.lat}, ${d.lon}`), [kept, setKept] = useState<Waiting<Draft> | null>(null);
   const [say, setSay, run] = useSay(), [where, setWhere, runWhere] = useSay();
   const put = useCallback((more: Partial<Draft>) => setD((x) => ({ ...x, ...more })), []);
@@ -363,8 +360,12 @@ function Editor({ start, fresh, reset }: { start: Draft & { files?: FileView[]; 
         </View>
         <View style={S.bloc}>
           <Text accessibilityRole="header" style={T.nom}>{tr('Quand ?')}</Text>
-          <Moment label={tr("S'ouvre")} empty={tr("Tout de suite. Choisir une date")} value={opens} onChange={(t) => put({ opens_at: t?.toISOString() ?? null })} />
-          <Moment label={tr("Disparaît")} empty={tr("Jamais. Choisir une date")} value={ends} onChange={(t) => put({ expires_at: t?.toISOString() ?? null })} />
+          <Options value={opens ? 'date' : 'maintenant'} list={[['maintenant', tr('S\'ouvre tout de suite')], ['date', tr('S\'ouvre à une date')]]}
+            onPick={(v) => put({ opens_at: v === 'maintenant' ? null : d.opens_at ?? new Date(Date.now() + 86_400_000).toISOString() })} />
+          {opens ? <Moment label={tr('Date et heure d\'ouverture')} value={opens} onChange={(t) => put({ opens_at: t?.toISOString() ?? null })} /> : null}
+          {/* Une date de fin ne se choisit plus : un brouillon qui en a une la garde tant qu'on ne choisit pas autre chose. */}
+          {pub || dated ? <><Text style={T.label}>{tr('Disparaît')}</Text>
+            <Options value={endOf(d)} onPick={(e) => put(setEnd(e, dated))} list={[...ENDS, ...(dated ? [['date', tr`Le ${day(dated)}`] as ['date', string]] : [])]} /></> : null}
         </View>
         {pub ? <View style={S.bloc}>
           <Text accessibilityRole="header" style={T.nom}>{tr('Le jeu')}</Text>
@@ -374,7 +375,6 @@ function Editor({ start, fresh, reset }: { start: Draft & { files?: FileView[]; 
           {d.place !== 'exacte' && d.hints.length ? <Text style={T.doux}>{tr('La carte montre une zone : les distances des indices se comptent depuis son bord, et tous sont dévoilés à l\'intérieur.')}</Text> : null}
           {before.length ? <><Text style={T.label}>{tr('Elle apparaît')}</Text>
             <Options value={before.some(([id]) => id === d.after_id) ? d.after_id : ''} onPick={(after_id) => put({ after_id })} list={[['', tr('Tout de suite, sur la carte')], ...before.map(([id, t]): [string, string] => [id, tr`Seulement après avoir ouvert « ${t} »`])]} /></> : null}
-          <Check label={tr("Bouteille unique : seule la première personne sur place l'ouvre")} on={d.once} onPress={() => put({ once: !d.once })} />
         </View> : null}
         {pub ? <SurGoogle on={d.google} onChange={(google) => put({ google })} /> : null}
       </> : null}

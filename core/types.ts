@@ -37,4 +37,4 @@ export type Letter = Point & Spot & {
 };
 /** Personne bloquée, avec le nom sous lequel on l'a connue. */
 export type Block = { id: string; label: string; created_at: string };
-export type Config = { contact: string; google_maps_key: string; beta: boolean };
+export type Config = { contact: string; google_maps_key: string; beta: boolean; /** Itinéraire calculé par le serveur. Absent d'un serveur plus ancien. */ route?: boolean };

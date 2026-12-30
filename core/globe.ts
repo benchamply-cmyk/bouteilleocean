@@ -1,0 +1,15 @@
+/** Échanges entre l'app et la page /globe du site, affichée dans l'app. */
+import type { Point } from './geo.ts';
+
+export type GlobePin = Point & { id: string; label: string; radius: number; done?: boolean };
+export type GlobeState = { markers: GlobePin[]; sight: { p: Point; km: number } };
+export type GlobeEvent =
+  | { t: 'pret' } | { t: 'affiche' } | { t: 'echec' }
+  | { t: 'bouteille'; id: string } | { t: 'groupe'; ids: string[] } | { t: 'point'; p: Point } | { t: 'lieu'; p: Point; km: number };
+
+/** Appel de la page depuis l'app. JSON.stringify suffit à protéger les titres écrits par les auteurs. */
+export const callGlobe = (s: GlobeState): string => `window.boGlobe?.(${JSON.stringify(s)}); true;`;
+/** Message de la page, ou null s'il ne vient pas d'elle. */
+export function readGlobe(text: string): GlobeEvent | null {
+  try { const m = JSON.parse(text); return m && typeof m === 'object' && typeof m.t === 'string' ? m : null; } catch { return null; }
+}
