@@ -895,5 +895,17 @@ $call('POST', '/moderation/bouteilles/bouteille-kim', $login('modo@exemple.fr'),
 $last = $mail('kim@exemple.fr')[1] ?? ['', '', ''];
 check($last[1] === 'Your bottle has been deleted' && str_contains($last[2], 'Your bottle “Hello” was reviewed') && str_contains($last[2], 'Reason: Advertising or scam') && str_contains($last[2], "Don't agree?"), 'décision écrite dans la langue du compte');
 
+// ---------- Mise en ligne : la configuration écrite ouvre l'inscription, et refuse de partir sans modération ----------
+$config = function (array $env): array {
+    $p = proc_open([PHP_BINARY, __DIR__ . '/../../deploy/make-config.php'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, null,
+        $env + ['BO_DB_HOST' => 'h', 'BO_DB_NAME' => 'n', 'BO_DB_PASSWORD' => 'p', 'BO_PROXY_KEY' => 'k', 'BO_BETA_EMAILS' => 'proche@exemple.fr']);
+    $out = stream_get_contents($pipes[1]); stream_get_contents($pipes[2]);
+    return [proc_close($p), $out];
+};
+[$exit, $out] = $config(['BO_ADMIN_EMAILS' => 'Modo@exemple.fr']);
+$set = $exit === 0 ? eval(substr($out, 5)) : [];
+check(($set['beta_emails'] ?? null) === [] && ($set['admin_emails'] ?? null) === ['modo@exemple.fr'], 'mise en ligne : inscription ouverte à tous, modération gardée');
+check($config([])[0] === 1, 'mise en ligne refusée sans adresse de modération');
+
 echo "\n$n tests, $fails échec(s)\n";
 exit($fails ? 1 : 0);

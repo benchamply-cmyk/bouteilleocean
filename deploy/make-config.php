@@ -7,7 +7,8 @@ $need = function (string $k): string {
     return $v;
 };
 $list = fn(string $v): array => array_values(array_filter(array_map(fn($e) => strtolower(trim($e)), preg_split('/[\s,;]+/', $v))));
-$emails = $list($need('BO_BETA_EMAILS'));
+// Inscription ouverte à tous : sans compte de modération, une bouteille avec fichier attendrait un accord que personne ne peut donner.
+$admins = $list($need('BO_ADMIN_EMAILS'));
 echo "<?php\nreturn " . var_export([
     'dsn' => "mysql:host={$need('BO_DB_HOST')};dbname={$need('BO_DB_NAME')};charset=utf8mb4",
     'db_user' => trim((string)getenv('BO_DB_USER')) ?: $need('BO_DB_NAME'),
@@ -17,9 +18,9 @@ echo "<?php\nreturn " . var_export([
     'smtp_password' => trim((string)getenv('BO_SMTP_PASSWORD')),
     'contact' => 'contact@bouteilleocean.com',
     'site' => 'https://bouteilleocean.com',
-    // Bêta fermée. Pour ouvrir au public, remplacer par une liste vide, une fois BO_ADMIN_EMAILS rempli : les bouteilles avec fichier attendent alors l'accord de la modération.
-    'beta_emails' => $emails,
-    'admin_emails' => $list((string)getenv('BO_ADMIN_EMAILS')),
+    // Liste vide : inscription ouverte à tous, et les bouteilles publiques avec fichier attendent l'accord de la modération. Pour refermer, voir « Mettre en ligne » dans le README.
+    'beta_emails' => [],
+    'admin_emails' => $admins,
     // Compte de l'examinateur d'Apple : code fixe à 6 chiffres. Sans ces deux secrets, il n'existe pas.
     'review' => ['email' => trim((string)getenv('BO_REVIEW_EMAIL')), 'code' => trim((string)getenv('BO_REVIEW_CODE'))],
     // Pour que les liens du site s'ouvrent dans l'app iPhone.
