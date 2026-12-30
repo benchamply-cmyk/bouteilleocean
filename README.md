@@ -17,6 +17,7 @@ Application indépendante, prévue pour [bouteilleocean.com](https://bouteilleoc
 - **Avant de jeter** : l'essentiel d'abord, le reste dans « Plus d'options », puis un récapitulatif qui signale les réglages contradictoires (`core/recap.ts`, commun au site et à l'app). Aucune précision n'est choisie d'avance.
 - **Phrase à découvrir** : courte phrase floue, plus nette en approchant (`core/papier.ts`), lettre par lettre ou mot par mot. Elle part en entier avec la carte, pour marcher sans réseau : c'est un jeu, pas un secret. La distance se compte depuis le bord de la zone montrée. Jamais donnée à Google.
 - **Papier et mouvement** : quatre papiers (Feuille, Affiche, À la main, Nuit) et trois mouvements du texte à l'ouverture (Posé, Mot à mot, Marée), éteints si la personne a demandé moins de mouvement.
+- **Guidez-moi** (bouteille privée à ouvrir sur place) : carte des environs gardée avec la bouteille (`server/lib/Plan.php`, `core/plan.ts`), 500 m, 1 km ou 2 km autour du point montré, téléchargée dès que le lien est ouvert ; flèche et mètres par-dessus, sans réseau. Le chemin s'enregistre sur l'appareil, page ouverte ; l'auteur ne le voit que si la personne le lui montre après l'ouverture, et seulement aux environs de la bouteille. L'auteur sait aussi quel jour le lien, puis la bouteille, ont été ouverts.
 - **Deux écritures** : l'app parle en Archivo ; tout ce qu'un membre écrit est en Newsreader, ou dans l'écriture de son papier. `.ecrit` et `said()` sur le site, `ECRIT`, `Nom` et `ecrit` dans l'app.
 - **Corriger** : après le jet, l'auteur change ce qui est visible ou caché, la position montrée, la fiche du lieu, les indices, la phrase à découvrir, la date de fin et la présence sur Google. Jamais le message ni le vrai point. Une nouvelle photo du lieu repasse par la vérification.
 - **Fin** : « Intemporelle » (elle ne disparaît jamais) ou « Unique » (seule la première personne sur place l'ouvre, et la carte la montre ensuite « Déjà trouvée »).
@@ -34,7 +35,9 @@ Application indépendante, prévue pour [bouteilleocean.com](https://bouteilleoc
 - **Jeter à nouveau** : une de ses bouteilles redevient un brouillon neuf, fichiers compris, à compléter puis à jeter au même endroit ou ailleurs. L'ancienne ne bouge pas.
 - **Montrer sa trouvaille** : une image à publier, dessinée sur l'appareil (`/trouvaille`), avec seulement ce que la carte montre déjà à tous.
 - **Contacts en bas de page** : `core/liens.ts`. Le lien Instagram apparaît dès que `INSTAGRAM` contient le nom du compte.
-- **Sans réseau** : la bouteille est gardée sur l'appareil avec le lieu et l'heure du dépôt, puis publiée au retour du réseau, quand le site est ouvert.
+- **Garder une copie** : après un jet ou une ouverture, une fenêtre propose d'envoyer la bouteille en PDF ou en ePub à l'adresse de son choix ; le bouton reste ensuite sur la page. Le fichier est composé par le serveur (`server/lib/Souvenir.php`), avec une carte dessinée ici, car Google interdit de sortir les siennes de ses services. Pour une bouteille publique trouvée, il ne montre que le lieu que la carte montre. L'adresse n'est pas gardée, l'e-mail ne contient aucun texte de la bouteille, et les envois sont limités par personne, par adresse et par jour.
+- **Le recueil de mes bouteilles** : un compte avec un mot de passe reçoit, depuis le carnet de bord, un ePub de toutes ses bouteilles jetées et trouvées, une carte par page (`server/lib/Carnet.php`). La personne choisit son style : Atlas de nuit, Parchemin ou Aquarelle. Les couvertures se montrent avec son prénom et son nombre de bouteilles ; le titre et le prénom se changent avant l'envoi. Un recueil vide a une page neutre. Le titre d'origine de chaque style est dans `Carnet::TITLES`. Il est recomposé à chaque demande : une bouteille supprimée ou bloquée n'y est plus. 300 bouteilles et 30 photos au plus.
+- **Sans réseau** : la bouteille est gardée sur l'appareil avec le lieu et l'heure du dépôt, puis publiée au retour du réseau, quand le site est ouvert. Une copie demandée part après elle.
 
 La position vient de l'appareil : une personne décidée peut la falsifier. Ne rien cacher de confidentiel.
 
@@ -76,7 +79,7 @@ Les codes de connexion s'affichent dans la console. `BO_LOCAL_GOOGLE=<clé>` act
 
 `node scripts/images.mjs` refait aussi `images/partage.jpg`, montrée quand un lien est partagé. Son texte vient de `scripts/build.mjs`, le même pour toutes les bouteilles.
 
-Le style commun au site et à l'app (couleurs, taille des titres, affichettes, animations) est dans `core/affiche.ts`, le logo dans `web/public/icone.svg`. Après un changement du logo, `node scripts/images.mjs` refait les icônes (demande Playwright). Police Archivo, sous licence OFL.
+Le style commun au site et à l'app (couleurs, taille des titres, affichettes, animations) est dans `core/affiche.ts`, le logo dans `web/public/icone.svg`. Après un changement du logo, `node scripts/images.mjs` refait les icônes (demande Playwright). Polices Archivo, et celles du recueil (`server/lib/carnet/`) : IM Fell English, Jim Nightshade, La Belle Aurore et Reenie Beanie sous licence OFL, Homemade Apple et Special Elite sous licence Apache 2.0.
 
 L'ouverture d'une bouteille est un film de 3,7 s, le même pour le site et l'app : `web/public/films/ouverture.mp4` (H.264, 720 × 1280, 30 images par seconde, sans son). Ses durées sont dans `core/ouverture.ts`, sa scène Blender dans `scripts/ouverture/` (`pip install bpy numpy scipy pillow`, puis `anim.py`, `post.py` et `film.sh`). Pour le remplacer, garder le format, les bords bleu nuit #063A4F et une dernière image jaune #FFD447 : elle se fond dans la page du message.
 
@@ -122,6 +125,8 @@ Même code que l'iPhone. « App Android » la compile et l'essaie dans un émula
 Google Earth ne s'intègre ni dans un site ni dans une app : l'entrée « Google Earth » montre la vue 3D de Google Maps. Choisir « Notre Carte » dans le menu fait rester sur cette carte et, sur le site, retire l'accord donné à Google.
 
 L'itinéraire de l'app vient de la Routes API : le serveur la demande avec sa propre clé (`server/lib/Trajet.php`), au plus 300 fois par jour en tout, vers la position montrée et jamais vers le vrai point d'une zone.
+
+La carte des environs ne vient pas de Google, qui interdit de la garder hors connexion ([règles](https://developers.google.com/maps/documentation/tile/policies)). Le serveur la dessine une fois à partir des tuiles OpenStreetMap d'OpenFreeMap ([règles](https://openfreemap.org/tos/)), sans clé, puis la garde dans la table `plans`. En local, `BO_LOCAL_TUILES=1` donne une carte inventée autour de 47.4735, -3.0967.
 
 La carte montre au plus les 5 000 bouteilles les plus récentes (`Api::MAP_MAX`). Recherche, filtres et groupes se calculent sur l'appareil (`core/recherche.ts`, `core/grappes.ts`).
 
@@ -179,7 +184,7 @@ Ajouter une étape à la fin de `Store::migrate()` et augmenter `Store::VERSION`
 
 Ce dépôt est public : aucun secret, aucune adresse personnelle et aucune vraie bouteille n'y entrent.
 
-Côtes et pays : Natural Earth, domaine public (pays tirés du paquet `world-atlas`, licence ISC).
+Côtes et pays, y compris ceux des copies (`server/lib/copie/cotes.gz`, échelle 1:10 000 000) : Natural Earth, domaine public (pays tirés du paquet `world-atlas`, licence ISC).
 
 Contrôler la base en ligne : lancer à la main le workflow « Contrôler la base en ligne ». Il joue un parcours complet dans une transaction toujours annulée, donc rien ne reste dans la base.
 

@@ -13,7 +13,7 @@ final class Store
     }
 
     /** Version de la base attendue par ce code. Chaque évolution ajoute une étape à la fin de migrate(), sans toucher aux précédentes. */
-    public const VERSION = 12;
+    public const VERSION = 13;
 
     /**
      * Amène la base à la version du code, sans perdre de ligne. Appelé à chaque demande : une seule lecture quand il n'y a rien à faire.
@@ -40,6 +40,7 @@ final class Store
             if ($from < 10) $this->appareils();
             if ($from < 11) $this->visible();
             if ($from < 12) $this->personnel();
+            if ($from < 13) $this->guidage();
             if ($from < self::VERSION) $this->remember('version', (string)self::VERSION);
         } finally {
             if ($mysql) $this->one("SELECT RELEASE_LOCK(CONCAT(DATABASE(), '-evolution')) AS n");
@@ -102,6 +103,18 @@ final class Store
             created_at VARCHAR(20) NOT NULL,
             UNIQUE (user_id, blocked_id)
         )');
+    }
+
+    /** Étape 13 : « Guidez-moi ». Carte des environs gardée avec la bouteille, tracé de la marche, et moment où le lien a été ouvert. */
+    private function guidage(): void
+    {
+        // guide : {"r", "show"}, rayon et contenu de la carte choisis par l'auteur ; NULL : le choix de départ.
+        $this->column('bottles', 'guide', 'VARCHAR(200) NULL');
+        $this->column('bottles', 'received_at', 'VARCHAR(20) NULL');
+        // trail : points [lat, lon] que la personne a choisi de montrer à l'auteur. NULL : aucun.
+        $this->column('finds', 'trail', 'MEDIUMTEXT NULL');
+        // k : ce qui a servi à dessiner la carte. S'il change, elle se redessine.
+        $this->db->exec('CREATE TABLE IF NOT EXISTS plans (bottle_id VARCHAR(64) PRIMARY KEY, k VARCHAR(120) NOT NULL, data MEDIUMTEXT NOT NULL)');
     }
 
     /** Étape 12 : phrase à découvrir en approchant, papier de la lettre et mouvement de son texte. */

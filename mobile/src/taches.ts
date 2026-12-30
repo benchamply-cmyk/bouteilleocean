@@ -7,7 +7,7 @@ import { alertText, HERE, planZones, type Zone } from '../../core/alertes.ts';
 import { distanceKm } from '../../core/geo.ts';
 import { newsText } from '../../core/nouvelles.ts';
 import { knownBottles, myKnown, refreshMap, refreshMine } from './carte';
-import { sendWaiting, waiting } from './envoi';
+import { sendCopies, sendWaiting, waiting } from './envoi';
 import { newsOn, untold } from './nouvelles';
 import { sendPassages } from './passages';
 import { toFix } from './position';
@@ -30,6 +30,7 @@ const notify = (title: string, body: string, data: Record<string, string>) =>
 /** Envoie ce qui attend. Si l'app n'est pas à l'écran, une notification le dit. */
 async function sendQuietly(): Promise<void> {
   const n = await sendWaiting();
+  await sendCopies().catch(() => {});
   const [found, ...more] = await sendPassages();
   if (found && AppState.currentState !== 'active') await notify(more.length ? tr`${more.length + 1} bouteilles sont ouvertes` : tr('Ta bouteille est ouverte'), tr`Le réseau est revenu : « ${found.title || tr`Bouteille n° ${found.num}`} » peut se lire.`, { page: 'bouteille', id: found.id });
   const left = waiting().some((w) => w.error);

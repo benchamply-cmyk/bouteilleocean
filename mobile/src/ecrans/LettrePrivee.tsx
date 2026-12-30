@@ -5,10 +5,12 @@ import type { Letter as Data } from '../../../core/types.ts';
 import { api, ApiError } from '../api';
 import { copyOf, dropCopy, keepCopy, needsNetwork } from '../copies';
 import { Files, Letter } from '../lettre';
+import { fetchPlan } from '../guide';
 import { contents } from '../fichiers';
 import { keepPrivate, privateOf } from '../privees';
 import { TexteFerme } from '../voile';
 import { closedText, hiddenFiles } from '../../../core/voile.ts';
+import { Garder } from '../garder';
 import { FicheLieu } from '../lieu';
 import { answered } from '../passages';
 import { Reponse, Trouvaille } from '../reponse';
@@ -33,7 +35,7 @@ export function LettrePrivee({ route, navigation }: Props<'lettre'>) {
     try {
       const r = await api<Data>('GET', `/b/${encodeURIComponent(secret)}/fiche`);
       // À ouvrir sur place : la même fiche que les bouteilles de la carte, avec la flèche, les indices et le passage sans réseau.
-      if (r.status === 'a_ouvrir' && r.card) { keepPrivate(r.card.id, secret, r.card); return navigation.replace('bouteille', { id: r.card.id }); }
+      if (r.status === 'a_ouvrir' && r.card) { keepPrivate(r.card.id, secret, r.card); void fetchPlan(r.card.id, `/b/${encodeURIComponent(secret)}`, r.card).catch(() => {}); return navigation.replace('bouteille', { id: r.card.id }); }
       if (r.status === 'ouverte') void keepCopy(secret, r);
       setB(copyOf<Data>(secret) ?? r);
       setSay(null);
@@ -68,6 +70,7 @@ export function LettrePrivee({ route, navigation }: Props<'lettre'>) {
         <Trouvaille t={trophyOf(null, true, new Date().toISOString())} />
       </> : null}
       {open ? <FicheLieu b={b} /> : null}
+      {open ? <Garder what={{ secret }} ask={!film} /> : null}
       <View style={{ height: 240, overflow: 'hidden' }}><Plan pins={[{ id: secret, lat: b.lat, lon: b.lon, label: b.title || tr('Point de départ'), place: b.place }]} initialRegion={around(b, 300)} /></View>
       <Text style={T.doux}>{tr`Jetée le ${day(b.thrown_at)}, ${b.place === 'exacte' ? '' : tr('vers ')}${formatPos(b)}`}</Text>
     </Page>

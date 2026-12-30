@@ -1,8 +1,9 @@
 /** Échanges entre l'app et la page /globe du site, affichée dans l'app. */
 import type { Point } from './geo.ts';
+import type { TraceLine } from './trace.ts';
 
 export type GlobePin = Point & { id: string; label: string; radius: number; done?: boolean };
-export type GlobeState = { markers: GlobePin[]; sight: { p: Point; km: number } };
+export type GlobeState = { markers: GlobePin[]; /** Tracé posé sur le sol. */ trace?: TraceLine[]; sight: { p: Point; km: number } };
 export type GlobeEvent =
   | { t: 'pret' } | { t: 'affiche' } | { t: 'echec' }
   | { t: 'bouteille'; id: string } | { t: 'groupe'; ids: string[] } | { t: 'point'; p: Point } | { t: 'lieu'; p: Point; km: number };

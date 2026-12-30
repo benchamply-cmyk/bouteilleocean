@@ -15,6 +15,8 @@ import { copyOf, dropCopy, needsNetwork } from '../copies';
 import { contents } from '../fichiers';
 import { Reponse, Trouvaille } from '../reponse';
 import { trophyOf } from '../../../core/partage.ts';
+import { Garder } from '../garder';
+import { GuidezMoi, MonChemin } from '../guide';
 import { Indices } from '../indices';
 import { useMarche, type Marche } from '../marche';
 import { Files, Letter } from '../lettre';
@@ -23,7 +25,7 @@ import type { Props } from '../nav';
 import { Ouverture } from '../ouverture';
 import { forgetPassage, keepOpened, keepPassage, passageOf } from '../passages';
 import { locate, type Fix } from '../position';
-import { isPrivate, linkOf, pathOf, privateCard } from '../privees';
+import { isPrivate, linkOf, pathOf, privateCard, secretOf } from '../privees';
 import { TexteFerme } from '../voile';
 import { closedText, hiddenFiles } from '../../../core/voile.ts';
 import { unreachable } from '../reseau';
@@ -42,9 +44,9 @@ import { tr } from '../../../core/langue.ts';
 /** La fiche, et par-dessus, une seule fois, la bouteille qui se casse. */
 export function Bouteille(props: Props<'bouteille'>) {
   const [film, setFilm] = useState<(() => void) | null>(null);
-  return <><Fiche {...props} breakOpen={(show) => setFilm(() => show)} />{film ? <Ouverture onFull={film} onDone={() => setFilm(null)} /> : null}</>;
+  return <><Fiche {...props} playing={!!film} breakOpen={(show) => setFilm(() => show)} />{film ? <Ouverture onFull={film} onDone={() => setFilm(null)} /> : null}</>;
 }
-function Fiche({ route, navigation, breakOpen }: Props<'bouteille'> & { /** Joue l'ouverture, puis montre le message. */ breakOpen: (show: () => void) => void }) {
+function Fiche({ route, navigation, playing, breakOpen }: Props<'bouteille'> & { /** L'ouverture se joue : la question de la copie attend, iPhone ne montre qu'une fenêtre à la fois. */ playing: boolean; /** Joue l'ouverture, puis montre le message. */ breakOpen: (show: () => void) => void }) {
   const { P, T } = useLook();
   const { id } = route.params;
   const [b, setB] = useState(() => knownBottles().find((q) => q.id === id) ?? privateCard(id)), prive = isPrivate(id), [missing, setMissing] = useState('');
@@ -58,6 +60,8 @@ function Fiche({ route, navigation, breakOpen }: Props<'bouteille'> & { /** Joue
   const [sea, setSea] = useState(false);
   useEffect(() => { if (b) void loadCountries().then((c) => setSea(atSea(c, b))); }, [b]);
   useStock();
+  // Une bouteille déjà trouvée en arrivant ici se relit : la copie n'est plus proposée d'elle-même.
+  const [first] = useState(() => !findOf(id));
   const known = findOf(id), passage = passageOf(id), waited = useRef(false);
   // Passage validé pendant que la fiche est affichée : la bouteille s'ouvre d'elle-même.
   useEffect(() => {
@@ -98,6 +102,7 @@ function Fiche({ route, navigation, breakOpen }: Props<'bouteille'> & { /** Joue
     <Page key="ouverte">
       {light}
       <Letter heading={o.receipt ? tr('Tu l\'as trouvée.') : tr('Ta bouteille est bien là.')} found={o.receipt ? findOf(id)?.found_at : undefined} o={o} report={(r) => api('POST', `${pathOf(id)}/report`, { ...r, receipt: o.receipt })} />
+      {prive ? <MonChemin o={o} /> : null}
       {o.receipt ? <>
         <Reponse id={o.id} title={o.title} from={o.from} receipt={o.receipt} signed={o.signed} path={prive ? pathOf(id) : undefined} />
         <Trouvaille t={trophyOf(b && !prive && !steps().some((q) => q.id === id) ? b : null, prive, findOf(id)?.found_at ?? new Date().toISOString())} />
@@ -106,6 +111,7 @@ function Fiche({ route, navigation, breakOpen }: Props<'bouteille'> & { /** Joue
       {needsNetwork(o.files) ? <Text style={T.doux}>{tr('Un fichier de cette bouteille ne se lit qu\'avec du réseau.')}</Text> : null}
       {o.next.length ? <View style={S.bloc}><Text accessibilityRole="header" style={T.h2}>{tr('Le parcours continue')}</Text><Text style={T.doux}>{tr('Cette étape n\'apparaît que pour toi, sur cet appareil et dans ton compte.')}</Text>
         {o.next.map((n) => <Button key={n.id} label={nameOf(n)} onPress={() => navigation.push('bouteille', { id: n.id })} />)}</View> : null}
+      <Garder what={prive ? { secret: secretOf(id), receipt: o.receipt || undefined } : { id, receipt: o.receipt || undefined }} ask={first && !!o.receipt && !playing} />
       {o.receipt && !prive && session.get() ? <View style={S.bloc}>
         <Confirm label={tr("Bloquer cette personne")} sure={tr("Ne plus voir ses bouteilles, ni elle les tiennes ?")} act={() => run(async () => { await block({ bottle_id: id }); navigation.popToTop(); })} />
         <Status say={say} />
@@ -139,6 +145,7 @@ function Fiche({ route, navigation, breakOpen }: Props<'bouteille'> & { /** Joue
             {passage.error ? null : <Text style={T.doux}>{tr`Relevé le ${moment(passage.spots.at(-1)!.at)}. Elle s'ouvrira au retour du réseau, où que tu sois.${b.once ? tr(' Elle est unique : si quelqu\'un l\'ouvre avant, elle sera prise.') : ''}${b.place === 'exacte' ? '' : tr(' Tu peux faire d\'autres relevés dans la zone.')}`}</Text>}
             <Link label={tr("Oublier ce passage")} onPress={() => forgetPassage(id)} />
           </View> : null}
+          {prive && !known && !gone ? <GuidezMoi b={b} me={marche.me} on={marche.on} /> : null}
           {b.phrase && !known && !gone ? <PhraseFloue b={b} phrase={b.phrase} me={marche.me} /> : null}
           {b.hints && !known && !gone ? <Indices b={b} marche={marche} /> : null}
           {left ? <Text style={T.p}>{tr`Dedans, à découvrir : ${left}.`}</Text> : null}
@@ -151,13 +158,13 @@ function Fiche({ route, navigation, breakOpen }: Props<'bouteille'> & { /** Joue
         </View>
       </ScrollView>
       <Geste b={b} marche={marche} known={!!known} say={say} open={open}
-        off={known ? '' : gone ? tr('Déjà trouvée') : ready ? '' : tr`S'ouvre le ${day(b.arrives_at)}`} again={!!passage} map={() => (prive ? void Linking.openURL(googleDirectionsUrl(b)) : navigation.navigate('itineraire', { id }))} />
+        off={known ? '' : gone ? tr('Déjà trouvée') : ready ? '' : tr`S'ouvre le ${day(b.arrives_at)}`} again={!!passage} guided={prive} map={() => (prive ? void Linking.openURL(googleDirectionsUrl(b)) : navigation.navigate('itineraire', { id }))} />
     </View>
   );
 }
 
 /** Bas de la fiche : la distance, la flèche, et un seul bouton principal, celui du moment. */
-function Geste({ b, marche, known, off, again, say, open, map }: { b: PublicBottle; marche: Marche; known: boolean; /** Pourquoi elle ne s'ouvre pas, même sur place. */ off: string; again: boolean; say: Say | null; open: () => unknown; map: () => void }) {
+function Geste({ b, marche, known, off, again, say, open, map, guided }: { b: PublicBottle; marche: Marche; known: boolean; /** Privée : la carte des environs est sur la fiche, elle guide sans changer d'écran. */ guided: boolean; /** Pourquoi elle ne s'ouvre pas, même sur place. */ off: string; again: boolean; say: Say | null; open: () => unknown; map: () => void }) {
   const { P, T } = useLook();
   const inset = useSafeAreaInsets(), { me, on, north } = marche;
   const m = me ? distanceKm(me, b) * 1000 : null, here = m === null ? null : etapeOf(b, m, me!.accuracy), to = me ? bearing(me, b) : 0;
@@ -166,12 +173,12 @@ function Geste({ b, marche, known, off, again, say, open, map }: { b: PublicBott
   useEffect(() => { if (near && !felt.current && Platform.OS === 'ios') Vibration.vibrate(); felt.current = near; }, [near]);
   const go = async () => {
     const p = await marche.start();
-    if (p && etapeOf(b, distanceKm(p, b) * 1000, p.accuracy).at === 'loin') map();
+    if (p && !guided && etapeOf(b, distanceKm(p, b) * 1000, p.accuracy).at === 'loin') map();
   };
   const main = known ? <Button big label={tr('Relire la bouteille')} onPress={open} />
     : here?.at === 'place' ? <Button big disabled={!!off} label={off || (again ? tr('Essayer encore ici') : tr('Ouvrir la bouteille'))} onPress={open} />
     : on && here?.at === 'pres' ? <Text accessibilityLiveRegion="polite" style={T.fort}>{off || tr`Encore ${away(here.left / 1000)} avant de l'ouvrir.`}</Text>
-    : <>{off ? <Text style={T.fort}>{off}</Text> : null}<Button big label={b.place === 'exacte' ? tr('Y aller') : tr('Aller vers la zone')} onPress={go} /></>;
+    : <>{off ? <Text style={T.fort}>{off}</Text> : null}<Button big label={guided ? tr('Guidez-moi') : b.place === 'exacte' ? tr('Y aller') : tr('Aller vers la zone')} onPress={go} /></>;
   return (
     <View style={{ padding: 20, paddingTop: 14, paddingBottom: inset.bottom + 14, gap: 10, backgroundColor: P.panneau }}>
       <View style={[S.ligne, { gap: 14 }]}>

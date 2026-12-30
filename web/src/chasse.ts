@@ -13,8 +13,11 @@ import { footLinks } from './pied.ts';
 import { day, fill, h, said, sureButton } from './dom.ts';
 import { moving, papier, phraseBox } from './papier.ts';
 import { teaser } from '../../core/papier.ts';
+import { guideView, myTrail } from './guide.ts';
 import { chooseMap } from './fond.ts';
 import { findOf, forgetSteps, foundIds, syncFound, proof, receiptFor, remember, steps } from './trouvailles.ts';
+import { closeKeep, keepButton, offerCopy } from './garder.ts';
+import type { What } from '../../core/garder.ts';
 import { directions, placeSheet, shareButton } from './lieu.ts';
 import { isBroken } from '../../core/ouverture.ts';
 import { breakOpen, loadFilm } from './ouverture.ts';
@@ -59,7 +62,7 @@ const stopWatch = () => { if (watch) navigator.geolocation.clearWatch(watch); wa
 let release: (() => void) | null = null;
 
 /** Phrase et indices dévoilés en marchant. Le suivi s'arrête dès que la page affichée change. */
-function hintBox(b: PublicBottle, base: string, moved: (p: Fix) => void): HTMLElement {
+function hintBox(b: PublicBottle, base: string, guide: ReturnType<typeof guideView> | null, moved: (p: Fix) => void): HTMLElement {
   const list = h('ol.indices'), status = h('p.doux', { role: 'status' }, !b.hints ? '' : tr`${b.hints > 1 ? tr`${b.hints} indices se dévoilent` : tr('Un indice se dévoile')} quand tu approches.`);
   const phrase = b.phrase ? phraseBox(b, b.phrase) : null;
   let last: { p: Fix; at: number } | null = null;
@@ -67,7 +70,8 @@ function hintBox(b: PublicBottle, base: string, moved: (p: Fix) => void): HTMLEl
     if (!box.isConnected) return stopWatch();
     moved(p);
     phrase?.draw(p);
-    if (!b.hints) { status.textContent = ''; return; }
+    guide?.step(p);
+    if (!b.hints) { status.textContent = guide ? tr('Ton chemin s\'enregistre sur cet appareil, tant que cette page est ouverte.') : ''; return; }
     // Une demande au plus toutes les 10 secondes, et seulement après un vrai déplacement.
     if (last && (Date.now() - last.at < 10_000 || distanceKm(last.p, p) < 0.02)) return;
     last = { p, at: Date.now() };
@@ -77,7 +81,7 @@ function hintBox(b: PublicBottle, base: string, moved: (p: Fix) => void): HTMLEl
       status.textContent = r.next === null ? tr('Tu as tous les indices.') : tr`Prochain indice à moins de ${metres(r.next)}.`;
     } catch (e) { status.textContent = (e as Error).message; }
   };
-  const label = b.hints ? tr('Chercher les indices') : tr('Suivre mon approche');
+  const label = guide ? tr('Guidez-moi') : b.hints ? tr('Chercher les indices') : tr('Suivre mon approche');
   const go = h('button.contour', { type: 'button', onclick: async () => {
     release?.();
     const mine = release = () => { go.disabled = false; go.textContent = label; };
@@ -86,12 +90,12 @@ function hintBox(b: PublicBottle, base: string, moved: (p: Fix) => void): HTMLEl
     try {
       await ask(await locate());
       if (release !== mine) return;
-      go.textContent = b.hints ? tr('Indices suivis pendant que tu marches') : tr('Phrase suivie pendant que tu marches');
+      go.textContent = guide ? tr('Tu es guidé pendant que tu marches') : b.hints ? tr('Indices suivis pendant que tu marches') : tr('Phrase suivie pendant que tu marches');
       follow = () => { if (box.isConnected && !watch) watch = navigator.geolocation.watchPosition((q) => void ask({ lat: q.coords.latitude, lon: q.coords.longitude, accuracy: q.coords.accuracy }), () => {}, { enableHighAccuracy: true }); };
       follow();
     } catch (e) { go.disabled = false; status.textContent = (e as Error).message; }
   } }, label);
-  const box = h('section.jeu', {}, phrase?.el, ...(b.hints ? [h('h2', {}, tr('Indices')), list, status] : [status]), go);
+  const box = h('section.jeu', {}, ...(guide ? [h('h2', {}, tr('Guidez-moi')), guide.el, go, b.hints ? null : status] : []), phrase?.el, ...(b.hints ? [h('h2', {}, tr('Indices')), list, status] : guide ? [] : [status]), guide ? null : go);
   return box;
 }
 
@@ -116,6 +120,7 @@ export function approach(b: PublicBottle, { panel, back, base, url, me, moved, o
     const status = h('p.etat', { role: 'status' });
     const known = findOf(id);
     const gone = taken(b);
+    const copy = (o: Opened): What => ({ ...(pub ? { id } : { secret: base.slice('/b/'.length) }), receipt: o.receipt || undefined });
     const open = async (e: Event) => {
       const button = e.currentTarget as HTMLButtonElement;
       button.disabled = true; status.className = 'etat'; status.textContent = known ? '' : tr('Recherche de ta position…');
@@ -126,13 +131,14 @@ export function approach(b: PublicBottle, { panel, back, base, url, me, moved, o
         const page = opened(o.receipt ? tr('Tu l\'as trouvée.') : tr('Ta bouteille est bien là.'), o, (r) => api('POST', `${base}/report`, { ...r, receipt: o.receipt }), o.receipt ? findOf(id)?.found_at : undefined);
         const show = () => {
           done();
-          fill(panel, back, page, o.receipt ? afterFind(o, base, seen ? b : null) : null, placeSheet(o), o.next.length ? h('section.jeu', {}, h('h2', {}, tr('Le parcours continue')), h('p.doux', {}, tr('Cette étape n\'apparaît que pour toi, sur cet appareil et dans ton compte.')),
-          ...o.next.map((n) => h('button.bouton', { type: 'button', onclick: () => next(n.id) }, name(n)))) : null, pub && o.receipt && session.get() ? blockBox(id) : null);
+          fill(panel, back, page, pub ? null : myTrail(o, b, base), o.receipt ? afterFind(o, base, seen ? b : null) : null, placeSheet(o), o.next.length ? h('section.jeu', {}, h('h2', {}, tr('Le parcours continue')), h('p.doux', {}, tr('Cette étape n\'apparaît que pour toi, sur cet appareil et dans ton compte.')),
+          ...o.next.map((n) => h('button.bouton', { type: 'button', onclick: () => next(n.id) }, name(n)))) : null, keepButton(copy(o)), pub && o.receipt && session.get() ? blockBox(id) : null);
           panel.scrollTo(0, 0);
           page.querySelector('header')!.focus({ preventScroll: true });
         };
         // Relire ne rejoue pas l'ouverture. Si la personne a changé de bouteille entre-temps, rien ne se joue.
         if (known || !status.isConnected) show(); else await breakOpen(show);
+        if (!known && o.receipt && page.isConnected) offerCopy(copy(o));
       } catch (e) {
         button.disabled = false; gesture(); status.className = 'etat erreur'; status.textContent = (e as Error).message;
         follow?.();
@@ -154,18 +160,20 @@ export function approach(b: PublicBottle, { panel, back, base, url, me, moved, o
     gesture();
     const sea = h('p.conseil', { hidden: true }, SEA_ADVICE);
     if (!known) void loadCountries().then((c) => { sea.hidden = !atSea(c, b); });
+    const game = (b.hints || b.phrase || !pub) && !known && !gone ? hintBox(b, base, pub ? null : guideView(b, base), (p) => { moved(p); gesture(); }) : null;
     fill(panel, back,
       h('div', {}, h(b.title ? 'h1.ecrit' : 'h1', { tabIndex: -1 }, name(b)), far),
       h('p.doux', {}, [b.from && tr`Par ${b.from}`, tr`jetée le ${day(b.thrown_at)}`, b.found ? tr`trouvée ${b.found} fois` : tr('jamais trouvée')].filter(Boolean).join(', ')),
       ...closedView(b, tr`La suite se lit là-bas, à moins de ${metres(reachOf(b))}.`),
       actions, status,
+      // Privée : la carte des environs est ce qu'on vient chercher, juste sous le bouton.
+      pub ? null : game,
       placeSheet(b, true),
       b.parcours && !known ? h('p', {}, tr('Elle fait partie d\'un parcours : en l\'ouvrant, tu découvres la suite.')) : null,
       b.once ? h('p', {}, gone ? tr('Bouteille unique : une personne l\'a déjà ouverte.') : tr('Bouteille unique : seule la première personne sur place pourra l\'ouvrir.')) : null,
       b.expires_at ? h('p', {}, tr`Elle disparaît le ${day(b.expires_at)}.`) : null,
       sea,
-      b.place === 'exacte' ? null : h('p.doux', {}, tr('Le point est approximatif. La bouteille est quelque part dans la zone entourée.')),
-      (b.hints || b.phrase) && !known && !gone ? hintBox(b, base, (p) => { moved(p); gesture(); }) : null);
+      b.place === 'exacte' ? null : h('p.doux', {}, tr('Le point est approximatif. La bouteille est quelque part dans la zone entourée.')), pub ? game : null);
     panel.scrollTo(0, 0);
 }
 
@@ -221,6 +229,7 @@ export function mapPage(wanted?: string): HTMLElement {
   };
 
   const list = () => {
+    closeKeep();
     box.set(bottles);
     drawList();
     fill(panel, intro(), boat,
@@ -257,6 +266,7 @@ export function mapPage(wanted?: string): HTMLElement {
     if (!b) return;
     if (location.pathname === '/carte') listAt = panel.scrollTop;
     if (location.pathname !== `/carte/${id}`) visit(`/carte/${id}`);
+    closeKeep();
     const draw = () => { seen = foundIds(); map.setMarkers([...new Set([...box.result(), b])].map(marker), id); };
     draw();
     map.center(b, b.place === 'exacte' ? 1000 : 40);

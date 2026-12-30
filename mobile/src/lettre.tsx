@@ -59,9 +59,9 @@ function Cachet({ from, text }: { from: string; text: string }) {
 export function Letter({ heading, found, o, report }: { heading: string; found?: string; o: Look & { title?: string; body?: string; phrase?: Phrase | null; from: string; num: number; thrown_at: string; files?: FileView[] }; report: ComponentProps<typeof Signaler>['send'] }) {
   return (
     <View style={S.bloc}>
-      <Bandeau photo="plage" height={340} covered={100}>
+      <Bandeau photo="plage" height={340} above>
         {o.title ? <Text style={T_NUIT.label}>{heading}</Text> : null}
-        <Titre ecrit={!!o.title} text={o.title || heading} max={76} color={C.jaune} />
+        <Titre ecrit={!!o.title} text={o.title || heading} max={50} color={C.jaune} />
       </Bandeau>
       <Paper paper={o.paper} style={{ marginTop: -100, marginBottom: 18 }}>
         <Feuille o={o} />

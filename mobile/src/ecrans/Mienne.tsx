@@ -8,7 +8,9 @@ import type { Attached, Draft, MyBottle, Place } from '../../../core/types.ts';
 import { Signaler } from '../accord';
 import { api, fileUrl, SITE } from '../api';
 import { block } from '../blocage';
+import { Garder } from '../garder';
 import { myKnown, refreshMine } from '../carte';
+import { GuideAuteur } from '../guide';
 import { EcrirePhrase } from '../papier';
 import { Feuille, Files } from '../lettre';
 import { sawNews } from '../nouvelles';
@@ -103,7 +105,7 @@ export function Mienne({ route, navigation }: Props<'mienne'>) {
   const again = () => run(async () => { const next = randomUUID(); await api('POST', `/bottles/${b.id}/again`, { id: next }); navigation.navigate('brouillon', { id: next }); });
   return (
     <Page>
-      {just ? <Depart text={tr('Par\ntie')} label={tr("Elle est partie.")} /> : <Depart ecrit={!!b.title} text={b.title || tr`Bouteille n° ${b.num}`} max={76} />}
+      {just ? <Depart text={tr('Partie')} label={tr("Elle est partie.")} /> : <Depart ecrit={!!b.title} text={b.title || tr`Bouteille n° ${b.num}`} max={56} />}
       {b.suspended ? <Text style={T.erreur}>{tr`Cette bouteille a été signalée. Elle est retirée en attendant une vérification. Motif : ${motifLabel(b.motif ?? '')}.`}</Text> : null}
       <Text style={T.p}>{b.held ? tr('Elle est bien arrivée') : pub ? tr('Elle est sur la carte') : b.onsite ? tr('Elle s\'ouvre sur place, avec son lien') : tr('Elle se lit avec son lien')}. {b.held ? tr('Elle contient un fichier : elle paraîtra sur la carte après une vérification.') : open ? tr('Elle peut déjà être ouverte.') : tr`Elle s'ouvrira le ${day(b.arrives_at!)}.`}</Text>
       {pub ? <><Button big label={tr("Partager le lien")} onPress={() => Share.share({ message: url }).catch(() => {})} /><Text selectable numberOfLines={1} style={T.doux}>{url}</Text></>
@@ -113,6 +115,7 @@ export function Mienne({ route, navigation }: Props<'mienne'>) {
       {b.cover ? <PhotoLieu uri={fileUrl(b.cover.url)} /> : null}
       {b.expires_at ? <Text style={T.p}>{b.status === 'finie' ? tr('Elle a disparu') : tr('Elle disparaît')}{tr` le ${day(b.expires_at)}.`}</Text> : null}
       <Text style={T.doux}>{formatPos({ lat: b.lat!, lon: b.lon! })}. {pub ? (b.found ? tr`Trouvée ${b.found} fois.` : tr('Pas encore trouvée.')) : b.onsite ? (b.found ? tr('Déjà ouverte sur place.') : tr('Pas encore ouverte.')) : b.status === 'ouverte' ? tr('Déjà lue.') : tr('Pas encore lue.')}</Text>
+      {!pub && b.onsite && !b.suspended && b.status !== 'finie' ? <GuideAuteur b={b} /> : null}
       {(pub || b.onsite ? b.found : b.words) ? <LogBook id={b.id} letter={!pub && !b.onsite} /> : null}
       {b.suspended || b.held ? null : <View style={S.bloc}>
         <Text accessibilityRole="header" style={T.h2}>{tr('Donne-lui une suite')}</Text>
@@ -121,6 +124,7 @@ export function Mienne({ route, navigation }: Props<'mienne'>) {
         <Button kind="contour" label={tr('La jeter à nouveau')} onPress={again} />
       </View>}
       {b.suspended || b.status === 'finie' ? null : <Corriger b={b} done={reload} />}
+      {b.suspended ? null : <Garder what={{ id: b.id }} ask={just} />}
       <Button kind="contour" label={tr("En écrire une autre")} onPress={() => navigation.navigate('onglets', { screen: 'ecrire' })} />
     </Page>
   );

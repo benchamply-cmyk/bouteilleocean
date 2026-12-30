@@ -13,6 +13,7 @@ export const privateCard = (id: string): PublicBottle | undefined => all()[id]?.
 export const isPrivate = (id: string): boolean => id in all();
 /** Adresse d'une bouteille dans l'API : par son lien secret si elle est privée. */
 export const pathOf = (id: string): string => { const p = all()[id]; return p ? `/b/${encodeURIComponent(p.secret)}` : `/carte/${id}`; };
+export const secretOf = (id: string): string | undefined => all()[id]?.secret;
 /** Lien à partager. */
 export const linkOf = (id: string): string => `${SITE}${pathOf(id)}`;
 /** Bouteille déjà vue par ce lien, pour la retrouver sans réseau. */
