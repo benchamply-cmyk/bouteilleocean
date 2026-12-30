@@ -161,8 +161,8 @@ final class Api
         if ($method === 'GET' && preg_match('#^/bouteille/([A-Za-z0-9-]{8,64})$#', $path, $m)) return $this->publicPage($m[1]);
         if ($method === 'GET' && $path === '/carte.kml') return self::kml($this->placemarks());
         if ($method === 'GET' && $path === '/google-earth.kml') return self::kml($this->networkLink());
-        if ($method === 'POST' && $path === '/auth/simple') return $this->enterSimply($in, $ip, $headers);
         if ($method === 'POST' && $path === '/auth/code') return $this->sendCode($in, $ip);
+        if ($method === 'POST' && $path === '/auth/simple') return $this->enterSimply($in, $ip, $headers);
         if ($method === 'POST' && $path === '/auth/verify') return $this->verifyCode($in, $ip, $headers);
         if ($method === 'POST' && $path === '/auth/password') return $this->usePassword($in, $ip, $headers);
         // Le site demande s'il est connecté : le navigateur garde le cookie plus longtemps que la mémoire de la page.
