@@ -32,6 +32,7 @@ import { Button, C, Check, day, Field, Link, Options, Page, Paper, S, Status, T_
 import { EcrirePhrase, Papiers } from '../papier';
 import { Voiles } from '../voile';
 import { RollUp, SMALL_BOTTLE, useSheet, SmallBottle, ThrowAway, useCalm, type Box } from '../voyage';
+import { ContactField } from '../envoyer';
 import { LOCALE, tr } from '../../../core/langue.ts';
 
 const LOCAL = 'brouillon', VOICE_MAX = 180;
@@ -285,6 +286,7 @@ function Editor({ start, fresh, base, reset }: { start: Draft & { files?: FileVi
     qui: () => <>
       <Options value={d.visibility} onPick={(visibility) => { put({ visibility }); if (visibility === 'publique') setRow(null); }} list={[['publique', tr('À trouver sur la carte'), tr('Visible de tous. Il faut aller sur place pour l\'ouvrir.')], ['privee', tr('Pour quelqu\'un, par un lien'), tr('Absente de la carte. Le lien permet de la lire de partout, ou seulement sur place.')]]} />
       {d.visibility === 'privee' ? <Field ecrit label={tr("Son prénom")} maxLength={60} value={d.recipient} onChangeText={(recipient) => put({ recipient })} /> : null}
+      {d.visibility === 'privee' ? <ContactField id={d.id} recipient={d.recipient} onRecipient={(recipient) => put({ recipient })} /> : null}
     </>,
     vu: () => <Voiles d={d} put={put} name={name} cover={hasCover} files={inside} />,
     ouverture: () => <>

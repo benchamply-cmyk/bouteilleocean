@@ -1,4 +1,3 @@
-import * as ImagePicker from 'expo-image-picker';
 import { useIsFocused } from '@react-navigation/native';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -8,27 +7,29 @@ import Svg, { Path } from 'react-native-svg';
 import { etapeOf } from '../../../core/etape.ts';
 import { bearing, distanceKm, googleDirectionsUrl, windOf } from '../../../core/geo.ts';
 import { reachOf } from '../../../core/recap.ts';
-import type { Attached, Opened, PublicBottle } from '../../../core/types.ts';
+import type { Opened, PublicBottle } from '../../../core/types.ts';
 import { api, ApiError } from '../api';
 import { block } from '../blocage';
 import { knownBottles, refreshMap } from '../carte';
 import { copyOf, dropCopy, needsNetwork } from '../copies';
-import { contents, dropFile, keepFile, shrinkPhoto } from '../fichiers';
+import { contents } from '../fichiers';
+import { Reponse, Trouvaille } from '../reponse';
+import { trophyOf } from '../../../core/partage.ts';
 import { Indices } from '../indices';
 import { useMarche, type Marche } from '../marche';
 import { Files, Letter } from '../lettre';
 import { FicheLieu } from '../lieu';
 import type { Props } from '../nav';
-import { forgetPassage, keepOpened, keepPassage, keepWord, passageOf, sendWord, words } from '../passages';
+import { forgetPassage, keepOpened, keepPassage, passageOf } from '../passages';
 import { locate, type Fix } from '../position';
 import { isPrivate, linkOf, pathOf, privateCard } from '../privees';
 import { TexteFerme } from '../voile';
 import { closedText, hiddenFiles } from '../../../core/voile.ts';
 import { unreachable } from '../reseau';
 import { session } from '../stock';
-import { findOf, proof, receiptFor } from '../trouvailles';
+import { findOf, proof, receiptFor, steps } from '../trouvailles';
 import { Titre } from '../affiche';
-import { away, Button, C, Confirm, day, metres, moment, Field, Link, Page, Rond, S, Status, T_NUIT, useSay, useStock, type Say, useLook } from '../ui';
+import { away, Button, C, Confirm, day, metres, moment, Link, Page, Rond, S, Status, T_NUIT, useSay, useStock, type Say, useLook } from '../ui';
 import { atSea } from '../../../core/passeport.ts';
 import { SEA_ADVICE } from '../../../core/textes.ts';
 import { loadCountries } from '../pays';
@@ -36,41 +37,6 @@ import { nameOf } from './Carte';
 import { PhraseFloue } from '../papier';
 import { teaser } from '../../../core/papier.ts';
 import { tr } from '../../../core/langue.ts';
-
-/** Mot laissé à l'auteur après l'ouverture. */
-function LogForm({ o }: { o: Opened }) {
-  const { P, T } = useLook();
-  const [note, setNote] = useState(''), [who, setWho] = useState(''), [photo, setPhoto] = useState<Attached | null>(null), [done, setDone] = useState<'' | 'fait' | 'attente'>(() => (words().some((w) => w.id === o.id) ? 'attente' : o.signed ? 'fait' : ''));
-  const [say, , run] = useSay();
-  if (done) return <Text style={T.doux}>{done === 'fait' ? tr('Ton mot est dans la bouteille.') : tr('Ton mot est gardé sur ce téléphone. Il partira au retour du réseau.')}</Text>;
-  const pick = () => run(async () => {
-    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'] });
-    const a = r.assets?.[0];
-    if (!a) return;
-    const kept = await keepFile('photo', await shrinkPhoto(a.uri, a.width, a.height));
-    if (photo) dropFile(photo);
-    setPhoto(kept);
-  });
-  const send = () => run(async () => {
-    if (!note.trim() && !who.trim()) throw new Error(tr('Écris un mot ou ton prénom.'));
-    const w = { id: o.id, title: o.title, receipt: o.receipt, note, name: who, photo };
-    try { await sendWord(w); setDone('fait'); } catch (e) {
-      if (!unreachable(e)) throw e;
-      keepWord(w);
-      setDone('attente');
-    }
-  });
-  return (
-    <View style={[S.bloc, { gap: 14, paddingTop: 18, borderTopWidth: 3, borderTopColor: P.bord }]}>
-      <View><Text accessibilityRole="header" style={T.h2}>{o.from ? tr`Laisse un mot à ${o.from}` : tr('Laisse un mot dans la bouteille')}</Text><Text style={T.doux}>{tr('Seule la personne qui a écrit la bouteille le lira.')}</Text></View>
-      <Field ecrit label={tr("Ton mot")} multiline maxLength={280} value={note} onChangeText={setNote} />
-      <Field ecrit label={tr("Ton prénom")} maxLength={60} textContentType="givenName" value={who} onChangeText={setWho} />
-      <Status say={say} />
-      <View style={S.actions}><Button kind="contour" label={photo ? tr('Changer la photo') : tr('Joindre une photo')} onPress={pick} /><Button label={tr("Laisser ce mot")} onPress={send} /></View>
-      {photo ? <Text style={T.doux}>{tr('Une photo est jointe.')}</Text> : null}
-    </View>
-  );
-}
 
 export function Bouteille({ route, navigation }: Props<'bouteille'>) {
   const { P, T } = useLook();
@@ -123,11 +89,14 @@ export function Bouteille({ route, navigation }: Props<'bouteille'>) {
     <Page key="ouverte">
       {light}
       <Letter heading={o.receipt ? tr('Tu l\'as trouvée.') : tr('Ta bouteille est bien là.')} found={o.receipt ? findOf(id)?.found_at : undefined} o={o} report={(r) => api('POST', `${pathOf(id)}/report`, { ...r, receipt: o.receipt })} />
+      {o.receipt ? <>
+        <Reponse id={o.id} title={o.title} from={o.from} receipt={o.receipt} signed={o.signed} path={prive ? pathOf(id) : undefined} />
+        <Trouvaille t={trophyOf(b && !prive && !steps().some((q) => q.id === id) ? b : null, prive, findOf(id)?.found_at ?? new Date().toISOString())} />
+      </> : null}
       <FicheLieu b={o} />
       {needsNetwork(o.files) ? <Text style={T.doux}>{tr('Un fichier de cette bouteille ne se lit qu\'avec du réseau.')}</Text> : null}
       {o.next.length ? <View style={S.bloc}><Text accessibilityRole="header" style={T.h2}>{tr('Le parcours continue')}</Text><Text style={T.doux}>{tr('Cette étape n\'apparaît que pour toi, sur cet appareil et dans ton compte.')}</Text>
         {o.next.map((n) => <Button key={n.id} label={nameOf(n)} onPress={() => navigation.push('bouteille', { id: n.id })} />)}</View> : null}
-      {o.receipt && !prive ? <LogForm o={o} /> : null}
       {o.receipt && !prive && session.get() ? <View style={S.bloc}>
         <Confirm label={tr("Bloquer cette personne")} sure={tr("Ne plus voir ses bouteilles, ni elle les tiennes ?")} act={() => run(async () => { await block({ bottle_id: id }); navigation.popToTop(); })} />
         <Status say={say} />

@@ -123,7 +123,7 @@ $put('bouteille-vide', ['body' => '  ']);
 check($call('POST', '/bottles/bouteille-vide/throw', $auteur, ['opens_at' => $in(1)])[0] === 422, 'une bouteille vide ne se jette pas');
 check($call('POST', '/bottles/bouteille-1/throw', $auteur, ['opens_at' => '2099-01-01T00:00:00Z'])[0] === 422, 'durée limitée');
 [$c, $b] = $call('POST', '/bottles/bouteille-1/throw', $auteur, ['opens_at' => $in(3)]);
-check($c === 200 && $b['num'] === 1 && $b['status'] === 'en_mer' && strlen($b['secret']) === 32, 'jetée : numéro 1 malgré l\'échec précédent, lien secret');
+check($c === 200 && $b['num'] === 1 && $b['status'] === 'en_mer' && preg_match('/^pour-alex-[a-z0-9]{12}$/', $b['secret']) === 1, 'jetée : numéro 1 malgré l\'échec précédent, lien secret');
 $again = $call('POST', '/bottles/bouteille-1/throw', $auteur, [])[1];
 check($again['secret'] === $b['secret'] && $again['arrives_at'] === $b['arrives_at'], 'jeter deux fois ne change rien');
 check($put('bouteille-1', ['body' => 'autre'])[0] === 409, 'message définitif après le jet');
@@ -145,6 +145,34 @@ $now += 3 * 86400;
 check($r['status'] === 'ouverte' && $r['body'] === 'Bonjour la mer', 'après l\'arrivée : message lisible');
 check($call('GET', '/bottles', $auteur)[1]['bottles'][1]['status'] === 'ouverte' || $call('GET', '/bottles', $auteur)[1]['bottles'][0]['status'] === 'ouverte', 'l\'auteur voit que la bouteille est ouverte');
 check($call('GET', '/b/' . str_repeat('x', 32))[0] === 404, 'lien inconnu');
+$code12 = substr($b['secret'], -12);
+check($call('GET', "/b/joyeux-noel-mamie-$code12")[0] === 200 && $call('GET', "/b/$code12")[0] === 200 && $call('GET', '/b/JOYEUX-' . strtoupper($code12))[0] === 200, 'les mots du lien se changent, le code suffit');
+check($call('GET', '/b/pour-alex-' . strrev($code12))[0] === 404 && $call('GET', '/b/pour-alex-' . substr($code12, 1))[0] === 404, 'les mots seuls n\'ouvrent rien');
+$store->run("UPDATE bottles SET secret = 'Ab_-cdefghijklmnopqrst-abcdefghi' WHERE id = 'bouteille-1'");
+check($call('GET', '/b/Ab_-cdefghijklmnopqrst-abcdefghi')[0] === 200 && $call('GET', '/bottles', $auteur)[1]['bottles'][0]['id'] !== '' && in_array('Ab_-cdefghijklmnopqrst-abcdefghi', array_column($call('GET', '/bottles', $auteur)[1]['bottles'], 'secret'), true), 'un lien d\'avant ces mots marche et ne change pas');
+$store->run("UPDATE bottles SET secret = ? WHERE id = 'bouteille-1'", [$code12]);
+
+// ---------- Réponse à une bouteille privée ----------
+$mine1 = fn(): array => array_values(array_filter($call('GET', '/bottles', $auteur)[1]['bottles'], fn(array $q): bool => $q['id'] === 'bouteille-1'))[0];
+$rec = str_repeat('r', 32);
+check($call('POST', "$url/note", null, ['receipt' => 'court', 'note' => 'Merci'])[0] === 422 && $call('POST', "$url/note", null, ['receipt' => $rec, 'note' => ' '])[0] === 422, 'réponse vide ou sans reçu refusée');
+check($mine1()['words'] === 0 && $call('GET', '/bottles/bouteille-1/log', $auteur)[1]['log'] === [], 'un refus ne laisse rien');
+check($call('POST', "$url/media", null, ['receipt' => $rec, 'id' => 'photo-reponse', 'kind' => 'photo', 'size' => 1000])[0] === 200 && $call('GET', '/bottles/bouteille-1/log', $auteur)[1]['log'] === [], 'réponse commencée : pas encore montrée');
+check($call('POST', "$url/note", null, ['receipt' => $rec, 'note' => 'Merci ! https://exemple.fr', 'name' => 'Alex'])[0] === 200, 'le destinataire répond sans compte');
+check($call('POST', "$url/note", null, ['receipt' => $rec, 'note' => 'Encore'])[0] === 409, 'une seule réponse par appareil');
+$log = $call('GET', '/bottles/bouteille-1/log', $auteur)[1]['log'];
+check(count($log) === 1 && $log[0]['name'] === 'Alex' && $log[0]['account'] === false && $mine1()['words'] === 1 && $mine1()['found'] === 0, 'l\'auteur lit la réponse');
+check($call('GET', '/bottles/bouteille-1/log', $lea)[0] === 404 && !str_contains(json_encode($call('GET', $url)[1]), 'Merci !'), 'personne d\'autre ne la lit');
+for ($i = 0; $i < 19; $i++) $last = $call('POST', "$url/note", null, ['receipt' => str_pad("autre$i", 32, 'x'), 'note' => 'x'], "3.3.3.$i")[0];
+check($last === 200 && $call('POST', "$url/note", null, ['receipt' => str_repeat('z', 32), 'note' => 'x'], '4.4.4.4')[0] === 409, 'vingt réponses au plus');
+
+// ---------- Jeter à nouveau ----------
+[$c, $r2] = $call('POST', '/bottles/bouteille-1/again', $auteur, ['id' => 'encore-une-fois']);
+check($c === 200 && $r2['status'] === 'brouillon' && $r2['body'] === 'Bonjour la mer' && $r2['num'] === null && $r2['secret'] === null && $r2['opens_at'] === null && $r2['found'] === 0, 'jetée à nouveau : un brouillon neuf, avec le même contenu');
+check($call('POST', '/bottles/bouteille-1/again', $auteur, ['id' => 'encore-une-fois'])[1] === $r2, 'refaire la demande ne la double pas');
+check($call('POST', '/bottles/bouteille-1/again', $lea, ['id' => 'vole-moi-ca'])[0] === 404 && $call('POST', '/bottles/encore-une-fois/again', $auteur, ['id' => 'depuis-brouillon'])[0] === 409, 'seulement une des miennes, déjà jetée');
+check($call('PUT', '/bottles/encore-une-fois', $auteur, ['body' => 'Bonjour la mer. Je suis repassé.'] + $draft)[0] === 200 && $mine1()['body'] === 'Bonjour la mer', 'la compléter ne change pas l\'ancienne');
+$call('DELETE', '/bottles/encore-une-fois', $auteur);
 
 // ---------- Numéros stables ----------
 $put('bouteille-2'); $call('POST', '/bottles/bouteille-2/throw', $auteur, []);
@@ -344,6 +372,11 @@ check($c === 200 && $f['partial'] && $f['from'] === 4 && $f['to'] === 7 && $f['_
 check($api->handle('GET', substr($url, 0, -4) . '0000', [], '')[0] === 404, 'adresse de fichier non signée refusée');
 $now += 13 * 3600;
 check($api->handle('GET', $url, [], '')[0] === 404, 'adresse de fichier périmée après quelques heures');
+[$c, $r2] = $call('POST', '/bottles/avec-fichiers/again', $auteur, ['id' => 'fichiers-encore']);
+$ids = $store->all("SELECT id, bottle_id FROM media WHERE bottle_id IN ('avec-fichiers', 'fichiers-encore') AND find_id IS NULL");
+check($c === 200 && count($ids) === 6 && !array_filter($ids, fn(array $m): bool => !is_file("$dir/{$m['id']}")), 'jetée à nouveau : ses fichiers sont recopiés');
+$call('DELETE', '/bottles/fichiers-encore', $auteur);
+check(!array_filter($ids, fn(array $m): bool => is_file("$dir/{$m['id']}") !== ($m['bottle_id'] === 'avec-fichiers')), 'effacer la nouvelle garde les fichiers de l\'ancienne');
 check($call('POST', '/bottles/avec-fichiers/media', $auteur, ['id' => 'fichier-tard', 'kind' => 'photo', 'size' => 100])[0] === 409, 'après le jet, rien ne s\'ajoute');
 check($call('POST', '/carte/avec-fichiers/media', null, ['id' => 'fichier-inconnu', 'kind' => 'photo', 'size' => 100])[0] === 403, 'carnet : photo réservée à qui a trouvé');
 
@@ -779,6 +812,24 @@ check(count($heard()) === 2, 'nouvelles : la suite le lendemain');
 $call('DELETE', '/me', $nina);
 check($call('GET', '/apple-app-site-association')[0] === 404, 'liens de l\'app : absents sans équipe Apple');
 
+// ---------- Bouteille privée à ouvrir sur place : réponse, et nouveau jet ----------
+$lou = $login('lou@exemple.fr');
+$sea('sur-place-01', $lou, ['visibility' => 'privee', 'onsite' => true, 'recipient' => 'Sam', 'body' => 'Dedans', 'parts' => [['text' => 'Dedans', 'hidden' => true]], 'files_shown' => []]);
+$spot = $store->one("SELECT lat, lon FROM bottles WHERE id = 'sur-place-01'"); $spot = ['lat' => (float)$spot['lat'], 'lon' => (float)$spot['lon'], 'accuracy' => 5];
+$link = $call('GET', '/bottles', $lou)[1]['bottles'][0]['secret'];
+$word = ['receipt' => str_repeat('q', 40), 'name' => 'Sam', 'note' => 'Merci'];
+check($call('POST', "/b/$link/note", null, $word)[0] === 403, 'privée sur place : pas de réponse sans l\'avoir ouverte');
+check($call('POST', "/b/$link/open", null, $spot + ['receipt' => $word['receipt']])[1]['body'] === 'Dedans' && $call('POST', "/b/$link/note", null, $word)[0] === 200, 'privée sur place : ouverte, puis réponse');
+check(array_column($call('GET', '/bottles/sur-place-01/log', $lou)[1]['log'], 'note') === ['Merci'], 'privée sur place : réponse lue par l\'auteur');
+$store->run("INSERT INTO media (id, bottle_id, user_id, kind, mime, size, received, ready, rank_no) SELECT 'fichier-a', id, user_id, 'photo', 'image/jpeg', 3, 3, 1, 0 FROM bottles WHERE id = 'sur-place-01'");
+$store->run("INSERT INTO media (id, bottle_id, user_id, kind, mime, size, received, ready, rank_no) SELECT 'fichier-b', id, user_id, 'photo', 'image/jpeg', 3, 3, 1, 1 FROM bottles WHERE id = 'sur-place-01'");
+is_dir($dir) || mkdir($dir);
+foreach (['fichier-a', 'fichier-b'] as $f) file_put_contents("$dir/$f", 'abc');
+$store->run("UPDATE bottles SET files_shown = '[\"fichier-b\"]' WHERE id = 'sur-place-01'");
+$redo = $call('POST', '/bottles/sur-place-01/again', $lou, ['id' => 'sur-place-02'])[1];
+check($redo['onsite'] === true && $redo['files_shown'] === array_column($store->all("SELECT id FROM media WHERE bottle_id = 'sur-place-02' AND rank_no = 1"), 'id') && $redo['files_shown'] !== ['fichier-b'], 'jeter à nouveau : ce qui était visible le reste, sur les copies');
+$call('DELETE', '/me', $lou); @rmdir($dir);
+
 // ---------- Correction, limites, copie des données et vitesse ----------
 $rex = $login('rex@exemple.fr');
 $sea('a-corriger', $rex, []);
@@ -1018,6 +1069,8 @@ check($r['phrase'] === null && $l['paper'] === 'nuit' && $l['motion'] === 'maree
 $call('PUT', '/bottles/plume-surplace', $plume, ['visibility' => 'privee', 'onsite' => true] + $look);
 $r = $call('POST', '/bottles/plume-surplace/throw', $plume)[1];
 check($call('GET', "/b/{$r['secret']}/fiche")[1]['card']['phrase'] === $phrase, 'privée sur place : sa fiche donne la phrase');
+$r = $call('POST', '/bottles/plume-surplace/again', $plume, ['id' => 'plume-encore'])[1];
+check($r['phrase'] === $phrase && $r['paper'] === 'nuit' && $r['motion'] === 'maree', 'jetée à nouveau : phrase, papier et mouvement suivent');
 
 echo "\n$n tests, $fails échec(s)\n";
 exit($fails ? 1 : 0);
