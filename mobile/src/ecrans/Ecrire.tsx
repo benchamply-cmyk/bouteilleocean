@@ -30,6 +30,7 @@ import { changed, forget, load, save, session, SIGN, store } from '../stock';
 import { Bandeau, Depart, Titre } from '../affiche';
 import { Prevenir } from '../prevenir';
 import { Button, C, Check, day, Field, Link, Options, Page, Paper, S, Status, T_NUIT, useSay, useLook, themed } from '../ui';
+import { ChoixGuide } from '../guide';
 import { EcrirePhrase, Papiers } from '../papier';
 import { Voiles } from '../voile';
 import { RollUp, SMALL_BOTTLE, useSheet, SmallBottle, ThrowAway, useCalm, type Box } from '../voyage';
@@ -306,6 +307,7 @@ function Editor({ start, fresh, base, reset }: { start: Draft & { files?: FileVi
     // Une date de fin ne se choisit plus : un brouillon qui en a une la garde tant qu'on ne choisit pas autre chose.
     fin: () => <Options value={endOf(d)} onPick={(e) => put(setEnd(e, dated))} list={[...ENDS, ...(dated ? [['date', tr`Le ${day(dated)}`] as ['date', string]] : [])]} />,
     jeu: () => <>
+      {pub ? null : <ChoixGuide guide={d.guide} onChange={(guide) => put({ guide })} />}
       <EcrirePhrase phrase={d.phrase} onChange={(phrase) => put({ phrase })} />
       <Text style={T.label}>{tr('Indices')}</Text>
       <Indices hints={d.hints} onChange={(hints) => put({ hints })} />

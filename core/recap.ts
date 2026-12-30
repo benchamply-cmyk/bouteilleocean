@@ -64,7 +64,7 @@ export function recap(d: Draft, { name, cover, files = [] }: More, day: (iso: st
     spot && tr('nom du lieu'), city && tr('ville'), d.place === 'exacte' && cover && shows('cover') && tr('photo du lieu')].filter(Boolean);
   const sheet = [d.spot.trim(), d.city.trim(), cover && tr('photo du lieu')].filter(Boolean);
   const hints = d.hints.filter((h) => h.text.trim()).length;
-  const game = [d.phrase?.text.trim() && tr('une phrase à découvrir'), hints ? tr`${hints} indice${hints > 1 ? 's' : ''}` : '', pub && d.after_id && tr('étape d\'un parcours')].filter(Boolean);
+  const game = [d.phrase?.text.trim() && tr('une phrase à découvrir'), hints ? tr`${hints} indice${hints > 1 ? 's' : ''}` : '', !pub && tr('guidée par une carte des environs'), pub && d.after_id && tr('étape d\'un parcours')].filter(Boolean);
   const rows: ([Ligne, string, string] | false)[] = [
     ['qui', tr('Pour qui'), pub ? tr('tout le monde, sur la carte') : d.visibility ? (d.recipient.trim() ? tr`${d.recipient.trim()}, par un lien` : tr('une personne, par un lien')) : later],
     ['endroit', tr('Position montrée'), d.place ? placeLabel(d.place) : later],

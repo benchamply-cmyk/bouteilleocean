@@ -43,7 +43,7 @@ test('récapitulatif : ce que chacun verra', () => {
   const p = rows(d({ visibility: 'privee', recipient: 'Alex', expires_at: '2027-02-01T00:00:00Z' }));
   assert.deepEqual(p, { 'Pour qui': 'Alex, par un lien', 'Position montrée': 'Le point exact', 'Ce qui se voit avant de l\'ouvrir': 'titre, signature', Ouverture: 'avec le lien, de partout, tout de suite', Fin: 'disparaît le 2027-02-01', 'La fiche du lieu': 'rien' });
   const s = rows(d({ visibility: 'privee', onsite: true, once: true, hints: [{ m: 500, text: 'x' }], files_shown: ['a'], spot: 'Le port', shown: [] }), { files: ['a', 'b'] });
-  assert.deepEqual([s.Ouverture, s.Fin, s['Pour la trouver'], s['Ce qui se voit avant de l\'ouvrir']], ['à moins de 100 m, tout de suite', 'unique, pour la première personne sur place', '1 indice', '1 fichier']);
+  assert.deepEqual([s.Ouverture, s.Fin, s['Pour la trouver'], s['Ce qui se voit avant de l\'ouvrir']], ['à moins de 100 m, tout de suite', 'unique, pour la première personne sur place', '1 indice, guidée par une carte des environs', '1 fichier']);
   assert.equal(rows(d({ visibility: null, place: null }))['Pour qui'], 'à choisir');
 });
 

@@ -40,6 +40,7 @@ final class Store
             if ($from < 10) $this->appareils();
             if ($from < 11) $this->visible();
             if ($from < 12) $this->personnel();
+            if ($from < 13) $this->guidage();
             if ($from < 14) $this->voyage();
             if ($from < 15) $this->telephones();
             if ($from < self::VERSION) $this->remember('version', (string)self::VERSION);
@@ -106,6 +107,18 @@ final class Store
         )');
     }
 
+    /** Étape 13 : « Guidez-moi ». Carte des environs gardée avec la bouteille, tracé de la marche, et moment où le lien a été ouvert. */
+    private function guidage(): void
+    {
+        // guide : {"r", "show"}, rayon et contenu de la carte choisis par l'auteur ; NULL : le choix de départ.
+        $this->column('bottles', 'guide', 'VARCHAR(200) NULL');
+        $this->column('bottles', 'received_at', 'VARCHAR(20) NULL');
+        // trail : points [lat, lon] que la personne a choisi de montrer à l'auteur. NULL : aucun.
+        $this->column('finds', 'trail', 'MEDIUMTEXT NULL');
+        // k : ce qui a servi à dessiner la carte. S'il change, elle se redessine.
+        $this->db->exec('CREATE TABLE IF NOT EXISTS plans (bottle_id VARCHAR(64) PRIMARY KEY, k VARCHAR(120) NOT NULL, data MEDIUMTEXT NOT NULL)');
+    }
+
     /** Étape 12 : phrase à découvrir en approchant, papier de la lettre et mouvement de son texte. */
     private function personnel(): void
     {
@@ -139,7 +152,7 @@ final class Store
         $this->column('sessions', 'seen_at', 'VARCHAR(20) NULL');
     }
 
-    /** Étape 12 : appareils à prévenir par une notification immédiate. Un par connexion : se déconnecter l'efface. */
+    /** Étape 15 : appareils à prévenir par une notification immédiate. Un par connexion : se déconnecter l'efface. */
     private function telephones(): void
     {
         $this->db->exec('CREATE TABLE IF NOT EXISTS phones (
@@ -151,7 +164,7 @@ final class Store
         if ($this->db->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql') $this->db->exec('ALTER TABLE etat MODIFY v VARCHAR(400) NOT NULL');
     }
 
-    /** Étape 11 : une bouteille peut voyager, si son auteur le permet. origin_id : la bouteille que celle-ci prolonge. */
+    /** Étape 14 : une bouteille peut voyager, si son auteur le permet. origin_id : la bouteille que celle-ci prolonge. */
     private function voyage(): void
     {
         $this->column('bottles', 'relay', 'INT NOT NULL DEFAULT 0');
