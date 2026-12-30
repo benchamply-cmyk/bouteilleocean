@@ -1,0 +1,22 @@
+name: État TestFlight
+# Dit quelles versions reçoit chaque groupe TestFlight. Lecture seule, aucun envoi à Apple.
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-e1r6h4]
+    paths: [mobile/testflight/etat.mjs]
+permissions:
+  contents: read
+jobs:
+  lire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - run: node mobile/testflight/etat.mjs
+        env:
+          ASC_P8: ${{ secrets.BO_ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.BO_ASC_KEY_ID }}
+          ASC_ISSUER: ${{ secrets.BO_ASC_ISSUER_ID }}
