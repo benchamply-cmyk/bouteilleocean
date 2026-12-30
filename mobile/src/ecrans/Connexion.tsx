@@ -5,7 +5,8 @@ import { Accord } from '../accord';
 import { DEVICE } from '../appareils';
 import { api } from '../api';
 import { sendWaiting } from '../envoi';
-import { Invitation } from '../invitation';
+import { inviteCode } from '../../../core/invitation.ts';
+import { ChampInvitation, Invitation } from '../invitation';
 import { MotDePasse } from '../motdepasse';
 import type { Props } from '../nav';
 import { load, save, session } from '../stock';
@@ -23,7 +24,7 @@ type Step = 'passe' | 'adresse' | 'code' | 'accord' | 'choix';
 export function Connexion({ navigation, route }: Props<'connexion'>) {
   const { T } = useLook();
   const [step, setStep] = useState<Step>(route.params?.code ? 'adresse' : 'passe'), [viaCode, setViaCode] = useState(false);
-  const [email, setEmail] = useState(''), [password, setPassword] = useState(''), [code, setCode] = useState('');
+  const [email, setEmail] = useState(''), [password, setPassword] = useState(''), [code, setCode] = useState(''), [invitation, setInvitation] = useState('');
   const [say, setSay, run] = useSay();
   const show = (s: Step) => { setSay(null); setStep(s); };
   const leave = () => navigation.goBack();
@@ -36,7 +37,7 @@ export function Connexion({ navigation, route }: Props<'connexion'>) {
     if (r.terms === false) show('accord'); else if (coded) afterCode(); else leave();
   };
   const signIn = () => run(async () => enter(await api<Entered>('POST', '/auth/password', { email: email.trim(), password, lang: LANG, device: DEVICE }), false));
-  const ask = () => run(async () => { await api('POST', '/auth/code', { email: email.trim(), lang: LANG }); setCode(''); show('code'); });
+  const ask = () => run(async () => { await api('POST', '/auth/code', { email: email.trim(), lang: LANG, ...(invitation.trim() ? { invitation: inviteCode(invitation) } : {}) }); setCode(''); show('code'); });
   const verify = () => run(async () => enter(await api<Entered>('POST', '/auth/verify', { email: email.trim(), code, lang: LANG, device: DEVICE }), true));
   const address = <Field key="email" testID="email" label={tr('Ton adresse e-mail')} value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="username" textContentType="username" />;
   const invite = <Invitation text={tr('Pendant la bêta, les comptes sont ouverts sur invitation.')} />;
@@ -54,12 +55,12 @@ export function Connexion({ navigation, route }: Props<'connexion'>) {
   if (step === 'code') return (
     <Page>
       <Titre text={tr('Ton code')} />
-      <Text style={T.doux}>{tr`Si ${email.trim()} fait partie des testeurs, un code à 6 chiffres vient d'arriver. Regarde aussi dans les indésirables.`}</Text>
+      <Text style={T.doux}>{tr`Si ${email.trim()} a un compte ou une invitation, un code à 6 chiffres vient d'arriver. Regarde aussi dans les indésirables.`}</Text>
       <Field key="code" testID="code" label={tr('Code à 6 chiffres')} value={code} onChangeText={setCode} keyboardType="number-pad" textContentType="oneTimeCode" autoComplete="one-time-code" maxLength={7} autoFocus style={{ fontSize: 24, letterSpacing: 6 }} />
       <Status say={say} />
       <Button big label={tr('Continuer')} onPress={verify} />
       <Link label={tr('Changer d\'adresse ou recevoir un autre code')} onPress={() => show('adresse')} />
-      {invite}
+      <Invitation text={tr('Rien reçu ? Pour créer un compte pendant la bêta, il faut un code d\'invitation.')} />
     </Page>
   );
   if (step === 'adresse') return (
@@ -67,10 +68,10 @@ export function Connexion({ navigation, route }: Props<'connexion'>) {
       {head}
       <Text style={T.doux}>{tr('On t\'envoie un code par e-mail. Tu pourras ensuite choisir un mot de passe, à enregistrer sur ton appareil.')}</Text>
       {address}
+      <ChampInvitation value={invitation} onChange={setInvitation} />
       <Status say={say} />
       <Button big label={tr('Continuer')} onPress={ask} />
       <Link label={tr('J\'ai un mot de passe')} onPress={() => show('passe')} />
-      {invite}
     </Page>
   );
   return (
