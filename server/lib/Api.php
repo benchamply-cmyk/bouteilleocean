@@ -797,14 +797,14 @@ final class Api
         ];
         $now = self::iso(($this->clock)());
         // Une bouteille d'avant ce choix s'ouvre directement, comme avant.
-        if ($whole && ($b['onsite'] || $b['veil'] !== null)) $out['card'] = $this->card($b);
+        if ($whole && ($b['onsite'] || $b['veil'] !== null)) $out = ['card' => $card = $this->card($b), 'from' => $card['from']] + $out;
         if ($b['arrives_at'] > $now) return $out;
         if ($b['onsite']) {
             if (!$whole) throw new ApiError(409, 'sur_place', "Cette bouteille s'ouvre seulement sur place. Mets l'app à jour pour l'ouvrir, ou ouvre son lien dans un navigateur.");
             return ['status' => 'a_ouvrir'] + $out;
         }
         $this->store->run('UPDATE bottles SET opened_at = ?, news = ? WHERE id = ? AND opened_at IS NULL', [$now, $now, $b['id']]);
-        return ['status' => 'ouverte', 'title' => $b['title'], 'body' => $b['body'], 'files' => $this->files($b['id'])] + $this->wholePlace($b) + $out;
+        return ['status' => 'ouverte', 'title' => $b['title'], 'body' => $b['body'], 'from' => $b['name'], 'files' => $this->files($b['id'])] + $this->wholePlace($b) + $out;
     }
 
     /** Bouteille privée à ouvrir sur place. */
