@@ -1,7 +1,7 @@
 /** Réglages d'une bouteille : valeurs proposées, contrôles avant le jet et récapitulatif. Les mêmes sur le site et dans l'app. */
 import { LOCALE, tr } from './langue.ts';
 import { cutOf } from './apercu.ts';
-import type { Draft, Place } from './types.ts';
+import type { Draft, Place, Shown } from './types.ts';
 
 /** Distances d'ouverture proposées, en mètres. Le serveur accepte aussi 50, celle des bouteilles d'avant ce choix. */
 export const REACH = [100, 1000, 10_000] as const;
@@ -49,11 +49,11 @@ type More = { name: string; cover: boolean; /** La bouteille précédente du par
 export type Ligne = 'qui' | 'endroit' | 'vu' | 'ouverture' | 'fin' | 'lieu' | 'jeu' | 'google';
 /** Récapitulatif avant de jeter : le réglage, son intitulé et sa valeur. `day` écrit une date comme le reste de l'écran. */
 export function recap(d: Draft, { name, cover }: More, day: (iso: string) => string): [Ligne, string, string][] {
-  const later = tr('à choisir'), none = tr('rien'), pub = d.visibility === 'publique', shows = (k: 'title' | 'from' | 'body') => d.shown.includes(k);
+  const later = tr('à choisir'), none = tr('rien'), pub = d.visibility === 'publique', shows = (k: Shown) => d.shown.includes(k);
   const from = d.opens_at ? tr`à partir du ${day(d.opens_at)}` : tr('tout de suite');
   const spot = d.place === 'exacte' && d.spot.trim(), city = (d.place === 'exacte' || d.place === 'quartier') && d.city.trim();
   const seen = [shows('title') && d.title.trim() && tr('titre'), shows('from') && name.trim() && tr('signature'), shows('body') ? d.body.trim() && tr('tout le message') : d.preview.trim() && (cutOf(d) === null ? tr('aperçu') : tr('début du message')),
-    spot && tr('nom du lieu'), city && tr('ville'), d.place === 'exacte' && cover && tr('photo du lieu')].filter(Boolean);
+    spot && tr('nom du lieu'), city && tr('ville'), d.place === 'exacte' && cover && shows('cover') && tr('photo du lieu')].filter(Boolean);
   const sheet = [d.spot.trim(), d.city.trim(), cover && tr('photo du lieu')].filter(Boolean);
   const hints = d.hints.filter((h) => h.text.trim()).length;
   const game = [hints ? tr`${hints} indice${hints > 1 ? 's' : ''}` : '', d.after_id && tr('étape d\'un parcours')].filter(Boolean);

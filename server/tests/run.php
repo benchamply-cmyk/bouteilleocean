@@ -361,7 +361,7 @@ check($call('POST', '/carte/avec-fichiers/media', null, ['id' => 'fichier-inconn
 
 // ---------- Fiche du lieu ----------
 $api = $make(['proche@exemple.fr']);
-$sheet = ['visibility' => 'publique', 'spot' => 'Plage <du> Moulin', 'city' => 'Brest'];
+$sheet = ['visibility' => 'publique', 'spot' => 'Plage <du> Moulin', 'city' => 'Brest', 'shown' => ['title', 'from', 'cover']];
 foreach (['exacte', 'quartier', 'region'] as $place) {
     $put("lieu-$place", ['place' => $place, 'body' => 'Secret du lieu'] + $sheet);
     [$c, , $view] = $send("/bottles/lieu-$place/media", 'photo', $jpeg, ['cover' => true], $auteur);
@@ -375,6 +375,14 @@ check([$x['spot'], $x['city'], $x['cover']] === ['', 'Brest', null], 'zone de 1 
 $x = $card('lieu-region');
 check([$x['spot'], $x['city'], $x['cover']] === ['', '', null], 'zone de 10 km : rien du lieu');
 check($api->handle('GET', '/carte/lieu-exacte/photo', [], '')[1]['__type'] === 'image/jpeg' && $api->handle('GET', '/carte/lieu-quartier/photo', [], '')[0] === 404 && $api->handle('GET', '/carte/lieu-region/photo', [], '')[0] === 404, 'photo du lieu : à une adresse fixe, sauf pour une zone');
+$call('PATCH', '/bottles/lieu-exacte', $auteur, ['shown' => ['title', 'from']]);
+$raw = json_encode($card('lieu-exacte')) . $call('GET', '/carte.kml')[1]['__raw'] . $call('GET', '/bouteille/lieu-exacte')[1]['__raw'];
+check($card('lieu-exacte')['cover'] === null && $card('lieu-exacte')['spot'] !== '' && !str_contains($raw, 'lieu-exacte/photo') && $api->handle('GET', '/carte/lieu-exacte/photo', [], '')[0] === 404, 'photo du lieu cachée par défaut : ni carte, ni Google Earth, ni page Google, ni adresse directe');
+[$c, $x] = $call('POST', '/carte/lieu-exacte/open', null, $at);
+check($c === 200 && $api->handle('GET', substr((string)$x['cover'], 4), [], '')[0] === 200, 'photo du lieu cachée : découverte à l\'ouverture');
+check($call('PATCH', '/bottles/lieu-exacte', $auteur, ['shown' => ['tout']])[0] === 422 && $call('PATCH', '/bottles/lieu-exacte', $auteur, ['shown' => [['cover']]])[0] === 422, 'élément visible inconnu refusé');
+$call('PATCH', '/bottles/lieu-exacte', $auteur, ['shown' => ['title', 'from', 'cover']]);
+check($card('lieu-exacte')['cover'] !== null, 'photo du lieu : montrée quand l\'auteur le choisit');
 [$c, $region] = $call('POST', '/carte/lieu-region/open', null, $at);
 check($c === 200 && $region['spot'] === 'Plage <du> Moulin' && $region['files'] === [] && $api->handle('GET', substr((string)$region['cover'], 4), [], '')[0] === 200, 'zone : fiche complète une fois ouverte');
 $bubbles = [];

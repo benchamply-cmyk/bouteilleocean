@@ -2,7 +2,8 @@
 import type { Point } from './geo.ts';
 
 export type Place = 'exacte' | 'quartier' | 'region';
-export type Shown = 'title' | 'from' | 'body';
+/** Élément visible avant l'ouverture. Absent de la liste : caché. cover : la photo du lieu. */
+export type Shown = 'title' | 'from' | 'body' | 'cover';
 export type Kind = 'photo' | 'voix' | 'video';
 /** Fichier choisi sur l'appareil, envoyé plus tard. */
 export type Attached = { id: string; kind: Kind; size: number; /** Photo du lieu, montrée sur la carte. */ cover?: boolean };

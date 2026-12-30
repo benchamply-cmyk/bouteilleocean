@@ -170,6 +170,16 @@ export function Indices({ hints, onChange }: { hints: Hint[]; onChange: (h: Hint
   </>;
 }
 
+/** Photo du lieu : cachée jusqu'à l'ouverture, sauf si l'auteur coche. */
+export function OeilPhoto({ shown, onChange }: { shown: Shown[]; onChange: (s: Shown[]) => void }) {
+  const { T } = useLook();
+  const on = shown.includes('cover');
+  return <View>
+    <Check label={tr('Montrer la photo du lieu avant l\'ouverture')} on={on} onPress={() => onChange(on ? shown.filter((k) => k !== 'cover') : [...shown, 'cover'])} />
+    <Text style={T.doux}>{tr('Sinon, elle se découvre en ouvrant la bouteille.')}</Text>
+  </View>;
+}
+
 /** Présence sur Google, avec ce qu'elle change. */
 export function SurGoogle({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
   const { T } = useLook();
@@ -318,11 +328,12 @@ function Editor({ start, fresh, reset }: { start: Draft & { files?: FileView[]; 
     lieu: () => <>
       <Field label={tr("Nom du lieu (facultatif)")} maxLength={80} placeholder={tr("Plage du Moulin Blanc")} value={d.spot} onChangeText={(spot) => put({ spot })} />
       <Field label={tr("Ville (facultatif)")} maxLength={80} placeholder={tr("Brest")} value={d.city} onChangeText={(city) => put({ city })} />
-      <Cover bottle={d.id} media={d.media} setMedia={(media) => put({ media })} sent={cover} setSent={setCover} />
       <Text style={T.doux}>{!pub ? tr('La personne qui reçoit le lien les verra en ouvrant la bouteille.')
-        : d.place === 'exacte' ? !d.google ? tr('Visibles de tous sur la carte.') : tr('Visibles de tous sur la carte. Google peut aussi les montrer dans ses résultats.')
+        : d.place === 'exacte' ? !d.google ? tr('Le nom et la ville sont visibles de tous sur la carte.') : tr('Le nom et la ville sont visibles de tous sur la carte. Google peut aussi les montrer dans ses résultats.')
         : d.place === 'quartier' ? tr('La carte montre une zone : seule la ville est visible de tous. Le nom et la photo se découvrent à l\'ouverture.')
         : tr('La carte montre une grande zone : le nom, la ville et la photo se découvrent à l\'ouverture.')}</Text>
+      <Cover bottle={d.id} media={d.media} setMedia={(media) => put({ media })} sent={cover} setSent={setCover} />
+      {pub && d.place === 'exacte' && hasCover ? <OeilPhoto shown={d.shown} onChange={(shown) => put({ shown })} /> : null}
     </>,
     google: () => <SurGoogle on={d.google} onChange={(google) => put({ google })} />,
   };
