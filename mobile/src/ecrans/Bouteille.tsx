@@ -25,7 +25,7 @@ import { unreachable } from '../reseau';
 import { session } from '../stock';
 import { findOf, proof, receiptFor } from '../trouvailles';
 import { Titre } from '../affiche';
-import { away, Button, C, Confirm, day, metres, moment, Field, Link, Page, Rond, S, Status, T, T_NUIT, useSay, useStock, type Say } from '../ui';
+import { away, Button, C, Confirm, day, metres, moment, Field, Link, Page, Rond, S, Status, T_NUIT, useSay, useStock, type Say, useLook } from '../ui';
 import { atSea } from '../../../core/passeport.ts';
 import { SEA_ADVICE } from '../../../core/textes.ts';
 import { loadCountries } from '../pays';
@@ -34,6 +34,7 @@ import { tr } from '../../../core/langue.ts';
 
 /** Mot laissé à l'auteur après l'ouverture. */
 function LogForm({ o }: { o: Opened }) {
+  const { P, T } = useLook();
   const [note, setNote] = useState(''), [who, setWho] = useState(''), [photo, setPhoto] = useState<Attached | null>(null), [done, setDone] = useState<'' | 'fait' | 'attente'>(() => (words().some((w) => w.id === o.id) ? 'attente' : o.signed ? 'fait' : ''));
   const [say, , run] = useSay();
   if (done) return <Text style={T.doux}>{done === 'fait' ? tr('Ton mot est dans la bouteille.') : tr('Ton mot est gardé sur ce téléphone. Il partira au retour du réseau.')}</Text>;
@@ -55,8 +56,8 @@ function LogForm({ o }: { o: Opened }) {
     }
   });
   return (
-    <View style={[S.bloc, { gap: 14, paddingTop: 18, borderTopWidth: 3, borderTopColor: C.nuit }]}>
-      <View><Text accessibilityRole="header" style={T.h2}>{tr('Laisse un mot dans la bouteille')}</Text><Text style={T.doux}>{tr('Seule la personne qui a écrit la bouteille le lira.')}</Text></View>
+    <View style={[S.bloc, { gap: 14, paddingTop: 18, borderTopWidth: 3, borderTopColor: P.bord }]}>
+      <View><Text accessibilityRole="header" style={T.h2}>{o.from ? tr`Laisse un mot à ${o.from}` : tr('Laisse un mot dans la bouteille')}</Text><Text style={T.doux}>{tr('Seule la personne qui a écrit la bouteille le lira.')}</Text></View>
       <Field label={tr("Ton mot")} multiline maxLength={280} value={note} onChangeText={setNote} />
       <Field label={tr("Ton prénom")} maxLength={60} textContentType="givenName" value={who} onChangeText={setWho} />
       <Status say={say} />
@@ -67,6 +68,7 @@ function LogForm({ o }: { o: Opened }) {
 }
 
 export function Bouteille({ route, navigation }: Props<'bouteille'>) {
+  const { P, T } = useLook();
   const { id } = route.params;
   const [b, setB] = useState(() => knownBottles().find((q) => q.id === id)), [missing, setMissing] = useState('');
   const [o, setO] = useState<Opened | null>(null);
@@ -136,10 +138,10 @@ export function Bouteille({ route, navigation }: Props<'bouteille'>) {
   );
   const ready = Date.parse(b.arrives_at) <= Date.now(), gone = b.once && b.found > 0 && !known, title = nameOf(b);
   return (
-    <View style={{ flex: 1, backgroundColor: C.blanc }}>
+    <View style={{ flex: 1, backgroundColor: P.feuille }}>
       {light}
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1 }}>
-        <View style={{ padding: 20, paddingTop: 4, gap: 8, backgroundColor: C.nuit }}>
+        <View style={{ padding: 20, paddingTop: 4, gap: 8, backgroundColor: P.barre }}>
           <Titre text={title} color={C.jaune} />
           <Text style={T_NUIT.doux}>{[b.from && tr`Par ${b.from}`, tr`jetée le ${day(b.thrown_at)}`, b.found ? tr`trouvée ${b.found} fois` : tr('jamais trouvée')].filter(Boolean).join(', ')}</Text>
         </View>
@@ -171,6 +173,7 @@ export function Bouteille({ route, navigation }: Props<'bouteille'>) {
 
 /** Bas de la fiche : la distance, la flèche, et un seul bouton principal, celui du moment. */
 function Geste({ b, marche, known, off, again, say, open, map }: { b: PublicBottle; marche: Marche; known: boolean; /** Pourquoi elle ne s'ouvre pas, même sur place. */ off: string; again: boolean; say: Say | null; open: () => unknown; map: () => void }) {
+  const { P, T } = useLook();
   const inset = useSafeAreaInsets(), { me, on, north } = marche;
   const m = me ? distanceKm(me, b) * 1000 : null, here = m === null ? null : etapeOf(b, m, me!.accuracy), to = me ? bearing(me, b) : 0;
   // Un petit élan du téléphone quand la bouteille devient ouvrable. Sur Android, il demanderait une autorisation de plus.
@@ -185,11 +188,11 @@ function Geste({ b, marche, known, off, again, say, open, map }: { b: PublicBott
     : on && here?.at === 'pres' ? <Text accessibilityLiveRegion="polite" style={T.fort}>{off || tr`Encore ${away(here.left / 1000)} avant de l'ouvrir.`}</Text>
     : <>{off ? <Text style={T.fort}>{off}</Text> : null}<Button big label={b.place === 'exacte' ? tr('Y aller') : tr('Aller vers la zone')} onPress={go} /></>;
   return (
-    <View style={{ padding: 20, paddingTop: 14, paddingBottom: inset.bottom + 14, gap: 10, backgroundColor: C.jaune }}>
+    <View style={{ padding: 20, paddingTop: 14, paddingBottom: inset.bottom + 14, gap: 10, backgroundColor: P.panneau }}>
       <View style={[S.ligne, { gap: 14 }]}>
         {me ? <>
-          <View style={{ width: 58, height: 58, borderRadius: 29, backgroundColor: C.nuit, alignItems: 'center', justifyContent: 'center', transform: [{ rotate: `${to - (on ? north ?? 0 : 0)}deg` }] }}>
-            <Svg width={32} height={32} viewBox="0 0 24 24"><Path d="M12 2l7 19-7-4.5L5 21z" fill={C.jaune} /></Svg>
+          <View style={{ width: 58, height: 58, borderRadius: 29, backgroundColor: P.plein, alignItems: 'center', justifyContent: 'center', transform: [{ rotate: `${to - (on ? north ?? 0 : 0)}deg` }] }}>
+            <Svg width={32} height={32} viewBox="0 0 24 24"><Path d="M12 2l7 19-7-4.5L5 21z" fill={P.surPlein} /></Svg>
           </View>
           <View style={{ flex: 1 }}><Text style={T.chiffre}>{away(m! / 1000)}</Text><Text style={T.doux}>{tr`Vers ${windOf(to)}`}</Text></View>
         </> : <Text style={[T.p, { flex: 1 }]}>{b.place === 'exacte' ? tr('Le point exact est sur la carte.') : tr('La carte montre une zone à fouiller.')}</Text>}

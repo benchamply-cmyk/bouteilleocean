@@ -4,6 +4,9 @@ import { parseCoasts, wrapLon, type Point, type Ring } from '../../core/geo.ts';
 import { unrolled, type TraceLine } from '../../core/trace.ts';
 import { tr } from '../../core/langue.ts';
 
+/** Mode nuit de l'appareil. */
+const DARK = matchMedia('(prefers-color-scheme: dark)');
+
 export type Marker = Point & { id: string; label: string; /** Rayon en km d'une position approximative, 0 si elle est exacte. */ radius: number; /** Déjà trouvée par la personne : repère aux couleurs inversées. */ done?: boolean; };
 /** Image du repère, à trois fois sa taille pour les écrans fins. */
 export const PIN_URL = '/images/repere.png', DONE_URL = '/images/repere-trouve.png';
@@ -99,6 +102,7 @@ export class CoastMap implements MapView {
       this.listen();
     }
     new ResizeObserver(() => this.draw()).observe(this.el);
+    DARK.addEventListener('change', () => { if (this.el.isConnected) this.draw(); });
     void loadCoasts().then((rings) => {
       this.shapes = rings.map((r) => {
         const path = new Path2D();
@@ -230,13 +234,13 @@ export class CoastMap implements MapView {
     this.cy = Math.max(TOP + half, Math.min(BOTTOM - half, this.cy));
     const g = this.canvas.getContext('2d')!;
     g.setTransform(1, 0, 0, 1, 0, 0);
-    // La mer est une vraie photo, immobile : la terre glisse dessus.
-    g.fillStyle = '#0E3B4C';
+    // La mer est une vraie photo, immobile : la terre glisse dessus. La nuit, un aplat, aux couleurs de la carte de l'app.
+    g.fillStyle = DARK.matches ? '#042230' : '#0E3B4C';
     g.fillRect(0, 0, this.canvas.width, this.canvas.height);
-    const sea = picture('/images/mer.webp', () => this.draw());
+    const sea = DARK.matches ? null : picture('/images/mer.webp', () => this.draw());
     if (sea) { const k = Math.max(this.canvas.width / sea.naturalWidth, this.canvas.height / sea.naturalHeight); g.drawImage(sea, (this.canvas.width - sea.naturalWidth * k) / 2, (this.canvas.height - sea.naturalHeight * k) / 2, sea.naturalWidth * k, sea.naturalHeight * k); }
     const x0 = this.cx - w / 2 / this.scale, x1 = this.cx + w / 2 / this.scale, y0 = this.cy - half, y1 = this.cy + half;
-    g.fillStyle = JAUNE; g.strokeStyle = NUIT; g.lineJoin = 'round';
+    g.fillStyle = DARK.matches ? '#0F4154' : JAUNE; g.strokeStyle = DARK.matches ? '#3F7F96' : NUIT; g.lineJoin = 'round';
     for (const world of [-1, 0, 1]) {
       const k = this.scale * dpr;
       g.setTransform(k, 0, 0, k, (world - x0) * k, -y0 * k);

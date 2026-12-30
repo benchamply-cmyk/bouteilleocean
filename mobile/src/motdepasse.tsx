@@ -2,7 +2,7 @@ import { useNavigation } from '@react-navigation/native';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 import { api } from './api';
-import { Button, Field, Link, Status, T, useSay } from './ui';
+import { Button, Field, Link, Status, useSay, useLook } from './ui';
 import { tr } from '../../core/langue.ts';
 
 const MIN = 10;
@@ -24,6 +24,7 @@ export function MotDePasse({ email, old = false, done }: { email: string; old?: 
 
 /** Dans les réglages. Sans mot de passe, ou s'il est oublié, un code par e-mail permet d'en choisir un. */
 export function MonMotDePasse({ email, has }: { email: string; has: boolean }) {
+  const { T } = useLook();
   const { navigate } = useNavigation();
   const [open, setOpen] = useState(false), [changed, setChanged] = useState(false);
   const byCode = <Link label={has ? tr('Mot de passe oublié') : tr('Choisir un mot de passe')} onPress={() => navigate('connexion', { code: true })} />;

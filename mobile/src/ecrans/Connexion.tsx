@@ -11,7 +11,7 @@ import type { Props } from '../nav';
 import { load, save, session } from '../stock';
 import { claimFinds } from '../trouvailles';
 import { Bandeau, Titre } from '../affiche';
-import { Button, C, Field, Link, Page, Status, T, useSay } from '../ui';
+import { Button, C, Field, Link, Page, Status, useSay, useLook } from '../ui';
 import { LANG, tr } from '../../../core/langue.ts';
 
 /** La personne préfère le code : on ne lui repropose plus de mot de passe sur ce téléphone. */
@@ -21,6 +21,7 @@ const NO_PASSWORD = 'sans-mot-de-passe';
 type Step = 'passe' | 'adresse' | 'code' | 'accord' | 'choix';
 
 export function Connexion({ navigation, route }: Props<'connexion'>) {
+  const { T } = useLook();
   const [step, setStep] = useState<Step>(route.params?.code ? 'adresse' : 'passe'), [viaCode, setViaCode] = useState(false);
   const [email, setEmail] = useState(''), [password, setPassword] = useState(''), [code, setCode] = useState('');
   const [say, setSay, run] = useSay();
@@ -75,13 +76,12 @@ export function Connexion({ navigation, route }: Props<'connexion'>) {
   return (
     <Page>
       {head}
-      <Text style={T.fort}>{tr('Un compte sert à jeter des bouteilles et à garder ton carnet de bord. Pour chercher, tu n\'en as pas besoin.')}</Text>
-      <Text style={T.doux}>{tr('Ton compte est le même que sur bouteilleocean.com.')} {tr('Cet appareil reste ensuite connecté, sauf si tu ne l\'utilises pas pendant 6 mois.')}</Text>
+      <Text style={T.fort}>{tr('Un compte pour jeter tes bouteilles et garder ton carnet. Pour chercher, pas besoin.')}</Text>
       {address}
       <Field key="passe" testID="mot-de-passe" label={tr('Mot de passe')} value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" autoCorrect={false} textContentType="password" autoComplete="current-password" onSubmitEditing={signIn} />
       <Status say={say} />
       <Button big label={tr('Continuer')} onPress={signIn} />
-      <Text style={T.doux}>{tr('Première fois, mot de passe oublié, ou pas envie d\'en avoir un ?')}</Text>
+      <Text style={T.doux}>{tr('Première fois, ou pas de mot de passe ?')}</Text>
       <Button kind="contour" label={tr('Recevoir un code par e-mail')} onPress={() => show('adresse')} />
       {invite}
     </Page>

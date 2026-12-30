@@ -7,12 +7,14 @@ import { load, save, session } from '../stock';
 import { claimFinds, localFinds, SEEN, type Found } from '../trouvailles';
 import { Affichette, big } from '../affiche';
 import { countryName, loadCountries } from '../pays';
-import { Button, C, day, Link, Page, S, Status, T } from '../ui';
+import { Button, day, Link, Page, S, Status, useLook, themed } from '../ui';
 import { LOCALE, tr } from '../../../core/langue.ts';
 
 type Line = Omit<Found, 'receipt' | 'signed'>;
 
 export function Passeport({ head }: { head: ReactNode }) {
+  const { P, T } = useLook();
+  const A = useA();
   const { navigate } = useNavigation(), { width } = useWindowDimensions(), side = (width - 52) / 2;
   const [data, setData] = useState<{ finds: Line[]; list: Country[]; note: string } | null>(null);
   useFocusEffect(useCallback(() => {
@@ -38,7 +40,7 @@ export function Passeport({ head }: { head: ReactNode }) {
   const finds = [...data.finds].sort((a, b) => a.found_at.localeCompare(b.found_at)), known = data.list.length > 0;
   const { km, codes, badges } = passport(finds, data.list);
   const n = (v: number, one: string, many: string) => (
-    <View key={many}><Text style={[big(48), { color: C.nuit }]}>{Math.round(v).toLocaleString(LOCALE)}</Text><Text style={T.doux}>{v < 2 ? one : many}</Text></View>
+    <View key={many}><Text style={[big(48), { color: P.titre }]}>{Math.round(v).toLocaleString(LOCALE)}</Text><Text style={T.doux}>{v < 2 ? one : many}</Text></View>
   );
   return (
     <Page top head={head}>
@@ -61,15 +63,15 @@ export function Passeport({ head }: { head: ReactNode }) {
       <View style={S.bloc}>
         <Text accessibilityRole="header" style={T.h2}>{tr('Badges')}</Text>
         <View style={S.actions}>{badges.filter((b) => known || b.done).map((b) => (
-          <View key={b.name} style={{ flexBasis: '46%', flexGrow: 1, padding: 14, borderWidth: 3, borderStyle: b.done ? 'solid' : 'dashed', borderColor: C.nuit, backgroundColor: b.done ? C.nuit : undefined }}>
-            <Text style={[T.nom, { fontSize: 18, lineHeight: 19 }, b.done && { color: C.jaune }]}>{b.name}</Text><Text style={[T.doux, b.done && { color: C.blanc }]}>{b.done ? tr`Obtenu : ${b.detail}` : b.detail}</Text>
+          <View key={b.name} style={{ flexBasis: '46%', flexGrow: 1, padding: 14, borderWidth: 3, borderStyle: b.done ? 'solid' : 'dashed', borderColor: b.done ? P.plein : P.bord, backgroundColor: b.done ? P.plein : undefined }}>
+            <Text style={[T.nom, { fontSize: 18, lineHeight: 19 }, b.done && { color: P.surPlein }]}>{b.name}</Text><Text style={[T.doux, b.done && { color: P.surPleinTexte }]}>{b.done ? tr`Obtenu : ${b.detail}` : b.detail}</Text>
           </View>))}</View>
       </View>
       {session.get() ? null : <Link label={tr("Ce carnet de bord est gardé sur cet appareil. Connecte-toi pour ne pas le perdre.")} onPress={() => navigate('connexion')} />}
     </Page>
   );
 }
-const A = StyleSheet.create({
+const useA = themed((P) => StyleSheet.create({
   album: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 18 },
-  vide: { borderWidth: 4, borderStyle: 'dashed', borderColor: C.nuit, alignItems: 'center', justifyContent: 'center', padding: 10 },
-});
+  vide: { borderWidth: 4, borderStyle: 'dashed', borderColor: P.bord, alignItems: 'center', justifyContent: 'center', padding: 10 },
+}));

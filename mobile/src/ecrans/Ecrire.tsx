@@ -26,9 +26,9 @@ import { around, Plan, span } from '../plan';
 import { locate } from '../position';
 import { changed, forget, load, save, session, store } from '../stock';
 import { Bandeau, Depart, Titre } from '../affiche';
-import { Button, C, Check, day, Field, Link, Options, Page, Paper, S, Status, SurNuit, T, T_NUIT, useSay, useT } from '../ui';
+import { Button, C, Check, day, Field, Link, Options, Page, Paper, S, Status, SurNuit, T_NUIT, useSay, useLook, themed } from '../ui';
 import { Surligner } from '../surligner';
-import { RollUp, SHEET, SMALL_BOTTLE, SmallBottle, ThrowAway, useCalm, type Box } from '../voyage';
+import { RollUp, SMALL_BOTTLE, useSheet, SmallBottle, ThrowAway, useCalm, type Box } from '../voyage';
 import { LOCALE, tr } from '../../../core/langue.ts';
 
 const LOCAL = 'brouillon', SIGN = 'signature', VOICE_MAX = 180;
@@ -36,6 +36,7 @@ const blank = (): Draft => ({ id: randomUUID(), title: '', body: '', preview: ''
 
 /** Date choisie. L'iPhone montre son sélecteur dans la page, Android ouvre le sien. */
 export function Moment({ label, value, onChange }: { label: string; value: Date; onChange: (d: Date | null) => void }) {
+  const { P, T } = useLook();
   const change = () => {
     DateTimePickerAndroid.open({ value, mode: 'date', onChange: (e, d) => {
       if (e.type === 'set' && d) DateTimePickerAndroid.open({ value: d, mode: 'time', is24Hour: true, onChange: (f, t) => { if (f.type === 'set' && t) onChange(t); } });
@@ -45,7 +46,7 @@ export function Moment({ label, value, onChange }: { label: string; value: Date;
     <View style={{ gap: 6 }}>
       <Text style={T.label}>{label}</Text>
       <View style={[S.ligne, { flexWrap: 'wrap' }]}>
-        {Platform.OS === 'ios' ? <DateTimePicker value={value} mode="datetime" display="compact" locale={LOCALE} accentColor={C.nuit} onChange={(_, d) => d && onChange(d)} style={{ marginLeft: -10 }} />
+        {Platform.OS === 'ios' ? <DateTimePicker value={value} mode="datetime" display="compact" locale={LOCALE} accentColor={P.plein} onChange={(_, d) => d && onChange(d)} style={{ marginLeft: -10 }} />
               : <Button kind="contour" label={value.toLocaleString(LOCALE, { dateStyle: 'medium', timeStyle: 'short' })} onPress={change} />}
         <Link label={tr("Retirer")} onPress={() => onChange(null)} />
       </View>
@@ -78,7 +79,8 @@ function Recorder({ done, say }: { done: (uri: string) => Promise<void>; say: (t
 }
 
 function Picker({ bottle, media, setMedia, sent, setSent }: { bottle: string; media: Attached[]; setMedia: (m: Attached[]) => void; sent: FileView[]; setSent: (s: FileView[]) => void }) {
-  const [say, setSay, run] = useSay(), T = useT();
+  const { T } = useLook();
+  const [say, setSay, run] = useSay();
   const latest = useRef(media);
   latest.current = media;
   const add = useCallback((kind: Kind, uri: string) => run(async () => { setMedia([...latest.current, await keepFile(kind, uri)]); }), [run, setMedia]);
@@ -147,6 +149,8 @@ export function Cover({ bottle, media, setMedia, sent, setSent }: { bottle: stri
 
 /** Indices, avec leur distance. */
 export function Indices({ hints, onChange }: { hints: Hint[]; onChange: (h: Hint[]) => void }) {
+  const { T } = useLook();
+  const E = useE();
   return <>
     {hints.map((x, i) => {
       const change = (more: Partial<Hint>) => onChange(hints.map((y, j) => (j === i ? { ...y, ...more } : y)));
@@ -168,6 +172,7 @@ export function Indices({ hints, onChange }: { hints: Hint[]; onChange: (h: Hint
 
 /** Présence sur Google, avec ce qu'elle change. */
 export function SurGoogle({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
+  const { T } = useLook();
   return <View>
     <Check label={tr("Visible aussi sur Google")} on={on} onPress={() => onChange(!on)} />
     <Text style={T.doux}>{tr('Dans la recherche et dans Google Earth. Si tu l\'éteins plus tard, Google peut la montrer encore quelque temps.')}</Text>
@@ -175,6 +180,9 @@ export function SurGoogle({ on, onChange }: { on: boolean; onChange: (on: boolea
 }
 
 function Editor({ start, fresh, reset }: { start: Draft & { files?: FileView[]; cover?: FileView | null }; fresh: boolean; reset: () => void }) {
+  const { P, T } = useLook();
+  const E = useE();
+  const SHEET = useSheet();
   const { navigate } = useNavigation(), map = useRef<MapView>(null);
   const [d, setD] = useState<Draft>(() => upToDate({ ...blank(), ...start })), [sent, setSent] = useState(start.files ?? []), [cover, setCover] = useState(start.cover ?? null);
   const [name, setName] = useState(() => load(SIGN, ''));
@@ -338,9 +346,9 @@ function Editor({ start, fresh, reset }: { start: Draft & { files?: FileView[]; 
       <Bandeau photo="houle" height={264} under={under}><Text style={T_NUIT.label}>{tr`${1} sur 3`}</Text><Titre text={tr("Écris ici")} max={100} color={C.jaune} />
         <Invitation covered={70} text={tr('Pendant la bêta, jeter une bouteille est réservé aux invités. Sans compte, ton texte reste sur cet appareil.')} /></Bandeau>
       <View ref={sheet} collapsable={false} style={{ marginTop: -70 }}><Paper>
-        {titled ? <TextInput testID="titre" accessibilityLabel={tr("Titre")} autoFocus={!d.title} placeholder={tr("Ton titre")} placeholderTextColor="#4C6B77" maxLength={120} multiline scrollEnabled={false} submitBehavior="blurAndSubmit" value={d.title} onChangeText={(title) => put({ title: title.replace(/\n+/g, ' ') })} style={SHEET.titre} /> : null}
-        <TextInput testID="message" accessibilityLabel={tr("Message")} placeholder={tr("Écris ce que tu veux…")} placeholderTextColor="#4C6B77" multiline scrollEnabled={false} maxLength={5000} value={d.body} onChangeText={(body) => setD((x) => ({ ...x, ...rewrite(x, body) }))} style={SHEET.corps} />
-        {signed ? <TextInput accessibilityLabel={tr("Signature, la même pour toutes tes bouteilles")} autoFocus={!name} placeholder={tr("Ta signature")} placeholderTextColor="#4C6B77" maxLength={60} value={name} onChangeText={setName} style={[T.signature, { color: C.nuit, padding: 0 }]} /> : null}
+        {titled ? <TextInput testID="titre" accessibilityLabel={tr("Titre")} autoFocus={!d.title} placeholder={tr("Ton titre")} placeholderTextColor={P.efface} maxLength={120} multiline scrollEnabled={false} submitBehavior="blurAndSubmit" value={d.title} onChangeText={(title) => put({ title: title.replace(/\n+/g, ' ') })} style={SHEET.titre} /> : null}
+        <TextInput testID="message" accessibilityLabel={tr("Message")} placeholder={tr("Écris ce que tu veux…")} placeholderTextColor={P.efface} multiline scrollEnabled={false} maxLength={5000} value={d.body} onChangeText={(body) => setD((x) => ({ ...x, ...rewrite(x, body) }))} style={SHEET.corps} />
+        {signed ? <TextInput accessibilityLabel={tr("Signature, la même pour toutes tes bouteilles")} autoFocus={!name} placeholder={tr("Ta signature")} placeholderTextColor={P.efface} maxLength={60} value={name} onChangeText={setName} style={[T.signature, { padding: 0 }]} /> : null}
       </Paper></View>
       {titled && signed ? null : <View style={[S.ligne, { flexWrap: 'wrap', gap: 22 }]}>
         {titled ? null : <Link label={tr("Ajouter un titre")} onPress={() => setTitled(true)} />}
@@ -378,10 +386,10 @@ function Editor({ start, fresh, reset }: { start: Draft & { files?: FileView[]; 
       <Button kind="contour" label={tr("Garder en brouillon")} onPress={later} />
     </Page> : <Page key="avant" top={fresh}>
       <View>{count}<Titre text={tr("Avant de jeter")} max={60} /><Link label={tr("Revenir à l'endroit")} onPress={() => turn(2)} /></View>
-      <View style={{ marginHorizontal: -20, backgroundColor: C.blanc }}>
+      <View style={{ marginHorizontal: -20, backgroundColor: P.feuille }}>
         {recap(d, { name, cover: hasCover }, day).map(([k, title, value]) => {
           const on = row === k;
-          return <View key={k} style={{ borderBottomWidth: 2, borderBottomColor: C.trait }}>
+          return <View key={k} style={{ borderBottomWidth: 2, borderBottomColor: P.trait }}>
             <Pressable testID={`ligne-${k}`} accessibilityRole="button" accessibilityState={k === 'endroit' ? undefined : { expanded: on }} onPress={() => (k === 'endroit' ? turn(2) : setRow(on ? null : k))}
               style={({ pressed }) => [S.ligne, { paddingHorizontal: 20, paddingVertical: 12, minHeight: 60, opacity: pressed ? 0.6 : 1 }]}>
               <View style={{ flex: 1 }}><Text style={T.doux}>{title}</Text><Text style={T.label}>{value}</Text></View>
@@ -401,11 +409,11 @@ function Editor({ start, fresh, reset }: { start: Draft & { files?: FileView[]; 
     </View>
   );
 }
-const E = StyleSheet.create({
-  apercu: { backgroundColor: C.blanc, padding: 16, gap: 4 },
-  alerte: { paddingLeft: 12, borderLeftWidth: 4, borderLeftColor: C.nuit },
-  rond: { width: 44, height: 44, borderRadius: 22, borderWidth: 2.5, borderColor: C.nuit, alignItems: 'center', justifyContent: 'center' },
-});
+const useE = themed((P) => StyleSheet.create({
+  apercu: { backgroundColor: P.carte, padding: 16, gap: 4 },
+  alerte: { paddingLeft: 12, borderLeftWidth: 4, borderLeftColor: P.bord },
+  rond: { width: 44, height: 44, borderRadius: 22, borderWidth: 2.5, borderColor: P.bord, alignItems: 'center', justifyContent: 'center' },
+}));
 
 const stored = () => load<Draft | null>(LOCAL, null);
 /** Prépare la prochaine étape d'un parcours, en gardant ce qui est déjà écrit. */

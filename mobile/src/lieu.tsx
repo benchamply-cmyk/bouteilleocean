@@ -3,19 +3,21 @@ import { Image, Text, View } from 'react-native';
 import { formatPos, plusCode, type Point } from '../../core/geo.ts';
 import type { Place, Spot } from '../../core/types.ts';
 import { fileUrl } from './api';
-import { C, S, T } from './ui';
+import { S, useLook } from './ui';
 import { tr } from '../../core/langue.ts';
 
 export const placeText = (b: Pick<Spot, 'spot' | 'city'>): string => [b.spot, b.city].filter(Boolean).join(', ');
 
 /** Sans réseau, une photo qui ne vient pas laisse la place au reste. */
 export function PhotoLieu({ uri }: { uri: string }) {
+  const { P } = useLook();
   const [failed, setFailed] = useState('');
-  return failed === uri ? null : <Image source={{ uri }} accessibilityLabel={tr("Photo du lieu")} resizeMode="cover" onError={() => setFailed(uri)} style={{ width: '100%', aspectRatio: 16 / 9, backgroundColor: C.trait }} />;
+  return failed === uri ? null : <Image source={{ uri }} accessibilityLabel={tr("Photo du lieu")} resizeMode="cover" onError={() => setFailed(uri)} style={{ width: '100%', aspectRatio: 16 / 9, backgroundColor: P.trait }} />;
 }
 
 /** Fiche du lieu : photo, nom, ville, coordonnées et code plus. Une zone n'a ni coordonnées ni code, qui passeraient pour le vrai point. */
 export function FicheLieu({ b }: { b: Spot & Point & { place?: Place } }) {
+  const { T } = useLook();
   const text = placeText(b), exact = (b.place ?? 'exacte') === 'exacte';
   if (!b.cover && !text && !exact) return null;
   return (

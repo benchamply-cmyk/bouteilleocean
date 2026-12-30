@@ -3,7 +3,7 @@ import { DefaultTheme, getStateFromPath, NavigationContainer, type LinkingOption
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import * as Notifications from 'expo-notifications';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { refreshMap } from './carte';
 import { Accueil, welcomed } from './ecrans/Accueil';
@@ -23,7 +23,7 @@ import { nav, type Pages, type Props, type Tabs } from './nav';
 import { passages, words } from './passages';
 import { freshNews } from './nouvelles';
 import { registerWake, watchAround } from './taches';
-import { C, F, Icone, useStock } from './ui';
+import { C, F, Icone, useStock, useLook } from './ui';
 import { ICONS } from '../../core/affiche.ts';
 import { tr } from '../../core/langue.ts';
 
@@ -33,12 +33,13 @@ const Stack = createNativeStackNavigator<Pages>();
 const icon = (name: keyof typeof ICONS) => ({ color, size }: { color: string; size: number }) => <Icone name={name} color={color} size={size} />;
 
 function Onglets({ navigation }: Props<'onglets'>) {
+  const { P } = useLook();
   useStock();
   const [seen, setSeen] = useState(welcomed);
   const left = waiting().length + passages().length + words().length + Object.keys(freshNews()).length;
   if (!seen) return <Accueil done={(screen) => { navigation.navigate('onglets', { screen }); setSeen(true); }} />;
   return (
-    <Tab.Navigator screenOptions={{ headerShown: false, tabBarActiveTintColor: C.jaune, tabBarInactiveTintColor: C.blanc, tabBarLabelStyle: { fontFamily: F.gras, fontSize: 12 }, tabBarStyle: { backgroundColor: C.nuit, borderTopWidth: 0 } }}>
+    <Tab.Navigator screenOptions={{ headerShown: false, tabBarActiveTintColor: C.jaune, tabBarInactiveTintColor: C.blanc, tabBarLabelStyle: { fontFamily: F.gras, fontSize: 12 }, tabBarStyle: { backgroundColor: P.barre, borderTopWidth: 0 } }}>
       <Tab.Screen name="carte" component={Carte} options={{ title: tr('Carte'), tabBarIcon: icon('carte') }} />
       <Tab.Screen name="ecrire" component={Ecrire} options={{ title: tr('Jeter'), tabBarIcon: icon('miennes'), tabBarItemStyle: { backgroundColor: C.jaune }, tabBarActiveTintColor: C.nuit, tabBarInactiveTintColor: C.nuit }} />
       <Tab.Screen name="carnet" component={Carnet} options={{ title: tr('Carnet'), tabBarIcon: icon('passeport'), tabBarBadge: left || undefined, tabBarBadgeStyle: { backgroundColor: C.jaune, color: C.nuit } }} />
@@ -49,7 +50,6 @@ function Onglets({ navigation }: Props<'onglets'>) {
 /** L'accueil de la première ouverture, revu depuis les réglages. */
 const Presentation = ({ navigation }: Props<'presentation'>) => <Accueil done={(screen) => navigation.popTo('onglets', { screen })} />;
 
-const theme = { ...DefaultTheme, colors: { ...DefaultTheme.colors, primary: C.nuit, background: C.jaune, card: C.jaune, text: C.nuit, border: C.trait } };
 const linking: LinkingOptions<Pages> = {
   prefixes: ['bouteilleocean://', 'https://bouteilleocean.com'],
   config: { initialRouteName: 'onglets', screens: {
@@ -71,6 +71,7 @@ function follow(r: Notifications.NotificationResponse | null): void {
 }
 
 export function App() {
+  const { P, sombre } = useLook();
   useEffect(() => {
     void registerWake().catch(() => {});
     // Les alertes suivent la carte la plus récente à chaque ouverture.
@@ -78,13 +79,14 @@ export function App() {
     const stop = startSending(() => { void refreshMap().then(watchAround).catch(() => {}); }), tap = Notifications.addNotificationResponseReceivedListener(follow);
     return () => { stop(); tap.remove(); };
   }, []);
+  const theme = useMemo(() => ({ ...DefaultTheme, dark: sombre, colors: { ...DefaultTheme.colors, primary: P.titre, background: P.fond, card: P.fond, text: P.encre, border: P.trait } }), [P, sombre]);
   return (
     <SafeAreaProvider>
-      <StatusBar style="dark" />
+      <StatusBar style={sombre ? 'light' : 'dark'} />
       <NavigationContainer ref={nav} theme={theme} linking={linking} onReady={() => follow(Notifications.getLastNotificationResponse())}>
-        <Stack.Navigator screenOptions={{ headerTintColor: C.nuit, headerStyle: { backgroundColor: C.jaune }, headerShadowVisible: false, headerTitleStyle: { fontFamily: F.gras, fontSize: 17, color: C.nuit }, headerBackButtonDisplayMode: 'minimal' }}>
+        <Stack.Navigator screenOptions={{ headerTintColor: P.encre, headerStyle: { backgroundColor: P.fond }, headerShadowVisible: false, headerTitleStyle: { fontFamily: F.gras, fontSize: 17, color: P.encre }, headerBackButtonDisplayMode: 'minimal' }}>
           <Stack.Screen name="onglets" component={Onglets} options={{ headerShown: false, title: tr('Accueil') }} />
-          <Stack.Screen name="bouteille" component={Bouteille} options={{ title: tr('Bouteille'), headerTitle: '', headerStyle: { backgroundColor: C.nuit }, headerTintColor: C.blanc }} />
+          <Stack.Screen name="bouteille" component={Bouteille} options={{ title: tr('Bouteille'), headerTitle: '', headerStyle: { backgroundColor: P.barre }, headerTintColor: C.blanc }} />
           <Stack.Screen name="itineraire" component={Itineraire} options={{ title: tr('Itinéraire') }} />
           <Stack.Screen name="lettre" component={LettrePrivee} options={{ title: tr('Une bouteille pour toi') }} />
           <Stack.Screen name="mienne" component={Mienne} options={{ title: tr('Ma bouteille') }} />
