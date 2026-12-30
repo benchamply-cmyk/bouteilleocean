@@ -11,11 +11,12 @@ final class Plan
     private const INDEX = 'https://tiles.openfreemap.org/planet';
     /** Tuiles lues au plus pour une carte, et temps total laissé à la lecture, en secondes. */
     private const TILES = 16;
-    private const PATIENCE = 18;
+    private const PATIENCE = 24;
     private const ROADS = ['motorway' => 1, 'trunk' => 1, 'primary' => 1, 'secondary' => 1, 'tertiary' => 1, 'minor' => 2, 'service' => 2, 'busway' => 2, 'raceway' => 2, 'track' => 3, 'path' => 3, 'pier' => 3, 'rail' => 4, 'transit' => 4, 'ferry' => 5];
     private const GREEN = ['wood', 'grass', 'wetland', 'farmland'];
-    /** Au-delà, en octets, les bâtiments ne sont pas gardés : la carte doit rester légère à télécharger. */
+    /** Poids visé, en octets, et part toujours laissée aux maisons : en ville, seules les plus proches de la bouteille sont gardées. */
     private const HEAVY = 700_000;
+    private const HOUSES = 200_000;
 
     /** @param ?Closure(string $url): string $get lecture d'une adresse (remplacée dans les tests) ; '' : rien à cette adresse */
     public function __construct(private ?Closure $get = null) {}
@@ -39,7 +40,9 @@ final class Plan
             if (($x1 - $x0 + 1) * ($y1 - $y0 + 1) <= self::TILES || $z === 0) break;
         }
         $out = ['water' => [], 'sand' => [], 'green' => [], 'streams' => [], 'roads' => [], 'buildings' => [], 'names' => []];
-        $said = [];
+        $said = $houses = [];
+        // Détail utile : plus la carte est large, moins elle en a besoin.
+        $step = $z >= 13 ? max(1.5, $r / 600) : 12;
         for ($x = $x0; $x <= $x1; $x++) for ($y = max(0, $y0); $y <= min($n - 1, $y1); $y++) {
             if (time() > $end) throw new RuntimeException('Carte : trop long');
             $data = $this->read(str_replace(['{z}', '{x}', '{y}'], [(string)$z, (string)((($x % $n) + $n) % $n), (string)$y], $url));
@@ -61,8 +64,10 @@ final class Plan
                 if ($kind === null) continue;
                 $shape = [];
                 foreach ($lines as $line) {
-                    $pts = self::thin(array_map(fn(array $q): array => $at(...$q), $line), $z >= 13 ? 1.5 : 12);
-                    if (self::near($pts, $r) && ($type === 1 || count($pts) > ($type === 3 ? 2 : 1))) $shape[] = $pts;
+                    $pts = array_map(fn(array $q): array => $at(...$q), $line);
+                    if (!self::near($pts, $r) || $type === 3 && self::tiny($pts, $r / 200)) continue;
+                    $pts = self::thin($pts, $step);
+                    if ($type === 1 || count($pts) > ($type === 3 ? 2 : 1)) $shape[] = $pts;
                 }
                 if (!$shape) continue;
                 if ($kind === 'names') {
@@ -75,12 +80,18 @@ final class Plan
                     $said[$text] = true;
                     $out['names'][] = ['t' => mb_substr($text, 0, 60), 'x' => $px, 'y' => $py, 'k' => ['place' => 1, 'mountain_peak' => 2, 'water_name' => 3, 'transportation_name' => 4][$name]];
                 } elseif ($kind === 'roads') $out['roads'][] = ['c' => self::ROADS[$class], 'd' => array_map(self::flat(...), $shape)];
+                elseif ($kind === 'buildings') foreach ($shape as $pts) $houses[] = [min(array_map(fn(array $q): float => hypot(...$q), $pts)), self::flat($pts)];
                 else $out[$kind][] = array_map(self::flat(...), $shape);
             }
         }
         usort($out['names'], fn(array $a, array $b): int => $a['k'] <=> $b['k']);
         $out['names'] = array_slice($out['names'], 0, 150);
-        if (strlen((string)json_encode($out)) > self::HEAVY) $out['buildings'] = [];
+        usort($houses, fn(array $a, array $b): int => $a[0] <=> $b[0]);
+        $left = max(self::HOUSES, self::HEAVY - strlen((string)json_encode($out)));
+        foreach ($houses as [, $flat]) {
+            if (($left -= strlen((string)json_encode($flat)) + 3) < 0) break;
+            $out['buildings'][] = [$flat];
+        }
         return ['lat' => $lat, 'lon' => $lon, 'r' => (int)round($r)] + $out;
     }
 
@@ -108,6 +119,14 @@ final class Plan
         $x = array_column($pts, 0);
         $y = array_column($pts, 1);
         return $pts && min($x) <= $r && max($x) >= -$r && min($y) <= $r && max($y) >= -$r;
+    }
+
+    /** Surface trop petite pour se voir sur cette carte. */
+    private static function tiny(array $pts, float $size): bool
+    {
+        $x = array_column($pts, 0);
+        $y = array_column($pts, 1);
+        return max($x) - min($x) < $size && max($y) - min($y) < $size;
     }
 
     /** Retire les points trop proches du précédent : invisibles, ils pèseraient pour rien. */
