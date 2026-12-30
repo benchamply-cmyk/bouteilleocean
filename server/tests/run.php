@@ -1123,8 +1123,18 @@ check($atlas($jo) === 200, 'atlas : envoyé');
 $book = $unzip($file['data']);
 $pages = array_filter($book, static fn(string $k): bool => (bool)preg_match('#/(page-|couverture|nav).*xhtml$#', $k), ARRAY_FILTER_USE_KEY);
 $all = implode('', $pages);
-check($subject === 'Ton atlas de bouteilles' && $file['name'] === 'mon-atlas.epub' && array_filter($pages, static fn(string $p): bool => !(new DOMDocument())->loadXML($p)) === [] && (new DOMDocument())->loadXML($book['OEBPS/livre.opf']), 'atlas : pages bien formées');
+check($subject === 'Ton recueil de bouteilles' && $file['name'] === 'mes-bouteilles.epub' && array_filter($pages, static fn(string $p): bool => !(new DOMDocument())->loadXML($p)) === [] && (new DOMDocument())->loadXML($book['OEBPS/livre.opf']), 'atlas : pages bien formées');
 check(str_contains($all, '3 bouteilles, jetées et trouvées') && substr_count($all, 'class="carte"') === 3 && isset($book['OEBPS/photo-0-0.jpg']) && substr_count($all, 'Une ligne &amp; sa suite.') === 60, 'atlas : une carte par bouteille, message entier sur plusieurs pages');
+$looks = [];
+foreach (Carnet::NAMES as $style) {
+    $sent = $atlas($jo, ['style' => $style]);
+    $b = $unzip(end($mails)[3]['data']);
+    $xhtml = array_filter($b, static fn(string $k): bool => str_ends_with($k, 'html') || str_ends_with($k, '.opf'), ARRAY_FILTER_USE_KEY);
+    preg_match_all('/href="([^"#]+)"/', $b['OEBPS/livre.opf'], $m);
+    $looks[$style] = $sent === 200 && array_filter($xhtml, static fn(string $p): bool => !(new DOMDocument())->loadXML($p)) === [] && array_filter($m[1], static fn(string $f): bool => ($b["OEBPS/$f"] ?? '') === '') === []
+        && substr_count(implode('', $xhtml), 'class="carte"') === 3 && substr_count(implode('', $xhtml), 'Une ligne &amp; sa suite.') === 60 && getimagesizefromstring($b['OEBPS/couverture.jpg'])[0] === 1350 ? md5($b['OEBPS/couverture.jpg']) : null;
+}
+check(count(array_unique(array_filter($looks))) === 3 && $atlas($jo, ['style' => 'autre']) === 422, 'recueil : trois styles au choix, complets, chacun avec sa couverture');
 $store->run("INSERT INTO finds (id, bottle_id, user_id, token_hash, name, note, lat, lon, found_at) SELECT 'atlas-tom', 'copie-pub', id, 'x', '', '', 0, 0, '2026-12-30T10:00:00Z' FROM users WHERE email = 'copie-tom@exemple.fr'");
 check($atlas($tom) === 200, 'atlas : bouteille trouvée');
 $all = implode('', $unzip(end($mails)[3]['data']));

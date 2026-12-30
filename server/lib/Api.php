@@ -1684,13 +1684,15 @@ final class Api
         $to = $this->email($in);
         $format = $in['format'] ?? 'pdf';
         if (!in_array($format, ['pdf', 'epub'], true)) throw new ApiError(422, 'format', 'Format inconnu.');
-        // Le carnet entier, ou une seule bouteille.
+        // Le recueil entier, dans le style choisi, ou une seule bouteille.
+        $style = $in['style'] ?? Carnet::NAMES[0];
+        if (!in_array($style, Carnet::NAMES, true)) throw new ApiError(422, 'style', 'Style inconnu.');
         $book = ($in['book'] ?? false) === true ? $this->toBind($user) : null;
         [$b, $find, $mine] = $book === null ? $this->toCopy($in, $user) : [['id' => 'carnet'], null, true];
 
         // L'appareil redemande la même copie s'il n'a pas reçu la réponse : elle ne part qu'une fois.
         $ref = self::text($in, 'ref', 64);
-        $once = 'copieref:' . $this->hash('copie', "$ref:{$b['id']}:$to:$format");
+        $once = 'copieref:' . $this->hash('copie', "$ref:{$b['id']}:$to:$format:$style");
         if ($ref !== '' && !$this->store->allow($once, 1, 86400, $now)) return ['ok' => true];
         try {
             $full = 'Trop de copies demandées aujourd\'hui. Réessaie demain.';
@@ -1698,10 +1700,10 @@ final class Api
                 if (!$this->store->allow("copie-$who", $max, 86400, $now)) throw new ApiError(429, 'trop_de_copies', $full);
             }
             $en = self::lang($in) === 'en';
-            $file = $book !== null ? Carnet::make(array_map(fn(array $q): array => $this->copyOf($q[0], $q[1], $q[2], $en), $book), $user['name'], substr($this->hash('carnet', $user['id']), 0, 32), $en ? 'en' : 'fr', $now) : Souvenir::make($format, $this->copyOf($b, $find, $mine, $en), ($en ? 'bottle-' : 'bouteille-') . $b['num'], $now);
+            $file = $book !== null ? Carnet::make(array_map(fn(array $q): array => $this->copyOf($q[0], $q[1], $q[2], $en), $book), $user['name'], substr($this->hash('carnet', $user['id']), 0, 32), $en ? 'en' : 'fr', $now, $style) : Souvenir::make($format, $this->copyOf($b, $find, $mine, $en), ($en ? 'bottle-' : 'bouteille-') . $b['num'], $now);
             $sent = $en
-                ? ($this->mail)($to, $book !== null ? 'Your atlas of bottles' : 'A copy of your bottle', ($book !== null ? 'Here is an atlas of bottles, as' : 'Here is the copy of a bottle, as') . " requested on Bouteille Ocean. It is attached.\n\nYou didn't ask for it? Someone typed your address: we haven't kept it, and you have nothing to do.\n\n{$this->site}\n", $file)
-                : ($this->mail)($to, $book !== null ? 'Ton atlas de bouteilles' : 'La copie de ta bouteille', ($book !== null ? "Voici un atlas de bouteilles, demandé sur Bouteille Ocean. Il est en pièce jointe et s'ouvre dans une application de livres." : "Voici la copie d'une bouteille, demandée sur Bouteille Ocean. Elle est en pièce jointe.") . "\n\nTu n'as rien demandé ? Quelqu'un a écrit ton adresse : elle n'est pas gardée, et tu n'as rien à faire.\n\n{$this->site}\n", $file);
+                ? ($this->mail)($to, $book !== null ? 'Your collection of bottles' : 'A copy of your bottle', ($book !== null ? 'Here is a collection of bottles, as' : 'Here is the copy of a bottle, as') . " requested on Bouteille Ocean. It is attached.\n\nYou didn't ask for it? Someone typed your address: we haven't kept it, and you have nothing to do.\n\n{$this->site}\n", $file)
+                : ($this->mail)($to, $book !== null ? 'Ton recueil de bouteilles' : 'La copie de ta bouteille', ($book !== null ? "Voici un recueil de bouteilles, demandé sur Bouteille Ocean. Il est en pièce jointe et s'ouvre dans une application de livres." : "Voici la copie d'une bouteille, demandée sur Bouteille Ocean. Elle est en pièce jointe.") . "\n\nTu n'as rien demandé ? Quelqu'un a écrit ton adresse : elle n'est pas gardée, et tu n'as rien à faire.\n\n{$this->site}\n", $file);
             if (!$sent) throw new ApiError(502, 'envoi', "La copie n'est pas partie. Réessaie plus tard.");
         } catch (Throwable $e) {
             if ($ref !== '') $this->store->run('DELETE FROM hits WHERE k = ?', [$once]);
@@ -1711,21 +1713,21 @@ final class Api
     }
 
     /**
-     * Bouteilles du carnet, dans l'ordre du voyage : jetées et trouvées par ce compte. Il demande un compte avec un mot de passe (choix de Ben : « compte sécurisé »).
+     * Bouteilles du recueil, dans l'ordre du voyage : jetées et trouvées par ce compte. Il demande un compte avec un mot de passe (choix de Ben : « compte sécurisé »).
      * Une bouteille retirée, supprimée ou d'une personne bloquée n'y est plus.
      * @return array<int, array{array, ?array, bool}>
      */
     private function toBind(?array $user): array
     {
         if ($user === null) throw new ApiError(401, 'session', 'Connecte-toi pour continuer.');
-        if (!str_starts_with($user['password'], '$')) throw new ApiError(403, 'mot_de_passe', "L'atlas demande un compte avec un mot de passe. Choisis-en un dans ton compte.");
+        if (!str_starts_with($user['password'], '$')) throw new ApiError(403, 'mot_de_passe', "Le recueil demande un compte avec un mot de passe. Choisis-en un dans ton compte.");
         $all = [];
         foreach ($this->store->all('SELECT b.*, u.name, ' . self::COVER . ' FROM bottles b JOIN users u ON u.id = b.user_id WHERE b.user_id = ? AND b.thrown_at IS NOT NULL AND b.suspended = 0', [$user['id']]) as $b) $all[] = [$b['thrown_at'], [$b, null, true]];
         $finds = array_column($this->store->all('SELECT * FROM finds WHERE user_id = ? ORDER BY found_at DESC', [$user['id']]), null, 'bottle_id');
         foreach (array_chunk(array_keys($finds), 200) as $ids) {
             foreach ($this->seen($user, 'AND b.id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')', $ids) as $b) if ($b['user_id'] !== $user['id']) $all[] = [$finds[$b['id']]['found_at'], [$b, $finds[$b['id']], false]];
         }
-        if ($all === []) throw new ApiError(409, 'carnet_vide', 'Ton atlas est encore vide. Jette ou trouve une première bouteille.');
+        if ($all === []) throw new ApiError(409, 'carnet_vide', 'Ton recueil est encore vide. Jette ou trouve une première bouteille.');
         usort($all, static fn(array $a, array $b): int => $a[0] <=> $b[0]);
         return array_column(array_slice($all, -self::BOOK_MAX), 1);
     }

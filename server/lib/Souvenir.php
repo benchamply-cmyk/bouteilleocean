@@ -316,7 +316,7 @@ final class Police
         return $out;
     }
 
-    private function width(string $t, float $size): float
+    public function width(string $t, float $size): float
     {
         $w = 0;
         // Un signe absent est compté large : il vient d'une autre police.

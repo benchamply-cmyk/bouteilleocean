@@ -9,10 +9,13 @@ const ask = (ref: string, more: Partial<Ask> = {}): Ask => ({ id: 'a', email: 'x
 
 test('copie : envoyée tout de suite, adresse et format proposés la fois suivante', async () => {
   const s = memory(), calls: unknown[][] = [];
-  assert.deepEqual(lastChoice(s), { email: '', format: 'pdf' });
+  assert.deepEqual(lastChoice(s), { email: '', format: 'pdf', style: 'nuit' });
   assert.equal(await askCopy(s, async (...c) => { calls.push(c); }, ask('1')), 'envoyee');
   assert.deepEqual(calls, [['POST', '/copie', ask('1')]]);
-  assert.deepEqual(lastChoice(s), { email: 'x@exemple.fr', format: 'epub' });
+  assert.deepEqual(lastChoice(s), { email: 'x@exemple.fr', format: 'epub', style: 'nuit' });
+  await askCopy(s, async () => {}, ask('2', { id: undefined, book: true, format: 'epub', style: 'aquarelle' }));
+  await askCopy(s, async () => {}, ask('3', { format: 'pdf' }));
+  assert.deepEqual(lastChoice(s), { email: 'x@exemple.fr', format: 'pdf', style: 'aquarelle' }, 'le style du recueil reste, sans changer le format des copies');
   assert.equal(waitingCopies(s).length, 0);
 });
 

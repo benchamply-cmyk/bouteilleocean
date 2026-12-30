@@ -3,13 +3,18 @@
  * Demandée sans réseau, elle attend sur l'appareil et part après la bouteille elle-même.
  */
 import type { Send, Store } from './outbox.ts';
+import { tr } from './langue.ts';
 import { codeOf } from './partage.ts';
 
 export type Format = 'pdf' | 'epub';
-/** La bouteille à copier : la sienne (`id`), une trouvée (`id` et reçu), ou une reçue par lien (`secret`). `book` : le carnet entier, pour un compte avec un mot de passe. */
+/** Style du recueil, choisi à chaque demande. Les mêmes noms que `Carnet::NAMES` sur le serveur. */
+export const STYLES = ['nuit', 'parchemin', 'aquarelle'] as const;
+export type Style = (typeof STYLES)[number];
+export const styleName = (s: Style): string => ({ nuit: tr('Atlas de nuit'), parchemin: tr('Parchemin'), aquarelle: tr('Aquarelle') })[s];
+/** La bouteille à copier : la sienne (`id`), une trouvée (`id` et reçu), ou une reçue par lien (`secret`). `book` : le recueil entier, pour un compte avec un mot de passe. */
 export type What = { book?: true; id?: string; secret?: string; receipt?: string };
 /** `ref` : le serveur n'envoie qu'une fois la même demande, même si l'appareil la répète. */
-export type Ask = What & { email: string; format: Format; lang: string; ref: string };
+export type Ask = What & { email: string; format: Format; style?: Style; lang: string; ref: string };
 type Later = Ask & { at: string };
 
 const QUEUE = 'copies-a-envoyer', LAST = 'copie-adresse', OFFERED = 'copies-proposees', DAYS = 30;
@@ -17,8 +22,8 @@ const read = <T>(s: Store, k: string, empty: T): T => { try { return (JSON.parse
 const write = (s: Store, k: string, v: unknown): void => s.setItem(k, JSON.stringify(v));
 
 export const waitingCopies = (s: Store): Later[] => read<Later[]>(s, QUEUE, []);
-/** Dernière adresse et dernier format, proposés la fois suivante. Ils restent sur l'appareil. */
-export const lastChoice = (s: Store): { email: string; format: Format } => ({ email: '', format: 'pdf', ...read<object>(s, LAST, {}) });
+/** Dernière adresse, dernier format et dernier style, proposés la fois suivante. Ils restent sur l'appareil. */
+export const lastChoice = (s: Store): { email: string; format: Format; style: Style } => ({ email: '', format: 'pdf', style: STYLES[0], ...read<object>(s, LAST, {}) });
 
 /** Vrai la première fois : une même bouteille n'ouvre la question qu'une fois. */
 export function firstOffer(s: Store, what: What): boolean {
@@ -33,8 +38,9 @@ const statusOf = (e: unknown): number => (e as { status?: number }).status ?? 0;
 
 /** Demande la copie. Sans réseau, ou si la bouteille n'est pas encore partie, elle attend : « attente ». Un refus du serveur est renvoyé tel quel. */
 export async function askCopy(s: Store, send: Send, a: Ask, bottleWaits = false, now = Date.now()): Promise<'envoyee' | 'attente'> {
-  // Le carnet est toujours un ePub : il ne change pas le format préféré pour une bouteille.
-  write(s, LAST, { email: a.email, format: a.book ? lastChoice(s).format : a.format });
+  // Le recueil est toujours un ePub : il ne change pas le format préféré pour une bouteille.
+  const last = lastChoice(s);
+  write(s, LAST, { email: a.email, format: a.book ? last.format : a.format, style: a.style ?? last.style });
   if (!bottleWaits) {
     try { await send('POST', '/copie', a); return 'envoyee'; } catch (e) { if (statusOf(e) !== 0) throw e; }
   }
@@ -51,7 +57,7 @@ export async function flushCopies(s: Store, send: Send, held: string[], signedIn
   const drop = (ref: string) => write(s, QUEUE, waitingCopies(s).filter((q) => q.ref !== ref));
   for (const { at, ...a } of waitingCopies(s)) {
     if (now - Date.parse(at) > DAYS * 86_400_000) { drop(a.ref); continue; }
-    // Le carnet part en dernier, une fois toutes les bouteilles jetées.
+    // Le recueil part en dernier, une fois toutes les bouteilles jetées.
     if (a.book && (held.length || !signedIn)) continue;
     if (a.id && (held.includes(a.id) || (!a.receipt && !signedIn))) continue;
     try { await send('POST', '/copie', a); drop(a.ref); sent++; } catch (e) {

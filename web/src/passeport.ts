@@ -3,7 +3,7 @@ import { logbookHead } from './carnet.ts';
 import { api, session } from './api.ts';
 import { loadCountries } from './recherche.ts';
 import { day, fill, h, poster } from './dom.ts';
-import { atlasBox } from './garder.ts';
+import { bookBox } from './garder.ts';
 import { claimFinds, localFinds, type Found } from './trouvailles.ts';
 import { LOCALE, LANG, tr } from '../../core/langue.ts';
 
@@ -30,7 +30,7 @@ export function passportPage(): HTMLElement {
         h('li', {}, h('div.place', {}, finds.length ? tr('La place de la prochaine') : tr('La place de la première')))),
         h('a.bouton', { href: '/carte' }, finds.length ? tr('Chercher la prochaine') : tr('Partir chercher la première'))),
       h('section', {}, h('h2', {}, tr('Badges')), h('ul.badges', {}, ...badges.filter((b) => known || b.done).map((b) => h(b.done ? 'li.gagne' : 'li', {}, h('strong', {}, b.name), h('span', {}, b.done ? tr`Obtenu : ${b.detail}` : b.detail))))),
-      atlasBox(),
+      bookBox(),
       session.get() ? null : h('p.doux', {}, tr('Ce carnet de bord est gardé sur cet appareil. '), h('a', { href: '/connexion?retour=/passeport' }, tr('Connecte-toi')), tr(' pour ne pas le perdre.')));
   };
   void load();
