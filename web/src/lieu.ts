@@ -16,9 +16,9 @@ function copyButton(label: string, text: string): HTMLButtonElement {
   return b;
 }
 
-/** Fiche du lieu : photo, nom, ville, coordonnées et code plus. Une zone n'a ni coordonnées ni code, qui passeraient pour le vrai point. */
-export function placeSheet(b: Spot & Point & { place?: Place }): HTMLElement | null {
-  const photo = b.cover ? h('img.photo-lieu', { src: b.cover, alt: tr('Photo du lieu'), loading: 'lazy', onerror: () => photo!.remove() }) : null, line = placeLine(b);
+/** Fiche du lieu (`before` : bouteille encore fermée, la photo reste petite) : photo, nom, ville, coordonnées et code plus. Une zone n'a ni coordonnées ni code, qui passeraient pour le vrai point. */
+export function placeSheet(b: Spot & Point & { place?: Place }, before = false): HTMLElement | null {
+  const photo = b.cover ? h(before ? 'img.photo-lieu.petite' : 'img.photo-lieu', { src: b.cover, alt: tr('Photo du lieu'), loading: 'lazy', onerror: () => photo!.remove() }) : null, line = placeLine(b);
   const exact = (b.place ?? 'exacte') === 'exacte', code = exact ? plusCode(b) : '';
   if (!photo && !line && !exact) return null;
   return h('section.fiche-lieu', {}, photo, line,
