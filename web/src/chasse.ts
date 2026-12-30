@@ -44,7 +44,7 @@ export function opened(title: string, o: Look & { title?: string; body?: string;
 
 /** Messages d'avant, dans une bouteille qui a voyagé. */
 const legsBox = (legs: Leg[] = []): HTMLElement | null => (legs.length ? h('section.voyages', {}, h('h2', {}, tr('Elle a voyagé')), h('p.doux', {}, tr('Ce qu\'elle disait avant d\'arriver ici, du premier message au dernier.')),
-  ...legs.map((l) => h('article.papier', {}, l.title ? h('h3', {}, l.title) : null, l.body ? h('p.texte', {}, l.body) : null, filesView(l.files), h('p.signature', {}, l.from || tr('Sans signature')), h('p.cachet', {}, tr`Bouteille n° ${l.num}, jetée le ${day(l.thrown_at)}`)))) : null);
+  ...legs.map((l) => h('article.papier', {}, l.title ? said('h3', l.title) : null, l.body ? h('p.texte', {}, l.body) : null, filesView(l.files), h('p.signature', {}, l.from || tr('Sans signature')), h('p.cachet', {}, tr`Bouteille n° ${l.num}, jetée le ${day(l.thrown_at)}`)))) : null);
 
 /** Bloquer l'auteur : ses bouteilles quittent ma carte, et les miennes quittent la sienne. */
 function blockBox(id: string): HTMLElement {
