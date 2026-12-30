@@ -4,6 +4,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import * as Notifications from 'expo-notifications';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo, useState } from 'react';
+import { Text } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { refreshMap } from './carte';
 import { Accueil, welcomed } from './ecrans/Accueil';
@@ -30,7 +31,11 @@ import { tr } from '../../core/langue.ts';
 const Tab = createBottomTabNavigator<Tabs>();
 const Stack = createNativeStackNavigator<Pages>();
 
-const icon = (name: keyof typeof ICONS) => ({ color, size }: { color: string; size: number }) => <Icone name={name} color={color} size={size} />;
+/** Icône et nom d'un onglet. Leurs couleurs sont données ici : la barre applique à tous les onglets les teintes de celui qui est ouvert. */
+const onglet = (name: keyof typeof ICONS, on: string, off: string) => ({
+  tabBarIcon: ({ focused, size }: { focused: boolean; size: number }) => <Icone name={name} color={focused ? on : off} size={size} />,
+  tabBarLabel: ({ focused, position, children }: { focused: boolean; position: string; children: string }) => <Text numberOfLines={1} style={{ marginStart: position === 'beside-icon' ? 8 : 0, fontFamily: F.gras, fontSize: 12, color: focused ? on : off }}>{children}</Text>,
+});
 
 function Onglets({ navigation }: Props<'onglets'>) {
   const { P } = useLook();
@@ -39,10 +44,10 @@ function Onglets({ navigation }: Props<'onglets'>) {
   const left = waiting().length + passages().length + words().length + Object.keys(freshNews()).length;
   if (!seen) return <Accueil done={(screen) => { navigation.navigate('onglets', { screen }); setSeen(true); }} />;
   return (
-    <Tab.Navigator screenOptions={{ headerShown: false, tabBarActiveTintColor: C.jaune, tabBarInactiveTintColor: C.blanc, tabBarLabelStyle: { fontFamily: F.gras, fontSize: 12 }, tabBarStyle: { backgroundColor: P.barre, borderTopWidth: 0 } }}>
-      <Tab.Screen name="carte" component={Carte} options={{ title: tr('Carte'), tabBarIcon: icon('carte') }} />
-      <Tab.Screen name="ecrire" component={Ecrire} options={{ title: tr('Jeter'), tabBarIcon: icon('miennes'), tabBarItemStyle: { backgroundColor: C.jaune }, tabBarActiveTintColor: C.nuit, tabBarInactiveTintColor: C.nuit }} />
-      <Tab.Screen name="carnet" component={Carnet} options={{ title: tr('Carnet'), tabBarIcon: icon('passeport'), tabBarBadge: left || undefined, tabBarBadgeStyle: { backgroundColor: C.jaune, color: C.nuit } }} />
+    <Tab.Navigator screenOptions={{ headerShown: false, tabBarStyle: { backgroundColor: P.barre, borderTopWidth: 0 } }}>
+      <Tab.Screen name="carte" component={Carte} options={{ title: tr('Carte'), ...onglet('carte', C.jaune, C.blanc) }} />
+      <Tab.Screen name="ecrire" component={Ecrire} options={{ title: tr('Jeter'), ...onglet('miennes', C.nuit, C.nuit), tabBarItemStyle: { backgroundColor: C.jaune } }} />
+      <Tab.Screen name="carnet" component={Carnet} options={{ title: tr('Carnet'), ...onglet('passeport', C.jaune, C.blanc), tabBarBadge: left || undefined, tabBarBadgeStyle: { backgroundColor: C.jaune, color: C.nuit } }} />
     </Tab.Navigator>
   );
 }
