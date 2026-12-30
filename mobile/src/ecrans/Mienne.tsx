@@ -7,6 +7,7 @@ import type { Attached, MyBottle, Place } from '../../../core/types.ts';
 import { Signaler } from '../accord';
 import { api, fileUrl, SITE } from '../api';
 import { block } from '../blocage';
+import { Garder } from '../garder';
 import { myKnown, refreshMine } from '../carte';
 import { Files } from '../lettre';
 import { sawNews } from '../nouvelles';
@@ -108,6 +109,7 @@ export function Mienne({ route, navigation }: Props<'mienne'>) {
       <Text style={T.doux}>{formatPos({ lat: b.lat!, lon: b.lon! })}. {pub ? (b.found ? tr`Trouvée ${b.found} fois.` : tr('Pas encore trouvée.')) : b.status === 'ouverte' ? tr('Déjà lue.') : tr('Pas encore lue.')}</Text>
       {pub && b.found ? <LogBook id={b.id} /> : null}
       {b.suspended || b.status === 'finie' ? null : <Corriger b={b} done={reload} />}
+      {b.suspended ? null : <Garder what={{ id: b.id }} ask={just} />}
       <Button kind="contour" label={tr("En écrire une autre")} onPress={() => navigation.navigate('onglets', { screen: 'ecrire' })} />
     </Page>
   );

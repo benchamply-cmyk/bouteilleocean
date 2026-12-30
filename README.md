@@ -23,7 +23,8 @@ Application indépendante, prévue pour [bouteilleocean.com](https://bouteilleoc
 - **Nouvelles** : une bouteille trouvée ou un nouveau mot sont signalés sur « Carnet ». L'auteur peut demander un e-mail, au plus un par jour et par bouteille, et une notification dans l'app.
 - **Mes bouteilles dans Google Earth** : l'auteur connecté enregistre un fichier KML de ses bouteilles jetées, privées comprises (titre, date, position exacte, jamais le message). Il est composé sur l'appareil (`core/kml.ts`) : aucune adresse ne le donne. Sur Android, l'app ouvre le site pour cela.
 - **Bouteille privée** : absente de la carte, elle se lit avec un lien secret.
-- **Sans réseau** : la bouteille est gardée sur l'appareil avec le lieu et l'heure du dépôt, puis publiée au retour du réseau, quand le site est ouvert.
+- **Garder une copie** : après un jet ou une ouverture, une fenêtre propose d'envoyer la bouteille en PDF ou en ePub à l'adresse de son choix ; le bouton reste ensuite sur la page. Le fichier est composé par le serveur (`server/lib/Souvenir.php`), avec une carte dessinée ici, car Google interdit de sortir les siennes de ses services. Pour une bouteille publique trouvée, il ne montre que le lieu que la carte montre. L'adresse n'est pas gardée, l'e-mail ne contient aucun texte de la bouteille, et les envois sont limités par personne, par adresse et par jour.
+- **Sans réseau** : la bouteille est gardée sur l'appareil avec le lieu et l'heure du dépôt, puis publiée au retour du réseau, quand le site est ouvert. Une copie demandée part après elle.
 
 La position vient de l'appareil : une personne décidée peut la falsifier. Ne rien cacher de confidentiel.
 
@@ -148,7 +149,7 @@ Ajouter une étape à la fin de `Store::migrate()` et augmenter `Store::VERSION`
 
 Ce dépôt est public : aucun secret, aucune adresse personnelle et aucune vraie bouteille n'y entrent.
 
-Côtes et pays : Natural Earth, domaine public (pays tirés du paquet `world-atlas`, licence ISC).
+Côtes et pays, y compris ceux des copies (`server/lib/copie/cotes.gz`, échelle 1:10 000 000) : Natural Earth, domaine public (pays tirés du paquet `world-atlas`, licence ISC).
 
 Contrôler la base en ligne : lancer à la main le workflow « Contrôler la base en ligne ». Il joue un parcours complet dans une transaction toujours annulée, donc rien ne reste dans la base.
 

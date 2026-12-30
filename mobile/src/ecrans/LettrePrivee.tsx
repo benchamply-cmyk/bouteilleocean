@@ -4,6 +4,7 @@ import { formatPos } from '../../../core/geo.ts';
 import type { Letter as Data } from '../../../core/types.ts';
 import { api, ApiError } from '../api';
 import { copyOf, dropCopy, keepCopy, needsNetwork } from '../copies';
+import { Garder } from '../garder';
 import { Letter } from '../lettre';
 import { FicheLieu } from '../lieu';
 import type { Props } from '../nav';
@@ -39,6 +40,7 @@ export function LettrePrivee({ route }: Props<'lettre'>) {
       {open ? <Letter heading={b.to ? tr`${b.to}, cette bouteille est pour toi` : tr('Cette bouteille est pour toi')} o={b} report={(r) => api('POST', `/b/${encodeURIComponent(secret)}/report`, r)} /> : <Text style={T.p}>{tr`Elle est encore en mer. Reviens l'ouvrir le ${day(b.arrives_at)}.`}</Text>}
       {needsNetwork(b.files) ? <Text style={T.doux}>{tr('Un fichier de cette bouteille ne se lit qu\'avec du réseau.')}</Text> : null}
       {open ? <FicheLieu b={b} /> : null}
+      {open ? <Garder what={{ secret }} ask /> : null}
       <View style={{ height: 240, overflow: 'hidden' }}><Plan pins={[{ id: secret, lat: b.lat, lon: b.lon, label: b.title || tr('Point de départ'), place: b.place }]} initialRegion={around(b, 300)} /></View>
       <Text style={T.doux}>{tr`Jetée le ${day(b.thrown_at)}, ${b.place === 'exacte' ? '' : tr('vers ')}${formatPos(b)}`}</Text>
     </Page>

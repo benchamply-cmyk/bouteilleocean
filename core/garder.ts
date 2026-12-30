@@ -1,0 +1,60 @@
+/**
+ * Copie d'une bouteille, envoyée par e-mail en PDF ou en ePub.
+ * Demandée sans réseau, elle attend sur l'appareil et part après la bouteille elle-même.
+ */
+import type { Send, Store } from './outbox.ts';
+
+export type Format = 'pdf' | 'epub';
+/** La bouteille à copier : la sienne (`id`), une trouvée (`id` et reçu), ou une reçue par lien (`secret`). */
+export type What = { id?: string; secret?: string; receipt?: string };
+/** `ref` : le serveur n'envoie qu'une fois la même demande, même si l'appareil la répète. */
+export type Ask = What & { email: string; format: Format; lang: string; ref: string };
+type Later = Ask & { at: string };
+
+const QUEUE = 'copies-a-envoyer', LAST = 'copie-adresse', OFFERED = 'copies-proposees', DAYS = 30;
+const read = <T>(s: Store, k: string, empty: T): T => { try { return (JSON.parse(s.getItem(k) ?? 'null') as T | null) ?? empty; } catch { return empty; } };
+const write = (s: Store, k: string, v: unknown): void => s.setItem(k, JSON.stringify(v));
+
+export const waitingCopies = (s: Store): Later[] => read<Later[]>(s, QUEUE, []);
+/** Dernière adresse et dernier format, proposés la fois suivante. Ils restent sur l'appareil. */
+export const lastChoice = (s: Store): { email: string; format: Format } => ({ email: '', format: 'pdf', ...read<object>(s, LAST, {}) });
+
+/** Vrai la première fois : une même bouteille n'ouvre la question qu'une fois. */
+export function firstOffer(s: Store, what: What): boolean {
+  const key = what.secret ?? what.id ?? '', seen = read<string[]>(s, OFFERED, []);
+  if (seen.includes(key)) return false;
+  write(s, OFFERED, [...seen, key].slice(-300));
+  return true;
+}
+
+const statusOf = (e: unknown): number => (e as { status?: number }).status ?? 0;
+
+/** Demande la copie. Sans réseau, ou si la bouteille n'est pas encore partie, elle attend : « attente ». Un refus du serveur est renvoyé tel quel. */
+export async function askCopy(s: Store, send: Send, a: Ask, bottleWaits = false, now = Date.now()): Promise<'envoyee' | 'attente'> {
+  write(s, LAST, { email: a.email, format: a.format });
+  if (!bottleWaits) {
+    try { await send('POST', '/copie', a); return 'envoyee'; } catch (e) { if (statusOf(e) !== 0) throw e; }
+  }
+  write(s, QUEUE, [...waitingCopies(s).filter((q) => q.ref !== a.ref), { ...a, at: new Date(now).toISOString() }]);
+  return 'attente';
+}
+
+/**
+ * Envoie les copies en attente. `held` : bouteilles encore à jeter, dont la copie doit attendre. Sans compte connecté, celles de ses propres bouteilles attendent aussi.
+ * Une demande refusée pour de bon s'efface ; une limite du jour (429) ou une panne se réessaie, trente jours au plus.
+ */
+export async function flushCopies(s: Store, send: Send, held: string[], signedIn: boolean, now = Date.now()): Promise<number> {
+  let sent = 0;
+  const drop = (ref: string) => write(s, QUEUE, waitingCopies(s).filter((q) => q.ref !== ref));
+  for (const { at, ...a } of waitingCopies(s)) {
+    if (now - Date.parse(at) > DAYS * 86_400_000) { drop(a.ref); continue; }
+    if (a.id && (held.includes(a.id) || (!a.receipt && !signedIn))) continue;
+    try { await send('POST', '/copie', a); drop(a.ref); sent++; } catch (e) {
+      const status = statusOf(e);
+      if (status === 409) continue;
+      if (status < 400 || status === 401 || status === 429 || status >= 500) break;
+      drop(a.ref);
+    }
+  }
+  return sent;
+}

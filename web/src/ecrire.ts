@@ -12,6 +12,7 @@ import { chooseMap } from './fond.ts';
 import { enqueue, publish, type Waiting } from '../../core/outbox.ts';
 import { contents, coverPicker, filesView, picker } from './fichiers.ts';
 import { sendFiles, sendWaiting, waiting } from './horsligne.ts';
+import { keepButton, offerCopy } from './garder.ts';
 import { go } from './nav.ts';
 import { keepTrail, myTrail, type Before } from './parcours.ts';
 import { locate } from './position.ts';
@@ -365,8 +366,9 @@ function kept(page: HTMLElement, w: Waiting<Draft>) {
     h('p.grand-texte', { role: 'status' }, tr('Ta bouteille est gardée sur cet appareil, avec l\'endroit et l\'heure où tu l\'as jetée. Elle partira au retour du réseau, quand le site sera ouvert.')),
     session.get() ? null : h('p.erreur', {}, tr('Tu devras aussi te connecter pour qu\'elle parte.')),
     h('p.doux', {}, tr`${formatPos({ lat: w.draft.lat!, lon: w.draft.lon! })}. N'efface pas les données du navigateur d'ici là.`),
-    h('div.actions', {}, h('button.bouton', { type: 'button', onclick: () => void sendWaiting() }, tr('Réessayer maintenant')), h('a.contour', { href: '/ecrire' }, tr('En écrire une autre')), h('a.contour', { href: '/mes-bouteilles' }, tr('Voir mes bouteilles jetées'))));
+    h('div.actions', {}, h('button.bouton', { type: 'button', onclick: () => void sendWaiting() }, tr('Réessayer maintenant')), keepButton({ id: w.draft.id }), h('a.contour', { href: '/ecrire' }, tr('En écrire une autre')), h('a.contour', { href: '/mes-bouteilles' }, tr('Voir mes bouteilles jetées'))));
   scrollTo(0, 0);
+  offerCopy({ id: w.draft.id });
 }
 
 function thrown(page: HTMLElement, b: MyBottle, justNow = false) {
@@ -392,8 +394,9 @@ function thrown(page: HTMLElement, b: MyBottle, justNow = false) {
     h('p.doux', {}, `${formatPos({ lat: b.lat!, lon: b.lon! })}. ${pub ? (b.found ? tr`Trouvée ${b.found} fois.` : tr('Pas encore trouvée.')) : b.status === 'ouverte' ? tr('Déjà lue.') : tr('Pas encore lue.')}`),
     pub && b.found ? logBook(b) : null,
     b.suspended || b.status === 'finie' ? null : amendBox(page, b),
-    h('div.actions', {}, h('a.contour', { href: '/mes-bouteilles' }, tr('Voir mes bouteilles jetées')), h('a.contour', { href: '/ecrire' }, tr('En écrire une autre'))));
+    h('div.actions', {}, b.suspended ? null : keepButton({ id: b.id }), h('a.contour', { href: '/mes-bouteilles' }, tr('Voir mes bouteilles jetées')), h('a.contour', { href: '/ecrire' }, tr('En écrire une autre'))));
   scrollTo(0, 0);
+  if (justNow) offerCopy({ id: b.id });
 }
 
 type Entry = { id: string; name: string; note: string; photo: string | null; found_at: string; account: boolean };

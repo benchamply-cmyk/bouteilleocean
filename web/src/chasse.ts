@@ -9,6 +9,7 @@ import { contents, filesView, keepFile, shrinkPhoto, upload } from './fichiers.t
 import { day, fill, h, sureButton } from './dom.ts';
 import { chooseMap } from './fond.ts';
 import { findOf, forgetSteps, foundIds, syncFound, markSigned, proof, receiptFor, remember, steps } from './trouvailles.ts';
+import { closeKeep, keepButton, offerCopy } from './garder.ts';
 import { directions, placeSheet, shareButton } from './lieu.ts';
 import { reportZone } from './textes.ts';
 import { searchBox } from './recherche.ts';
@@ -161,6 +162,7 @@ export function mapPage(wanted?: string): HTMLElement {
   };
 
   const list = () => {
+    closeKeep();
     box.set(bottles);
     drawList();
     fill(panel, intro(), boat,
@@ -184,6 +186,7 @@ export function mapPage(wanted?: string): HTMLElement {
   const select = (id: string) => {
     const b = bottles.find((q) => q.id === id);
     if (!b) return;
+    closeKeep();
     history.replaceState(null, '', `/carte/${id}`);
     const draw = () => { seen = foundIds(); map.setMarkers([...new Set([...box.result(), b])].map(marker), id); };
     draw();
@@ -202,9 +205,10 @@ export function mapPage(wanted?: string): HTMLElement {
         draw();
         const page = opened(o.receipt ? tr('Tu l\'as trouvée.') : tr('Ta bouteille est bien là.'), o, (r) => api('POST', `/carte/${id}/report`, { ...r, receipt: o.receipt }), o.receipt ? findOf(id)?.found_at : undefined);
         fill(panel, back, page, placeSheet(o), o.next.length ? h('section.jeu', {}, h('h2', {}, tr('Le parcours continue')), h('p.doux', {}, tr('Cette étape n\'apparaît que pour toi, sur cet appareil et dans ton compte.')),
-          ...o.next.map((n) => h('button.bouton', { type: 'button', onclick: () => { merge(); select(n.id); } }, name(n)))) : null, o.receipt ? logForm(o) : null, o.receipt && session.get() ? blockBox(id) : null);
+          ...o.next.map((n) => h('button.bouton', { type: 'button', onclick: () => { merge(); select(n.id); } }, name(n)))) : null, keepButton({ id, receipt: o.receipt || undefined }), o.receipt ? logForm(o) : null, o.receipt && session.get() ? blockBox(id) : null);
         panel.scrollTo(0, 0);
         page.querySelector('header')!.focus({ preventScroll: true });
+        if (!known && o.receipt) offerCopy({ id, receipt: o.receipt });
       } catch (e) {
         button.disabled = false; gesture(); status.className = 'etat erreur'; status.textContent = (e as Error).message;
         follow?.();

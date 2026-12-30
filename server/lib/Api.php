@@ -6,6 +6,7 @@ require_once __DIR__ . '/Boite.php';
 require_once __DIR__ . '/Media.php';
 require_once __DIR__ . '/Filtre.php';
 require_once __DIR__ . '/Page.php';
+require_once __DIR__ . '/Souvenir.php';
 
 final class ApiError extends RuntimeException
 {
@@ -70,6 +71,10 @@ final class Api
     private const MAP_MAX = 5000;
     /** Itinéraires par jour, tous comptes ensemble : 31 jours restent sous les 10 000 calculs gratuits de Google par mois. */
     private const ROUTES_A_DAY = 300;
+    /** Copies par e-mail et par jour : par personne qui demande, par adresse qui reçoit, et en tout. */
+    private const COPIES_ASKED = 15;
+    private const COPIES_RECEIVED = 10;
+    private const COPIES_A_DAY = 300;
     private const PLACE = ['exacte' => 4, 'quartier' => 2, 'region' => 1];
     /** Rayon en mètres de la zone dessinée sur la carte pour chaque précision, le même que sur le site et dans l'app. */
     private const ZONE = ['exacte' => 0, 'quartier' => 800, 'region' => 8000];
@@ -85,7 +90,7 @@ final class Api
     public ?string $cookie = null;
 
     /**
-     * @param Closure(string $to, string $subject, string $body): bool $mail
+     * @param Closure(string $to, string $subject, string $body, ?array $file): bool $mail fichier joint : nom, type et contenu
      * @param Closure(): int $clock heure Unix (remplacée dans les tests)
      * @param string[] $betaEmails adresses admises pendant la bêta ; liste vide = inscription ouverte
      * @param string[] $adminEmails comptes qui ont accès à la modération
@@ -168,6 +173,7 @@ final class Api
             if ($method === 'POST' && isset($m[2])) return $this->report($m[1], $in, $ip, $this->userOrNull($headers));
         }
 
+        if ($method === 'POST' && $path === '/copie') return $this->sendCopy($in, $ip, $this->userOrNull($headers));
         if ($method === 'GET' && preg_match('#^/trace/([A-Za-z0-9_-]{32})$#', $path, $m)) return $this->sharedTrace($m[1]);
 
         $user = $this->user($headers);
@@ -1399,6 +1405,96 @@ final class Api
     {
         return $this->store->one('SELECT b.*, u.name, ' . self::COVER . ' FROM bottles b JOIN users u ON u.id = b.user_id WHERE b.secret = ? AND b.suspended = 0 AND u.blocked = 0 AND (b.expires_at IS NULL OR b.expires_at > ?)', [$secret, self::iso(($this->clock)())])
             ?? throw new ApiError(404, 'introuvable', "Cette bouteille n'existe pas ou n'est plus disponible.");
+    }
+
+    // ---------- Copie d'une bouteille à garder, envoyée à l'adresse de son choix ----------
+
+    /**
+     * Trois personnes peuvent la demander : l'auteur, qui a trouvé la bouteille (compte ou reçu), et qui a reçu son lien une fois la date passée.
+     * L'adresse n'est pas gardée. L'e-mail ne contient aucun texte de la bouteille, qui est dans le fichier : il ne peut pas servir à écrire à des inconnus.
+     */
+    private function sendCopy(array $in, string $ip, ?array $user): array
+    {
+        $now = ($this->clock)();
+        $to = $this->email($in);
+        $format = $in['format'] ?? 'pdf';
+        if (!in_array($format, ['pdf', 'epub'], true)) throw new ApiError(422, 'format', 'Format inconnu.');
+        [$b, $find, $mine] = $this->toCopy($in, $user);
+
+        // L'appareil redemande la même copie s'il n'a pas reçu la réponse : elle ne part qu'une fois.
+        $ref = self::text($in, 'ref', 64);
+        $once = 'copieref:' . $this->hash('copie', "$ref:{$b['id']}:$to:$format");
+        if ($ref !== '' && !$this->store->allow($once, 1, 86400, $now)) return ['ok' => true];
+        try {
+            $full = 'Trop de copies demandées aujourd\'hui. Réessaie demain.';
+            foreach ([['de:' . $this->hash('copie', $user === null ? "ip:$ip" : "compte:{$user['id']}"), self::COPIES_ASKED], ['a:' . $this->hash('copie', $to), self::COPIES_RECEIVED], ['jour', self::COPIES_A_DAY]] as [$who, $max]) {
+                if (!$this->store->allow("copie-$who", $max, 86400, $now)) throw new ApiError(429, 'trop_de_copies', $full);
+            }
+            $en = self::lang($in) === 'en';
+            $file = Souvenir::make($format, $this->copyOf($b, $find, $mine, $en), ($en ? 'bottle-' : 'bouteille-') . $b['num'], $now);
+            $sent = $en
+                ? ($this->mail)($to, 'A copy of your bottle', "Here is the copy of a bottle, as requested on Bouteille Ocean. It is attached.\n\nYou didn't ask for it? Someone typed your address: we haven't kept it, and you have nothing to do.\n\n{$this->site}\n", $file)
+                : ($this->mail)($to, 'La copie de ta bouteille', "Voici la copie d'une bouteille, demandée sur Bouteille Ocean. Elle est en pièce jointe.\n\nTu n'as rien demandé ? Quelqu'un a écrit ton adresse : elle n'est pas gardée, et tu n'as rien à faire.\n\n{$this->site}\n", $file);
+            if (!$sent) throw new ApiError(502, 'envoi', "La copie n'est pas partie. Réessaie plus tard.");
+        } catch (Throwable $e) {
+            if ($ref !== '') $this->store->run('DELETE FROM hits WHERE k = ?', [$once]);
+            throw $e;
+        }
+        return ['ok' => true];
+    }
+
+    /** @return array{array, ?array, bool} la bouteille, la découverte de la personne, et vrai si elle en est l'auteur */
+    private function toCopy(array $in, ?array $user): array
+    {
+        $receipt = self::text($in, 'receipt', 64);
+        $secret = self::text($in, 'secret', 64);
+        if ($secret !== '') {
+            $b = $this->bySecret($secret);
+            $find = $this->findOf($b['id'], $receipt, $user);
+            // Une bouteille à ouvrir sur place ne se copie qu'une fois ouverte.
+            if ($b['arrives_at'] > self::iso(($this->clock)()) || (($b['onsite'] ?? 0) && $find === null)) throw new ApiError(403, 'pas_ouverte', "Ouvre d'abord la bouteille.");
+            return [$b, $find, false];
+        }
+        $id = self::text($in, 'id', 64);
+        $b = $user === null ? null : $this->store->one('SELECT b.*, u.name, ' . self::COVER . ' FROM bottles b JOIN users u ON u.id = b.user_id WHERE b.id = ? AND b.user_id = ?', [$id, $user['id']]);
+        if ($b !== null) {
+            if ($b['thrown_at'] === null) throw new ApiError(409, 'brouillon', 'Cette bouteille est encore un brouillon.');
+            if ($b['suspended']) throw new ApiError(409, 'signalee', 'Cette bouteille est retirée en attendant une vérification.');
+            return [$b, null, true];
+        }
+        $find = $this->findOf($id, $receipt, $user) ?? throw new ApiError(403, 'pas_trouvee', "Ouvre d'abord la bouteille.");
+        return [$this->onMap($id, $user ?? ($find['user_id'] === null ? null : ['id' => $find['user_id']])), $find, false];
+    }
+
+    /**
+     * Contenu de la copie. Pour l'auteur, tout y est. Pour qui a trouvé une bouteille publique, le lieu reste celui que la carte montre :
+     * la copie peut finir chez quelqu'un qui la cherche encore.
+     */
+    private function copyOf(array $b, ?array $find, bool $mine, bool $en): array
+    {
+        $day = static function (string $iso) use ($en): string {
+            [$y, $m, $d] = array_map(intval(...), explode('-', substr($iso, 0, 10)));
+            return $d . ' ' . ($en ? ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'] : ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'])[$m - 1] . " $y";
+        };
+        $at = $mine ? ['lat' => (float)$b['lat'], 'lon' => (float)$b['lon']] : self::shownPosition($b);
+        $zone = $mine ? 0 : self::ZONE[$b['place']];
+        $spot = $mine || $b['visibility'] === 'privee' ? ['spot' => $b['spot'], 'city' => $b['city'], 'cover' => $b['cover']] : self::shownPlace($b);
+        $digits = $mine ? 4 : self::PLACE[$b['place']];
+        $axis = static fn(float $v, string $plus, string $minus): string => number_format(abs($v), $digits, $en ? '.' : ',', '') . '° ' . ($v < 0 ? $minus : $plus);
+        $position = $axis($at['lat'], 'N', 'S') . ', ' . $axis($at['lon'], 'E', $en ? 'W' : 'O');
+        if ($zone > 0) $position = ($en ? 'Somewhere around ' : 'Quelque part vers ') . $position;
+        $all = $this->store->all('SELECT id, kind FROM media WHERE bottle_id = ? AND find_id IS NULL AND cover = 0 AND ready = 1 ORDER BY rank_no, id', [$b['id']]);
+        $photos = array_map(fn(array $m): array => ['path' => $this->media->path($m['id']), 'alt' => $en ? 'Photo from the bottle' : 'Photo de la bouteille'], array_values(array_filter($all, static fn(array $m): bool => $m['kind'] === 'photo')));
+        if ($b['cover'] !== null && $spot['cover'] !== null) $photos[] = ['path' => $this->media->path($b['cover']), 'alt' => $en ? 'Photo of the place' : 'Photo du lieu'];
+        $n = array_count_values(array_column($all, 'kind')) + ['voix' => 0, 'video' => 0];
+        $more = array_filter([
+            $n['voix'] === 0 ? '' : ($en ? ($n['voix'] > 1 ? "{$n['voix']} voice messages" : 'a voice message') : ($n['voix'] > 1 ? "{$n['voix']} messages vocaux" : 'un message vocal')),
+            $n['video'] === 0 ? '' : ($en ? ($n['video'] > 1 ? "{$n['video']} videos" : 'a video') : ($n['video'] > 1 ? "{$n['video']} vidéos" : 'une vidéo'))]);
+        $lines = [$en ? "Bottle no. {$b['num']}, thrown on {$day($b['thrown_at'])}." : "Bouteille n° {$b['num']}, jetée le {$day($b['thrown_at'])}."];
+        if ($find !== null) $lines[] = $en ? "Found on {$day($find['found_at'])}." : "Trouvée le {$day($find['found_at'])}.";
+        return ['lang' => $en ? 'en' : 'fr', 'title' => $b['title'] !== '' ? $b['title'] : ($en ? "Bottle no. {$b['num']}" : "Bouteille n° {$b['num']}"), 'body' => $b['body'], 'from' => $b['name'],
+            'place' => implode(', ', array_filter([$spot['spot'], $spot['city']], static fn(string $t): bool => $t !== '')), ...array_intersect_key($at, ['lat' => 1, 'lon' => 1]), 'zone' => $zone, 'position' => $position, 'lines' => $lines, 'photos' => $photos,
+            'extra' => $more === [] ? '' : ($en ? 'Also in the bottle, on Bouteille Ocean: ' . implode(' and ', $more) . '.' : 'Aussi dans la bouteille, sur Bouteille Ocean : ' . implode(' et ', $more) . '.')];
     }
 
     // ---------- Photos, voix et vidéos ----------

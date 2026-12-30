@@ -1,0 +1,61 @@
+import { randomUUID } from 'expo-crypto';
+import { useEffect, useRef, useState } from 'react';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { askCopy, firstOffer, lastChoice, type Format, type What } from '../../core/garder.ts';
+import { LANG, tr } from '../../core/langue.ts';
+import { api } from './api';
+import { waiting } from './envoi';
+import { session, store } from './stock';
+import { Button, Field, Link, Options, S, Status, SurNuit, useLook, useSay } from './ui';
+
+/** « Garder une copie » : un bouton qui reste sur la page, et la question posée une fois après un jet ou une ouverture (`ask`). */
+export function Garder({ what, ask = false }: { what: What; ask?: boolean }) {
+  const [step, setStep] = useState<'' | 'question' | 'adresse'>('');
+  const asked = useRef(false);
+  // Le message d'abord : la question vient un peu après.
+  useEffect(() => {
+    if (!ask || asked.current) return;
+    const t = setTimeout(() => { asked.current = true; if (firstOffer(store, what)) setStep((s) => s || 'question'); }, 1800);
+    return () => clearTimeout(t);
+  }, [ask]);
+  return <>
+    <Button kind="contour" label={tr('Garder une copie')} onPress={() => setStep('adresse')} />
+    <Modal visible={!!step} transparent animationType="slide" onRequestClose={() => setStep('')}>
+      <SurNuit.Provider value={false}>{step ? <Feuille what={what} step={step} yes={() => setStep('adresse')} close={() => setStep('')} /> : null}</SurNuit.Provider>
+    </Modal>
+  </>;
+}
+
+function Feuille({ what, step, yes, close }: { what: What; step: 'question' | 'adresse'; yes: () => void; close: () => void }) {
+  const { P, T } = useLook(), inset = useSafeAreaInsets();
+  const [email, setEmail] = useState(() => lastChoice(store).email), [format, setFormat] = useState<Format>(() => lastChoice(store).format);
+  const [done, setDone] = useState(''), [say, , run] = useSay(), ref = useRef(randomUUID());
+  useEffect(() => { if (!email && session.get()) api<{ email: string }>('GET', '/me').then((m) => setEmail((e) => e || m.email)).catch(() => {}); }, []);
+  const send = () => run(async () => {
+    const to = email.trim();
+    const r = await askCopy(store, api, { ...what, email: to, format, lang: LANG, ref: ref.current }, waiting().some((w) => w.draft.id === what.id));
+    setDone(r === 'envoyee' ? tr`Copie envoyée à ${to}. Si elle n'arrive pas, regarde dans les indésirables.` : tr('La copie est notée. Elle partira au retour du réseau, après la bouteille.'));
+  });
+  return (
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <Pressable accessible={false} style={{ flex: 1, backgroundColor: 'rgba(6,58,79,0.35)' }} onPress={close} />
+      <ScrollView keyboardShouldPersistTaps="handled" style={{ flexGrow: 0, maxHeight: '85%', backgroundColor: P.fond }} contentContainerStyle={[S.page, { paddingBottom: inset.bottom + 20 }]}>
+        {done ? <><Text accessibilityLiveRegion="polite" style={T.p}>{done}</Text><Button label={tr('Fermer')} onPress={close} /></>
+          : step === 'question' ? <>
+            <Text accessibilityRole="header" style={T.h2}>{tr('Garder une copie de cette bouteille ?')}</Text>
+            <Text style={T.doux}>{tr('En PDF ou en ePub, envoyée par e-mail.')}</Text>
+            <Button big label={tr('Oui')} onPress={yes} />
+            <Link label={tr('Non merci')} onPress={close} />
+          </> : <>
+            <Text accessibilityRole="header" style={T.h2}>{tr('Où envoyer la copie ?')}</Text>
+            <Field label={tr('Adresse e-mail, la tienne ou une autre')} value={email} onChangeText={setEmail} keyboardType="email-address" textContentType="emailAddress" autoComplete="email" autoCapitalize="none" autoCorrect={false} maxLength={254} />
+            <Options<Format> value={format} onPick={setFormat} list={[['pdf', 'PDF', tr('à imprimer')], ['epub', 'ePub', tr('pour une liseuse')]]} />
+            <Status say={say} />
+            <Button big label={tr('Envoyer')} onPress={send} />
+            <Link label={tr('Annuler')} onPress={close} />
+          </>}
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
+}

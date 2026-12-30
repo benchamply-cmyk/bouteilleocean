@@ -14,6 +14,7 @@ import { block } from '../blocage';
 import { knownBottles, refreshMap } from '../carte';
 import { copyOf, dropCopy, needsNetwork } from '../copies';
 import { contents, dropFile, keepFile, shrinkPhoto } from '../fichiers';
+import { Garder } from '../garder';
 import { Indices } from '../indices';
 import { useMarche, type Marche } from '../marche';
 import { Letter } from '../lettre';
@@ -81,6 +82,8 @@ export function Bouteille({ route, navigation }: Props<'bouteille'>) {
   const [sea, setSea] = useState(false);
   useEffect(() => { if (b) void loadCountries().then((c) => setSea(atSea(c, b))); }, [b]);
   useStock();
+  // Une bouteille déjà trouvée en arrivant ici se relit : la copie n'est plus proposée d'elle-même.
+  const [first] = useState(() => !findOf(id));
   const known = findOf(id), passage = passageOf(id), waited = useRef(false);
   // Passage validé pendant que la fiche est affichée : la bouteille s'ouvre d'elle-même.
   useEffect(() => {
@@ -122,6 +125,7 @@ export function Bouteille({ route, navigation }: Props<'bouteille'>) {
       {needsNetwork(o.files) ? <Text style={T.doux}>{tr('Un fichier de cette bouteille ne se lit qu\'avec du réseau.')}</Text> : null}
       {o.next.length ? <View style={S.bloc}><Text accessibilityRole="header" style={T.h2}>{tr('Le parcours continue')}</Text><Text style={T.doux}>{tr('Cette étape n\'apparaît que pour toi, sur cet appareil et dans ton compte.')}</Text>
         {o.next.map((n) => <Button key={n.id} label={nameOf(n)} onPress={() => navigation.push('bouteille', { id: n.id })} />)}</View> : null}
+      <Garder what={{ id, receipt: o.receipt || undefined }} ask={first && !!o.receipt} />
       {o.receipt ? <LogForm o={o} /> : null}
       {o.receipt && session.get() ? <View style={S.bloc}>
         <Confirm label={tr("Bloquer cette personne")} sure={tr("Ne plus voir ses bouteilles, ni elle les tiennes ?")} act={() => run(async () => { await block({ bottle_id: id }); navigation.popToTop(); })} />
