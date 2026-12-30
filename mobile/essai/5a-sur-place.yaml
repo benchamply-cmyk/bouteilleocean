@@ -5,28 +5,27 @@ appId: com.bouteilleocean.app
 # Le temps que la carte dessine les côtes et les repères.
 - runScript: { file: pause.js, env: { SECONDES: '8' } }
 - takeScreenshot: vues/10a-cotes
-- tapOn: 'Voir les plus proches de moi'
-- extendedWaitUntil: { visible: 'Les plus proches de toi', timeout: 60000 }
+- tapOn: 'Autour de moi'
+- extendedWaitUntil: { visible: 'Près de toi', timeout: 60000 }
 - runScript: { file: pause.js, env: { SECONDES: '8' } }
 - takeScreenshot: vues/10e-pres-de-moi
 # Déjà ouverte : elle se relit sans réseau.
-- tapOn: 'Carnet de bord.*'
+- tapOn: 'Carnet(, .*)?'
+- tapOn: 'Trouvées.*'
 - tapOn: 'Le phare.*'
 - extendedWaitUntil: { visible: 'Relire la bouteille', timeout: 30000 }
-- scrollUntilVisible: { element: 'Relire la bouteille', centerElement: true, timeout: 120000 }
 - tapOn: 'Relire la bouteille'
 - extendedWaitUntil: { visible: 'Assieds-toi sur le banc.*', timeout: 30000 }
 - takeScreenshot: vues/10b-relue
 - launchApp: { stopApp: true }
 # Depuis la dernière carte reçue : un lien ouvert pendant le démarrage peut se perdre dans le simulateur.
-- extendedWaitUntil: { visible: 'La dune, .*', timeout: 60000 }
-- scrollUntilVisible: { element: 'La dune, .*', centerElement: true, timeout: 120000 }
+- extendedWaitUntil: { visible: 'Agrandir la liste', timeout: 60000 }
+- tapOn: 'Agrandir la liste'
+- scrollUntilVisible: { element: 'La dune, .*', timeout: 120000 }
 - tapOn: 'La dune, .*'
-- scrollUntilVisible: { element: 'Je suis sur place, ouvrir', centerElement: true, timeout: 120000 }
-- tapOn: 'Je suis sur place, ouvrir'
-- extendedWaitUntil: { visible: 'Ton passage est gardé.', timeout: 60000 }
+- tapOn: 'Je suis déjà sur place|Ouvrir la bouteille'
+- extendedWaitUntil: { visible: "Tu y étais, c'est noté.", timeout: 60000 }
 - takeScreenshot: vues/10c-passage
-- scrollUntilVisible: { element: "Me guider jusqu'à elle", centerElement: true, timeout: 120000 }
-- tapOn: "Me guider jusqu'à elle"
+# La distance et la flèche restent sans réseau.
 - extendedWaitUntil: { visible: 'Vers .*', timeout: 60000 }
 - takeScreenshot: vues/10d-guide

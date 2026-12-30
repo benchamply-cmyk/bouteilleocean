@@ -5,7 +5,7 @@ Application indépendante, prévue pour [bouteilleocean.com](https://bouteilleoc
 
 ## Fonctionnement
 
-- **Écrire** : un message, un endroit, et ce que les autres verront avant de l'ouvrir.
+- **Jeter** : un message, un endroit, et ce que les autres verront avant de l'ouvrir.
 - **Fiche du lieu** : nom, ville et photo, facultatifs, avec les coordonnées et le code plus calculés sur l'appareil. Publics si la position est exacte ; avec une zone de 1 km, seule la ville l'est ; avec une zone de 10 km, rien ne l'est avant l'ouverture (`Api::shownPlace`). Aucun service extérieur n'est appelé.
 - **Chercher** : une carte de toutes les bouteilles publiques. La page de chacune donne l'itinéraire : dans Google Maps sur le site, tracé sur la carte dans l'app, avec un bouton vers Google Maps pour le guidage vocal.
 - **Recherche Google** : `/bouteille/…` et `/sitemap.xml`, écrits par l'API (`server/lib/Page.php`), donnent à lire ce que la carte montre à tous, sans la signature. L'auteur peut l'éteindre, bouteille par bouteille (« Visible aussi sur Google ») : elle quitte alors aussi `/api/carte.kml`, lu par Google Earth. Le lien partagé reste `/carte/…`, dont l'aperçu ne dit rien de la bouteille.
@@ -20,7 +20,7 @@ Application indépendante, prévue pour [bouteilleocean.com](https://bouteilleoc
 - **Dates** : une bouteille s'ouvre tout de suite, ou à une date choisie. Une date de fin ne se choisit plus ; celles qui en ont une la gardent, et leur auteur peut la changer.
 - **Mots laissés** : qui trouve une bouteille peut laisser un mot, lu par son auteur seulement.
 - **Carnet de bord** (`/passeport`) : bouteilles trouvées, pays, distance et badges.
-- **Nouvelles** : une bouteille trouvée ou un nouveau mot sont signalés sur « Mes bouteilles ». L'auteur peut demander un e-mail, au plus un par jour et par bouteille, et une notification dans l'app.
+- **Nouvelles** : une bouteille trouvée ou un nouveau mot sont signalés sur « Carnet ». L'auteur peut demander un e-mail, au plus un par jour et par bouteille, et une notification dans l'app.
 - **Mes bouteilles dans Google Earth** : l'auteur connecté enregistre un fichier KML de ses bouteilles jetées, privées comprises (titre, date, position exacte, jamais le message). Il est composé sur l'appareil (`core/kml.ts`) : aucune adresse ne le donne. Sur Android, l'app ouvre le site pour cela.
 - **Bouteille privée** : absente de la carte, elle se lit avec un lien secret.
 - **Sans réseau** : la bouteille est gardée sur l'appareil avec le lieu et l'heure du dépôt, puis publiée au retour du réseau, quand le site est ouvert.

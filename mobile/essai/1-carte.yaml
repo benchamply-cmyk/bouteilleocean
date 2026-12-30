@@ -19,7 +19,7 @@ appId: com.bouteilleocean.app
 - extendedWaitUntil: { notVisible: 'Google Earth.*', timeout: 20000 }
 - runScript: { file: pause.js, env: { SECONDES: '4' } }
 - takeScreenshot: vues/1c-google-maps
-# Recherche et filtres : pour les captures, sans bloquer la suite si la liste est trop courte pour les proposer.
-- tapOn: { text: 'Chercher et filtrer', optional: true }
+# Recherche et filtres : le volet monte et montre les champs.
+- tapOn: 'Chercher'
 - runScript: { file: pause.js, env: { SECONDES: '4' } }
 - takeScreenshot: vues/1d-filtres

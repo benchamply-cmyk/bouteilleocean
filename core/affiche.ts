@@ -24,12 +24,16 @@ export function titleSize(text: string, room: number, max: number, min = 22): nu
 
 // ---------- Menu ----------
 
-/** Icônes du menu, tracées dans un carré de 24. `ring` : rond ajouté au milieu, sa hauteur et son rayon. */
-export const ICONS: Record<'carte' | 'ecrire' | 'miennes' | 'passeport', { path: string; ring?: [number, number] }> = {
+/** Icônes du menu et des boutons, tracées dans un carré de 24. `ring` : rond ajouté au milieu, sa hauteur et son rayon. */
+export const ICONS: Record<'carte' | 'miennes' | 'passeport' | 'chercher' | 'vues' | 'viser' | 'reglages' | 'partager', { path: string; ring?: [number, number] }> = {
   carte: { path: 'M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z', ring: [9.5, 2.4] },
-  ecrire: { path: 'M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 0l.5.5a2.1 2.1 0 0 1 0 3L8.5 19 4 20zM14.5 6l3.5 3.5' },
   miennes: { path: 'M10 3h4v4.5c0 1.5 3 2.5 3 6V19a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2v-5.5c0-3.5 3-4.5 3-6zM10 15h4' },
   passeport: { path: 'M6 3h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM9 17.5h6', ring: [10, 3.4] },
+  chercher: { path: 'M4.5 10.5a6 6 0 1 0 12 0a6 6 0 1 0-12 0M15 15l5.5 5.5' },
+  vues: { path: 'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5' },
+  viser: { path: 'M12 2v4M12 18v4M2 12h4M18 12h4', ring: [12, 6] },
+  reglages: { path: 'M3 8h10M19 8h2M3 16h2M11 16h10M13 8a3 3 0 1 0 6 0a3 3 0 1 0-6 0M5 16a3 3 0 1 0 6 0a3 3 0 1 0-6 0' },
+  partager: { path: 'M12 15V3M8 7l4-4 4 4M5 12v8h14v-8' },
 };
 
 // ---------- Affichettes ----------

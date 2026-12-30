@@ -38,7 +38,7 @@ export function Accueil({ done }: { done: (tab: keyof Tabs) => void }) {
             {steps().map(([title, text]) => <View key={title} accessible style={{ gap: 2 }}><Text style={[big(23), { color: C.jaune }]}>{title}</Text><Text style={T_NUIT.p}>{text}</Text></View>)}
             <Button big label={tr('Explorer la carte')} onPress={() => leave('carte')} />
             <Button big kind="contour" label={tr('Jeter une bouteille')} onPress={() => leave('ecrire')} />
-            {session.get() ? null : <Link label={tr('J\'ai déjà un compte')} onPress={() => { leave('miennes'); nav.navigate('connexion'); }} />}
+            {session.get() ? null : <Link label={tr('J\'ai déjà un compte')} onPress={() => { leave('carnet'); nav.navigate('connexion'); }} />}
           </View>
         </ScrollView>
       </View>

@@ -12,10 +12,10 @@ export function freshNews(list: MyBottle[]): Record<string, number> {
 export const sawNews = (b: MyBottle): void => localStorage.setItem(KEY, JSON.stringify({ ...seen(), ...seenNow([b]) }));
 export const forgetNews = (): void => localStorage.removeItem(KEY);
 
-/** Marque le lien « Mes bouteilles » du menu s'il y a du nouveau. Demandé une fois par ouverture du site. */
+/** Marque un lien du carnet de bord s'il y a du nouveau. Demandé une fois par ouverture du site. */
 let asked: Promise<MyBottle[]> | null = null;
-export async function markMenu(link: HTMLElement): Promise<void> {
+export async function markMenu(link: HTMLElement, label: string): Promise<void> {
   if (!session.get()) return;
   const n = Object.keys(freshNews(await (asked ??= api<{ bottles: MyBottle[] }>('GET', '/bottles').then((r) => r.bottles)))).length;
-  if (n) { link.dataset.nouveau = String(n); link.setAttribute('aria-label', tr`Mes bouteilles, ${n} avec du nouveau`); }
+  if (n) { link.dataset.nouveau = String(n); link.setAttribute('aria-label', tr`${label}, ${n} avec du nouveau`); }
 }

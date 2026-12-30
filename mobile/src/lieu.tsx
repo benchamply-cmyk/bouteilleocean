@@ -1,10 +1,9 @@
-import { useNavigation } from '@react-navigation/native';
 import { useState } from 'react';
-import { Image, Share, Text, View } from 'react-native';
+import { Image, Text, View } from 'react-native';
 import { formatPos, plusCode, type Point } from '../../core/geo.ts';
 import type { Place, Spot } from '../../core/types.ts';
-import { fileUrl, SITE } from './api';
-import { Button, C, S, T } from './ui';
+import { fileUrl } from './api';
+import { C, S, T } from './ui';
 import { tr } from '../../core/langue.ts';
 
 export const placeText = (b: Pick<Spot, 'spot' | 'city'>): string => [b.spot, b.city].filter(Boolean).join(', ');
@@ -24,21 +23,6 @@ export function FicheLieu({ b }: { b: Spot & Point & { place?: Place } }) {
       {b.cover ? <PhotoLieu uri={fileUrl(b.cover)} /> : null}
       {text ? <Text style={T.fort}>{text}</Text> : null}
       {exact ? <Text selectable style={T.doux}>{formatPos(b)}{'\n'}{tr`Code plus : ${plusCode(b)}`}</Text> : null}
-    </View>
-  );
-}
-
-/** Itinéraire tracé dans l'app. */
-function Itineraire({ b }: { b: { id: string; place: Place } }) {
-  const { navigate } = useNavigation(), label = b.place === 'exacte' ? tr('Itinéraire') : tr('Itinéraire vers la zone');
-  return <Button small kind="contour" label={label} onPress={() => navigate('itineraire', { id: b.id })} />;
-}
-
-export function ActionsLieu({ b }: { b: { id: string; place: Place } }) {
-  return (
-    <View style={S.actions}>
-      <Itineraire b={b} />
-      <Button small kind="contour" label={tr("Partager")} onPress={() => Share.share({ message: `${SITE}/carte/${b.id}` }).catch(() => {})} />
     </View>
   );
 }

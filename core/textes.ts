@@ -84,7 +84,7 @@ const CONFIDENTIALITE: Doc = { title: tr('Confidentialité'), path: '/confidenti
     tr('app: La carte vient de Google Maps, ou d\'Apple Plans si l\'app est compilée sans Google. Le fournisseur reçoit ton adresse IP et la zone regardée.'),
   ] },
   { title: tr('Tes droits'), items: [
-    tr('Tu peux supprimer une bouteille ou tout ton compte dans « Mes bouteilles » sur le site, ou dans les réglages de l\'app. L\'effacement est immédiat, sauf pour une bouteille signalée : elle reste retirée jusqu\'à la décision, ou jusqu\'à la suppression du compte.'),
+    tr('Tu peux supprimer une bouteille ou tout ton compte dans ton carnet, sous « Jetées », sur le site, ou dans les réglages de l\'app. L\'effacement est immédiat, sauf pour une bouteille signalée : elle reste retirée jusqu\'à la décision, ou jusqu\'à la suppression du compte.'),
     tr('Tu peux télécharger une copie de tes données au même endroit. Tu peux aussi demander leur correction, leur effacement ou la limitation de leur usage, ou t\'y opposer. Écris à l\'adresse ci-dessous : la réponse arrive en un mois au plus.'),
     tr('Si la réponse ne te convient pas, tu peux saisir la CNIL, sur cnil.fr.'),
   ] },

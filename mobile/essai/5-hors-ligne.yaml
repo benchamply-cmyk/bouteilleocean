@@ -1,7 +1,7 @@
 appId: com.bouteilleocean.app
 ---
 - launchApp: { stopApp: true }
-- tapOn: 'Écrire.*'
+- tapOn: 'Jeter(, .*)?'
 - tapOn: { id: 'message' }
 - inputText: 'Jetée sans serveur.'
 # Toucher la page ferme le clavier.
@@ -10,8 +10,6 @@ appId: com.bouteilleocean.app
 - tapOn: 'Rouler la feuille'
 - extendedWaitUntil: { visible: 'Où la jeter \?', timeout: 60000 }
 - waitForAnimationToEnd
-- scrollUntilVisible: { element: "Pour quelqu'un, par un lien.*", centerElement: true, timeout: 120000 }
-- tapOn: "Pour quelqu'un, par un lien.*"
 - scrollUntilVisible: { element: "Ici, où je suis", centerElement: true, timeout: 120000 }
 - tapOn: "Ici, où je suis"
 - extendedWaitUntil: { visible: 'Position trouvée.*', timeout: 60000 }
@@ -23,10 +21,11 @@ appId: com.bouteilleocean.app
       - swipe: { start: '3%,60%', end: '3%,40%' }
 - scrollUntilVisible: { element: 'Le point exact.*', centerElement: true, timeout: 120000 }
 - tapOn: 'Le point exact.*'
-- repeat:
-    times: 12
-    commands:
-      - swipe: { start: '3%,75%', end: '3%,30%' }
+- scrollUntilVisible: { element: 'Continuer', timeout: 120000 }
+- tapOn: 'Continuer'
+- extendedWaitUntil: { visible: 'Avant de jeter', timeout: 60000 }
+- tapOn: "Pour quelqu'un, par un lien.*"
+- scrollUntilVisible: { element: 'Jeter la bouteille', timeout: 120000 }
 - tapOn: 'Jeter la bouteille'
-- extendedWaitUntil: { visible: 'Elle attend le réseau', timeout: 60000 }
+- extendedWaitUntil: { visible: 'Jetée', timeout: 60000 }
 - takeScreenshot: vues/10-attente

@@ -1,5 +1,8 @@
 appId: com.bouteilleocean.app
 ---
+# Le lien est au bas de la liste : le volet se lève d'abord.
+- tapOn: { text: 'Agrandir la liste', optional: true }
+- scrollUntilVisible: { element: "Me prévenir quand je passe près d'une bouteille", timeout: 120000, optional: true }
 # La carte bouge encore à l'ouverture : le premier toucher peut tomber à côté.
 - repeat:
     times: 4

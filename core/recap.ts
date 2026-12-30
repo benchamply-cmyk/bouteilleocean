@@ -1,5 +1,6 @@
 /** Réglages d'une bouteille : valeurs proposées, contrôles avant le jet et récapitulatif. Les mêmes sur le site et dans l'app. */
 import { LOCALE, tr } from './langue.ts';
+import { cutOf } from './apercu.ts';
 import type { Draft, Place } from './types.ts';
 
 /** Distances d'ouverture proposées, en mètres. Le serveur accepte aussi 50, celle des bouteilles d'avant ce choix. */
@@ -17,7 +18,7 @@ export const metres = (m: number): string => (m < 1000 ? `${m} m` : `${(m / 1000
 export const PLACES: [Place, string, string][] = [
   ['exacte', tr('Le point exact'), tr('Tout le monde voit l\'endroit précis.')],
   ['quartier', tr('Une zone d\'environ 1 km'), tr('La bouteille est quelque part dans le cercle.')],
-  ['region', tr('Une zone d\'environ 10 km'), tr('Pour une vraie chasse, avec des indices.')]];
+  ['region', tr('Une zone d\'environ 10 km'), tr('Plus longue à trouver. Ajoute des indices.')]];
 const placeLabel = (p: Place): string => PLACES.find(([k]) => k === p)![1];
 
 /** Brouillon repris tel qu'il était gardé : les réglages arrivés depuis prennent leur valeur de départ. */
@@ -42,34 +43,31 @@ export const ENDS: [End, string, string][] = [
 /** Réglages qui correspondent à une fin choisie. */
 export const setEnd = (e: End, date: string | null): Pick<Draft, 'once' | 'expires_at'> => ({ once: e === 'unique', expires_at: e === 'date' ? date : null });
 
-/** Nombre de réglages facultatifs modifiés, affiché à côté de « Plus d'options ». `cover` : une photo du lieu est choisie. */
-export function optionCount(d: Draft, cover: boolean): number {
-  const both = [d.spot.trim() || d.city.trim() || cover, d.opens_at, d.expires_at];
-  const shown = !d.shown.includes('title') || !d.shown.includes('from') || d.shown.includes('body');
-  return [...both, ...(d.visibility === 'publique' ? [shown, d.hints.length, d.after_id, d.once, d.reach !== REACH[0], !d.google] : [])].filter(Boolean).length;
-}
-
 type More = { name: string; cover: boolean; /** La bouteille précédente du parcours est unique. */ afterOnce?: boolean };
 
-/** Récapitulatif avant de jeter : un intitulé et sa valeur par ligne. `day` écrit une date comme le reste de l'écran. */
-export function recap(d: Draft, { name, cover }: More, day: (iso: string) => string): [string, string][] {
-  const later = tr('à choisir'), pub = d.visibility === 'publique', shows = (k: 'title' | 'from' | 'body') => d.shown.includes(k);
+/** Une ligne du récapitulatif se touche pour changer son réglage. */
+export type Ligne = 'qui' | 'endroit' | 'vu' | 'ouverture' | 'fin' | 'lieu' | 'jeu' | 'google';
+/** Récapitulatif avant de jeter : le réglage, son intitulé et sa valeur. `day` écrit une date comme le reste de l'écran. */
+export function recap(d: Draft, { name, cover }: More, day: (iso: string) => string): [Ligne, string, string][] {
+  const later = tr('à choisir'), none = tr('rien'), pub = d.visibility === 'publique', shows = (k: 'title' | 'from' | 'body') => d.shown.includes(k);
   const from = d.opens_at ? tr`à partir du ${day(d.opens_at)}` : tr('tout de suite');
   const spot = d.place === 'exacte' && d.spot.trim(), city = (d.place === 'exacte' || d.place === 'quartier') && d.city.trim();
-  const seen = [shows('title') && d.title.trim() && tr('titre'), shows('from') && name.trim() && tr('signature'), shows('body') ? d.body.trim() && tr('tout le message') : d.preview.trim() && tr('aperçu'),
+  const seen = [shows('title') && d.title.trim() && tr('titre'), shows('from') && name.trim() && tr('signature'), shows('body') ? d.body.trim() && tr('tout le message') : d.preview.trim() && (cutOf(d) === null ? tr('aperçu') : tr('début du message')),
     spot && tr('nom du lieu'), city && tr('ville'), d.place === 'exacte' && cover && tr('photo du lieu')].filter(Boolean);
+  const sheet = [d.spot.trim(), d.city.trim(), cover && tr('photo du lieu')].filter(Boolean);
   const hints = d.hints.filter((h) => h.text.trim()).length;
   const game = [hints ? tr`${hints} indice${hints > 1 ? 's' : ''}` : '', d.after_id && tr('étape d\'un parcours')].filter(Boolean);
-  const rows: ([string, string] | false)[] = [
-    [tr('Pour qui'), pub ? tr('tout le monde, sur la carte') : d.visibility ? (d.recipient.trim() ? tr`${d.recipient.trim()}, par un lien` : tr('une personne, par un lien')) : later],
-    [tr('Position montrée'), d.place ? placeLabel(d.place) : later],
-    !!d.visibility && [tr('Ouverture'), pub ? tr`à moins de ${metres(d.reach)}, ${from}` : tr`avec le lien, ${from}`],
-    pub && [tr('Visible avant l\'ouverture'), seen.length ? seen.join(', ') : tr('rien, sauf la position')],
-    [tr('Fin'), [d.expires_at && tr`disparaît le ${day(d.expires_at)}`, pub && d.once && tr('unique, pour la première personne sur place')].filter(Boolean).join(', ') || tr('intemporelle')],
-    pub && !!game.length && [tr('Le jeu'), game.join(', ')],
-    pub && [tr('Sur Google'), !d.google ? tr('non') : d.after_id ? tr('non, une étape reste cachée') : tr('oui, dans la recherche et Google Earth')],
+  const rows: ([Ligne, string, string] | false)[] = [
+    ['qui', tr('Pour qui'), pub ? tr('tout le monde, sur la carte') : d.visibility ? (d.recipient.trim() ? tr`${d.recipient.trim()}, par un lien` : tr('une personne, par un lien')) : later],
+    ['endroit', tr('Position montrée'), d.place ? placeLabel(d.place) : later],
+    pub && ['vu', tr('Ce que tout le monde verra'), seen.length ? seen.join(', ') : tr('rien, sauf la position')],
+    !!d.visibility && ['ouverture', tr('Ouverture'), pub ? tr`à moins de ${metres(d.reach)}, ${from}` : tr`avec le lien, ${from}`],
+    (pub || !!d.expires_at) && ['fin', tr('Fin'), [d.expires_at && tr`disparaît le ${day(d.expires_at)}`, pub && d.once && tr('unique, pour la première personne sur place')].filter(Boolean).join(', ') || tr('intemporelle')],
+    pub && ['jeu', tr('Pour la trouver'), game.join(', ') || tr('aucun indice')],
+    !!d.visibility && ['lieu', tr('La fiche du lieu'), sheet.join(', ') || none],
+    pub && ['google', tr('Sur Google'), !d.google ? tr('non') : d.after_id ? tr('non, une étape reste cachée') : tr('oui, dans la recherche et Google Earth')],
   ];
-  return rows.filter((r): r is [string, string] => !!r);
+  return rows.filter((r): r is [Ligne, string, string] => !!r);
 }
 
 /** Réglages qui se contredisent. Ils n'empêchent pas de jeter la bouteille. */
