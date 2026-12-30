@@ -39,7 +39,7 @@ export function poster(b: { id: string }, tag = 'span.affichette', name = ''): H
   const p = POSTERS[posterOf(b.id)], el = h(p.photo ? `${tag}.${p.photo}` : tag, name ? {} : { 'aria-hidden': 'true' }), pic = bottle('droite');
   if (p.photo) el.style.backgroundPositionX = `${p.at * 100}%`; else el.style.backgroundColor = p.color;
   pic.style.rotate = `${p.tilt}deg`;
-  if (name) { const s = h('strong', {}, name); s.style.color = p.ink; s.style.setProperty('--corps', String(titleSize(name, 900, 230) / 10)); el.append(s); pic.style.top = '60%'; }
+  if (name) { const s = h('strong', {}, name); s.style.color = p.ink; s.style.setProperty('--corps', String(titleSize(name, 900, 230) / 10)); el.append(s); pic.style.top = '72%'; pic.style.height = '50%'; }
   el.append(pic);
   return el;
 }

@@ -387,7 +387,7 @@ function thrown(page: HTMLElement, b: MyBottle, justNow = false) {
   const count = Object.fromEntries((['photo', 'voix', 'video'] as const).map((k) => [k, (b.media ?? []).filter((m) => m.kind === k && !m.cover).length]).filter(([, n]) => n));
   const open = Date.parse(b.arrives_at!) <= Date.now();
   page.classList.remove('temps-feuille');
-  fill(page, departure(justNow ? h('h1.partie', { 'aria-label': tr('Elle est partie.') }, h('span', {}, tr('Par')), h('span', {}, tr('tie'))) : h('h1', {}, b.title || tr`Bouteille n° ${b.num}`)),
+  fill(page, departure(justNow ? h('h1.partie', { 'aria-label': tr('Elle est partie.') }, tr('Partie')) : h('h1', {}, b.title || tr`Bouteille n° ${b.num}`)),
     b.suspended ? h('p.erreur', {}, tr`Cette bouteille a été signalée. Elle est retirée en attendant une vérification. Motif : ${motifLabel(b.motif ?? '')}.`) : null,
     h('p.grand-texte', {}, `${b.held ? tr('Elle est bien arrivée') : pub ? tr('Elle est sur la carte') : tr`Envoie ce lien ${b.recipient ? tr`à ${b.recipient}` : tr('à la personne de ton choix')}`}. ${b.held ? tr('Elle contient un fichier : elle paraîtra sur la carte après une vérification.') : open ? tr('Elle peut déjà être ouverte.') : tr`Elle s'ouvrira le ${day(b.arrives_at!)}.`}`),
     h('div.partage', {}, link, copy, share),

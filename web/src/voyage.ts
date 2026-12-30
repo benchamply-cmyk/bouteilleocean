@@ -91,7 +91,7 @@ export async function rollUp(page: HTMLElement, sheet: HTMLElement, settle: () =
 export async function throwAway(page: HTMLElement): Promise<void> {
   if (calm()) return;
   const { stage, w, h: height } = stageOn(page, 'soir'), size = poseHeight(w, height), bottle = sprite('pose', size * POSE_RATIO, size);
-  stage.append(h('div.partie', {}, h('span', {}, tr('Par')), h('span', {}, tr('tie'))), bottle);
+  stage.append(h('div.partie', {}, tr('Partie')), bottle);
   await play(stage, THROW_MS, (q) => {
     const p = throwAt(q * THROW_MS, w, height);
     put(bottle, p.x, p.y, p.turn, p.scale);

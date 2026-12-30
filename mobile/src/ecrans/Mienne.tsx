@@ -97,7 +97,7 @@ export function Mienne({ route, navigation }: Props<'mienne'>) {
   const url = `${SITE}${pub ? `/carte/${b.id}` : `/b/${b.secret}`}`;
   return (
     <Page>
-      {just ? <Depart text={tr('Par\ntie')} label={tr("Elle est partie.")} /> : <Depart text={b.title || tr`Bouteille n° ${b.num}`} max={76} />}
+      {just ? <Depart text={tr('Partie')} label={tr("Elle est partie.")} /> : <Depart text={b.title || tr`Bouteille n° ${b.num}`} max={56} />}
       {b.suspended ? <Text style={T.erreur}>{tr`Cette bouteille a été signalée. Elle est retirée en attendant une vérification. Motif : ${motifLabel(b.motif ?? '')}.`}</Text> : null}
       <Text style={T.p}>{b.held ? tr('Elle est bien arrivée') : pub ? tr('Elle est sur la carte') : tr`Envoie ce lien ${b.recipient ? tr`à ${b.recipient}` : tr('à la personne de ton choix')}`}. {b.held ? tr('Elle contient un fichier : elle paraîtra sur la carte après une vérification.') : open ? tr('Elle peut déjà être ouverte.') : tr`Elle s'ouvrira le ${day(b.arrives_at!)}.`}</Text>
       <Button big label={tr("Partager le lien")} onPress={() => Share.share({ message: url }).catch(() => {})} />
