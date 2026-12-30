@@ -106,7 +106,7 @@ export function myTrail(o: Opened, card: PublicBottle, base: string): HTMLElemen
       : near.length > 1 ? h('button.bouton', { type: 'button', onclick: (e: Event) => send(e, near) }, tr`Montrer mon chemin à ${who}`) : null);
     draw();
   }).catch(() => {});
-  const box = h('section.jeu', {}, h('h2', {}, tr('Ton chemin')), h('p.doux', {}, tr`${away(lengthKm(trail))} de marche, gardés sur cet appareil. ${who} ne voit rien sans ton accord, et seulement les environs de la bouteille, jamais ton départ.`), place, act, status,
+  const box = h('section.jeu', {}, h('h2', {}, tr('Ton chemin')), h('p.doux', {}, tr`${away(lengthKm(trail))} de marche, gardés sur cet appareil. ${who} ne voit rien sans ton accord, et seulement ce que tu as marché sur cette carte.`), place, act, status,
     h('button.lien', { type: 'button', onclick: () => { localStorage.removeItem(`chemin:${o.id}`); box.remove(); } }, tr('Effacer ce chemin de mon appareil')));
   return box;
 }

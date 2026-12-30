@@ -6,6 +6,7 @@ require_once __DIR__ . '/Boite.php';
 require_once __DIR__ . '/Media.php';
 require_once __DIR__ . '/Filtre.php';
 require_once __DIR__ . '/Page.php';
+require_once __DIR__ . '/Lieux.php';
 
 final class ApiError extends RuntimeException
 {
@@ -80,6 +81,8 @@ final class Api
     private const MAP_MAX = 5000;
     /** Itinéraires par jour, tous comptes ensemble : 31 jours restent sous les 10 000 calculs gratuits de Google par mois. */
     private const ROUTES_A_DAY = 300;
+    /** Recherches d'adresse par jour, tous comptes ensemble : Photon est gratuit, tant que l'usage reste raisonnable. */
+    private const PLACES_A_DAY = 3000;
     private const PLACE = ['exacte' => 4, 'quartier' => 2, 'region' => 1];
     /** Rayon en mètres de la zone dessinée sur la carte pour chaque précision, le même que sur le site et dans l'app. */
     private const ZONE = ['exacte' => 0, 'quartier' => 800, 'region' => 8000];
@@ -117,6 +120,7 @@ final class Api
         private array $review = [],
         private string $appleTeam = '',
         private ?Closure $itinerary = null,
+        private Lieux $places = new Lieux(),
         private ?Closure $plan = null,
     ) {
         if (strlen($key) < 32) throw new InvalidArgumentException('Clé du serveur trop courte');
@@ -170,6 +174,7 @@ final class Api
         if ($method === 'GET' && preg_match('#^/bouteille/([A-Za-z0-9-]{8,64})$#', $path, $m)) return $this->publicPage($m[1]);
         if ($method === 'GET' && $path === '/carte.kml') return self::kml($this->placemarks());
         if ($method === 'GET' && $path === '/google-earth.kml') return self::kml($this->networkLink());
+        if ($method === 'POST' && $path === '/lieux') return $this->places($in, $ip);
         if ($method === 'POST' && $path === '/auth/code') return $this->sendCode($in, $ip);
         if ($method === 'POST' && $path === '/auth/verify') return $this->verifyCode($in, $ip, $headers);
         if ($method === 'POST' && $path === '/auth/password') return $this->usePassword($in, $ip, $headers);
@@ -1073,10 +1078,8 @@ final class Api
             error_log('bouteille-ocean, carte des environs : ' . $e->getMessage());
             throw new ApiError(503, 'plan', 'La carte des environs n\'est pas encore prête. Réessaie plus tard.');
         }
-        $this->store->transaction(function () use ($b, $k, $plan) {
-            $this->store->run('DELETE FROM plans WHERE bottle_id = ?', [$b['id']]);
-            $this->store->run('INSERT INTO plans (bottle_id, k, data) VALUES (?, ?, ?)', [$b['id'], $k, json_encode($plan, JSON_UNESCAPED_UNICODE)]);
-        });
+        $this->store->run('DELETE FROM plans WHERE bottle_id = ?', [$b['id']]);
+        try { $this->store->run('INSERT INTO plans (bottle_id, k, data) VALUES (?, ?, ?)', [$b['id'], $k, json_encode($plan, JSON_UNESCAPED_UNICODE)]); } catch (PDOException) { /* deux demandes au même moment : l'autre vient de la garder */ }
         return $plan;
     }
 
@@ -1117,6 +1120,23 @@ final class Api
         $all = json_decode($b['hints'], true);
         $next = array_filter($all, fn(array $h): bool => $h['m'] < $d);
         return ['hints' => array_values(array_filter($all, fn(array $h): bool => $h['m'] >= $d)), 'next' => $next ? max(array_column($next, 'm')) : null];
+    }
+
+    /** Recherche d'une adresse, ou lien court de Google Maps à ouvrir. En POST : les mots cherchés n'entrent dans aucun journal d'adresses. */
+    private function places(array $in, string $ip): array
+    {
+        $now = ($this->clock)();
+        $link = is_string($in['link'] ?? null) ? trim($in['link']) : '';
+        $q = $link === '' ? self::text($in, 'q', 200) : '';
+        if ($link === '' ? mb_strlen($q) < 3 : !Lieux::isShort($link)) throw new ApiError(422, 'recherche', 'Écris une adresse, une ville ou un lieu.');
+        if (!$this->store->allow('lieux:' . $this->hash('ip', $ip), 200, 3600, $now) || !$this->store->allow('lieux', self::PLACES_A_DAY, 86400, $now)) throw new ApiError(429, 'recherches', 'Trop de recherches pour le moment. Touche la carte, ou colle des coordonnées.');
+        if ($link !== '') return ['url' => $this->places->open($link) ?? throw new ApiError(404, 'lien', "Ce lien ne donne pas d'endroit. Écris plutôt l'adresse.")];
+        try {
+            return ['places' => $this->places->find($q, ($in['lang'] ?? 'fr') === 'fr' ? 'fr' : 'en')];
+        } catch (RuntimeException $e) {
+            error_log('bouteille-ocean: ' . $e->getMessage());
+            throw new ApiError(503, 'recherche', "La recherche d'adresse ne répond pas. Touche la carte, ou colle un lien Google Maps.");
+        }
     }
 
     /** Itinéraire jusqu'à la position montrée sur la carte, jamais jusqu'au vrai point d'une zone. */

@@ -120,7 +120,7 @@ function Chemin({ o, card, trail, say, run, drop, title }: { o: Opened; card: Pu
   return (
     <View style={S.bloc}>
       <Text accessibilityRole="header" style={title}>{tr('Ton chemin')}</Text>
-      <Text style={T.doux}>{tr`${away(lengthKm(trail))} de marche, gardés sur cet appareil. ${who} ne voit rien sans ton accord, et seulement les environs de la bouteille, jamais ton départ.`}</Text>
+      <Text style={T.doux}>{tr`${away(lengthKm(trail))} de marche, gardés sur cet appareil. ${who} ne voit rien sans ton accord, et seulement ce que tu as marché sur cette carte.`}</Text>
       {plan ? <Environs plan={plan} name={o.title || tr`Bouteille n° ${o.num}`} zone={0} trails={list} /> : null}
       {shown ? <Button kind="contour" label={tr('Ne plus le montrer')} onPress={() => send([])} /> : near.length > 1 ? <Button label={tr`Montrer mon chemin à ${who}`} onPress={() => send(near)} /> : null}
       <Status say={say} />

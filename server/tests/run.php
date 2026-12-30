@@ -859,6 +859,33 @@ check($threw, 'itinéraire : clé refusée reconnue');
 $api = $plain;
 $call('DELETE', '/bottles/avec-chemin', $rex);
 
+// Recherche d'adresse : Photon et les liens courts de Google sont imités, rien ne sort de la machine.
+$feature = fn(array $p, array $at = [-99.1332, 19.4326]): array => ['geometry' => ['coordinates' => $at], 'properties' => $p];
+$mx = $feature(['type' => 'house', 'street' => 'Avenida Madero', 'housenumber' => '17', 'postcode' => '06000', 'city' => 'México', 'country' => 'Mexique', 'countrycode' => 'MX']);
+$fetched = []; $reply = [json_encode(['features' => [$mx, $mx, $feature(['name' => 'Brest', 'type' => 'city', 'country' => 'France', 'countrycode' => 'FR', 'extent' => [-4.57, 48.46, -4.42, 48.35]], [-4.49, 48.39]), $feature(['name' => 'Faux'], [0, 95]), $feature([])]]), []];
+$plain = $api;
+$api = new Api($store, str_repeat('k', 32), fn() => true, function () use (&$now): int { return $now; }, $media, places: new Lieux(function (string $url) use (&$fetched, &$reply): array { $fetched[] = $url; return is_array($reply[$url] ?? null) ? $reply[$url] : $reply; }));
+$r = $call('POST', '/lieux', null, ['q' => 'madero 17 & méxico', 'lang' => 'fr']);
+check($r[0] === 200 && $r[1]['places'] === [['lat' => 19.4326, 'lon' => -99.1332, 'label' => 'Avenida Madero 17', 'detail' => '06000 México, Mexique', 'km' => 0.6], ['lat' => 48.39, 'lon' => -4.49, 'label' => 'Brest', 'detail' => 'France', 'km' => 12.2]], 'adresse : réponses lisibles, sans doublon ni position impossible');
+check(str_contains($fetched[0], 'q=madero+17+%26+m%C3%A9xico') && str_starts_with($fetched[0], 'https://photon.komoot.io/api/?'), 'adresse : mots envoyés tels quels, sans autre donnée');
+check(Lieux::parse(json_encode(['features' => [$feature(['street' => 'Rue de Siam', 'housenumber' => '12', 'countrycode' => 'FR'])]]))[0]['label'] === '12 Rue de Siam', 'adresse : numéro avant la rue en France');
+check($call('POST', '/lieux', null, ['q' => 'ab'])[0] === 422 && $call('POST', '/lieux', null, ['q' => ['x']])[0] === 422 && $call('POST', '/lieux', null, ['q' => str_repeat('a', 201)])[0] === 422, 'adresse : texte contrôlé');
+$long = 'https://www.google.com/maps/place/Z%C3%B3calo/@19.4,-99.1,17z/data=!3d19.4326!4d-99.1332';
+$reply['https://maps.app.goo.gl/AbCd1234'] = ['', ['HTTP/1.1 302 Found', "Location: $long"]];
+$reply['https://goo.gl/maps/Vieux99'] = ['', ['location: https://consent.google.com/m?continue=' . urlencode($long) . '&gl=FR']];
+$reply['https://maps.app.goo.gl/Ailleurs1'] = ['', ['Location: http://127.0.0.1/secret']];
+check($call('POST', '/lieux', null, ['link' => 'https://maps.app.goo.gl/AbCd1234'])[1] === ['url' => $long] && $call('POST', '/lieux', null, ['link' => 'https://goo.gl/maps/Vieux99'])[1] === ['url' => $long], 'lien court : adresse complète, même derrière la page de cookies');
+$opened = count($fetched);
+check($call('POST', '/lieux', null, ['link' => 'https://maps.app.goo.gl/Ailleurs1'])[0] === 404 && count($fetched) === $opened + 1, 'lien court : une autre adresse n\'est jamais ouverte');
+check($call('POST', '/lieux', null, ['link' => 'http://127.0.0.1/x'])[0] === 422 && $call('POST', '/lieux', null, ['link' => 'https://maps.app.goo.gl.exemple.fr/AbCd'])[0] === 422 && count($fetched) === $opened + 1, 'lien court : seuls ceux de Google Maps sont acceptés');
+$reply = [false, []]; $log = ini_set('error_log', '/dev/null'); $down = $call('POST', '/lieux', null, ['q' => 'Brest']); ini_set('error_log', (string)$log);
+check($down[0] === 503 && str_contains($down[1]['message'], 'Touche la carte'), 'adresse : service en panne, la carte reste proposée');
+$reply = ['{"features":[]}', []];
+check($call('POST', '/lieux', null, ['q' => 'introuvable'])[1] === ['places' => []], 'adresse : rien trouvé');
+for ($i = 0; $i < 200; $i++) $last = $call('POST', '/lieux', null, ['q' => 'Brest'], '7.7.7.7')[0];
+check($last === 200 && $call('POST', '/lieux', null, ['q' => 'Brest'], '7.7.7.7')[0] === 429 && $call('POST', '/lieux', null, ['q' => 'Brest'], '7.7.7.8')[0] === 200, 'adresse : 200 par heure et par connexion');
+$api = $plain;
+
 // Brouillon sans choix, et réglages sans effet.
 $x = $call('PUT', '/bottles/sans-choix', $rex, ['visibility' => null, 'place' => null, 'google' => false, 'reach' => 10000] + $draft)[1];
 check($x['visibility'] === null && $x['place'] === null, 'brouillon : un choix pas encore fait le reste');
