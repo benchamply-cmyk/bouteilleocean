@@ -13,15 +13,24 @@ appId: com.bouteilleocean.app
 # La question d'iOS peut arriver tard et cacher la fiche.
 - repeat:
     times: 6
-    while: { notVisible: 'Chercher les indices' }
+    while: { notVisible: 'Y aller' }
     commands:
       - tapOn: { text: 'Open|Ouvrir', optional: true }
       - runScript: { file: pause.js, env: { SECONDES: '16' } }
-- scrollUntilVisible: { element: 'Chercher les indices', centerElement: true, timeout: 120000 }
-- tapOn: 'Chercher les indices'
+- tapOn: 'Y aller'
 # Android redemande la position ici : l'outil ne sait donner « toujours » que sur iPhone.
 - tapOn: { text: 'While using the app', optional: true }
-- extendedWaitUntil: { visible: '1\. .*', timeout: 60000 }
+# À plus de 500 m, « Y aller » montre aussi l'itinéraire : on revient à la fiche, où les indices ont suivi.
+- runScript: { file: pause.js, env: { SECONDES: '8' } }
+- runFlow:
+    when: { platform: iOS, notVisible: 'Indices' }
+    commands:
+      - swipe: { start: '0%,50%', end: '85%,50%' }
+- runFlow:
+    when: { platform: Android, notVisible: 'Indices' }
+    commands:
+      - back
+- extendedWaitUntil: { visible: 'Cherche la lanterne.*', timeout: 60000 }
 - runScript: { file: pause.js, env: { SECONDES: '8' } }
 - takeScreenshot: vues/store-2-indices
 - repeat:
@@ -35,8 +44,7 @@ appId: com.bouteilleocean.app
 - extendedWaitUntil: { visible: 'Va les chercher', timeout: 60000 }
 - runScript: { file: pause.js, env: { SECONDES: '40' } }
 - takeScreenshot: vues/store-1b-carte
-- tapOn: 'Mes bouteilles.*'
-- tapOn: 'Me connecter'
+- tapOn: 'Connexion'
 - tapOn: 'Recevoir un code par e-mail'
 - tapOn: { id: 'email' }
 - inputText: 'sam@essai.test'

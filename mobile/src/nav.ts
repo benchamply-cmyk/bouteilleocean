@@ -1,7 +1,8 @@
 import { createNavigationContainerRef, type NavigatorScreenParams } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
-export type Tabs = { carte: undefined; ecrire: undefined; miennes: undefined; passeport: undefined };
+export type Part = 'trouvees' | 'jetees';
+export type Tabs = { carte: undefined; ecrire: undefined; /** Ce que j'ai trouvé, ou ce que j'ai jeté. */ carnet: { part?: Part } | undefined };
 export type Pages = {
   onglets: NavigatorScreenParams<Tabs> | undefined;
   /** Une bouteille de la carte, à trouver ou à relire. */

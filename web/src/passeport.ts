@@ -1,4 +1,5 @@
 import { passport } from '../../core/passeport.ts';
+import { logbookHead } from './carnet.ts';
 import { api, session } from './api.ts';
 import { loadCountries } from './recherche.ts';
 import { day, fill, h, poster } from './dom.ts';
@@ -8,7 +9,7 @@ import { LOCALE, LANG, tr } from '../../core/langue.ts';
 type Line = Omit<Found, 'receipt' | 'signed'>;
 
 export function passportPage(): HTMLElement {
-  const page = h('main.page', {}, h('h1', {}, tr('Mon carnet de bord')), h('p.doux', {}, tr('Chargement…')));
+  const page = h('main.page', {}, logbookHead('trouvees'), h('p.doux', {}, tr('Chargement…')));
   const load = async () => {
     let finds: Line[] = localFinds(), note = '';
     if (session.get()) {
@@ -20,7 +21,7 @@ export function passportPage(): HTMLElement {
     const { km, codes, badges } = passport(finds, countries);
     const names = new Intl.DisplayNames(LANG, { type: 'region' });
     const n = (v: number, one: string, many: string) => h('div', {}, h('strong', {}, Math.round(v).toLocaleString(LOCALE)), v < 2 ? one : many);
-    fill(page, h('h1', {}, tr('Mon carnet de bord')), note ? h('p.erreur', { role: 'alert' }, note) : null,
+    fill(page, logbookHead('trouvees'), note ? h('p.erreur', { role: 'alert' }, note) : null,
       h('div.chiffres', {}, n(finds.length, tr('bouteille trouvée'), tr('bouteilles trouvées')), known ? n(codes.length, 'pays', 'pays') : null, n(km, tr('km entre elles'), tr('km entre elles'))),
       codes.length ? h('p', {}, codes.map((c) => names.of(c) ?? c).join(', ')) : null,
       h('section', {}, h('h2', {}, tr('Mes trouvailles')), h('ul.album', {},

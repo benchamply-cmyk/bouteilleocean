@@ -1,5 +1,5 @@
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
-import { useCallback, useState } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import { Linking, Platform, Pressable, Text, View } from 'react-native';
 import { formatPos } from '../../../core/geo.ts';
 import { exportable, KML_FILE, myKml } from '../../../core/kml.ts';
@@ -13,7 +13,7 @@ import { shareText } from '../fichiers';
 import { sending, sendWaiting, takeBack, waiting } from '../envoi';
 import { forgetPassage, forgetWord, passages, sendPassages, words } from '../passages';
 import { save, session } from '../stock';
-import { Affichette, Titre } from '../affiche';
+import { Affichette } from '../affiche';
 import { Button, C, Confirm, day, Field, Link, moment, Page, S, Status, T, useSay, useStock } from '../ui';
 import { tr } from '../../../core/langue.ts';
 
@@ -30,7 +30,7 @@ async function exportKml(): Promise<void> {
   await shareText(KML_FILE, myKml(await refreshMine()));
 }
 
-export function Miennes() {
+export function Miennes({ head }: { head: ReactNode }) {
   const { navigate } = useNavigation();
   useStock();
   const token = session.get(), queue = waiting(), stops = passages(), notes = words();
@@ -48,8 +48,7 @@ export function Miennes() {
     navigate('lettre', { secret });
   });
   return (
-    <Page top>
-      <View><Titre text={tr("Mes bouteilles")} max={56} /><Link label={tr("Réglages")} onPress={() => navigate('reglages')} /></View>
+    <Page top head={head}>
       {queue.length + stops.length + notes.length ? <View style={S.bloc}>
         <Text accessibilityRole="header" style={T.h2}>{tr('En attente de réseau')}</Text>
         {queue.map((w) => <View key={w.draft.id} style={S.rangee}>
@@ -72,7 +71,7 @@ export function Miennes() {
         {token || stops.length + notes.length ? <Button kind="contour" label={tr("Envoyer maintenant")} onPress={send} /> : null}
       </View> : null}
       <Status say={say} />
-      {!token ? <View style={S.bloc}><Text style={T.p}>{tr('Connecte-toi pour jeter des bouteilles et les retrouver ici, comme sur le site.')}</Text><Button label={tr("Me connecter")} onPress={() => navigate('connexion')} /></View>
+      {!token ? <Text style={T.p}>{tr('Connecte-toi pour jeter des bouteilles et les retrouver ici, comme sur le site.')}</Text>
         : bottles.length ? <View>{bottles.map((b) => (
             <View key={b.id} style={S.rangee}>
               <Pressable accessibilityRole="button" onPress={() => navigate(b.status === 'brouillon' ? 'brouillon' : 'mienne', { id: b.id })} style={S.ligne}>

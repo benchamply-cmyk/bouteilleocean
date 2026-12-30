@@ -1,18 +1,18 @@
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
-import { useCallback, useState } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { passport, type Country } from '../../../core/passeport.ts';
 import { api } from '../api';
 import { load, save, session } from '../stock';
 import { claimFinds, localFinds, SEEN, type Found } from '../trouvailles';
-import { Affichette, big, Titre } from '../affiche';
+import { Affichette, big } from '../affiche';
 import { countryName, loadCountries } from '../pays';
 import { Button, C, day, Link, Page, S, Status, T } from '../ui';
 import { LOCALE, tr } from '../../../core/langue.ts';
 
 type Line = Omit<Found, 'receipt' | 'signed'>;
 
-export function Passeport() {
+export function Passeport({ head }: { head: ReactNode }) {
   const { navigate } = useNavigation(), { width } = useWindowDimensions(), side = (width - 52) / 2;
   const [data, setData] = useState<{ finds: Line[]; list: Country[]; note: string } | null>(null);
   useFocusEffect(useCallback(() => {
@@ -34,15 +34,14 @@ export function Passeport() {
     })();
     return () => { live = false; };
   }, []));
-  if (!data) return <Page top><Titre text={tr("Mon carnet de bord")} /><Text style={T.doux}>{tr('Chargement…')}</Text></Page>;
+  if (!data) return <Page top head={head}><Text style={T.doux}>{tr('Chargement…')}</Text></Page>;
   const finds = [...data.finds].sort((a, b) => a.found_at.localeCompare(b.found_at)), known = data.list.length > 0;
   const { km, codes, badges } = passport(finds, data.list);
   const n = (v: number, one: string, many: string) => (
-    <View key={many}><Text style={[big(60), { color: C.nuit }]}>{Math.round(v).toLocaleString(LOCALE)}</Text><Text style={T.doux}>{v < 2 ? one : many}</Text></View>
+    <View key={many}><Text style={[big(48), { color: C.nuit }]}>{Math.round(v).toLocaleString(LOCALE)}</Text><Text style={T.doux}>{v < 2 ? one : many}</Text></View>
   );
   return (
-    <Page top>
-      <Titre text={tr("Mon carnet de bord")} />
+    <Page top head={head}>
       <Status say={data.note ? { text: data.note, bad: true } : null} />
       <View style={[S.actions, { columnGap: 32 }]}>{n(finds.length, tr('bouteille trouvée'), tr('bouteilles trouvées'))}{known ? n(codes.length, 'pays', 'pays') : null}{n(km, tr('km entre elles'), tr('km entre elles'))}</View>
       {codes.length ? <Text style={T.p}>{codes.map(countryName).join(', ')}</Text> : null}

@@ -1,6 +1,6 @@
 import { Asset } from 'expo-asset';
 import { File } from 'expo-file-system';
-import { Fragment, forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { Fragment, forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { Alert, Image, Platform, Text, useWindowDimensions, View, type ImageRequireSource, type StyleProp, type ViewStyle } from 'react-native';
 import MapView, { Circle, Marker, Polygon, Polyline, PROVIDER_GOOGLE, type MapPressEvent, type MapViewProps, type Region } from 'react-native-maps';
 import { grouper, opening, stacked } from '../../core/grappes.ts';
@@ -99,7 +99,7 @@ function Grappe({ at, n, size, onPress }: { at: Point; n: number; size: number; 
   );
 }
 
-export const Plan = forwardRef<MapView, Omit<MapViewProps, 'style'> & { pins: Pin[]; onPin?: (id: string) => void; /** Bouteilles au même endroit : zoomer ne les sépare pas. */ onStack?: (ids: string[]) => void; /** Trace du bateau. */ trace?: TraceLine[]; /** Itinéraire calculé par Google, dont les règles ne permettent de le montrer que sur sa carte. */ route?: Point[]; style?: StyleProp<ViewStyle> }>(function Plan({ pins, onPin, onStack, trace, route, style, ...more }, ref) {
+export const Plan = forwardRef<MapView, Omit<MapViewProps, 'style'> & { pins: Pin[]; onPin?: (id: string) => void; /** Bouteilles au même endroit : zoomer ne les sépare pas. */ onStack?: (ids: string[]) => void; /** Trace du bateau. */ trace?: TraceLine[]; /** Itinéraire calculé par Google, dont les règles ne permettent de le montrer que sur sa carte. */ route?: Point[]; /** Commandes posées sur la carte, avec le choix de l'affichage. */ bar?: (views: ReactElement) => ReactNode; style?: StyleProp<ViewStyle> }>(function Plan({ pins, onPin, onStack, trace, route, bar, style, ...more }, ref) {
   const off = useOffline(), [region, setRegion] = useState(more.initialRegion);
   // Null : le dessin de Bouteille Ocean, jusqu'au premier mouvement. Choisi dans le menu, il reste, et s'en souvient.
   const [pick, setPick] = useState<Vue | null>(() => (load<string>('carte-vue', '') === 'ocean' ? 'ocean' : null)), last = useRef(more.initialRegion), first = useRef<Region | null>(null);
@@ -141,7 +141,7 @@ export const Plan = forwardRef<MapView, Omit<MapViewProps, 'style'> & { pins: Pi
       {vue === 'earth' && last.current ? <Globe markers={globePins} sight={{ p: { lat: last.current.latitude, lon: last.current.longitude }, km: last.current.latitudeDelta * 111 }} onPin={onPin} onStack={onStack} onSight={(s) => { sight.current = s; }}
         onPoint={more.onPress && ((p) => more.onPress!({ nativeEvent: { coordinate: { latitude: p.lat, longitude: p.lon } } } as MapPressEvent))}
         onFail={() => { setPick('maps'); Alert.alert(tr('La vue 3D ne se charge pas. Réessaie plus tard.')); }} /> : null}
-      <ChoixVue vue={vue} top={more.mapPadding?.top ?? 0} onPick={choose} />
+      {bar ? bar(<ChoixVue vue={vue} onPick={choose} />) : <View style={{ position: 'absolute', top: 10, right: 10 }}><ChoixVue vue={vue} onPick={choose} /></View>}
     </View>
   );
 });

@@ -2,6 +2,7 @@ import { SEA_ADVICE } from '../../core/textes.ts';
 import { atSea } from '../../core/passeport.ts';
 import { loadCountries } from './recherche.ts';
 import { distanceKm, frame, read3d } from '../../core/geo.ts';
+import { etapeOf } from '../../core/etape.ts';
 import { metres, reachOf, ZONE_M } from '../../core/recap.ts';
 import { api, session, type Attached, type FileView, type Hint, type Opened, type Place, type PublicBottle } from './api.ts';
 import { contents, filesView, keepFile, shrinkPhoto, upload } from './fichiers.ts';
@@ -60,7 +61,7 @@ function logForm(o: Opened): HTMLElement {
 function blockBox(id: string): HTMLElement {
   const box = h('div.signaler');
   box.append(sureButton(tr('Bloquer cette personne'), tr('Ne plus voir ses bouteilles, ni elle les tiennes ?'), async () => {
-    try { forgetSteps((await api<{ hidden: string[] }>('POST', '/blocks', { bottle_id: id })).hidden); fill(box, h('p', { role: 'status' }, tr('Personne bloquée. Tu peux changer d\'avis dans « Mes bouteilles ».'))); }
+    try { forgetSteps((await api<{ hidden: string[] }>('POST', '/blocks', { bottle_id: id })).hidden); fill(box, h('p', { role: 'status' }, tr('Personne bloquée. Tu peux changer d\'avis dans ton carnet, sous « Jetées ».'))); }
     catch (e) { fill(box, h('p.erreur', { role: 'alert' }, (e as Error).message)); }
   }));
   return box;
@@ -117,7 +118,7 @@ export function mapPage(wanted?: string): HTMLElement {
   /** Bouteilles d'un même endroit, touchées ensemble sur la carte. */
   let stack: string[] | null = null, shown = 100, partial = false;
   // Une version plus ancienne de l'app ouvre ici la vue 3D sur un endroit. L'adresse s'efface : recharger la page ne la relance pas.
-  // Bouton « Voir les plus proches de moi » de la page d'accueil.
+  // Bouton « Autour de moi » de la page d'accueil.
   const near = !wanted && new URLSearchParams(location.search).has('proches');
   try { localStorage.setItem('carte-vue', '1'); } catch { /* stockage refusé : l'accueil se montrera encore */ }
   const relief = wanted ? null : read3d(location.hash);
@@ -140,7 +141,7 @@ export function mapPage(wanted?: string): HTMLElement {
     if (moved && box.on() && found.length) { map.look(frame(found)); map.wake(); }
   });
 
-  const intro = () => me ? h('h2', {}, tr('Les plus proches de toi')) : h('div', {}, h('h1', {}, tr('Va les chercher')),
+  const intro = () => me ? h('h2', {}, tr('Près de toi')) : h('div', {}, h('h1', {}, tr('Va les chercher')),
     h('p.doux', {}, tr('Des messages sont cachés dans le monde. Leur aperçu se lit ici, le reste seulement sur place.')));
 
   /** Liste et repères, refaits à chaque lettre tapée sans toucher aux champs de recherche. */
@@ -163,23 +164,22 @@ export function mapPage(wanted?: string): HTMLElement {
     box.set(bottles);
     drawList();
     fill(panel, intro(), boat,
-      bottles.length > 1 ? h('button.contour', { type: 'button', 'data-proches': '', onclick: (e: Event) => around(e.currentTarget as HTMLButtonElement) }, me ? tr('Actualiser ma position') : tr('Voir les plus proches de moi')) : null,
+      bottles.length > 1 ? h('button.contour', { type: 'button', 'data-proches': '', onclick: (e: Event) => around(e.currentTarget as HTMLButtonElement) }, me ? tr('Actualiser ma position') : tr('Autour de moi')) : null,
       bottles.length
         ? h('div', {}, box.el, results)
-        : h('div.vide', {}, h('p', {}, tr('Aucune bouteille sur la carte pour l\'instant.')), h('a.bouton', { href: '/ecrire' }, tr('Jeter la première'))),
+        : h('div.vide', {}, h('p', {}, tr('Pas encore de bouteille ici.')), h('a.bouton', { href: '/ecrire' }, tr('Jeter la première'))),
       h('p.petit', {}, h('a', { href: LANG === 'fr' ? '/?presentation' : '/en/?presentation' }, tr('Comment ça marche')), ' · ', h('a', { href: '/confidentialite' }, tr('Confidentialité'))));
   };
 
   const around = async (b: HTMLButtonElement) => {
     b.disabled = true; b.textContent = tr('Recherche de ta position…');
     try { me = await locate(); map.setUser(me); map.center(me); list(); }
-    catch (e) { b.disabled = false; b.textContent = tr('Voir les plus proches de moi'); b.after(h('p.erreur', { role: 'alert' }, (e as Error).message)); }
+    catch (e) { b.disabled = false; b.textContent = tr('Autour de moi'); b.after(h('p.erreur', { role: 'alert' }, (e as Error).message)); }
   };
 
   /** Ajoute à la carte publique les étapes de parcours déjà dévoilées ici. */
   const merge = () => { bottles = [...bottles, ...steps().filter((s) => !bottles.some((b) => b.id === s.id))]; };
 
-  const walked = (p: Fix) => { me = p; map.setUser(p); };
 
   const select = (id: string) => {
     const b = bottles.find((q) => q.id === id);
@@ -192,8 +192,9 @@ export function mapPage(wanted?: string): HTMLElement {
     const status = h('p.etat', { role: 'status' });
     const known = findOf(id);
     const gone = taken(b);
-    const open = h('button.bouton.grand', { type: 'button', disabled: !known && (!ready || gone), onclick: async () => {
-      open.disabled = true; status.className = 'etat'; status.textContent = known ? '' : tr('Recherche de ta position…');
+    const open = async (e: Event) => {
+      const button = e.currentTarget as HTMLButtonElement;
+      button.disabled = true; status.className = 'etat'; status.textContent = known ? '' : tr('Recherche de ta position…');
       try {
         if (!known) { stopWatch(); me = await locate(); map.setUser(me); }
         const o = await api<Opened>('POST', `/carte/${id}/open`, { ...(known ? {} : me), ...proof(id), receipt: receiptFor(id) });
@@ -205,27 +206,40 @@ export function mapPage(wanted?: string): HTMLElement {
         panel.scrollTo(0, 0);
         page.querySelector('header')!.focus({ preventScroll: true });
       } catch (e) {
-        open.disabled = false; status.className = 'etat erreur'; status.textContent = (e as Error).message;
+        button.disabled = false; gesture(); status.className = 'etat erreur'; status.textContent = (e as Error).message;
         follow?.();
       }
-    } }, known ? tr('Relire la bouteille') : gone ? tr('Déjà trouvée') : ready ? tr('Je suis sur place, ouvrir') : tr`S'ouvre le ${day(b.arrives_at)}`);
+    };
+    // Un seul bouton principal, celui du moment : y aller, puis ouvrir une fois assez près.
+    const actions = h('div.actions'), far = h('p.distance');
+    const gesture = () => {
+      const m = me ? distanceKm(me, b) : null, off = known ? '' : gone ? tr('Déjà trouvée') : ready ? '' : tr`S'ouvre le ${day(b.arrives_at)}`;
+      const here = known || m !== null && etapeOf(b, m * 1000, me!.accuracy).at === 'place';
+      far.hidden = m === null; far.textContent = m === null ? '' : away(m);
+      fill(actions, off ? h('button.bouton.grand', { type: 'button', disabled: true }, off) : null,
+        off || here ? null : directions(b, 'a.bouton.grand'),
+        !off && here ? h('button.bouton.grand', { type: 'button', onclick: open }, known ? tr('Relire la bouteille') : tr('Ouvrir la bouteille')) : null,
+        off || here ? null : h('button.lien', { type: 'button', onclick: open }, tr('Je suis déjà sur place')),
+        shareButton(name(b), `${location.origin}/carte/${id}`));
+    };
+    const walked = (p: Fix) => { me = p; map.setUser(p); gesture(); };
+    gesture();
     const sea = h('p.conseil', { hidden: true }, SEA_ADVICE);
     if (!known) void loadCountries().then((c) => { sea.hidden = !atSea(c, b); });
     const back = h('button.lien', { type: 'button', onclick: () => { history.replaceState(null, '', '/carte'); list(); } }, tr('← Toutes les bouteilles'));
     fill(panel, back,
-      h('div', {}, h('h1', { tabIndex: -1 }, name(b)), me ? h('p.distance', {}, away(distanceKm(me, b))) : null),
+      h('div', {}, h('h1', { tabIndex: -1 }, name(b)), far),
       h('p.doux', {}, [b.from && tr`Par ${b.from}`, tr`jetée le ${day(b.thrown_at)}`, b.found ? tr`trouvée ${b.found} fois` : tr('jamais trouvée')].filter(Boolean).join(', ')),
+      h('p.indice', {}, teaser(b)), b.body ? null : h('p.suite', {}, tr`La suite se lit là-bas, à moins de ${metres(reachOf(b))}.`),
+      actions, status,
       placeSheet(b),
-      h('p.indice', {}, teaser(b)), b.body ? null : h('p.suite', {}, tr`Le reste du message se lit sur place, à moins de ${metres(reachOf(b))}.`),
       Object.keys(b.contents).length ? h('p', {}, tr`Dedans : ${contents(b.contents)}.`) : null,
       b.parcours && !known ? h('p', {}, tr('Elle fait partie d\'un parcours : en l\'ouvrant, tu découvres la suite.')) : null,
       b.once ? h('p', {}, gone ? tr('Bouteille unique : une personne l\'a déjà ouverte.') : tr('Bouteille unique : seule la première personne sur place pourra l\'ouvrir.')) : null,
       b.expires_at ? h('p', {}, tr`Elle disparaît le ${day(b.expires_at)}.`) : null,
       sea,
       b.place === 'exacte' ? null : h('p.doux', {}, tr('Le point est approximatif. La bouteille est quelque part dans la zone entourée.')),
-      b.hints && !known && !gone ? hintBox(b, walked) : null,
-      h('div.actions', {}, open, directions(b), shareButton(name(b), `${location.origin}/carte/${id}`)),
-      status);
+      b.hints && !known && !gone ? hintBox(b, walked) : null);
     panel.scrollTo(0, 0);
   };
 

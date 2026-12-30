@@ -38,8 +38,6 @@ appId: com.bouteilleocean.app
 - tapOn: 'Rouler la feuille'
 - extendedWaitUntil: { visible: 'Où la jeter \?', timeout: 60000 }
 - waitForAnimationToEnd
-- scrollUntilVisible: { element: 'À trouver sur la carte.*', centerElement: true, timeout: 120000 }
-- tapOn: 'À trouver sur la carte.*'
 - scrollUntilVisible: { element: "Ici, où je suis", centerElement: true, timeout: 120000 }
 - tapOn: "Ici, où je suis"
 - extendedWaitUntil: { visible: 'Position trouvée.*', timeout: 60000 }
@@ -52,12 +50,13 @@ appId: com.bouteilleocean.app
       - swipe: { start: '3%,60%', end: '3%,40%' }
 - scrollUntilVisible: { element: 'Le point exact.*', centerElement: true, timeout: 120000 }
 - tapOn: 'Le point exact.*'
-- repeat:
-    times: 16
-    commands:
-      - swipe: { start: '3%,75%', end: '3%,30%' }
+- scrollUntilVisible: { element: 'Continuer', timeout: 120000 }
+- tapOn: 'Continuer'
+- extendedWaitUntil: { visible: 'Avant de jeter', timeout: 60000 }
+- tapOn: 'À trouver sur la carte.*'
 - takeScreenshot: vues/8b-avant-de-jeter
+- scrollUntilVisible: { element: 'Jeter la bouteille', timeout: 120000 }
 - tapOn: 'Jeter la bouteille'
 # Machine lente : un envoi trop long passe en attente et l'app réessaie seule. 6-retour vérifie que plus rien n'attend.
-- extendedWaitUntil: { visible: 'Elle est partie\.|Elle attend le réseau', timeout: 90000 }
+- extendedWaitUntil: { visible: 'Elle est partie\.|Jetée', timeout: 90000 }
 - takeScreenshot: vues/9-partie
