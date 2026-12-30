@@ -985,6 +985,7 @@ export const EN: Record<string, string> = {
   'Recevoir mon recueil': 'Get my collection',
   'Le recueil de mes bouteilles': 'My collection of bottles',
   'Choisis son style': 'Choose its style',
+  'Celui du style': 'The style\'s own',
   'Atlas de nuit': 'Night atlas',
   'Parchemin': 'Parchment',
   'Aquarelle': 'Watercolour',
@@ -992,5 +993,4 @@ export const EN: Record<string, string> = {
   'Un livre à garder : une carte ancienne par bouteille, jetée ou trouvée. Redemande-le quand tu veux, il grandit avec ton voyage.': 'A book to keep: an old-style map for each bottle, thrown or found. Ask for it again whenever you like, it grows with your journey.',
   'Il est réservé aux comptes avec un mot de passe. ': 'It\'s for accounts with a password. ',
   'Le recueil demande un compte avec un mot de passe. Choisis-en un dans ton compte.': 'The collection needs an account with a password. Choose one in your account.',
-  'Ton recueil est encore vide. Jette ou trouve une première bouteille.': 'Your collection is still empty. Throw or find a first bottle.',
 };

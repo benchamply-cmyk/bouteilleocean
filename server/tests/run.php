@@ -1116,7 +1116,14 @@ $atlas = fn(?string $t, array $x = []): int => $copy(['book' => true, 'email' =>
 check($atlas(null) === 401 && $atlas($jo) === 403, 'atlas : réservé aux comptes avec un mot de passe');
 $call('PUT', '/me/password', $jo, ['password' => 'une-longue-phrase-marine']);
 $call('PUT', '/me/password', $tom, ['password' => 'une-autre-phrase-marine']);
-check($atlas($tom) === 409, 'atlas : rien à y mettre tant que rien n\'est jeté ni trouvé');
+check($atlas($tom) === 200, 'recueil vide : envoyé');
+$all = implode('', $unzip(end($mails)[3]['data']));
+check(str_contains($all, 'Ta première bouteille') && str_contains($all, 'Bouteille n° …') && str_contains($all, '0 bouteille') && !str_contains($all, 'Jetée le'), 'recueil vide : une page neutre');
+[$c, $r] = $call('POST', '/recueil/couvertures', $tom, ['name' => 'Tom', 'title' => 'Mes Ithaque']);
+$seen = array_map(static fn(string $u): array|false => getimagesizefromstring((string)base64_decode(substr($u, 23))), $r['covers'] ?? []);
+check($c === 200 && array_keys($seen) === Carnet::NAMES && array_unique(array_column($seen, 0)) === [360], 'recueil : les trois couvertures à choisir');
+check($call('POST', '/recueil/couvertures', null, [])[0] === 401 && $call('POST', '/recueil/couvertures', $tom, ['title' => str_repeat('a', 61)])[0] === 422, 'couvertures : compte et longueur contrôlés');
+check($atlas($tom, ['name' => 'Tom & Léa', 'title' => 'Mes  Ithaque & co']) === 200 && str_contains($opf = $unzip(end($mails)[3]['data'])['OEBPS/livre.opf'], '<dc:title>Mes Ithaque &amp; co</dc:title>') && str_contains($opf, '<dc:creator>Tom &amp; Léa</dc:creator>'), 'recueil : titre et prénom choisis par la personne');
 $store->run("UPDATE bottles SET body = ? WHERE id = 'copie-priv'", [str_repeat("Une ligne & sa suite.\n", 60)]);
 check($atlas($jo) === 200, 'atlas : envoyé');
 [, $subject, $body, $file] = end($mails);

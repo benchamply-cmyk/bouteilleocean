@@ -195,6 +195,7 @@ final class Api
             };
         }
 
+        if ($method === 'POST' && $path === '/recueil/couvertures') return $this->covers($in, $this->userOrNull($headers));
         if ($method === 'POST' && $path === '/copie') return $this->sendCopy($in, $ip, $this->userOrNull($headers));
         if ($method === 'GET' && preg_match('#^/trace/([A-Za-z0-9_-]{32})$#', $path, $m)) return $this->sharedTrace($m[1]);
 
@@ -1688,19 +1689,20 @@ final class Api
         $style = $in['style'] ?? Carnet::NAMES[0];
         if (!in_array($style, Carnet::NAMES, true)) throw new ApiError(422, 'style', 'Style inconnu.');
         $book = ($in['book'] ?? false) === true ? $this->toBind($user) : null;
+        [$who, $title] = $book === null ? ['', ''] : $this->onCover($in, $user);
         [$b, $find, $mine] = $book === null ? $this->toCopy($in, $user) : [['id' => 'carnet'], null, true];
 
         // L'appareil redemande la même copie s'il n'a pas reçu la réponse : elle ne part qu'une fois.
         $ref = self::text($in, 'ref', 64);
-        $once = 'copieref:' . $this->hash('copie', "$ref:{$b['id']}:$to:$format:$style");
+        $once = 'copieref:' . $this->hash('copie', "$ref:{$b['id']}:$to:$format:$style:$who:$title");
         if ($ref !== '' && !$this->store->allow($once, 1, 86400, $now)) return ['ok' => true];
         try {
             $full = 'Trop de copies demandées aujourd\'hui. Réessaie demain.';
-            foreach ([['de:' . $this->hash('copie', $user === null ? "ip:$ip" : "compte:{$user['id']}"), self::COPIES_ASKED], ['a:' . $this->hash('copie', $to), self::COPIES_RECEIVED], ['jour', self::COPIES_A_DAY]] as [$who, $max]) {
-                if (!$this->store->allow("copie-$who", $max, 86400, $now)) throw new ApiError(429, 'trop_de_copies', $full);
+            foreach ([['de:' . $this->hash('copie', $user === null ? "ip:$ip" : "compte:{$user['id']}"), self::COPIES_ASKED], ['a:' . $this->hash('copie', $to), self::COPIES_RECEIVED], ['jour', self::COPIES_A_DAY]] as [$whose, $max]) {
+                if (!$this->store->allow("copie-$whose", $max, 86400, $now)) throw new ApiError(429, 'trop_de_copies', $full);
             }
             $en = self::lang($in) === 'en';
-            $file = $book !== null ? Carnet::make(array_map(fn(array $q): array => $this->copyOf($q[0], $q[1], $q[2], $en), $book), $user['name'], substr($this->hash('carnet', $user['id']), 0, 32), $en ? 'en' : 'fr', $now, $style) : Souvenir::make($format, $this->copyOf($b, $find, $mine, $en), ($en ? 'bottle-' : 'bouteille-') . $b['num'], $now);
+            $file = $book !== null ? Carnet::make(array_map(fn(array $q): array => $this->copyOf($q[0], $q[1], $q[2], $en), $book), $who, substr($this->hash('carnet', $user['id']), 0, 32), $en ? 'en' : 'fr', $now, $style, $title) : Souvenir::make($format, $this->copyOf($b, $find, $mine, $en), ($en ? 'bottle-' : 'bouteille-') . $b['num'], $now);
             $sent = $en
                 ? ($this->mail)($to, $book !== null ? 'Your collection of bottles' : 'A copy of your bottle', ($book !== null ? 'Here is a collection of bottles, as' : 'Here is the copy of a bottle, as') . " requested on Bouteille Ocean. It is attached.\n\nYou didn't ask for it? Someone typed your address: we haven't kept it, and you have nothing to do.\n\n{$this->site}\n", $file)
                 : ($this->mail)($to, $book !== null ? 'Ton recueil de bouteilles' : 'La copie de ta bouteille', ($book !== null ? "Voici un recueil de bouteilles, demandé sur Bouteille Ocean. Il est en pièce jointe et s'ouvre dans une application de livres." : "Voici la copie d'une bouteille, demandée sur Bouteille Ocean. Elle est en pièce jointe.") . "\n\nTu n'as rien demandé ? Quelqu'un a écrit ton adresse : elle n'est pas gardée, et tu n'as rien à faire.\n\n{$this->site}\n", $file);
@@ -1727,9 +1729,23 @@ final class Api
         foreach (array_chunk(array_keys($finds), 200) as $ids) {
             foreach ($this->seen($user, 'AND b.id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')', $ids) as $b) if ($b['user_id'] !== $user['id']) $all[] = [$finds[$b['id']]['found_at'], [$b, $finds[$b['id']], false]];
         }
-        if ($all === []) throw new ApiError(409, 'carnet_vide', 'Ton recueil est encore vide. Jette ou trouve une première bouteille.');
         usort($all, static fn(array $a, array $b): int => $a[0] <=> $b[0]);
         return array_column(array_slice($all, -self::BOOK_MAX), 1);
+    }
+
+    /** Prénom et titre de la couverture : ceux que la personne a écrits, sinon ceux de son compte et du style. @return array{string, string} */
+    private function onCover(array $in, array $user): array
+    {
+        $line = static fn(string $t): string => trim((string)preg_replace('/\s+/u', ' ', $t));
+        return [$line(array_key_exists('name', $in) ? self::text($in, 'name', 60) : $user['name']), $line(self::text($in, 'title', 60))];
+    }
+
+    /** Couvertures du recueil dans les trois styles, avec le vrai nombre de bouteilles. */
+    private function covers(array $in, ?array $user): array
+    {
+        $n = count($this->toBind($user));
+        if (!$this->store->allow('couvertures:' . $this->hash('copie', $user['id']), 300, 3600, ($this->clock)())) throw new ApiError(429, 'trop_de_demandes', 'Trop d\'essais. Réessaie dans une heure.');
+        return ['covers' => array_map(static fn(string $jpeg): string => 'data:image/jpeg;base64,' . base64_encode($jpeg), Carnet::covers(...[...$this->onCover($in, $user), $n, self::lang($in)]))];
     }
 
     /** @return array{array, ?array, bool} la bouteille, la découverte de la personne, et vrai si elle en est l'auteur */

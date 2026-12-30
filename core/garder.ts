@@ -14,7 +14,7 @@ export const styleName = (s: Style): string => ({ nuit: tr('Atlas de nuit'), par
 /** La bouteille à copier : la sienne (`id`), une trouvée (`id` et reçu), ou une reçue par lien (`secret`). `book` : le recueil entier, pour un compte avec un mot de passe. */
 export type What = { book?: true; id?: string; secret?: string; receipt?: string };
 /** `ref` : le serveur n'envoie qu'une fois la même demande, même si l'appareil la répète. */
-export type Ask = What & { email: string; format: Format; style?: Style; lang: string; ref: string };
+export type Ask = What & { email: string; format: Format; style?: Style; /** Couverture du recueil. Titre vide : celui du style. */ title?: string; name?: string; lang: string; ref: string };
 type Later = Ask & { at: string };
 
 const QUEUE = 'copies-a-envoyer', LAST = 'copie-adresse', OFFERED = 'copies-proposees', DAYS = 30;
@@ -22,8 +22,8 @@ const read = <T>(s: Store, k: string, empty: T): T => { try { return (JSON.parse
 const write = (s: Store, k: string, v: unknown): void => s.setItem(k, JSON.stringify(v));
 
 export const waitingCopies = (s: Store): Later[] => read<Later[]>(s, QUEUE, []);
-/** Dernière adresse, dernier format et dernier style, proposés la fois suivante. Ils restent sur l'appareil. */
-export const lastChoice = (s: Store): { email: string; format: Format; style: Style } => ({ email: '', format: 'pdf', style: STYLES[0], ...read<object>(s, LAST, {}) });
+/** Derniers choix, proposés la fois suivante. `name` absent : le prénom du compte. Ils restent sur l'appareil. */
+export const lastChoice = (s: Store): { email: string; format: Format; style: Style; title: string; name?: string } => ({ email: '', format: 'pdf', style: STYLES[0], title: '', ...read<object>(s, LAST, {}) });
 
 /** Vrai la première fois : une même bouteille n'ouvre la question qu'une fois. */
 export function firstOffer(s: Store, what: What): boolean {
@@ -40,7 +40,7 @@ const statusOf = (e: unknown): number => (e as { status?: number }).status ?? 0;
 export async function askCopy(s: Store, send: Send, a: Ask, bottleWaits = false, now = Date.now()): Promise<'envoyee' | 'attente'> {
   // Le recueil est toujours un ePub : il ne change pas le format préféré pour une bouteille.
   const last = lastChoice(s);
-  write(s, LAST, { email: a.email, format: a.book ? last.format : a.format, style: a.style ?? last.style });
+  write(s, LAST, { ...last, email: a.email, ...(a.book ? { style: a.style ?? last.style, title: a.title ?? '', name: a.name } : { format: a.format }) });
   if (!bottleWaits) {
     try { await send('POST', '/copie', a); return 'envoyee'; } catch (e) { if (statusOf(e) !== 0) throw e; }
   }
@@ -68,4 +68,17 @@ export async function flushCopies(s: Store, send: Send, held: string[], signedIn
     }
   }
   return sent;
+}
+
+/**
+ * Couvertures des trois styles, au nom de la personne, redessinées par le serveur quand elle change le titre ou son prénom.
+ * Une réponse en retard sur la frappe est laissée de côté. Sans réseau, les images d'attente restent.
+ */
+export function coverPreview(send: (m: string, p: string, b: unknown) => Promise<{ covers: Record<Style, string> }>, show: (covers: Record<Style, string>) => void, lang: string, delay = 500): (name: string | undefined, title: string) => void {
+  let last = 0, timer: ReturnType<typeof setTimeout> | undefined;
+  return (name, title) => {
+    const n = ++last;
+    clearTimeout(timer);
+    timer = setTimeout(() => { send('POST', '/recueil/couvertures', { ...(name === undefined ? {} : { name }), title, lang }).then((r) => { if (n === last) show(r.covers); }, () => {}); }, n === 1 ? 0 : delay);
+  };
 }

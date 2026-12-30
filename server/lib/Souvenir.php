@@ -306,7 +306,7 @@ final class Police
     private function advance(int $g): int { return $this->u16($this->at['hmtx'] + 4 * min($g, $this->wide - 1)); }
 
     /** Texte réduit aux signes que la police sait dessiner. */
-    private function known(string $t): string
+    public function known(string $t): string
     {
         $out = '';
         foreach (mb_str_split(strtr($t, ["\t" => ' ', "\u{00A0}" => ' ', "\u{202F}" => ' ', "\u{2009}" => ' ', "\r" => '']), 1, 'UTF-8') as $c) {

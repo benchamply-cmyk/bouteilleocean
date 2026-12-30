@@ -1,4 +1,4 @@
-import { askCopy, firstOffer, flushCopies, lastChoice, STYLES, styleName, waitingCopies, type Format, type What } from '../../core/garder.ts';
+import { askCopy, coverPreview, firstOffer, flushCopies, lastChoice, STYLES, styleName, waitingCopies, type Format, type What } from '../../core/garder.ts';
 import { api, session } from './api.ts';
 import { fill, h } from './dom.ts';
 import { waiting } from './horsligne.ts';
@@ -19,20 +19,27 @@ function show(what: What, asked: boolean, back?: HTMLElement): void {
     let format: Format = last.format, style = last.style;
     const email = h('input', { type: 'email', required: true, autocomplete: 'email', maxLength: 254, value: last.email });
     if (!last.email && session.get()) api<{ email: string }>('GET', '/me').then((m) => { if (!email.value) email.value = m.email; }).catch(() => {});
+    const heading = h('input', { maxLength: 60, value: last.title, placeholder: tr('Celui du style'), oninput: () => draw() }), who = h('input', { maxLength: 60, autocomplete: 'given-name', value: last.name ?? '', oninput: () => { named = true; draw(); } });
+    let named = last.name !== undefined;
+    if (what.book && !named) api<{ name: string }>('GET', '/me').then((m) => { if (!named) who.value = m.name; }).catch(() => {});
+    const preview = coverPreview(api, (c) => { for (const v of STYLES) box.querySelector<HTMLImageElement>(`[data-style=${v}]`)?.setAttribute('src', c[v]); }, LANG);
+    const draw = () => preview(named ? who.value.trim() : undefined, heading.value.trim());
     const pick = (v: Format, name: string, hint: string) => h('label', {}, h('input', { type: 'radio', name: 'format-copie', checked: v === format, onchange: () => { format = v; } }), h('span', {}, h('strong', {}, name), ' ', h('small', {}, hint)));
     const error = h('p.erreur', { role: 'alert' }), send = h('button.bouton', { type: 'submit' }, tr('Envoyer'));
     fill(box, title(what.book ? tr('Où envoyer ton recueil ?') : tr('Où envoyer la copie ?')), h('form', { onsubmit: async (e: Event) => {
       e.preventDefault();
       send.disabled = true; error.textContent = '';
       try {
-        const done = await askCopy(localStorage, api, { ...what, email: email.value.trim(), format: what.book ? 'epub' : format, style: what.book ? style : undefined, lang: LANG, ref }, waiting().some((w) => what.book || w.draft.id === what.id));
+        const done = await askCopy(localStorage, api, { ...what, email: email.value.trim(), format: what.book ? 'epub' : format, ...(what.book ? { style, title: heading.value.trim(), ...(named ? { name: who.value.trim() } : {}) } : {}), lang: LANG, ref }, waiting().some((w) => what.book || w.draft.id === what.id));
         fill(box, h('p', { role: 'status', tabIndex: -1 }, done === 'envoyee' ? what.book ? tr`Recueil envoyé à ${email.value.trim()}. S'il n'arrive pas, regarde dans les indésirables.` : tr`Copie envoyée à ${email.value.trim()}. Si elle n'arrive pas, regarde dans les indésirables.` : what.book ? tr('C\'est noté. Ton recueil partira au retour du réseau, après tes bouteilles.') : tr('La copie est notée. Elle partira au retour du réseau, après la bouteille.')), h('button.lien', { type: 'button', onclick: leave }, tr('Fermer')));
         box.querySelector('p')!.focus();
       } catch (x) { send.disabled = false; error.textContent = (x as Error).message; }
     } }, h('label.champ', {}, tr('Adresse e-mail, la tienne ou une autre'), email),
-      what.book ? h('fieldset.garder-styles', {}, h('legend', {}, tr('Choisis son style')), ...STYLES.map((v) => h('label', {}, h('input', { type: 'radio', name: 'style-recueil', checked: v === style, onchange: () => { style = v; } }), h('img', { src: `/images/recueil-${v}.webp`, alt: '', width: 240, height: 320 }), h('span', {}, styleName(v))))) : null,
+      what.book ? h('fieldset.garder-styles', {}, h('legend', {}, tr('Choisis son style')), ...STYLES.map((v) => h('label', {}, h('input', { type: 'radio', name: 'style-recueil', checked: v === style, onchange: () => { style = v; } }), h('img', { src: `/images/recueil-${v}.webp`, alt: '', width: 240, height: 320, 'data-style': v }), h('span', {}, styleName(v))))) : null,
+      what.book ? h('div.garder-couverture', {}, h('label.champ', {}, tr('Titre'), heading), h('label.champ', {}, tr('Ton prénom'), who)) : null,
       what.book ? h('p.doux', {}, tr('C\'est un ePub : il s\'ouvre dans Livres, ou dans une liseuse.')) : h('div.garder-formats', { role: 'radiogroup', 'aria-label': tr('Format') }, pick('pdf', 'PDF', tr('à imprimer')), pick('epub', 'ePub', tr('pour une liseuse'))),
       error, h('div.garder-gestes', {}, send, h('button.lien', { type: 'button', onclick: leave }, tr('Annuler')))));
+    if (what.book) draw();
     box.querySelector<HTMLElement>('#garder-titre')!.focus({ preventScroll: true });
   };
   if (asked) form();
