@@ -42,6 +42,9 @@ function switchLang(e: Event) {
   location.reload();
 }
 
+/** La page de présentation, même pour une personne qui arrive d'habitude sur la carte. */
+const how = () => h('a', { href: LANG === 'fr' ? '/?presentation' : '/en/?presentation' }, tr('Comment ça marche'));
+
 function render() {
   const path = location.pathname.replace(/(.)\/$/, '$1');
   const hit = pages.map(([re, title, page]) => ({ m: re.exec(path), title, page })).find((p) => p.m);
@@ -58,7 +61,7 @@ function render() {
     hit ? hit.page(hit.m![1]) : h('main.page', {}, h('h1', {}, tr('Rien à cet endroit')), h('p', {}, h('a', { href: '/carte' }, tr('Revenir à la carte')))),
   );
   if (!path.startsWith('/carte')) {
-    const foot = h('footer.bas', {}, h('a', { href: '/conditions' }, tr('Conditions')), h('a', { href: '/confidentialite' }, tr('Confidentialité')), h('a', { href: '/mentions-legales' }, tr('Mentions légales')),
+    const foot = h('footer.bas', {}, how(), h('a', { href: '/conditions' }, tr('Conditions')), h('a', { href: '/confidentialite' }, tr('Confidentialité')), h('a', { href: '/mentions-legales' }, tr('Mentions légales')),
       h('a', { href: LANG === 'fr' ? '/en/' : '/', lang: LANG === 'fr' ? 'en' : 'fr', onclick: switchLang }, LANG === 'fr' ? 'English' : 'Français'));
     app.append(foot);
     void getConfig().then((c) => c.contact && foot.append(h('a', { href: `mailto:${c.contact}` }, tr('Nous écrire')))).catch(() => {});

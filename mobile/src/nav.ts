@@ -17,6 +17,8 @@ export type Pages = {
   parcours: { id: string };
   /** `code` : commencer par le code reçu par e-mail, pour choisir un mot de passe. */
   connexion: { code?: boolean } | undefined;
+  /** L'accueil, revu depuis les réglages. */
+  presentation: undefined;
   reglages: undefined;
   confidentialite: undefined;
   conditions: undefined;

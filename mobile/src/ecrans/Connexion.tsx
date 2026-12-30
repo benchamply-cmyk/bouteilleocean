@@ -5,6 +5,7 @@ import { Accord } from '../accord';
 import { DEVICE } from '../appareils';
 import { api } from '../api';
 import { sendWaiting } from '../envoi';
+import { Invitation } from '../invitation';
 import { MotDePasse } from '../motdepasse';
 import type { Props } from '../nav';
 import { load, save, session } from '../stock';
@@ -37,6 +38,7 @@ export function Connexion({ navigation, route }: Props<'connexion'>) {
   const ask = () => run(async () => { await api('POST', '/auth/code', { email: email.trim(), lang: LANG }); setCode(''); show('code'); });
   const verify = () => run(async () => enter(await api<Entered>('POST', '/auth/verify', { email: email.trim(), code, lang: LANG, device: DEVICE }), true));
   const address = <Field key="email" testID="email" label={tr('Ton adresse e-mail')} value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="username" textContentType="username" />;
+  const invite = <Invitation text={tr('Pendant la bêta, les comptes sont ouverts sur invitation.')} />;
   const head = <Bandeau photo="houle" height={150}><Titre text={tr('Connexion')} color={C.jaune} /></Bandeau>;
 
   if (step === 'accord') return <Page><Titre text={tr('Avant de commencer')} /><Accord done={() => (viaCode ? afterCode() : leave())} /></Page>;
@@ -56,6 +58,7 @@ export function Connexion({ navigation, route }: Props<'connexion'>) {
       <Status say={say} />
       <Button big label={tr('Continuer')} onPress={verify} />
       <Link label={tr('Changer d\'adresse ou recevoir un autre code')} onPress={() => show('adresse')} />
+      {invite}
     </Page>
   );
   if (step === 'adresse') return (
@@ -66,11 +69,13 @@ export function Connexion({ navigation, route }: Props<'connexion'>) {
       <Status say={say} />
       <Button big label={tr('Continuer')} onPress={ask} />
       <Link label={tr('J\'ai un mot de passe')} onPress={() => show('passe')} />
+      {invite}
     </Page>
   );
   return (
     <Page>
       {head}
+      <Text style={T.fort}>{tr('Un compte sert à jeter des bouteilles et à garder ton carnet de bord. Pour chercher, tu n\'en as pas besoin.')}</Text>
       <Text style={T.doux}>{tr('Ton compte est le même que sur bouteilleocean.com.')} {tr('Cet appareil reste ensuite connecté, sauf si tu ne l\'utilises pas pendant 6 mois.')}</Text>
       {address}
       <Field key="passe" testID="mot-de-passe" label={tr('Mot de passe')} value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" autoCorrect={false} textContentType="password" autoComplete="current-password" onSubmitEditing={signIn} />
@@ -78,6 +83,7 @@ export function Connexion({ navigation, route }: Props<'connexion'>) {
       <Button big label={tr('Continuer')} onPress={signIn} />
       <Text style={T.doux}>{tr('Première fois, mot de passe oublié, ou pas envie d\'en avoir un ?')}</Text>
       <Button kind="contour" label={tr('Recevoir un code par e-mail')} onPress={() => show('adresse')} />
+      {invite}
     </Page>
   );
 }

@@ -12,7 +12,7 @@ await build({ entryPoints: ['web/src/accueil.ts'], bundle: true, minify: true, f
 
 // Les grands titres de la page de présentation prennent leur mesure ici, comme dans l'app web.
 const home = readFileSync('dist/index.html', 'utf8').replaceAll('&nbsp;', '\u00a0');
-const sized = (page) => page.replace(/<(h[12])>([^<]+)</g, (_, tag, text) => { const { word, shrink } = measure(text); return `<${tag} style="--mot:${word.toFixed(2)};--serre:${shrink.toFixed(2)}">${text}<`; });
+const sized = (page) => page.replace(/<(h[123])>([^<]+)</g, (_, tag, text) => { const { word, shrink } = measure(text); return `<${tag} style="--mot:${word.toFixed(2)};--serre:${shrink.toFixed(2)}">${text}<`; });
 writeFileSync('dist/index.html', sized(home));
 
 // La même page en anglais, à l'adresse /en/. Un texte sans traduction arrête la construction.
@@ -21,7 +21,7 @@ const [head, body] = home.split('<body');
 mkdirSync('dist/en');
 writeFileSync('dist/en/index.html', sized([
   head.replace('lang="fr"', 'lang="en"').replace(/<title>([^<]+)/, (_, t) => `<title>${english(t)}`).replace(/(name="description"|og:description") content="([^"]+)"/g, (_, k, t) => `${k} content="${english(t)}"`),
-  body.replace('<a href="/en/" lang="en" data-langue="en">English</a>', '<a href="/" lang="fr" data-langue="fr">@@</a>').replace(/>([^<>]*[a-zà-ÿ][^<>]*)</gi, (_, t) => `>${english(t)}<`).replace('@@', 'Français').replace('class="marque" href="/"', 'class="marque" href="/en/"'),
+  body.replace('<a href="/en/?presentation" lang="en" data-langue="en">English</a>', '<a href="/?presentation" lang="fr" data-langue="fr">@@</a>').replace(/>([^<>]*[a-zà-ÿ][^<>]*)</gi, (_, t) => `>${english(t)}<`).replace('@@', 'Français').replace('class="marque" href="/"', 'class="marque" href="/en/"'),
 ].join('<body')));
 
 // Aperçu montré par les messageries quand un lien est partagé. Le même pour toutes les bouteilles : rien de leur contenu ne sort ici.
@@ -39,6 +39,6 @@ for (const [file, title, text, image, more] of [
 
 // La version du cache hors ligne change dès qu'un fichier du site change.
 const hash = createHash('sha256');
-for (const f of ['app.js', 'accueil.js', 'en/index.html', 'style.css', 'cotes.txt', 'pays.txt', 'index.html', 'app.html', 'manifest.webmanifest', 'icone.svg', ...['polices', 'images'].flatMap((d) => readdirSync(`dist/${d}`).map((f) => `${d}/${f}`))]) hash.update(readFileSync(`dist/${f}`));
+for (const f of ['app.js', 'accueil.js', 'entree.js', 'en/index.html', 'style.css', 'cotes.txt', 'pays.txt', 'index.html', 'app.html', 'manifest.webmanifest', 'icone.svg', ...['polices', 'images'].flatMap((d) => readdirSync(`dist/${d}`).map((f) => `${d}/${f}`))]) hash.update(readFileSync(`dist/${f}`));
 const sw = readFileSync('web/src/sw.js', 'utf8');
 writeFileSync('dist/sw.js', sw.replace('ocean-VERSION', `ocean-${hash.update(sw).digest('hex').slice(0, 12)}`));
