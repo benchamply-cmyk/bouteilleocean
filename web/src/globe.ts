@@ -3,11 +3,11 @@ import { pinSize, TOUCH } from '../../core/affiche.ts';
 import { h } from './dom.ts';
 import { at, load, type GPoint } from './google.ts';
 import { grouper, step } from '../../core/grappes.ts';
-import { controls, groupFont, groupName, openGroup, pinUrl, sideOf, type MapEvents, type MapView, type Marker, type Sight } from './map.ts';
+import { calm, controls, groupFont, groupName, openGroup, pinUrl, sideOf, type MapEvents, type MapView, type Marker, type Sight } from './map.ts';
 import { LANG, tr } from '../../core/langue.ts';
 
 type Camera = { center: GPoint & { altitude: number }; range: number; tilt: number; heading: number };
-type Map3D = HTMLElement & Camera & { flyCameraTo(o: { endCamera: Camera; durationMillis: number }): void };
+type Map3D = HTMLElement & Camera & { flyCameraTo(o: { endCamera: Camera; durationMillis: number }): void; stopCameraAnimation?(): void };
 type Maps3D = {
   Map3DElement: new (o: object) => Map3D;
   MarkerElement: new (o: object) => HTMLElement; MarkerInteractiveElement: new (o: object) => HTMLElement;
@@ -18,7 +18,8 @@ type Maps3D = {
 const SEEN = 2 * Math.tan((17.5 * Math.PI) / 180);
 /** Distance d'où l'on voit le globe entier, en mètres. */
 const FAR = 25_000_000;
-const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** Descente du globe jusqu'à la bouteille, en ms. */
+const DIVE_MS = 4500;
 /** Vue de biais de près, pour le relief et les bâtiments ; d'aplomb de loin, pour le globe. */
 const camera = ({ p, km }: Sight): Camera => ({ center: { ...at(p), altitude: 0 }, range: Math.min(FAR, (km * 1000) / SEEN), tilt: km < 200 ? 60 : 0, heading: 0 });
 
@@ -28,8 +29,10 @@ const camera = ({ p, km }: Sight): Camera => ({ center: { ...at(p), altitude: 0 
  */
 export async function globe(key: string, ev: MapEvents, start: Sight, failed: () => void): Promise<MapView> {
   const lib = (await (await load(key)).maps.importLibrary('maps3d')) as Maps3D;
-  const map = new lib.Map3DElement({ ...camera(start), mode: 'HYBRID', language: LANG, description: tr('Vue 3D des bouteilles'), defaultUIHidden: true });
+  const map = new lib.Map3DElement({ ...camera({ p: start.p, km: calm() ? start.km : 20_000 }), mode: 'HYBRID', language: LANG, description: tr('Vue 3D des bouteilles'), defaultUIHidden: true });
   const move = (c: Partial<Camera>) => map.flyCameraTo({ endCamera: { center: { ...map.center }, range: map.range, tilt: map.tilt, heading: map.heading, ...c }, durationMillis: calm() ? 0 : 500 });
+  // La première vue descend du globe vers l'endroit, une fois le globe dessiné. Un geste l'arrête.
+  let landed = false, stop = () => {};
   const el = h('div.carte', {}, map, controls([['+', tr('Zoomer'), () => move({ range: map.range / 1.8 })], ['−', tr('Dézoomer'), () => move({ range: Math.min(FAR, map.range * 1.8) })],
     ['◢', tr('Incliner ou remettre à plat'), () => move({ tilt: map.tilt > 20 ? 0 : 60 })], ['N', tr('Remettre le nord en haut'), () => move({ heading: 0 })]]));
   map.addEventListener('gmp-error', failed);
@@ -37,8 +40,9 @@ export async function globe(key: string, ev: MapEvents, start: Sight, failed: ()
     const p = (e as Event & { position?: GPoint | null }).position;
     if (p) ev.onPick?.({ lat: p.lat, lon: p.lng });
   });
+  for (const type of ['pointerdown', 'wheel']) map.addEventListener(type, () => { stop(); map.stopCameraAnimation?.(); }, { passive: true });
   let layers: HTMLElement[] = [], me: HTMLElement | null = null;
-  const fly = (s: Sight) => map.flyCameraTo({ endCamera: camera(s), durationMillis: calm() ? 0 : 1800 });
+  const fly = (s: Sight) => { stop(); landed = true; map.flyCameraTo({ endCamera: camera(s), durationMillis: calm() ? 0 : 1800 }); };
   let markers: Marker[] = [], selected: string | undefined, drawn: unknown = null, tall = 0, wait = 0;
   const grouped = grouper<Marker>();
   const draw = () => {
@@ -78,7 +82,17 @@ export async function globe(key: string, ev: MapEvents, start: Sight, failed: ()
     },
     center(p, zoom = 40) { fly({ p, km: zoom >= 1000 ? 1 : zoom >= 40 ? 30 : 1500 }); },
     sight: () => ({ p: { lat: map.center.lat, lon: map.center.lng }, km: (map.range * SEEN) / 1000 }),
-    look(s) { Object.assign(map, camera(s)); },
+    look(s) {
+      if (landed || calm()) { stop(); landed = true; Object.assign(map, camera(s)); return; }
+      landed = true;
+      // Sans signal de Google, le vol part quand même.
+      let gone = false;
+      const go = () => { if (gone) return; stop(); if (el.isConnected) map.flyCameraTo({ endCamera: camera(s), durationMillis: DIVE_MS }); };
+      const steady = (e: Event) => { if ((e as Event & { isSteady?: boolean }).isSteady) go(); };
+      const late = setTimeout(go, 3000);
+      stop = () => { gone = true; clearTimeout(late); map.removeEventListener('gmp-steadychange', steady); };
+      map.addEventListener('gmp-steadychange', steady);
+    },
   };
   return view;
 }

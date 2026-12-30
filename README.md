@@ -84,12 +84,16 @@ Même code que l'iPhone. « App Android » la compile et l'essaie dans un émula
 
 | | Site | App |
 |---|---|---|
-| « Bouteille Ocean », au départ et sans réseau | contour des côtes | contour des côtes ; Google Maps à moins de 30 km de large |
+| « Bouteille Ocean », au départ et sans réseau | contour des côtes | contour des côtes, puis Google Maps dès l'arrivée sur une bouteille |
 | « Google Maps », dès le premier mouvement | Google Maps, une fois l'accord donné | Google Maps (Apple Plans sans clé) |
 | « Google Earth » | Google Maps 3D, dans la page | la même, par la page `/globe` du site affichée dans l'app (`core/globe.ts`) |
 | Projet Google Earth partagé | lien, quand « Google Earth » est affiché | lien, dans le menu, quand « Google Earth » est affiché |
 
 Google Earth ne s'intègre ni dans un site ni dans une app : l'entrée « Google Earth » montre la vue 3D de Google Maps. Choisir « Bouteille Ocean » dans le menu fait rester sur cette carte et, sur le site, retire l'accord donné à Google.
+
+**Arrivée sur une bouteille** (`core/vol.ts`) : à l'ouverture, la carte part du monde et descend vers la bouteille la plus proche si la position est déjà connue, sinon vers la dernière jetée. Une fois par visite ou par lancement, sans demander la position. Le premier geste l'arrête, et « Réduire les animations » la supprime.
+- Site : sur le dessin des côtes, sans rien demander à Google. App : sur la carte Google de l'app, sauf si « Bouteille Ocean » est choisi ; rien sans réseau.
+- « Google Earth » : la vue 3D part du globe et descend jusqu'à la bouteille regardée. Même API et même clé que Google Maps ; un vol ne compte pas comme un affichage de plus.
 
 L'itinéraire de l'app vient de la Routes API : le serveur la demande avec sa propre clé (`server/lib/Trajet.php`), au plus 300 fois par jour en tout, vers la position montrée et jamais vers le vrai point d'une zone.
 

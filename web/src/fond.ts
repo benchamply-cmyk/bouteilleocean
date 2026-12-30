@@ -2,17 +2,18 @@ import { getConfig } from './api.ts';
 import { h } from './dom.ts';
 import { globe } from './globe.ts';
 import { googleMap } from './google.ts';
-import { CoastMap, type MapEvents, type MapView, type Marker } from './map.ts';
+import { CoastMap, type MapEvents, type MapView, type Marker, type Sight } from './map.ts';
 import type { TraceLine } from '../../core/trace.ts';
 import { EARTH_PROJECT, OUT, read3d, type Point } from '../../core/geo.ts';
 import { VUES, type Vue } from '../../core/affichages.ts';
+import { closeUp } from '../../core/vol.ts';
 import { tr } from '../../core/langue.ts';
 
 /** Accord pour Google : « 1 » donné, « 0 » refusé ou retiré. Sans réponse, la carte le demande au premier mouvement. */
 const CONSENT = 'carte-google';
 const agreed = () => localStorage.getItem(CONSENT);
 
-export type Ground = MapView & { /** La personne cherche : Google Maps prend le relais, comme après un mouvement. */ wake(): void };
+export type Ground = MapView & { /** La personne cherche : Google Maps prend le relais, comme après un mouvement. */ wake(): void; /** Première arrivée : la carte dessinée descend sur l'endroit, sans rien demander à Google. */ arrive(s: Sight): void };
 
 /** Carte du site. Elle s'ouvre sur le dessin de Bouteille Ocean, puis passe à Google Maps au premier mouvement si la personne l'accepte. */
 export function chooseMap(ev: MapEvents, wanted: ReturnType<typeof read3d> = null): Ground {
@@ -37,7 +38,7 @@ export function chooseMap(ev: MapEvents, wanted: ReturnType<typeof read3d> = nul
   const say = (text: string) => { note.textContent = text; note.hidden = !text; };
   const mark = (v: Vue) => { shown = v; select.value = v; project.hidden = v !== 'earth'; };
   /** `follow` à faux : la carte quittée est en panne et ne sait plus où elle regardait. */
-  const swap = (next: MapView, follow = true) => {
+  const swap = (next: MapView, follow = true, near = (s: Sight) => s) => {
     if (next === view) return;
     const sight = follow ? view.sight() : null;
     // Une carte quittée reste cachée dans la page : la recréer compterait un affichage de plus chez Google.
@@ -45,7 +46,7 @@ export function chooseMap(ev: MapEvents, wanted: ReturnType<typeof read3d> = nul
     next.el.hidden = false;
     if (!next.el.isConnected) bar.before(next.el);
     view = next;
-    if (sight) view.look(sight);
+    if (sight) view.look(near(sight));
     view.setMarkers(state.markers, state.selected);
     view.setUser(state.user);
     view.setTrace?.(state.trace);
@@ -96,7 +97,8 @@ export function chooseMap(ev: MapEvents, wanted: ReturnType<typeof read3d> = nul
           if (shown === 'earth') void show('maps').then(() => say(tr('La vue 3D n\'est pas disponible sur cet appareil.')));
         }));
         if (mine !== asked) return;
-        swap(made);
+        // De la carte à plat, la vue 3D descend jusqu'à la bouteille regardée.
+        swap(made, true, (s) => closeUp(s, state.markers));
       } else {
         const made = (flat ??= await googleMap(key, ev));
         await released();
@@ -133,6 +135,7 @@ export function chooseMap(ev: MapEvents, wanted: ReturnType<typeof read3d> = nul
     setMarkers(m, s) { state.markers = m; state.selected = s; view.setMarkers(m, s); },
     setUser(p) { state.user = p; view.setUser(p); },
     setTrace(l) { state.trace = l; view.setTrace?.(l); },
+    arrive(s) { if (shown === 'ocean' && !stirred && !wanted && !view.held?.()) coast.glide(s); },
     center(p, z) { view.center(p, z); wake(); },
     sight: () => view.sight(),
     look(s) { view.look(s); },

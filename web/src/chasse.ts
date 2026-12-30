@@ -2,6 +2,7 @@ import { SEA_ADVICE } from '../../core/textes.ts';
 import { atSea } from '../../core/passeport.ts';
 import { loadCountries } from './recherche.ts';
 import { distanceKm, frame, read3d } from '../../core/geo.ts';
+import { landing } from '../../core/vol.ts';
 import { etapeOf } from '../../core/etape.ts';
 import { metres, reachOf, ZONE_M } from '../../core/recap.ts';
 import { api, session, type Attached, type FileView, type Hint, type Opened, type Place, type PublicBottle } from './api.ts';
@@ -110,6 +111,9 @@ function hintBox(b: PublicBottle, moved: (p: Fix) => void): HTMLElement {
 
 /** Prise par une autre personne : bouteille unique, déjà ouverte ailleurs. */
 const taken = (b: PublicBottle) => b.once && b.found > 0 && !findOf(b.id);
+
+/** L'arrivée sur une bouteille se joue une fois par visite, pas à chaque retour sur la carte. */
+let arrived = false;
 
 export function mapPage(wanted?: string): HTMLElement {
   let bottles: PublicBottle[] = [];
@@ -250,7 +254,13 @@ export function mapPage(wanted?: string): HTMLElement {
     list();
     void syncFound().then((more) => { if (more && results.isConnected) drawList(); });
     if (near) { const b = panel.querySelector<HTMLButtonElement>('[data-proches]'); if (b) void around(b); }
-    if (!wanted) return;
+    if (!wanted) {
+      const b = arrived || near || relief ? null : landing(bottles, me);
+      arrived = true;
+      // Un pays reste reconnaissable à cette hauteur. Plus près, le dessin des côtes est trop grossier.
+      if (b) map.arrive({ p: b, km: 900 });
+      return;
+    }
     if (bottles.some((b) => b.id === wanted)) select(wanted);
     else panel.prepend(h('p.erreur', { role: 'alert' }, tr('Cette bouteille n\'est plus sur la carte.')));
   }).catch((e: Error) => fill(panel, intro(), h('p.erreur', { role: 'alert' }, e.message), h('button.contour', { type: 'button', onclick: () => location.reload() }, tr('Réessayer'))));

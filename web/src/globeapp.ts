@@ -26,7 +26,7 @@ export function globePage(): HTMLElement {
       }, s.sight, fail);
     });
     (window as unknown as { gm_authFailure: () => void }).gm_authFailure = fail;
-    view.then((v) => { page.replaceChildren(v.el); v.setMarkers(s.markers); tell({ t: 'affiche' }); }).catch(fail);
+    view.then((v) => { page.replaceChildren(v.el); v.setMarkers(s.markers); v.look(s.sight); tell({ t: 'affiche' }); }).catch(fail);
   };
   tell({ t: 'pret' });
   return page;

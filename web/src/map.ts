@@ -1,9 +1,12 @@
 import { JAUNE, NUIT, pinSize, TOUCH } from '../../core/affiche.ts';
 import { grouper, opening, stacked, type Group } from '../../core/grappes.ts';
 import { parseCoasts, wrapLon, type Point, type Ring } from '../../core/geo.ts';
+import { ARRIVE_MS, ARRIVE_WAIT, ease, flight } from '../../core/vol.ts';
 import { unrolled, type TraceLine } from '../../core/trace.ts';
 import { tr } from '../../core/langue.ts';
 
+/** La personne a demandé moins de mouvement à son appareil. */
+export const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** Mode nuit de l'appareil. */
 const DARK = matchMedia('(prefers-color-scheme: dark)');
 
@@ -25,6 +28,8 @@ export interface MapView {
   center(p: Point, zoom?: number): void;
   sight(): Sight;
   look(s: Sight): void;
+  /** Va à cet endroit d'un mouvement continu. Absent des cartes de Google, qui ont le leur. */
+  glide?(s: Sight): void;
   /** Un geste est en cours : changer de carte l'interromprait. */
   held?(): boolean;
 }
@@ -85,6 +90,8 @@ export class CoastMap implements MapView {
   private queued = false;
   private fingers = new Map<number, { x: number; y: number }>();
   private moved = 0;
+  /** Numéro du mouvement en cours : le changer l'arrête. */
+  private flying = 0;
   private ev: MapEvents;
   private grouped = grouper<Marker>();
 
@@ -126,6 +133,7 @@ export class CoastMap implements MapView {
     this.draw();
   }
   center(p: Point, zoom = 40) {
+    this.flying++;
     this.cx = mercX(p.lon); this.cy = mercY(p.lat);
     this.scale = Math.max(this.scale, this.min() * Math.min(zoom, 150));
     this.draw();
@@ -136,9 +144,29 @@ export class CoastMap implements MapView {
     return { p, km: ((this.el.clientHeight || 1) / Math.max(this.scale, this.min())) * 40075 * Math.cos((p.lat * Math.PI) / 180) };
   }
   look({ p, km }: Sight) {
+    this.flying++;
     this.cx = mercX(p.lon); this.cy = mercY(p.lat);
     this.scale = Math.max(this.min(), Math.min(this.min() * 4000, (this.el.clientHeight * 40075 * Math.cos((p.lat * Math.PI) / 180)) / km));
     this.draw();
+  }
+
+  /** Quitte la vue en cours et descend sur l'endroit. Le premier geste arrête tout et garde la main. */
+  glide(s: Sight) {
+    if (calm() || document.hidden) return this.look(s);
+    const from = { x: this.cx, y: this.cy, w: 1 / Math.max(this.scale, this.min()) };
+    this.look(s);
+    const end = { x: this.cx + Math.round(from.x - this.cx), y: this.cy, w: 1 / this.scale }, path = flight(from, end), mine = ++this.flying;
+    const put = (p: number) => { const f = path.at(p); this.cx = f.x; this.cy = f.y; this.scale = 1 / f.w; this.draw(); };
+    put(0);
+    let start = 0;
+    const next = (t: number) => {
+      if (mine !== this.flying) return;
+      start ||= t + ARRIVE_WAIT;
+      const p = Math.min(1, Math.max(0, (t - start) / ARRIVE_MS));
+      put(ease(p));
+      if (p < 1 && this.el.isConnected) requestAnimationFrame(next);
+    };
+    requestAnimationFrame(next);
   }
 
   held() { return this.fingers.size > 0; }
@@ -146,6 +174,7 @@ export class CoastMap implements MapView {
   /** Au plus loin, le monde habité remplit la carte : l'Antarctique et les pôles restent hors cadre. */
   private min() { return Math.max(this.el.clientWidth, this.el.clientHeight / (BOTTOM - TOP), 1); }
   private zoom(k: number, px = this.el.clientWidth / 2, py = this.el.clientHeight / 2) {
+    this.flying++;
     const before = this.at(px, py);
     this.scale = Math.max(this.min(), Math.min(this.min() * 4000, this.scale * k));
     const after = this.at(px, py);
@@ -164,6 +193,7 @@ export class CoastMap implements MapView {
     const c = this.canvas;
     const pos = (e: MouseEvent) => { const b = c.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top }; };
     c.addEventListener('pointerdown', (e) => {
+      this.flying++;
       c.setPointerCapture(e.pointerId);
       if (!this.fingers.size) this.moved = 0;
       this.fingers.set(e.pointerId, pos(e));
@@ -193,6 +223,7 @@ export class CoastMap implements MapView {
     c.addEventListener('pointercancel', up);
     c.addEventListener('wheel', (e) => { e.preventDefault(); const p = pos(e); this.zoom(Math.exp(-e.deltaY / 400), p.x, p.y); this.ev.onMove?.(); }, { passive: false });
     c.addEventListener('keydown', (e) => {
+      this.flying++;
       const d = 60 / this.scale;
       const moves: Record<string, () => void> = {
         ArrowLeft: () => (this.cx -= d), ArrowRight: () => (this.cx += d), ArrowUp: () => (this.cy -= d), ArrowDown: () => (this.cy += d),
