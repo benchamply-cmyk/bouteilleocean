@@ -16,6 +16,8 @@ import { findOf, forgetSteps, foundIds, syncFound, proof, receiptFor, remember, 
 import { directions, placeSheet } from './lieu.ts';
 import { bottleThing } from '../../core/partage.ts';
 import { shareButton } from './partager.ts';
+import { isBroken } from '../../core/ouverture.ts';
+import { breakOpen, loadFilm } from './ouverture.ts';
 import { reportZone } from './textes.ts';
 import { searchBox } from './recherche.ts';
 import { myTrace } from './trace.ts';
@@ -122,12 +124,16 @@ export function approach(b: PublicBottle, { panel, back, base, url, me, moved, o
         if (!known) { stopWatch(); moved(await locate()); }
         const o = await api<Opened>('POST', `${base}/open`, { ...(known ? {} : me()), ...proof(id), receipt: receiptFor(id) });
         remember(o, pub ? undefined : base.slice('/b/'.length));
-        done();
         const page = opened(o.receipt ? tr('Tu l\'as trouvée.') : tr('Ta bouteille est bien là.'), o, (r) => api('POST', `${base}/report`, { ...r, receipt: o.receipt }), o.receipt ? findOf(id)?.found_at : undefined);
-        fill(panel, back, page, legsBox(o.legs), o.receipt ? afterFind(o, base, seen ? b : null) : null, placeSheet(o), o.next.length ? h('section.jeu', {}, h('h2', {}, tr('Le parcours continue')), h('p.doux', {}, tr('Cette étape n\'apparaît que pour toi, sur cet appareil et dans ton compte.')),
+        const show = () => {
+          done();
+          fill(panel, back, page, legsBox(o.legs), o.receipt ? afterFind(o, base, seen ? b : null) : null, placeSheet(o), o.next.length ? h('section.jeu', {}, h('h2', {}, tr('Le parcours continue')), h('p.doux', {}, tr('Cette étape n\'apparaît que pour toi, sur cet appareil et dans ton compte.')),
           ...o.next.map((n) => h('button.bouton', { type: 'button', onclick: () => next(n.id) }, name(n)))) : null, pub && o.receipt && session.get() ? blockBox(id) : null);
-        panel.scrollTo(0, 0);
-        page.querySelector('header')!.focus({ preventScroll: true });
+          panel.scrollTo(0, 0);
+          page.querySelector('header')!.focus({ preventScroll: true });
+        };
+        // Relire ne rejoue pas l'ouverture. Si la personne a changé de bouteille entre-temps, rien ne se joue.
+        if (known || !status.isConnected) show(); else await breakOpen(show);
       } catch (e) {
         button.disabled = false; gesture(); status.className = 'etat erreur'; status.textContent = (e as Error).message;
         follow?.();
@@ -138,6 +144,7 @@ export function approach(b: PublicBottle, { panel, back, base, url, me, moved, o
     const gesture = () => {
       const p = me(), m = p ? distanceKm(p, b) : null, off = known ? '' : gone ? tr('Déjà trouvée') : ready ? '' : tr`S'ouvre le ${day(b.arrives_at)}`;
       const here = known || m !== null && etapeOf(b, m * 1000, p!.accuracy).at === 'place';
+      if (here && !known && !off) void loadFilm();
       far.hidden = m === null; far.textContent = m === null ? '' : away(m);
       fill(actions, off ? h('button.bouton.grand', { type: 'button', disabled: true }, off) : null,
         off || here ? null : directions(b, 'a.bouton.grand'),
@@ -188,7 +195,7 @@ export function mapPage(wanted?: string): HTMLElement {
     boat.onclick = () => map.look(frame(points));
     boat.hidden = false;
   }).catch(() => {});
-  const marker = (b: PublicBottle) => ({ id: b.id, lat: b.lat, lon: b.lon, label: name(b), radius: RADIUS[b.place], done: seen.has(b.id) });
+  const marker = (b: PublicBottle) => ({ id: b.id, lat: b.lat, lon: b.lon, label: name(b), radius: RADIUS[b.place], done: isBroken(b, seen) });
   const results = h('div'), box = searchBox(foundIds, (moved) => {
     stack = null; shown = 100; drawList();
     const found = box.result();
