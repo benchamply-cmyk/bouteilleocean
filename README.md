@@ -1,7 +1,9 @@
 # Bouteille Ocean
 
 Écris ici. On te lira là-bas. Des messages en bouteille, partout dans le monde : leur aperçu est sur la carte, le reste se lit seulement sur place.
-Application indépendante, prévue pour [bouteilleocean.com](https://bouteilleocean.com). L'app iPhone (`mobile/`) utilise les mêmes comptes, la même API et la même base.
+Application indépendante, en ligne sur [bouteilleocean.com](https://bouteilleocean.com). L'app iPhone et Android (`mobile/`) utilise les mêmes comptes, la même API et la même base.
+
+Où en est le projet : [`docs/ETAT.md`](docs/ETAT.md). Ce qui est décidé : [`docs/DECISIONS.md`](docs/DECISIONS.md).
 
 ## Fonctionnement
 
@@ -11,7 +13,7 @@ Application indépendante, prévue pour [bouteilleocean.com](https://bouteilleoc
 - **Recherche Google** : `/bouteille/…` et `/sitemap.xml`, écrits par l'API (`server/lib/Page.php`), donnent à lire ce que la carte montre à tous, sans la signature. L'auteur peut l'éteindre, bouteille par bouteille (« Visible aussi sur Google ») : elle quitte alors aussi `/api/carte.kml`, lu par Google Earth. Le lien partagé reste `/carte/…`, dont l'aperçu ne dit rien de la bouteille.
 - **Filtrer** : par mot, pays, bouteilles trouvées ou non, parcours, bouteilles uniques. Les bouteilles trop proches se groupent.
 - **Ouvrir** : le serveur ne donne la partie cachée qu'à la distance choisie par l'auteur : 100 m, 1 km ou 10 km du vrai point (jusqu'à 50 m de plus si le GPS est imprécis). Les bouteilles jetées avant ce choix gardent 50 m.
-- **Avant de jeter** : l'essentiel d'abord, le reste dans « Plus d'options », puis un récapitulatif qui signale les réglages contradictoires (`core/recap.ts`, commun au site et à l'app). Aucune précision n'est choisie d'avance.
+- **Jeter en trois étapes** : la feuille, l'endroit, puis « Avant de jeter », un récapitulatif dont chaque ligne se touche pour changer son réglage, et qui signale les réglages contradictoires (`core/recap.ts`, commun au site et à l'app). L'auteur surligne sur sa feuille ce qui ne se lira que sur place (`core/apercu.ts`). Aucune précision n'est choisie d'avance.
 - **Corriger** : après le jet, l'auteur change l'aperçu, la position montrée, la fiche du lieu, les indices, la date de fin et la présence sur Google. Jamais le message ni le vrai point. Une nouvelle photo du lieu repasse par la vérification.
 - **Fin** : « Intemporelle » (elle ne disparaît jamais) ou « Unique » (seule la première personne sur place l'ouvre, et la carte la montre ensuite « Déjà trouvée »).
 - **Photo, voix, vidéo** : cinq fichiers au plus par bouteille. Le lieu de prise de vue est effacé par le serveur.
@@ -22,6 +24,7 @@ Application indépendante, prévue pour [bouteilleocean.com](https://bouteilleoc
 - **Carnet de bord** (`/passeport`) : bouteilles trouvées, pays, distance et badges.
 - **Nouvelles** : une bouteille trouvée ou un nouveau mot sont signalés sur « Carnet ». L'auteur peut demander un e-mail, au plus un par jour et par bouteille, et une notification dans l'app.
 - **Mes bouteilles dans Google Earth** : l'auteur connecté enregistre un fichier KML de ses bouteilles jetées, privées comprises (titre, date, position exacte, jamais le message). Il est composé sur l'appareil (`core/kml.ts`) : aucune adresse ne le donne. Sur Android, l'app ouvre le site pour cela.
+- **Trace du bateau** (`/trace/…`) : privée. Son propriétaire peut la partager par un lien, avec trois jours de retard ou aucun, et l'arrêter.
 - **Bouteille privée** : absente de la carte, elle se lit avec un lien secret.
 - **Sans réseau** : la bouteille est gardée sur l'appareil avec le lieu et l'heure du dépôt, puis publiée au retour du réseau, quand le site est ouvert.
 
@@ -33,7 +36,7 @@ La position vient de l'appareil : une personne décidée peut la falsifier. Ne r
 |---|---|
 | `core/` | Calculs et file d'attente hors ligne, en TypeScript sans dépendance |
 | `web/` | Page de présentation et app web |
-| `mobile/` | App iPhone (Expo), Android possible |
+| `mobile/` | App iPhone et Android (Expo) |
 | `server/` | API en PHP 8.4, base MySQL (SQLite dans les tests) |
 | `deploy/`, `.github/` | Vérifications et mise en ligne chez OVH |
 
@@ -49,7 +52,7 @@ Les codes de connexion s'affichent dans la console. `BO_LOCAL_GOOGLE=<clé>` act
 
 `node scripts/images.mjs` refait aussi `images/partage.jpg`, montrée quand un lien est partagé. Son texte vient de `scripts/build.mjs`, le même pour toutes les bouteilles.
 
-Le style commun au site et à l'app (couleurs, taille des titres, affichettes, animations) est dans `core/affiche.ts`, le logo dans `web/public/icone.svg`. Après un changement du logo, `node scripts/images.mjs` refait les icônes (demande Playwright). Police Archivo, sous licence OFL.
+Le style commun au site et à l'app (couleurs, taille des titres, affichettes, animations) est dans `core/affiche.ts`, le logo dans `web/public/icone.svg`. Après un changement du logo, `node scripts/images.mjs` refait les icônes (demande Playwright). Le mode nuit suit le réglage de l'appareil : une couleur par rôle dans `web/public/style.css` et `useLook()` dans `mobile/src/ui.tsx`. Police Archivo, sous licence OFL.
 
 Photos, toutes en CC0 : houle, Ryan McGilchrist (Magdeleine) ; plage au soir, Quino Al (Unsplash) ; bouteille sur le sable, Atlantios (Pixabay). Les bouteilles en verre clair et la feuille roulée sont des images de synthèse faites pour ce projet.
 
