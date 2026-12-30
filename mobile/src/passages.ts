@@ -6,6 +6,7 @@ import { knownBottles } from './carte';
 import { keepCopy } from './copies';
 import { dropFile, upload } from './fichiers';
 import type { Fix } from './position';
+import { pathOf, privateCard } from './privees';
 import { changed, store } from './stock';
 import { markSigned, proof, receiptFor, remember } from './trouvailles';
 
@@ -16,7 +17,7 @@ export const forgetPassage = (id: string): void => { dropPassage(store, id); cha
 
 /** Range une bouteille ouverte : passeport, étapes suivantes et copie à relire sans réseau. */
 export function keepOpened(o: Opened, at?: string): void {
-  const until = knownBottles().find((b) => b.id === o.id)?.expires_at ?? null;
+  const until = (knownBottles().find((b) => b.id === o.id) ?? privateCard(o.id))?.expires_at ?? null;
   remember(o, at);
   dropPassage(store, o.id);
   void keepCopy(o.id, o, until).then(changed);
@@ -43,7 +44,7 @@ export function sendPassages(): Promise<Opened[]> {
   return (running ??= (async () => {
     const got: Opened[] = [];
     try {
-      await flushPassages(store, (id, { lat, lon, accuracy, at }) => api<Opened>('POST', `/carte/${id}/open`, { lat, lon, accuracy, at, ...proof(id), receipt: receiptFor(id) }),
+      await flushPassages(store, (id, { lat, lon, accuracy, at }) => api<Opened>('POST', `${pathOf(id)}/open`, { lat, lon, accuracy, at, ...proof(id), receipt: receiptFor(id) }),
         (o, spot) => { keepOpened(o, spot.at); got.push(o); });
       await flushWords(store, sendWord);
     } finally { running = null; changed(); }

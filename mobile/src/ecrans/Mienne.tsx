@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import { Image, Share, Text, View } from 'react-native';
 import { formatPos } from '../../../core/geo.ts';
 import { motifLabel } from '../../../core/textes.ts';
-import { PLACES } from '../../../core/recap.ts';
-import type { Attached, MyBottle, Place } from '../../../core/types.ts';
+import { PLACES, toFind, upToDate } from '../../../core/recap.ts';
+import type { Attached, Draft, MyBottle, Place } from '../../../core/types.ts';
 import { Signaler } from '../accord';
 import { api, fileUrl, SITE } from '../api';
 import { block } from '../blocage';
@@ -14,7 +14,9 @@ import { PhotoLieu, placeText } from '../lieu';
 import type { Props } from '../nav';
 import { Depart } from '../affiche';
 import { dropFiles, sendFiles } from '../envoi';
-import { Cover, Indices, Moment, OeilPhoto, SurGoogle } from './Ecrire';
+import { Voiles } from '../voile';
+import { load, SIGN } from '../stock';
+import { Cover, Indices, Moment, SurGoogle } from './Ecrire';
 import { Button, Confirm, day, Field, Link, Options, Page, Paper, S, Status, useSay, useLook } from '../ui';
 import { tr } from '../../../core/langue.ts';
 
@@ -52,12 +54,13 @@ function Corriger({ b, done }: { b: MyBottle; done: () => Promise<void> }) {
 function Correction({ b, done, close }: { b: MyBottle; done: () => Promise<void>; close: () => void }) {
   const { T } = useLook();
   const pub = b.visibility === 'publique', [say, setSay, run] = useSay();
-  const [d, setD] = useState({ preview: b.preview, place: b.place!, spot: b.spot, city: b.city, hints: b.hints, google: b.google, expires_at: b.expires_at, shown: b.shown });
+  const [d, setD] = useState<Draft>(() => upToDate(b));
   const [media, setMedia] = useState<Attached[]>([]), [cover, setCover] = useState(b.cover ?? null);
-  const put = (more: Partial<typeof d>) => setD((x) => ({ ...x, ...more }));
+  const put = (more: Partial<Draft>) => setD((x) => ({ ...x, ...more }));
   const save = () => run(async () => {
-    const { preview, hints, google, shown, ...both } = d;
-    await api('PATCH', `/bottles/${b.id}`, pub ? d : both);
+    // Le message et le vrai point n'y sont pas : ils ne changent plus.
+    const { preview, shown, parts, files_shown, place, spot, city, expires_at, hints, google } = d;
+    await api('PATCH', `/bottles/${b.id}`, { preview, shown, parts, files_shown, place, spot, city, expires_at, ...(toFind(b) ? { hints } : {}), ...(pub ? { google } : {}) });
     await sendFiles({ id: b.id, media }, (text) => setSay({ text }));
     dropFiles({ media });
     await done();
@@ -67,15 +70,15 @@ function Correction({ b, done, close }: { b: MyBottle; done: () => Promise<void>
     <View style={S.bloc}>
       <Text accessibilityRole="header" style={T.h2}>{tr('Corriger cette bouteille')}</Text>
       <Text style={T.doux}>{tr('Son message et son vrai point ne changent plus.')}</Text>
-      {pub && !b.shown.includes('body') ? <Field label={tr("Aperçu sur la carte")} multiline maxLength={280} value={d.preview} onChangeText={(preview) => put({ preview })} /> : null}
+      <Text style={T.label}>{tr('Visible ou caché')}</Text>
+      <Voiles d={d} put={put} name={load(SIGN, '')} cover={!!cover || media.some((a) => a.cover)} files={b.files ?? []} />
       <Text style={T.label}>{tr('Position montrée')}</Text>
-      <Options<Place> value={d.place} onPick={(place) => put({ place })} list={PLACES} />
+      <Options<Place> value={d.place!} onPick={(place) => put({ place })} list={PLACES} />
       {b.place === 'exacte' && d.place !== 'exacte' ? <Text style={T.p}>{tr('Le point exact était visible jusqu\'ici : quelqu\'un a pu le garder.')}</Text> : null}
       <Field label={tr("Nom du lieu (facultatif)")} maxLength={80} value={d.spot} onChangeText={(spot) => put({ spot })} />
       <Field label={tr("Ville (facultatif)")} maxLength={80} value={d.city} onChangeText={(city) => put({ city })} />
       <Cover bottle={b.id} media={media} setMedia={setMedia} sent={cover} setSent={setCover} />
-      {pub && d.place === 'exacte' && (cover || media.some((a) => a.cover)) ? <OeilPhoto shown={d.shown} onChange={(shown) => put({ shown })} /> : null}
-      {pub ? <><Text style={T.label}>{tr('Indices')}</Text><Indices hints={d.hints} onChange={(hints) => put({ hints })} /></> : null}
+      {toFind(b) ? <><Text style={T.label}>{tr('Indices')}</Text><Indices hints={d.hints} onChange={(hints) => put({ hints })} /></> : null}
       {d.expires_at ? <Moment label={tr("Disparaît")} value={new Date(d.expires_at)} onChange={(t) => put({ expires_at: t?.toISOString() ?? null })} /> : null}
       {pub ? <SurGoogle on={d.google} onChange={(google) => put({ google })} /> : null}
       <Status say={say} />
@@ -105,7 +108,7 @@ export function Mienne({ route, navigation }: Props<'mienne'>) {
       {placeText(b) ? <Text style={T.fort}>{placeText(b)}</Text> : null}
       {b.cover ? <PhotoLieu uri={fileUrl(b.cover.url)} /> : null}
       {b.expires_at ? <Text style={T.p}>{b.status === 'finie' ? tr('Elle a disparu') : tr('Elle disparaît')}{tr` le ${day(b.expires_at)}.`}</Text> : null}
-      <Text style={T.doux}>{formatPos({ lat: b.lat!, lon: b.lon! })}. {pub ? (b.found ? tr`Trouvée ${b.found} fois.` : tr('Pas encore trouvée.')) : b.status === 'ouverte' ? tr('Déjà lue.') : tr('Pas encore lue.')}</Text>
+      <Text style={T.doux}>{formatPos({ lat: b.lat!, lon: b.lon! })}. {pub ? (b.found ? tr`Trouvée ${b.found} fois.` : tr('Pas encore trouvée.')) : b.onsite ? (b.found ? tr('Déjà ouverte sur place.') : tr('Pas encore ouverte.')) : b.status === 'ouverte' ? tr('Déjà lue.') : tr('Pas encore lue.')}</Text>
       {pub && b.found ? <LogBook id={b.id} /> : null}
       {b.suspended || b.status === 'finie' ? null : <Corriger b={b} done={reload} />}
       <Button kind="contour" label={tr("En écrire une autre")} onPress={() => navigation.navigate('onglets', { screen: 'ecrire' })} />
