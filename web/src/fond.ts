@@ -2,6 +2,7 @@ import { getConfig } from './api.ts';
 import { h, menuIcon } from './dom.ts';
 import { globe, type Globe } from './globe.ts';
 import { CoastMap, type MapEvents, type MapView, type Marker } from './map.ts';
+import type { Dot } from '../../core/depuis.ts';
 import type { TraceLine } from '../../core/trace.ts';
 import { read3d, type Point } from '../../core/geo.ts';
 import { VUES, type Vue } from '../../core/affichages.ts';
@@ -23,7 +24,7 @@ export function chooseMap(ev: MapEvents, wanted: ReturnType<typeof read3d> = nul
   const el = h('div.fond');
   let key = '', stirred = false, busy = false, shown: Vue = 'ocean', asked = 0;
   let relief: Promise<Globe> | null = null, dead = false;
-  const state = { markers: [] as Marker[], selected: undefined as string | undefined, user: null as Point | null, trace: [] as TraceLine[] };
+  const state = { markers: [] as Marker[], selected: undefined as string | undefined, user: null as Point | null, trace: [] as TraceLine[], dots: [] as Dot[] };
   // Endroit demandé : la carte dessinée est trop grossière pour s'en approcher autant, le globe le fera.
   let aim: { p: Point; km: number } | null = null;
   const wake = () => {
@@ -55,6 +56,7 @@ export function chooseMap(ev: MapEvents, wanted: ReturnType<typeof read3d> = nul
     view.setMarkers(state.markers, state.selected);
     view.setUser(state.user);
     view.setTrace?.(state.trace);
+    view.setDots?.(state.dots);
   };
   /** Attend la fin d'un geste : la carte qu'on tient ne disparaît pas sous le doigt. */
   const released = async () => { while (view.held?.()) await new Promise((ok) => setTimeout(ok, 60)); };
@@ -154,6 +156,7 @@ export function chooseMap(ev: MapEvents, wanted: ReturnType<typeof read3d> = nul
     el, wake,
     setMarkers(m, s) { state.markers = m; state.selected = s; view.setMarkers(m, s); },
     setUser(p) { state.user = p; view.setUser(p); },
+    setDots(d) { state.dots = d; view.setDots?.(d); },
     setTrace(l) { state.trace = l; view.setTrace?.(l); },
     center(p, z) { view.center(p, z); wake(); },
     goTo(p, km) { aim = { p, km }; if (view === coast) coast.center(p, 40); else view.look(aim); wake(); },

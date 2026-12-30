@@ -15,6 +15,7 @@ import { shareText } from '../fichiers';
 import { forget, save, session } from '../stock';
 import { newsOn, pushed, setNewsOn } from '../nouvelles';
 import { forgetTrace } from '../trace';
+import { forgetTrajet } from '../trajet';
 import { MaTrace } from '../tracevue';
 import { alertsOn, allowNotifications, turnAlerts } from '../taches';
 import { Button, Confirm, Link, Page, S, Status, useSay, useStock, useLook } from '../ui';
@@ -35,7 +36,7 @@ export function Reglages() {
   const token = session.get(), [blocks, setBlocks] = useState<Block[]>([]);
   const loadBlocks = async () => setBlocks((await api<{ blocks: Block[] }>('GET', '/blocks')).blocks);
   useEffect(() => { if (token) api<{ email: string; moderator?: boolean; terms?: boolean; mail_news?: boolean; password?: boolean; simple?: boolean; proof?: string }>('GET', '/me').then((m) => { setEmail(m.email); setChief(!!m.moderator); setSecret(!!m.password); setSimple(!!m.simple); setProof(m.proof ?? ''); setMail(!!m.mail_news); setTerms(m.terms !== false); }).catch(() => {}); if (token) void loadBlocks().catch(() => {}); else setBlocks([]); }, [token]);
-  const leave = () => { session.set(null); forget('miennes'); forget('nouvelles-vues'); forget('nouvelles-dites'); forget('nouvelles-serveur'); forget(SENDS); forget('passeport'); forgetTrace(); save('signature', ''); };
+  const leave = () => { session.set(null); forget('miennes'); forget('nouvelles-vues'); forget('nouvelles-dites'); forget('nouvelles-serveur'); forget(SENDS); forget('passeport'); forgetTrace(); forgetTrajet(); save('signature', ''); };
   return (
     <Page>
       <View style={S.bloc}>

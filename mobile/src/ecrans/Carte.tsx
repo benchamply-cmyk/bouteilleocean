@@ -8,7 +8,7 @@ import type { Country } from '../../../core/passeport.ts';
 import { ALL, filtering, search, type Search } from '../../../core/recherche.ts';
 import { teaser } from '../../../core/papier.ts';
 import { knownBottles, mapDate, partialMap, refreshMap } from '../carte';
-import { around, Plan, type Carte as PlanCarte } from '../plan';
+import { around, Plan, type Carte as PlanCarte, type Pin } from '../plan';
 import { lastFix, locate, type Fix } from '../position';
 import { unreachable, useOffline } from '../reseau';
 import { countryOf, Recherche } from '../recherche';
@@ -18,9 +18,12 @@ import { knownTrace, refreshTrace } from '../trace';
 import { alertsOn } from '../taches';
 import { session } from '../stock';
 import { away, Button, C, Icone, Link, moment, Nom, Rond, S, Status, useSay, useStock, useLook } from '../ui';
+import { DepuisLeDebut } from '../depuis';
+import type { Dot } from '../../../core/depuis.ts';
 import { heights, Volet, type Cran } from '../volet';
 import { LOCALE, tr } from '../../../core/langue.ts';
 
+const NONE: Pin[] = [];
 export const nameOf = (b: { title: string; num: number }): string => b.title || tr`Bouteille n° ${b.num}`;
 
 export function Carte() {
@@ -80,10 +83,11 @@ export function Carte() {
     map.current?.animateToRegion(around(p, Math.min(Math.max(2, next * 2.5), 5000)));
   });
 
+  const [since, setSince] = useState(false), [dots, setDots] = useState<Dot[]>([]);
   const size = heights(room, inset.top + 74), signedOut = !session.get();
   return (
     <View style={{ flex: 1, backgroundColor: P.fond }} onLayout={(e) => setRoom(e.nativeEvent.layout.height)}>
-      <Plan ref={map} pins={pins} trace={trace?.lines} me={me} onPin={(id) => navigate('bouteille', { id })} onStack={(ids) => { setStack(ids); setAt((c) => (c === 'bas' ? 'milieu' : c)); }} showsUserLocation={me !== null}
+      <Plan ref={map} pins={since ? NONE : pins} dots={since ? dots : undefined} trace={trace?.lines} me={me} onPin={(id) => navigate('bouteille', { id })} onStack={(ids) => { setStack(ids); setAt((c) => (c === 'bas' ? 'milieu' : c)); }} showsUserLocation={me !== null}
         mapPadding={{ top: inset.top + 64, left: 0, right: 0, bottom: at === 'bas' ? size.bas : size.milieu }} initialRegion={{ latitude: 30, longitude: -10, latitudeDelta: 110, longitudeDelta: 110 }}
         bar={(views) => <>
           <View style={{ position: 'absolute', top: inset.top + 10, left: 14, right: 14, flexDirection: 'row', gap: 8 }}>
@@ -100,10 +104,10 @@ export function Carte() {
         </>} />
       {room ? <Volet size={size} at={at} onAt={setAt} head={
         <View style={[S.ligne, { justifyContent: 'space-between', minHeight: 56, paddingHorizontal: 20, paddingBottom: 8 }]}>
-          <Text accessibilityRole="header" maxFontSizeMultiplier={1.3} style={[T.h2, { flexShrink: 1 }]}>{stack ? tr`${near.length} au même endroit` : me ? tr('Près de toi') : tr('Va les chercher')}</Text>
-          {stack ? <Link label={tr('Tout voir')} onPress={() => setStack(null)} /> : me ? null : <Button kind="contour" label={tr('Autour de moi')} onPress={find} />}
+          <Text accessibilityRole="header" maxFontSizeMultiplier={1.3} style={[T.h2, { flexShrink: 1 }]}>{since ? tr('Depuis le début') : stack ? tr`${near.length} au même endroit` : me ? tr('Près de toi') : tr('Va les chercher')}</Text>
+          {since ? <Link label={tr('Celles à ouvrir')} onPress={() => setSince(false)} /> : stack ? <Link label={tr('Tout voir')} onPress={() => setStack(null)} /> : me ? null : <Button kind="contour" label={tr('Autour de moi')} onPress={find} />}
         </View>}>
-        <FlatList style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24 }} data={near} keyExtractor={(b) => b.id} refreshing={loading} onRefresh={refresh} onEndReached={() => setShown((n) => (n < (stack ?? bottles).length ? n + 100 : n))} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets
+        {since ? <DepuisLeDebut onDots={setDots} /> : <FlatList style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24 }} data={near} keyExtractor={(b) => b.id} refreshing={loading} onRefresh={refresh} onEndReached={() => setShown((n) => (n < (stack ?? bottles).length ? n + 100 : n))} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets
           ListHeaderComponent={
             <View style={{ gap: 8 }}>
               <Status say={say} />
@@ -114,6 +118,7 @@ export function Carte() {
           ListFooterComponent={
             <View style={{ paddingTop: 10 }}>
               {route.length ? <Link label={tr('Voir la trace de mon bateau')} onPress={() => { setAt('milieu'); const f = frame(route); map.current?.animateToRegion(around(f.p, Math.min(f.km, 9000))); }} /> : null}
+              <Link label={tr('Toutes les bouteilles depuis le début')} onPress={() => { setStack(null); setSince(true); setAt('milieu'); map.current?.animateToRegion({ latitude: 25, longitude: -15, latitudeDelta: 110, longitudeDelta: 110 }); }} />
               {alertsOn() ? null : <Link label={tr("Me prévenir quand je passe près d'une bouteille")} onPress={() => navigate('reglages')} />}
             </View>}
           ListEmptyComponent={loading || all.length ? undefined : <View style={[S.bloc, { paddingVertical: 16 }]}><Text style={T.p}>{tr('Pas encore de bouteille ici.')}</Text><Button label={tr("Jeter la première")} onPress={() => navigate('onglets', { screen: 'ecrire' })} /></View>}
@@ -126,7 +131,7 @@ export function Carte() {
               <Text numberOfLines={2} style={teaser(b).said ? T.extrait : T.doux}>{teaser(b).text}</Text>
               {found.has(b.id) || b.parcours ? <Text style={[T.label, { alignSelf: 'flex-start', paddingHorizontal: 8, backgroundColor: P.plein, color: P.surPleinTexte, fontSize: 14 }]}>{found.has(b.id) ? tr('Trouvée') : tr('Parcours')}</Text> : null}
             </Pressable>
-          )} />
+          )} />}
       </Volet> : null}
     </View>
   );

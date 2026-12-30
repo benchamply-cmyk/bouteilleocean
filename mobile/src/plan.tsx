@@ -1,11 +1,12 @@
 import { Asset } from 'expo-asset';
 import { File } from 'expo-file-system';
-import { Fragment, forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { Fragment, forwardRef, memo, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { Alert, Image, Platform, Text, useWindowDimensions, View, type ImageRequireSource, type StyleProp, type ViewStyle } from 'react-native';
 import MapView, { Circle, Marker, Polygon, Polyline, PROVIDER_GOOGLE, type MapPressEvent, type MapViewProps, type Region } from 'react-native-maps';
 import { apart, grouper, opening, stacked } from '../../core/grappes.ts';
 import { clipRing, parseCoasts, type Point, type Ring } from '../../core/geo.ts';
 import coastsFile from '../../web/public/cotes.txt';
+import { TEINTE, thin, type Dot } from '../../core/depuis.ts';
 import { ZONE_M } from '../../core/recap.ts';
 import type { Place } from '../../core/types.ts';
 import { brokenSize, pinSize, TOUCH } from '../../core/affiche.ts';
@@ -97,6 +98,14 @@ function Cassee({ p, size, onPress }: { p: Pin; size: number; onPress?: () => vo
   );
 }
 
+/** Une bouteille parmi toutes celles jetées depuis le début. */
+const Petit = memo(function Petit({ d }: { d: Dot }) {
+  const tracks = useTracking('point');
+  return <Marker coordinate={{ latitude: d.lat, longitude: d.lon }} anchor={{ x: 0.5, y: 0.5 }} tracksViewChanges={tracks} tappable={false} accessible={false}>
+    <View collapsable={false} style={{ width: 11, height: 11, borderRadius: 6, borderWidth: 2, borderColor: C.nuit, backgroundColor: d.opened ? TEINTE.ouverte : TEINTE.jetee }} />
+  </Marker>;
+});
+
 /** Bouteilles trop proches pour être vues séparément : leur nombre. */
 function Grappe({ at, n, size, onPress }: { at: Point; n: number; size: number; onPress: () => void }) {
   const tracks = useTracking(`${size}`), box = Math.max(TOUCH, size);
@@ -114,7 +123,7 @@ function Grappe({ at, n, size, onPress }: { at: Point; n: number; size: number; 
 /** Ce qu'un écran demande à la carte, dessinée ou en 3D. */
 export type Carte = { animateToRegion(r: Region, ms?: number): void };
 
-export const Plan = forwardRef<Carte, Omit<MapViewProps, 'style'> & { pins: Pin[]; onPin?: (id: string) => void; /** Bouteilles au même endroit : zoomer ne les sépare pas. */ onStack?: (ids: string[]) => void; /** Trace du bateau. */ trace?: TraceLine[]; /** Itinéraire calculé par Google, dont les règles ne permettent de le montrer que sur sa carte. */ route?: Point[]; /** Itinéraire : le plan des rues de Google, sans 3D ni choix d'affichage. */ streets?: boolean; /** Position de la personne, pour le globe. */ me?: Point | null; /** Affichage d'ouverture, choisi par un bouton de la page. */ start?: Vue; /** Commandes posées sur la carte, avec le choix de l'affichage. */ bar?: (views: ReactElement) => ReactNode; style?: StyleProp<ViewStyle> }>(function Plan({ pins, onPin, onStack, trace, route, streets, me, start, bar, style, ...more }, ref) {
+export const Plan = forwardRef<Carte, Omit<MapViewProps, 'style'> & { pins: Pin[]; onPin?: (id: string) => void; /** Bouteilles au même endroit : zoomer ne les sépare pas. */ onStack?: (ids: string[]) => void; /** Toutes les bouteilles depuis le début, en petits points. */ dots?: Dot[]; /** Trace du bateau. */ trace?: TraceLine[]; /** Itinéraire calculé par Google, dont les règles ne permettent de le montrer que sur sa carte. */ route?: Point[]; /** Itinéraire : le plan des rues de Google, sans 3D ni choix d'affichage. */ streets?: boolean; /** Position de la personne, pour le globe. */ me?: Point | null; /** Affichage d'ouverture, choisi par un bouton de la page. */ start?: Vue; /** Commandes posées sur la carte, avec le choix de l'affichage. */ bar?: (views: ReactElement) => ReactNode; style?: StyleProp<ViewStyle> }>(function Plan({ pins, onPin, onStack, dots, trace, route, streets, me, start, bar, style, ...more }, ref) {
   const off = useOffline(), [region, setRegion] = useState(more.initialRegion);
   // Null : le dessin de Bouteille Ocean, jusqu'au premier mouvement. Choisi dans le menu, il reste, et s'en souvient.
   const [pick, setPick] = useState<Vue | null>(() => start ?? (load<string>('carte-vue', '') === 'ocean' ? 'ocean' : null)), [up, setUp] = useState(false), [fly, setFly] = useState<GlobeState['fly']>(null), last = useRef(more.initialRegion), first = useRef<Region | null>(null);
@@ -152,6 +161,7 @@ export const Plan = forwardRef<Carte, Omit<MapViewProps, 'style'> & { pins: Pin[
       <MapView ref={map} provider={GOOGLE ? PROVIDER_GOOGLE : undefined} style={{ flex: 1 }} rotateEnabled={false} pitchEnabled={false} onRegionChangeComplete={(next, how) => settle(next, how?.isGesture)} {...more} onPress={more.onPress && ((e) => { more.onPress!(e); if (pick === null) setPick('globe'); })}>
         {drawn && region ? <Coasts region={region} /> : null}
         {trace ? <Trajet lines={trace} /> : null}
+        {dots && !up ? thin(dots, 400).map((d) => <Petit key={`${d.key} ${d.opened}`} d={d} />) : null}
         {route && GOOGLE && !off ? [[C.nuit, 9], [C.jaune, 5]].map(([color, width], i) => <Polyline key={color} coordinates={route.map((p) => ({ latitude: p.lat, longitude: p.lon }))} strokeColor={color as string} strokeWidth={width as number} zIndex={6 + i} />) : null}
         {broken.map((p) => <Cassee key={`${p.id} ouverte`} p={p} size={small} onPress={onPin && (() => onPin(p.id))} />)}
         {grouped(whole, scale).map(({ items: [p, ...others], lat, lon }) => others.length ? <Grappe key={`${p.id} ${others.length}`} at={{ lat, lon }} n={others.length + 1} size={size.group} onPress={() => enter({ lat, lon, items: [p, ...others] })} /> : (
@@ -161,7 +171,7 @@ export const Plan = forwardRef<Carte, Omit<MapViewProps, 'style'> & { pins: Pin[
           </Fragment>
         ))}
       </MapView>
-      {globe ? <Globe trace={trace} markers={globePins} user={me && { lat: me.lat, lon: me.lon }} fly={up ? fly : null} low={(more.mapPadding?.bottom ?? 0) + 14} onShown={() => { setFly(null); setUp(true); }}
+      {globe ? <Globe trace={trace} dots={dots} markers={globePins} user={me && { lat: me.lat, lon: me.lon }} fly={up ? fly : null} low={(more.mapPadding?.bottom ?? 0) + 14} onShown={() => { setFly(null); setUp(true); }}
         sight={() => { const r = last.current ?? more.initialRegion!; return { p: { lat: r.latitude, lon: r.longitude }, km: r.latitudeDelta * 111 }; }} onPin={onPin} onStack={onStack} onSight={(s) => { sight.current = s; }}
         onPoint={more.onPress && ((p) => more.onPress!({ nativeEvent: { coordinate: { latitude: p.lat, longitude: p.lon } } } as MapPressEvent))}
         onFail={() => { flat(); setPick('ocean'); if (asked.current) Alert.alert(tr('Le globe 3D ne se charge pas. Réessaie plus tard.')); }} /> : null}

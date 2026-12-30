@@ -31,7 +31,7 @@ const CONFIDENTIALITE: Doc = { title: tr('Confidentialité'), path: '/confidenti
     tr('Les appareils connectés à ton compte : type d\'appareil et dates. Sur le site, un cookie réservé à la connexion la garde. Il ne sert à aucun suivi.'),
     tr('Tes bouteilles : texte, photos, voix, vidéos, aperçu, position, nom et ville du lieu, dates, et nombre de personnes qui les ont trouvées.'),
     tr('Tes découvertes : lieu, date, et le mot que tu laisses dans une bouteille trouvée. Sans compte, ton carnet de bord reste sur ton appareil.'),
-    tr('La trace de ton bateau, si tu l\'as envoyée depuis une autre app reliée à ton compte : positions et heures.'),
+    tr('La trace de ton bateau, si tu l\'enregistres dans l\'app ou l\'envoies depuis une autre app reliée à ton compte : positions et heures. L\'app ne note un point qu\'à son ouverture, jamais en arrière-plan.'),
     tr('Les signalements, avec leur motif, et les personnes que tu bloques.'),
     tr('Une empreinte de ton adresse IP pendant 24 heures environ, pour limiter les abus.'),
     tr('L\'adresse à laquelle tu fais envoyer la copie d\'une bouteille sert à cet envoi seulement. Le serveur n\'en garde qu\'une empreinte pendant 24 heures environ, pour limiter les abus. Ton appareil retient la dernière, pour te la proposer.'),

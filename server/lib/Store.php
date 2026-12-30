@@ -13,7 +13,7 @@ final class Store
     }
 
     /** Version de la base attendue par ce code. Chaque évolution ajoute une étape à la fin de migrate(), sans toucher aux précédentes. */
-    public const VERSION = 16;
+    public const VERSION = 17;
 
     /**
      * Amène la base à la version du code, sans perdre de ligne. Appelé à chaque demande : une seule lecture quand il n'y a rien à faire.
@@ -44,6 +44,7 @@ final class Store
             if ($from < 14) $this->voyage();
             if ($from < 15) $this->telephones();
             if ($from < 16) $this->column('finds', 'far', 'INT NOT NULL DEFAULT 0'); // Ouverte sans être sur place.
+            if ($from < 17) $this->trajet();
             if ($from < self::VERSION) $this->remember('version', (string)self::VERSION);
         } finally {
             if ($mysql) $this->one("SELECT RELEASE_LOCK(CONCAT(DATABASE(), '-evolution')) AS n");
@@ -191,6 +192,18 @@ final class Store
             updated_at VARCHAR(20) NOT NULL,
             secret VARCHAR(64) NULL UNIQUE,
             delay_days INT NOT NULL DEFAULT 3
+        )');
+    }
+
+    /** Étape 17 : points du trajet notés par l'app, à part de la trace envoyée d'un bloc par une autre app. `at` : heure Unix. */
+    private function trajet(): void
+    {
+        $this->db->exec('CREATE TABLE IF NOT EXISTS trace_points (
+            user_id VARCHAR(32) NOT NULL,
+            at INT NOT NULL,
+            lat DOUBLE PRECISION NOT NULL,
+            lon DOUBLE PRECISION NOT NULL,
+            PRIMARY KEY (user_id, at)
         )');
     }
 

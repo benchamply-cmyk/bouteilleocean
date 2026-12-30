@@ -1,5 +1,6 @@
 import { circlePoints, type Point } from '../../core/geo.ts';
 import { brokenSize, pinSize, TOUCH } from '../../core/affiche.ts';
+import { TEINTE, thin } from '../../core/depuis.ts';
 import { h } from './dom.ts';
 import { at, load, type GPoint } from './google.ts';
 import { apart, grouper, step } from '../../core/grappes.ts';
@@ -53,6 +54,7 @@ export async function globe(key: string, ev: MapEvents, start: Sight, failed: ()
     const p = (e as Event & { position?: GPoint | null }).position;
     if (p) ev.onPick?.({ lat: p.lat, lon: p.lng });
   });
+  const dots = new Map<string, HTMLElement>();
   let trace: HTMLElement[] = [], layers: HTMLElement[] = [], me: HTMLElement | null = null;
   const fly = (s: Sight) => map.flyCameraTo({ endCamera: camera(s), durationMillis: calm() ? 0 : 1800 });
   let markers: Marker[] = [], broken: Marker[] = [], selected: string | undefined, drawn: unknown = null, tall = 0, wait = 0;
@@ -98,6 +100,17 @@ export async function globe(key: string, ev: MapEvents, start: Sight, failed: ()
       me?.remove();
       me = p && new lib.MarkerElement({ position: at(p), title: tr('Toi'), anchorTop: '-50%' });
       if (me) { me.append(h('div.moi')); map.append(me); }
+    },
+    setDots(list) {
+      const next = new Map(thin(list, 1500).map((d) => [`${d.key} ${d.opened}`, d]));
+      for (const [k, e] of dots) if (!next.has(k)) { e.remove(); dots.delete(k); }
+      const more = [...next].filter(([k]) => !dots.has(k)).map(([k, d]) => {
+        const e = new lib.MarkerElement({ position: at(d), anchorTop: '-50%' });
+        e.append(h('div.point', { style: `background:${d.opened ? TEINTE.ouverte : TEINTE.jetee}` }));
+        dots.set(k, e);
+        return e;
+      });
+      map.append(...more);
     },
     setTrace(lines) {
       trace.forEach((l) => l.remove());

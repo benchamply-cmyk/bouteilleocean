@@ -15,7 +15,7 @@ export function globePage(): HTMLElement {
   const tell = (e: GlobeEvent) => app.postMessage(JSON.stringify(e));
   let view: Promise<Globe> | null = null, flown = 0;
   const give = (v: Globe, s: GlobeState) => {
-    v.setMarkers(s.markers); v.setTrace?.(s.trace ?? []); v.setUser(s.user ?? null);
+    v.setMarkers(s.markers); v.setTrace?.(s.trace ?? []); v.setDots?.(s.dots ?? []); v.setUser(s.user ?? null);
     if (s.fly && s.fly.n !== flown) { flown = s.fly.n; v.fly(s.fly); }
   };
   const fail = () => tell({ t: 'echec' });

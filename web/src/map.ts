@@ -1,3 +1,4 @@
+import { TEINTE, type Dot } from '../../core/depuis.ts';
 import { brokenSize, JAUNE, NUIT, pinSize, TOUCH } from '../../core/affiche.ts';
 import { apart, grouper, opening, stacked, type Group } from '../../core/grappes.ts';
 import { parseCoasts, wrapLon, type Point, type Ring } from '../../core/geo.ts';
@@ -21,6 +22,8 @@ export interface MapView {
   setUser(p: Point | null): void;
   /** Trace d'un bateau. Absente de la vue 3D. */
   setTrace?(lines: TraceLine[]): void;
+  /** Petits points de toutes les bouteilles depuis le début. */
+  setDots?(dots: Dot[]): void;
   center(p: Point, zoom?: number): void;
   sight(): Sight;
   look(s: Sight): void;
@@ -77,6 +80,7 @@ export class CoastMap implements MapView {
   private markers: Marker[] = [];
   private broken: Marker[] = [];
   private selected?: string;
+  private dots: Dot[] = [];
   private user: Point | null = null;
   private trace: { path: Path2D; dash: boolean; x0: number; x1: number }[] = [];
   private cx = mercX(10);
@@ -116,6 +120,7 @@ export class CoastMap implements MapView {
   }
 
   setMarkers(markers: Marker[], selected?: string) { ({ whole: this.markers, broken: this.broken } = apart(markers)); this.selected = selected; this.draw(); }
+  setDots(dots: Dot[]) { this.dots = dots; this.draw(); }
   setUser(p: Point | null) { this.user = p; this.draw(); }
   setTrace(lines: TraceLine[]) {
     this.trace = lines.filter((l) => l.points.length > 1).map((l) => {
@@ -265,6 +270,12 @@ export class CoastMap implements MapView {
     }
     g.setLineDash([]);
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    // Les ouvertes par-dessus : elles sont plus rares.
+    for (const open of [false, true]) {
+      g.beginPath();
+      for (const p of this.dots) if (p.opened === open) { const s = this.toScreen(p); if (s.x > -6 && s.x < w + 6 && s.y > -6 && s.y < hgt + 6) { g.moveTo(s.x + 4.5, s.y); g.arc(s.x, s.y, 4.5, 0, 7); } }
+      g.fillStyle = open ? TEINTE.ouverte : TEINTE.jetee; g.strokeStyle = NUIT; g.lineWidth = 2; g.stroke(); g.fill();
+    }
     if (this.user) {
       const s = this.toScreen(this.user);
       g.beginPath(); g.arc(s.x, s.y, 7, 0, 7); g.fillStyle = NUIT; g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 3; g.stroke();

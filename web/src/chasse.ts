@@ -14,6 +14,7 @@ import { day, fill, h, said, sureButton } from './dom.ts';
 import { moving, papier, phraseBox } from './papier.ts';
 import { teaser } from '../../core/papier.ts';
 import { guideView, myTrail } from './guide.ts';
+import { sinceBox } from './depuis.ts';
 import { chooseMap } from './fond.ts';
 import { findOf, forgetSteps, foundIds, syncFound, proof, receiptFor, remember, steps } from './trouvailles.ts';
 import { closeKeep, keepButton, offerCopy } from './garder.ts';
@@ -234,7 +235,9 @@ export function mapPage(wanted?: string): HTMLElement {
       near.length > shown ? h('button.contour', { type: 'button', onclick: () => { shown += 100; drawList(); } }, tr('En voir plus')) : null);
   };
 
+  let endSince: (() => void) | null = null;
   const list = () => {
+    endSince?.();
     closeKeep();
     box.set(bottles);
     drawList();
@@ -243,9 +246,23 @@ export function mapPage(wanted?: string): HTMLElement {
       bottles.length
         ? h('div', {}, box.el, results)
         : h('div.vide', {}, h('p', {}, tr('Pas encore de bouteille ici.')), h('a.bouton', { href: '/ecrire' }, tr('Jeter la première'))),
+      h('button.contour', { type: 'button', onclick: (e: Event) => void since(e.currentTarget as HTMLButtonElement) }, tr('Toutes les bouteilles depuis le début')),
       h('p.petit', {}, h('a', { href: LANG === 'fr' ? '/?presentation' : '/en/?presentation' }, tr('Comment ça marche')), ' · ', h('a', { href: '/confidentialite' }, tr('Confidentialité')), ...footLinks().flatMap((a) => [' · ', a])));
   };
 
+  /** Toutes les bouteilles depuis le début, à la place des repères. */
+  const since = async (b: HTMLButtonElement) => {
+    b.disabled = true;
+    try {
+      const box = await sinceBox(map);
+      if (!b.isConnected) return map.setDots?.([]);
+      map.setMarkers([]);
+      endSince = () => { box.stop(); map.setDots?.([]); endSince = null; };
+      fill(panel, h('button.lien', { type: 'button', onclick: list }, tr('← Celles à ouvrir maintenant')), h('h1', {}, tr('Depuis le début')), box.el);
+      panel.scrollTo(0, 0);
+      map.look({ p: { lat: 25, lon: -15 }, km: 14_000 });
+    } catch (e) { b.disabled = false; b.after(h('p.erreur', { role: 'alert' }, (e as Error).message)); }
+  };
   const around = async (b: HTMLButtonElement) => {
     b.disabled = true; b.textContent = tr('Recherche de ta position…');
     try { me = await locate(); map.setUser(me); map.center(me); list(); }
@@ -270,6 +287,7 @@ export function mapPage(wanted?: string): HTMLElement {
   const select = (id: string) => {
     const b = bottles.find((q) => q.id === id);
     if (!b) return;
+    endSince?.();
     if (location.pathname === '/carte') listAt = panel.scrollTop;
     if (location.pathname !== `/carte/${id}`) visit(`/carte/${id}`);
     closeKeep();

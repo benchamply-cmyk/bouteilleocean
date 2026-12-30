@@ -10,21 +10,21 @@ import { tr } from '../../core/langue.ts';
 /** Sans signe de vie de la page au bout de ce temps, la carte dessinée reste seule. */
 const PATIENCE = 25_000;
 
-type Props = { markers: GlobePin[]; trace?: GlobeState['trace']; user?: Point | null; fly?: GlobeState['fly']; /** Endroit regardé au moment où la page est prête. */ sight: () => GlobeState['sight']; /** Bas du globe, en points : la mention de Google doit rester visible au-dessus du volet. */ low?: number; /** Première image complète : le globe peut remplacer la carte. */ onShown: () => void; onPin?: (id: string) => void; onStack?: (ids: string[]) => void; onPoint?: (p: Point) => void; onSight: (s: GlobeState['sight']) => void; onFail: () => void };
+type Props = { markers: GlobePin[]; trace?: GlobeState['trace']; dots?: GlobeState['dots']; user?: Point | null; fly?: GlobeState['fly']; /** Endroit regardé au moment où la page est prête. */ sight: () => GlobeState['sight']; /** Bas du globe, en points : la mention de Google doit rester visible au-dessus du volet. */ low?: number; /** Première image complète : le globe peut remplacer la carte. */ onShown: () => void; onPin?: (id: string) => void; onStack?: (ids: string[]) => void; onPoint?: (p: Point) => void; onSight: (s: GlobeState['sight']) => void; onFail: () => void };
 
 /** Globe 3D de Google, dessiné par la page /globe du site dans un écran de l'app. Les bouteilles viennent de l'app. Il se prépare sous la carte dessinée, qui reste en main d'ici là. */
-export function Globe({ markers, trace, user, fly, sight, low = 14, onShown, onPin, onStack, onPoint, onSight, onFail }: Props) {
+export function Globe({ markers, trace, dots, user, fly, sight, low = 14, onShown, onPin, onStack, onPoint, onSight, onFail }: Props) {
   const web = useRef<WebView<object>>(null), [ready, setReady] = useState(false), [shown, setShown] = useState(false);
   const start = useRef<GlobeState['sight'] | null>(null), sent = useRef(''), fail = useRef(onFail);
   fail.current = onFail;
   useEffect(() => { if (shown) return; const t = setTimeout(() => fail.current(), PATIENCE); return () => clearTimeout(t); }, [shown]);
   useEffect(() => {
     if (!ready) return;
-    const call = callGlobe({ markers, trace, user, fly, sight: (start.current ??= sight()) });
+    const call = callGlobe({ markers, trace, dots, user, fly, sight: (start.current ??= sight()) });
     if (call === sent.current) return;
     sent.current = call;
     web.current?.injectJavaScript(call);
-  }, [ready, markers, trace, user, fly]);
+  }, [ready, markers, trace, dots, user, fly]);
   return (
     <View pointerEvents={shown ? 'auto' : 'none'} style={[StyleSheet.absoluteFill, { bottom: low - 14 }]}>
       <WebView<object> ref={web} source={{ uri: `${SITE}/globe` }} style={{ flex: 1, backgroundColor: C.profond }} containerStyle={{ opacity: shown ? 1 : 0.01 }} bounces={false} scrollEnabled={false} overScrollMode="never" setSupportMultipleWindows={false}

@@ -1177,7 +1177,30 @@ $call('DELETE', '/trace', $voisin);
 check($call('GET', "/trace/$link3")[0] === 200, 'trace : un autre compte ne peut pas la retirer');
 $call('DELETE', '/trace', $marin);
 check($call('GET', "/trace/$link3")[0] === 404 && $call('PUT', '/trace', $marin, $trip)[0] === 404, 'trace retirée : le lien aussi, et elle ne revient pas seule');
-$call('PUT', '/trace', $marin, $trip + ['start' => true]); $call('DELETE', '/me', $marin);
+
+// Points notés par l'app.
+$pas = fn(array ...$p): array => ['points' => $p];
+check($call('POST', '/trace/points', null, $pas([1, 1, $now]))[0] === 401 && $call('POST', '/trace/points', $marin, $pas([1, 1, $now]))[0] === 404, 'trajet : ni sans connexion, ni sans l\'avoir commencé');
+$call('POST', '/trace/points', $marin, $pas() + ['start' => true]);
+$mine = $call('GET', '/trace', $marin)[1]['trace'];
+check($mine['lines'] === [] && $mine['last'] === null && $mine['from'] === null, 'trajet : commencé, encore vide');
+$t0 = $now - 5 * 86400;
+$call('POST', '/trace/points', $marin, $pas([10.5, -20.5, $t0]));
+check($call('GET', '/trace', $marin)[1]['trace']['last'] == ['lat' => 10.5, 'lon' => -20.5, 'at' => $t0] && $call('GET', '/trace', $marin)[1]['trace']['lines'] === [], 'trajet : un seul point, sans tronçon');
+$call('POST', '/trace/points', $marin, $pas([13, -23, $now - 3600], [11, -21, $t0 + 3600], [12, -22, $t0 + 30000], [10.5, -20.5, $t0]));
+$mine = $call('GET', '/trace', $marin)[1]['trace'];
+check(array_column($mine['lines'], 'estimated') === [false, true] && json_encode(array_column($mine['lines'], 'times')) === json_encode([[$t0, $t0 + 3600], [$t0 + 3600, $t0 + 30000, $now - 3600]]), 'trajet : remis dans l\'ordre, sans doublon, estimé quand deux points sont loin l\'un de l\'autre');
+$pub = $call('GET', '/trace/' . $call('POST', '/trace/partage', $marin)[1]['secret'])[1];
+check($pub['last']['at'] === $t0 + 30000 && !str_contains(json_encode($pub), (string)($now - 3600)), 'trajet partagé : le retard vaut aussi pour la dernière position');
+foreach (['futur' => [1, 1, $now + 3600], 'latitude' => [91, 1, $now], 'texte' => ['1', 1, $now], 'sans heure' => [1, 1]] as $what => $p) check($call('POST', '/trace/points', $marin, $pas($p))[0] === 422, "trajet refusé : $what");
+check($call('POST', '/trace/points', $marin, ['points' => array_fill(0, 501, [1, 1, $now])])[0] === 422, 'trajet : envoi trop gros refusé');
+$call('PUT', '/trace', $marin, $geo($leg([[-20.5, 10.5], [-21, 11]], [$t0 - 10, $t0 + 3700])));
+check(array_column($call('GET', '/trace', $marin)[1]['trace']['lines'], 'times') === [[$t0 - 10, $t0 + 3700], [$t0 + 30000, $now - 3600]], 'trajet : rien en double quand une autre app a mesuré la même période');
+$call('DELETE', '/trace', $marin);
+check($call('POST', '/trace/points', $marin, $pas([1, 1, $now]))[0] === 404 && (int)$store->one('SELECT COUNT(*) AS n FROM trace_points')['n'] === 0, 'trajet retiré : tout est effacé, et il ne revient pas seul');
+$call('POST', '/trace/points', $marin, $pas([1, 1, $now]) + ['start' => true]); $call('DELETE', '/me', $marin);
+check((int)$store->one('SELECT COUNT(*) AS n FROM trace_points')['n'] === 0, 'compte supprimé : son trajet aussi');
+$marin = $login('marin@exemple.fr'); $call('PUT', '/trace', $marin, $trip + ['start' => true]); $call('DELETE', '/me', $marin);
 check((int)$store->one('SELECT COUNT(*) AS n FROM traces')['n'] === 0, 'compte supprimé : sa trace aussi');
 
 // ---------- Langue des e-mails ----------
@@ -1433,6 +1456,25 @@ $redo = $call('POST', '/bottles/guide-un/again', $plume, ['id' => 'guide-deux'])
 check($redo['received_at'] === null && $redo['guide'] === ['r' => 500, 'show' => ['chemins', 'noms']] && $call('GET', '/bottles/guide-deux/trails', $plume)[1]['trails'] === [], 'jetée à nouveau : la carte suit, pas l\'accusé de réception ni les tracés');
 $call('DELETE', '/bottles/guide-un', $plume);
 check($store->one('SELECT COUNT(*) AS n FROM plans')['n'] == 0 && $store->one("SELECT COUNT(*) AS n FROM finds WHERE trail IS NOT NULL")['n'] == 0, 'bouteille supprimée : carte et tracés effacés');
+
+// ---------- Toutes les bouteilles depuis le début ----------
+$ages = $login('ages@exemple.fr'); $call('PATCH', '/me', $ages, ['name' => 'Secret']);
+$was = $call('GET', '/carte/depuis')[1];
+$sum = fn(array $r, int $i): int => array_sum(array_column($r['days'], $i));
+$jete = function (string $id, array $more, ?string $end = null) use ($call, $ages, $draft): array { $call('PUT', "/bottles/$id", $ages, $more + $draft); return $call('POST', "/bottles/$id/throw", $ages, ['expires_at' => $end])[1]; };
+$jete('depuis-privee', ['lat' => 7.12345, 'lon' => 8.12345]);
+$jete('depuis-zone', ['visibility' => 'publique', 'place' => 'quartier', 'lat' => 9.12345, 'lon' => 8.12345]);
+$jete('depuis-finie', ['visibility' => 'publique', 'place' => 'exacte', 'lat' => 11.12345, 'lon' => 8.12345], gmdate('Y-m-d\TH:i:s\Z', $now + 2 * 86400));
+$is = $call('GET', '/carte/depuis')[1];
+$has = fn(array $r, float $lat, float $lon): bool => (bool)array_filter($r['points'], fn(array $p): bool => $p[0] == $lat && $p[1] == $lon);
+check($sum($is, 1) === $sum($was, 1) + 3 && count($is['points']) === count($was['points']) + 2, 'depuis le début : les privées sont comptées, jamais placées');
+check($has($is, 9.12, 8.12) && $has($is, 11.1235, 8.1235) && !str_contains(json_encode($is), 'Secret') && !str_contains(json_encode($is), 'depuis-') && !str_contains(json_encode($is), '7.12'), 'depuis le début : position choisie par l\'auteur, ni nom ni identifiant');
+$now += 3 * 86400;
+$is = $call('GET', '/carte/depuis')[1];
+check($has($is, 11.1, 8.1) && !$has($is, 11.1235, 8.1235), 'depuis le début : une bouteille terminée garde un point, sans son lieu exact');
+$ages = $login('ages@exemple.fr');
+$call('DELETE', '/bottles/depuis-finie', $ages);
+check($sum($call('GET', '/carte/depuis')[1], 1) === $sum($is, 1) - 1, 'depuis le début : une bouteille supprimée ne compte plus');
 
 echo "\n$n tests, $fails échec(s)\n";
 exit($fails ? 1 : 0);
