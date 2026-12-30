@@ -10,10 +10,8 @@ export function inviteNote(text: string): HTMLElement {
   return box;
 }
 
-/** Code d'invitation, avec l'adresse. Il ne sert qu'à créer un compte pendant la bêta. Rempli d'avance, il se montre sans attendre le serveur. */
-export function inviteField(code: string): { box: HTMLElement; value: () => { invitation?: string } } {
-  const input = h('input', { type: 'text', autocomplete: 'off', autocapitalize: 'characters', spellcheck: false, value: code });
-  const box = h('label.champ', { hidden: !code }, tr('Code d\'invitation, pour créer ton compte'), input, h('span.doux', {}, tr('Déjà un compte ? Laisse ce champ vide.')));
-  void getConfig().then((c) => { box.hidden = !c.beta; }).catch(() => {});
-  return { box, value: () => { const invitation = inviteCode(input.value); return invitation ? { invitation } : {}; } };
+/** Code d'invitation, demandé seulement à la création d'un compte arrivé sans lien d'invitation. */
+export function inviteField(code: string): { box: HTMLElement; value: () => string } {
+  const input = h('input', { type: 'text', required: true, autocomplete: 'off', autocapitalize: 'characters', spellcheck: false, value: code });
+  return { box: h('label.champ', {}, tr('Ton invitation'), input, h('span.doux', {}, tr('Colle le lien ou le code que tu as reçu.'))), value: () => inviteCode(input.value) };
 }

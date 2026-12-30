@@ -60,9 +60,13 @@ export type Config = { contact: string; google_maps_key: string; beta: boolean; 
 
 /** Invitation à partager pendant la bêta, donnée aux seuls comptes de modération. */
 export type Invite = { code: string; url: string; /** Comptes créés depuis ce code, et sa limite. */ accounts: number; max: number };
+/** `codes` : demandes de code des sept derniers jours, sans aucune adresse. `sans` : il manquait l'invitation. */
+export type Invited = { invitation: Invite; /** Lien TestFlight proposé une fois le compte créé, vide sans réglage. */ install: string; codes: { code: number; sans: number; panne: number } } | { invitation: null };
 
 /** Réponse à une connexion, par code ou par mot de passe. */
 export interface Entered { token: string; terms?: boolean; password?: boolean }
+/** Réponse de /auth/simple : le compte s'ouvre (`created` s'il vient d'être créé), ou il manque quelque chose. */
+export interface Need { need?: 'password' | 'code' | 'invitation'; created?: boolean }
 
 /** Appareil connecté au compte. seen_at est au jour près ; null : connexion d'avant ce suivi. */
 export interface Device { id: string; device: string; created_at: string | null; seen_at: string | null; current: boolean }

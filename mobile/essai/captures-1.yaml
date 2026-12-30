@@ -45,7 +45,6 @@ appId: com.bouteilleocean.app
 - runScript: { file: pause.js, env: { SECONDES: '40' } }
 - takeScreenshot: vues/store-1b-carte
 - tapOn: 'Connexion'
-- tapOn: 'Recevoir un code par e-mail'
 - tapOn: { id: 'email' }
 - inputText: 'sam@essai.test'
 - tapOn: 'Continuer'
