@@ -5,7 +5,7 @@ import { controls, DONE_URL, groupFont, groupName, openGroup, PIN_URL, pinUrl, s
 import { LANG, tr } from '../../core/langue.ts';
 
 /** Le strict nécessaire de l'API Google Maps, chargée seulement si la personne l'a acceptée. */
-type GMap = { setCenter(p: GPoint): void; getCenter(): { lat(): number; lng(): number }; setZoom(z: number): void; getZoom(): number; setMapTypeId(t: Flat): void; addListener(e: 'click' | 'zoom_changed', f: (e: { latLng: { lat(): number; lng(): number } }) => void): void };
+type GMap = { setCenter(p: GPoint): void; getCenter(): { lat(): number; lng(): number }; setZoom(z: number): void; getZoom(): number; addListener(e: 'click' | 'zoom_changed', f: (e: { latLng: { lat(): number; lng(): number } }) => void): void };
 export type GPoint = { lat: number; lng: number };
 type GLayer = { setMap(m: GMap | null): void; addListener(e: string, f: () => void): void };
 type Google = { maps: {
@@ -15,10 +15,6 @@ type Google = { maps: {
   Size: new (w: number, h: number) => object; Point: new (x: number, y: number) => object;
   SymbolPath: { CIRCLE: number };
 } };
-
-/** Affichages à plat de Google Maps. */
-export type Flat = 'roadmap' | 'satellite' | 'hybrid' | 'terrain';
-export type FlatView = MapView & { setType(t: Flat): void };
 
 let loading: Promise<Google> | null = null;
 export function load(key: string): Promise<Google> {
@@ -54,14 +50,14 @@ function padded(img: HTMLImageElement, width: number, height: number, w: number,
 /** Rond d'un groupe, dans un carré assez grand pour le doigt. */
 const disc = (size: number, box: number) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${box}" height="${box}"><circle cx="${box / 2}" cy="${box / 2}" r="${size / 2 - 1.5}" fill="#063A4F" stroke="#fff" stroke-width="3"/></svg>`)}`;
 
-export async function googleMap(key: string, ev: MapEvents, type: Flat): Promise<FlatView> {
+export async function googleMap(key: string, ev: MapEvents): Promise<MapView> {
   const [google, normal, done] = await Promise.all([load(key), loaded(PIN_URL), loaded(DONE_URL)]), g = google.maps;
   const el = document.createElement('div');
   el.className = 'carte';
   const box = document.createElement('div');
   box.className = 'google-carte';
   el.append(box, controls([['+', tr('Zoomer'), () => map.setZoom(map.getZoom() + 1)], ['−', tr('Dézoomer'), () => map.setZoom(map.getZoom() - 1)]]));
-  const map = new g.Map(box, { center: { lat: 30, lng: 10 }, zoom: 3, minZoom: 2, mapTypeId: type, disableDefaultUI: true, clickableIcons: false, gestureHandling: 'greedy' });
+  const map = new g.Map(box, { center: { lat: 30, lng: 10 }, zoom: 3, minZoom: 2, mapTypeId: 'roadmap', disableDefaultUI: true, clickableIcons: false, gestureHandling: 'greedy' });
   map.addListener('click', (e) => ev.onPick?.({ lat: e.latLng.lat(), lon: e.latLng.lng() }));
   let layers: GLayer[] = [], me: GLayer | null = null, trace: GLayer[] = [];
   let markers: Marker[] = [], selected: string | undefined, drawn: unknown = null, tall = 0;
@@ -97,7 +93,7 @@ export async function googleMap(key: string, ev: MapEvents, type: Flat): Promise
   map.addListener('zoom_changed', draw);
   // Un écran tourné ou une fenêtre agrandie change aussi la taille des repères.
   new ResizeObserver(() => { if (el.clientWidth) draw(); }).observe(el);
-  const view: FlatView = {
+  const view: MapView = {
     el,
     setMarkers(m, s) { markers = m; selected = s; draw(); },
     setUser(p) {
@@ -110,7 +106,6 @@ export async function googleMap(key: string, ev: MapEvents, type: Flat): Promise
         // Google n'a pas de pointillé : le trait disparaît, un petit tiret se répète à sa place.
         ...(l.estimated ? { strokeOpacity: 0, icons: [{ icon: { path: 'M 0,-5 0,5', strokeColor: color, strokeOpacity: 1, strokeWeight: width, scale: 1 }, offset: '0', repeat: '18px' }] } : {}) })));
     },
-    setType(t) { map.setMapTypeId(t); },
     sight() { const c = map.getCenter(), lat = c.lat(); return { p: { lat, lon: c.lng() }, km: (Math.max(el.clientHeight, 1) * kmPerPixel(lat)) / 2 ** map.getZoom() }; },
     look({ p, km }: Sight) { map.setCenter(at(p)); map.setZoom(Math.max(2, Math.min(20, Math.round(Math.log2((Math.max(el.clientHeight, 1) * kmPerPixel(p.lat)) / km))))); },
     center(p, zoom = 40) { map.setCenter(at(p)); map.setZoom(Math.max(map.getZoom(), zoom >= 1000 ? 17 : zoom >= 40 ? 9 : 5)); },

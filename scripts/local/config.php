@@ -9,5 +9,6 @@ return [
     'admin_emails' => ['moderation@essai.test'],
     'media' => sys_get_temp_dir() . '/bouteille-ocean-fichiers',
     'google_maps_key' => getenv('BO_LOCAL_GOOGLE') ?: '',
+    'google_routes_key' => getenv('BO_LOCAL_ROUTES') ?: '',
     'mail' => static function (string $to, string $subject, string $body): bool { error_log("E-mail pour $to : $body"); return true; },
 ];

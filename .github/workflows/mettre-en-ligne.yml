@@ -44,6 +44,7 @@ jobs:
           BO_SMTP_PASSWORD: ${{ secrets.BO_SMTP_PASSWORD }}
           BO_PROXY_KEY: ${{ secrets.BO_PROXY_KEY }}
           BO_GOOGLE_MAPS_KEY: ${{ secrets.BO_GOOGLE_MAPS_KEY }}
+          BO_GOOGLE_ROUTES_KEY: ${{ secrets.BO_GOOGLE_ROUTES_KEY }}
         run: |
           mkdir -p envoi/bouteille-private envoi/www
           cp -r server/lib envoi/bouteille-private/

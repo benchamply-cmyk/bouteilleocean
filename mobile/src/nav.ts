@@ -6,6 +6,8 @@ export type Pages = {
   onglets: NavigatorScreenParams<Tabs> | undefined;
   /** Une bouteille de la carte, à trouver ou à relire. */
   bouteille: { id: string };
+  /** Chemin jusqu'à une bouteille de la carte. */
+  itineraire: { id: string };
   /** Une bouteille reçue par lien privé. */
   lettre: { secret: string };
   /** Une de mes bouteilles, déjà jetée. */

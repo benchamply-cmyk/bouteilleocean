@@ -4,7 +4,7 @@ import { reportZone } from './textes.ts';
 import { formatPos, googleMapsUrl, parsePos, plusCode, type Point } from '../../core/geo.ts';
 import { api, ApiError, session, type Attached, type Draft, type Hint, type MyBottle, type Place, type Shown } from './api.ts';
 import { RADIUS } from './chasse.ts';
-import { HINT_M, metres, missing, optionCount, PLACES, REACH, recap, upToDate, warnings } from '../../core/recap.ts';
+import { endOf, ENDS, HINT_M, metres, missing, optionCount, PLACES, REACH, recap, setEnd, upToDate, warnings } from '../../core/recap.ts';
 import { placeLine } from './lieu.ts';
 import { bottle, day, fill, h, sureButton } from './dom.ts';
 import { chooseMap } from './fond.ts';
@@ -19,9 +19,10 @@ import { tr } from '../../core/langue.ts';
 
 const LOCAL = 'brouillon';
 /** Date et heure de l'appareil ; vide donne null. */
+const localTime = (at: Date) => new Date(at.getTime() - at.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 function dateField(iso: string | null, changed: (iso: string | null) => void): HTMLInputElement {
   const at = iso ? new Date(iso) : null;
-  const i = h('input', { type: 'datetime-local', value: at ? new Date(at.getTime() - at.getTimezoneOffset() * 60_000).toISOString().slice(0, 16) : '', onchange: () => changed(i.value ? new Date(i.value).toISOString() : null) });
+  const i = h('input', { type: 'datetime-local', value: at ? localTime(at) : '', onchange: () => changed(i.value ? new Date(i.value).toISOString() : null) });
   return i;
 }
 
@@ -157,13 +158,18 @@ function editor(page: HTMLElement, start: Draft) {
   const sheetNote = h('p.doux');
   const precision = h('div.options', { role: 'radiogroup', 'aria-label': tr('Position montrée') }, ...PLACES.map(([v, t, hint]) => radio('precision', v === d.place, t, hint, () => { d.place = v; keep(); })));
   const reach = h('select', { onchange: () => { d.reach = Number(reach.value); keep(); } }, ...REACH.map((m) => h('option', { value: String(m), selected: m === d.reach }, tr`À moins de ${metres(m)}`)));
-  // Dates et heures de l'appareil ; champ vide = tout de suite, ou jamais.
-  const moment = (key: 'opens_at' | 'expires_at') => dateField(d[key], (at) => { d[key] = at; say(''); keep(); });
-  const opens = moment('opens_at'), ends = moment('expires_at');
-  const once = h('input', { type: 'checkbox', checked: d.once, onchange: () => { d.once = once.checked; keep(); } });
-  const onceBox = h('label.oeil', {}, once, tr('Bouteille unique : seule la première personne sur place l\'ouvre'));
+  const opens = dateField(d.opens_at, (at) => { d.opens_at = at; say(''); keep(); });
+  const opensBox = h('label.champ', { hidden: !d.opens_at }, tr('Date et heure d\'ouverture'), opens);
+  const opening = h('div.options', { role: 'radiogroup', 'aria-label': tr('S\'ouvre') },
+    radio('ouverture', !d.opens_at, tr('S\'ouvre tout de suite'), '', () => { d.opens_at = null; opens.value = ''; opensBox.hidden = true; keep(); }),
+    radio('ouverture', !!d.opens_at, tr('S\'ouvre à une date'), '', () => { opensBox.hidden = false; if (!opens.value) { opens.value = localTime(new Date(Date.now() + 86_400_000)); d.opens_at = new Date(opens.value).toISOString(); } keep(); }));
+  // Une date de fin ne se choisit plus : un brouillon qui en a une la garde tant qu'on ne choisit pas autre chose.
+  const dated = d.expires_at;
+  const end = h('div.options', { role: 'radiogroup', 'aria-label': tr('Disparaît') }, ...[...ENDS, ...(dated ? [['date', tr`Le ${day(dated)}`, ''] as const] : [])].map(([v, t, hint]) =>
+    radio('fin', endOf(d) === v, t, hint, () => { Object.assign(d, setEnd(v, dated)); keep(); })));
+  const endBox = h('div', {}, h('p.legende', {}, tr('Disparaît')), end);
   const placeNote = h('p.conseil'), zoneNote = h('p.doux', {}, tr('La carte montre une zone : les distances des indices se comptent depuis son bord, et tous sont dévoilés à l\'intérieur.'));
-  const game = h('div.groupe', {}, h('h3', {}, tr('Le jeu')), h('label.champ', {}, tr('Elle s\'ouvre'), reach), hintList, zoneNote, h('label.champ.parcours', {}, tr('Elle apparaît'), after), onceBox);
+  const game = h('div.groupe', {}, h('h3', {}, tr('Le jeu')), h('label.champ', {}, tr('Elle s\'ouvre'), reach), hintList, zoneNote, h('label.champ.parcours', {}, tr('Elle apparaît'), after));
 
   // ---------- 4. Jeter ----------
   const filled = () => d.media.some((m) => !m.cover) || sent.length > 0;
@@ -220,7 +226,7 @@ function editor(page: HTMLElement, start: Draft) {
   const update = () => {
     eyeTitle.hidden = !d.title.trim(); eyeFrom.hidden = !myName.trim();
     const pub = d.visibility === 'publique';
-    seen.hidden = eyes.hidden = game.hidden = google.hidden = !pub; toBox.hidden = d.visibility !== 'privee'; zoneNote.hidden = d.place === 'exacte' || !d.hints.length;
+    seen.hidden = eyes.hidden = game.hidden = google.hidden = !pub; toBox.hidden = d.visibility !== 'privee'; endBox.hidden = !pub && !dated; zoneNote.hidden = d.place === 'exacte' || !d.hints.length;
     const show = (k: Shown) => d.shown.includes(k);
     fill(card, h('strong', {}, (show('title') && d.title) || tr('Bouteille n° …')), placeLine({ spot: d.place === 'exacte' ? d.spot : '', city: d.place === 'exacte' || d.place === 'quartier' ? d.city : '' }), show('from') && myName ? h('small', {}, tr`Par ${myName}`) : null,
       h('p.indice', {}, (show('body') ? d.body : d.preview) || tr('Aucun aperçu')), show('body') ? null : h('p.suite', {}, tr('La suite se lit sur place.')));
@@ -260,7 +266,7 @@ function editor(page: HTMLElement, start: Draft) {
     seen,
     h('details.plus', {}, optionsTitle, eyes,
       h('div.groupe', {}, h('h3', {}, tr('La fiche du lieu')), h('div.reglages', {}, h('label.champ', {}, tr('Nom du lieu (facultatif)'), spot), h('label.champ', {}, tr('Ville (facultatif)'), city)), cover, sheetNote),
-      h('div.groupe', {}, h('h3', {}, tr('Quand ?')), h('div.reglages', {}, h('label.champ', {}, tr('S\'ouvre à partir du (vide : tout de suite)'), opens), h('label.champ', {}, tr('Disparaît le (vide : jamais)'), ends))),
+      h('div.groupe', {}, h('h3', {}, tr('Quand ?')), opening, opensBox, endBox),
       game, google));
   const sea = h('div.mer.houle', { 'aria-hidden': 'true' });
   const step = (rolled: boolean) => {
@@ -305,7 +311,7 @@ function amendBox(page: HTMLElement, b: MyBottle): HTMLElement {
     h('div.reglages', {}, h('label.champ', {}, tr('Nom du lieu (facultatif)'), spot), h('label.champ', {}, tr('Ville (facultatif)'), city)),
     coverPicker(b.id, media, b.cover ?? null, () => {}),
     pub ? h('div', {}, h('p.legende', {}, tr('Indices')), hintsBox(hints, () => {})) : null,
-    h('label.champ', {}, tr('Disparaît le (vide : jamais)'), dateField(next.expires_at, (at) => { next.expires_at = at; })),
+    b.expires_at ? h('label.champ', {}, tr('Disparaît le (vide : jamais)'), dateField(next.expires_at, (at) => { next.expires_at = at; })) : null,
     pub ? googleBox(next.google, (on) => { next.google = on; }) : null, status, save);
 }
 

@@ -1,6 +1,7 @@
+import { useNavigation } from '@react-navigation/native';
 import { useState } from 'react';
-import { Image, Linking, Share, Text, View } from 'react-native';
-import { formatPos, googleDirectionsUrl, plusCode, type Point } from '../../core/geo.ts';
+import { Image, Share, Text, View } from 'react-native';
+import { formatPos, plusCode, type Point } from '../../core/geo.ts';
 import type { Place, Spot } from '../../core/types.ts';
 import { fileUrl, SITE } from './api';
 import { Button, C, S, T } from './ui';
@@ -27,13 +28,13 @@ export function FicheLieu({ b }: { b: Spot & Point & { place?: Place } }) {
   );
 }
 
-/** Itinéraire dans Google Maps. `name` : dans une liste, VoiceOver dit de quelle bouteille il s'agit. */
-export function Itineraire({ b, name }: { b: Point & { place: Place }; name?: string }) {
-  const label = b.place === 'exacte' ? tr('Itinéraire') : tr('Itinéraire vers la zone');
-  return <Button small kind="contour" label={label} spoken={name && `${label} : ${name}`} onPress={() => Linking.openURL(googleDirectionsUrl(b))} />;
+/** Itinéraire tracé dans l'app. `name` : dans une liste, VoiceOver dit de quelle bouteille il s'agit. */
+export function Itineraire({ b, name }: { b: { id: string; place: Place }; name?: string }) {
+  const { navigate } = useNavigation(), label = b.place === 'exacte' ? tr('Itinéraire') : tr('Itinéraire vers la zone');
+  return <Button small kind="contour" label={label} spoken={name && `${label} : ${name}`} onPress={() => navigate('itineraire', { id: b.id })} />;
 }
 
-export function ActionsLieu({ b }: { b: Point & { id: string; place: Place } }) {
+export function ActionsLieu({ b }: { b: { id: string; place: Place } }) {
   return (
     <View style={S.actions}>
       <Itineraire b={b} />

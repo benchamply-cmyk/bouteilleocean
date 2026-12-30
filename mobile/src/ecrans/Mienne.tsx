@@ -73,7 +73,7 @@ function Correction({ b, done, close }: { b: MyBottle; done: () => Promise<void>
       <Field label={tr("Ville (facultatif)")} maxLength={80} value={d.city} onChangeText={(city) => put({ city })} />
       <Cover bottle={b.id} media={media} setMedia={setMedia} sent={cover} setSent={setCover} />
       {pub ? <><Text style={T.label}>{tr('Indices')}</Text><Indices hints={d.hints} onChange={(hints) => put({ hints })} /></> : null}
-      <Moment label={tr("Disparaît")} empty={tr("Jamais. Choisir une date")} value={d.expires_at ? new Date(d.expires_at) : null} onChange={(t) => put({ expires_at: t?.toISOString() ?? null })} />
+      {d.expires_at ? <Moment label={tr("Disparaît")} value={new Date(d.expires_at)} onChange={(t) => put({ expires_at: t?.toISOString() ?? null })} /> : null}
       {pub ? <SurGoogle on={d.google} onChange={(google) => put({ google })} /> : null}
       <Status say={say} />
       <Button kind="contour" label={tr("Enregistrer")} onPress={save} />
