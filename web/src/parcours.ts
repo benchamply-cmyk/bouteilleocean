@@ -1,6 +1,6 @@
 import { frame } from '../../core/geo.ts';
 import { reached, trails, type Step } from '../../core/parcours.ts';
-import { api, session, type MyBottle } from './api.ts';
+import { api, type MyBottle } from './api.ts';
 import { RADIUS } from './chasse.ts';
 import { fill, h } from './dom.ts';
 import { chooseMap } from './fond.ts';
@@ -24,7 +24,6 @@ export function trailList(bottles: MyBottle[]): HTMLElement | null {
 
 /** Un parcours vu par son auteur : ses étapes sur la carte et dans l'ordre. */
 export function trailPage(id?: string): HTMLElement {
-  if (!session.get()) { go(`/connexion?retour=/parcours/${id}`); return h('main'); }
   const page = h('main.page', {}, h('p.doux', {}, tr('Chargement…')));
   api<{ bottles: MyBottle[] }>('GET', '/bottles').then(({ bottles }) => {
     keepTrail(bottles);
