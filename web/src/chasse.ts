@@ -20,6 +20,7 @@ import { isBroken } from '../../core/ouverture.ts';
 import { breakOpen, loadFilm } from './ouverture.ts';
 import { reportZone } from './textes.ts';
 import { searchBox } from './recherche.ts';
+import { onBack, visit } from './nav.ts';
 import { myTrace } from './trace.ts';
 import { pointsOf } from '../../core/trace.ts';
 import { locate, type Fix } from './position.ts';
@@ -240,14 +241,26 @@ export function mapPage(wanted?: string): HTMLElement {
   const merge = () => { bottles = [...bottles, ...steps().filter((s) => !bottles.some((b) => b.id === s.id))]; };
 
 
+  /** La liste, là où on l'avait laissée. */
+  let listAt = 0;
+  const toList = () => { list(); panel.scrollTo(0, listAt); };
+  // Retour du navigateur : d'une bouteille à la liste, ou à la bouteille d'avant, sans recharger la carte.
+  onBack((path) => {
+    const id = path.split('/')[2];
+    if (!/^\/carte(\/|$)/.test(path) || (id && !bottles.some((b) => b.id === id))) return false;
+    if (id) select(id); else toList();
+    return true;
+  });
+
   const select = (id: string) => {
     const b = bottles.find((q) => q.id === id);
     if (!b) return;
-    history.replaceState(null, '', `/carte/${id}`);
+    if (location.pathname === '/carte') listAt = panel.scrollTop;
+    if (location.pathname !== `/carte/${id}`) visit(`/carte/${id}`);
     const draw = () => { seen = foundIds(); map.setMarkers([...new Set([...box.result(), b])].map(marker), id); };
     draw();
     map.center(b, b.place === 'exacte' ? 1000 : 40);
-    const back = h('button.lien', { type: 'button', onclick: () => { history.replaceState(null, '', '/carte'); list(); } }, tr('← Toutes les bouteilles'));
+    const back = h('button.lien', { type: 'button', onclick: () => { visit('/carte'); toList(); } }, tr('← Toutes les bouteilles'));
     approach(b, { panel, back, base: `/carte/${id}`, url: `${location.origin}/carte/${id}`, me: () => me, moved: (p) => { me = p; map.setUser(p); }, opened: draw, next: (n) => { merge(); select(n); }, seen: publicOnes.has(id) });
   };
 

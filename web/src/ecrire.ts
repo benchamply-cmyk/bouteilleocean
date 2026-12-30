@@ -68,7 +68,6 @@ export function writePage(id?: string): HTMLElement {
     editor(page, { ...(local() ?? blank()), ...(after ? { after_id: after, visibility: 'publique' as const } : {}) });
     return page;
   }
-  if (!session.get()) { go(`/connexion?retour=/ecrire/${id}`); return page; }
   api<{ bottles: MyBottle[] }>('GET', '/bottles').then(({ bottles }) => {
     const b = bottles.find((q) => q.id === id);
     if (!b) fill(page, h('h1', {}, tr('Bouteille introuvable')), h('a', { href: '/mes-bouteilles' }, tr('Voir mes bouteilles jetées')));

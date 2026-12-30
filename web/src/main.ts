@@ -13,7 +13,7 @@ import { writePage } from './ecrire.ts';
 import { markMenu } from './nouvelles.ts';
 import { footLinks } from './pied.ts';
 import { trophyPage } from './trophee.ts';
-import { again, go, setRouter } from './nav.ts';
+import { again, back, go, setRouter, visit } from './nav.ts';
 import { recover } from './appareils.ts';
 import { keepLang } from './accueil.ts';
 import { startOffline } from './horsligne.ts';
@@ -24,8 +24,8 @@ const app = document.getElementById('app')!;
 const pages: [RegExp, string, (arg?: string) => HTMLElement][] = [
   [/^\/carte$/, tr('La carte'), () => mapPage()],
   [/^\/carte\/([A-Za-z0-9-]{8,64})$/, tr('Une bouteille à trouver'), mapPage],
-  [/^\/ecrire(?:\/([A-Za-z0-9-]{8,64}))?$/, tr('Jeter une bouteille'), writePage],
-  [/^\/parcours\/([A-Za-z0-9-]{8,64})$/, tr('Mon parcours'), trailPage],
+  [/^\/ecrire(?:\/([A-Za-z0-9-]{8,64}))?$/, tr('Jeter une bouteille'), (id) => (id && !session.get() ? loginPage(`/ecrire/${id}`) : writePage(id))],
+  [/^\/parcours\/([A-Za-z0-9-]{8,64})$/, tr('Mon parcours'), (id) => (session.get() ? trailPage(id!) : loginPage(`/parcours/${id}`))],
   [/^\/mes-bouteilles$/, tr('Mes bouteilles'), () => (session.get() ? accountPage() : loginPage('/mes-bouteilles'))],
   [/^\/passeport$/, tr('Mon carnet de bord'), () => passportPage()],
   [/^\/connexion$/, tr('Connexion'), () => { const q = new URLSearchParams(location.search); return loginPage(q.get('retour') ?? '/mes-bouteilles', q.has('code')); }],
@@ -74,15 +74,15 @@ function render() {
 }
 
 setRouter(render);
-addEventListener('bouteilles-envoyees', () => { if (location.pathname === '/mes-bouteilles') render(); });
+addEventListener('bouteilles-envoyees', () => { if (location.pathname === '/mes-bouteilles') again(); });
 startOffline();
-addEventListener('popstate', render);
+addEventListener('popstate', back);
 document.addEventListener('click', (e) => {
   const a = (e.target as Element).closest?.('a');
   if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || a.target || a.origin !== location.origin || a.pathname === '/' || a.pathname === '/en/' || /^\/(api|bouteille)\//.test(a.pathname)) return;
   e.preventDefault();
-  history.pushState(null, '', a.href);
-  render();
+  visit(a.href);
+  again();
 });
 render();
 // La mémoire de la page a été vidée par le navigateur, mais la connexion tient toujours.
