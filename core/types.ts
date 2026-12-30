@@ -39,6 +39,9 @@ export type Letter = Point & Spot & {
 export type Block = { id: string; label: string; created_at: string };
 export type Config = { contact: string; google_maps_key: string; beta: boolean; /** Itinéraire calculé par le serveur. Absent d'un serveur plus ancien. */ route?: boolean };
 
+/** Invitation à partager pendant la bêta, donnée aux seuls comptes de modération. */
+export type Invite = { code: string; url: string; /** Comptes créés depuis ce code, et sa limite. */ accounts: number; max: number };
+
 /** Réponse à une connexion, par code ou par mot de passe. */
 export interface Entered { token: string; terms?: boolean; password?: boolean }
 

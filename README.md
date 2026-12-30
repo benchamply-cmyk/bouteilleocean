@@ -45,7 +45,7 @@ npm run check
 npm run build && PHP_CLI_SERVER_WORKERS=4 php -S localhost:8080 scripts/serveur.php
 ```
 
-Les codes de connexion s'affichent dans la console. `BO_LOCAL_GOOGLE=<clé>` active la vue Google Maps, `BO_LOCAL_ROUTES=<clé>` l'itinéraire.
+Les codes de connexion s'affichent dans la console. `BO_LOCAL_GOOGLE=<clé>` active la vue Google Maps, `BO_LOCAL_ROUTES=<clé>` l'itinéraire. `BO_LOCAL_BETA=1` ferme l'inscription, comme en ligne : `moderation@essai.test` a alors le code d'invitation.
 
 `node scripts/images.mjs` refait aussi `images/partage.jpg`, montrée quand un lien est partagé. Son texte vient de `scripts/build.mjs`, le même pour toutes les bouteilles.
 
@@ -109,6 +109,7 @@ La vue 3D du site compte à part chez Google (« Immersive Maps »). Elle ne se 
 ## Compte et connexion
 
 - Un compte est une adresse e-mail. Un code à 6 chiffres la vérifie à la création, et permet toujours d'entrer. Le mot de passe est facultatif : le gestionnaire du téléphone ou du navigateur l'enregistre et le remplit. Seule son empreinte est gardée (bcrypt, mêlée à la clé du serveur).
+- Pendant la bêta, un compte se crée avec un code d'invitation, ou avec une adresse de `BO_BETA_EMAILS`. Le code est dans la base, pas dans une version : il ne périme pas, et sert jusqu'à 100 comptes. Les comptes de `BO_ADMIN_EMAILS` le partagent et le changent dans « Mon compte », sur le site et dans l'app. Le lien `/invitation/…` le remplit d'avance. Il s'ouvre toujours sur le site : les versions 11 et précédentes de l'app ne le connaissent pas. Un compte créé reste ouvert quand le code change.
 - Une connexion dure six mois après le dernier usage. « Mon compte » liste les appareils connectés et permet de les déconnecter. Changer de mot de passe déconnecte les autres.
 - Sur le site, la connexion est dans un cookie que les scripts ne lisent pas (`web/src/session.ts`). Le serveur ne l'accepte qu'avec l'en-tête `X-BO`, qu'un autre site ne peut pas envoyer. Dans l'app, elle est dans le trousseau.
 - iOS propose d'enregistrer le mot de passe dans l'app grâce au domaine associé `webcredentials`, le même droit « Associated Domains » que pour les liens.
@@ -137,11 +138,11 @@ Ajouter une étape à la fin de `Store::migrate()` et augmenter `Store::VERSION`
 |---|---|
 | `BO_SFTP_USER`, `BO_SFTP_PASSWORD` | accès SFTP |
 | `BO_DB_HOST`, `BO_DB_NAME`, `BO_DB_PASSWORD` | base MySQL (`BO_DB_USER` seulement si l'utilisateur ne porte pas le nom de la base) |
-| `BO_BETA_EMAILS` | adresses admises pendant la bêta |
+| `BO_BETA_EMAILS` | adresses admises pendant la bêta sans code d'invitation ; la laisser remplie garde l'inscription fermée |
 | `BO_PROXY_KEY` | longue phrase au hasard, aussi dans les variables Netlify |
 | `BO_GOOGLE_MAPS_KEY` | facultatif, clé Google limitée au domaine et à l'API « Maps JavaScript » ; sans elle, le site garde sa carte simple |
 | `BO_GOOGLE_ROUTES_KEY` | facultatif, clé Google à part, limitée à « Routes API » et gardée sur le serveur ; sans elle, l'app montre la bouteille et ouvre Google Maps pour l'itinéraire |
-| `BO_ADMIN_EMAILS` | adresses qui ont accès à la page `/moderation` ; sans elles, personne n'y entre |
+| `BO_ADMIN_EMAILS` | adresses qui ont accès à la page `/moderation` et au code d'invitation ; sans elles, personne n'y entre |
 | `BO_SMTP_PASSWORD` | mot de passe de la boîte contact@bouteilleocean.com ; les e-mails partent par elle, signés, et arrivent mieux. Absent ou refusé, l'envoi simple d'OVH prend le relais et la surveillance prévient |
 | `BO_REVIEW_EMAIL`, `BO_REVIEW_CODE` | facultatif, compte d'essai à code fixe (6 chiffres) pour l'examen d'Apple ; à retirer après l'examen |
 
