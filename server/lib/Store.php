@@ -13,7 +13,7 @@ final class Store
     }
 
     /** Version de la base attendue par ce code. Chaque évolution ajoute une étape à la fin de migrate(), sans toucher aux précédentes. */
-    public const VERSION = 11;
+    public const VERSION = 12;
 
     /**
      * Amène la base à la version du code, sans perdre de ligne. Appelé à chaque demande : une seule lecture quand il n'y a rien à faire.
@@ -39,6 +39,7 @@ final class Store
             if ($from < 9) $this->reglages();
             if ($from < 10) $this->appareils();
             if ($from < 11) $this->visible();
+            if ($from < 12) $this->voyage();
             if ($from < self::VERSION) $this->remember('version', (string)self::VERSION);
         } finally {
             if ($mysql) $this->one("SELECT RELEASE_LOCK(CONCAT(DATABASE(), '-evolution')) AS n");
@@ -125,6 +126,15 @@ final class Store
         $this->column('sessions', 'device', "VARCHAR(60) NOT NULL DEFAULT ''");
         $this->column('sessions', 'created_at', 'VARCHAR(20) NULL');
         $this->column('sessions', 'seen_at', 'VARCHAR(20) NULL');
+    }
+
+    /** Étape 11 : une bouteille peut voyager, si son auteur le permet. origin_id : la bouteille que celle-ci prolonge. */
+    private function voyage(): void
+    {
+        $this->column('bottles', 'relay', 'INT NOT NULL DEFAULT 0');
+        $this->column('bottles', 'origin_id', 'VARCHAR(64) NULL');
+        // Rejouée après une coupure, cette étape trouve l'index déjà là.
+        try { $this->db->exec('CREATE INDEX bottles_origin ON bottles (origin_id)'); } catch (PDOException) { }
     }
 
     /** Étape 9 : présence sur Google (recherche et Google Earth) et distance d'ouverture, choisies pour chaque bouteille. Celles d'avant gardent leurs 50 m. */

@@ -20,7 +20,9 @@ export type PublicBottle = Point & Spot & {
   /** Message en passages visibles ou cachés, et fichiers visibles avant l'ouverture. Absents d'une bouteille ou d'une copie plus ancienne : voir closedText. */
   parts?: Part[] | null; files?: FileView[];
 };
-export type Opened = Point & Spot & { id: string; signed: boolean; next: PublicBottle[]; files: FileView[]; num: number; title: string; body: string; from: string; thrown_at: string; receipt: string };
+export type Opened = Point & Spot & { id: string; signed: boolean; next: PublicBottle[]; files: FileView[]; num: number; /** Absents d'un serveur ou d'une copie plus anciens. */ relay?: boolean; legs?: Leg[]; title: string; body: string; from: string; thrown_at: string; receipt: string };
+/** Message d'avant, dans une bouteille qui a voyagé. */
+export type Leg = { num: number; title: string; body: string; from: string; thrown_at: string; files: FileView[] };
 export type Hint = { m: number; text: string };
 export type Draft = {
   id: string; title: string; body: string; preview: string; shown: Shown[]; recipient: string;
@@ -28,6 +30,7 @@ export type Draft = {
   /** Visible aussi sur Google : recherche et Google Earth. */ google: boolean; /** Distance d'ouverture, en mètres. */ reach: number;
   /** Le message, découpé. Null : brouillon d'avant ce choix. */ parts: Part[] | null; /** Fichiers visibles avant l'ouverture. */ files_shown: string[];
   /** Bouteille privée qui s'ouvre seulement sur place. */ onsite: boolean;
+  /** Qui la trouve peut la rejeter ailleurs, avec un mot de plus. */ relay: boolean;
   /** Nom du lieu et ville, écrits par l'auteur. */
   spot: string; city: string;
   /** Dates choisies par l'auteur ; null : tout de suite, ou jamais. */
@@ -35,7 +38,7 @@ export type Draft = {
 };
 export type MyBottle = Draft & {
   files?: FileView[]; cover?: FileView | null;
-  num: number | null; found: number; /** Mots laissés par ceux qui l'ont trouvée. */ words?: number; opened_at?: string | null; secret: string | null; suspended: boolean; motif?: string; held?: boolean;
+  num: number | null; found: number; /** Mots laissés par ceux qui l'ont trouvée. */ words?: number; /** Prolonge la bouteille d'une autre personne. */ follows?: boolean; /** Bouteilles de la carte qui prolongent celle-ci. */ trips?: string[]; opened_at?: string | null; secret: string | null; suspended: boolean; motif?: string; held?: boolean;
   status: 'brouillon' | 'en_mer' | 'arrivee' | 'ouverte' | 'finie'; created_at: string; thrown_at: string | null; arrives_at: string | null;
 };
 export type Letter = Point & Spot & {

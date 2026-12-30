@@ -8,7 +8,7 @@ import { api, ApiError, session, type Attached, type Draft, type Hint, type MyBo
 import { RADIUS } from './chasse.ts';
 import { rewrite } from '../../core/voile.ts';
 import { veilBox } from './voile.ts';
-import { endOf, ENDS, HINT_M, metres, missing, PLACES, REACH, recap, setEnd, toFind, upToDate, warnings, type Ligne } from '../../core/recap.ts';
+import { FOLLOWS, RELAY, endOf, ENDS, HINT_M, metres, missing, PLACES, REACH, recap, setEnd, toFind, upToDate, warnings, type Ligne } from '../../core/recap.ts';
 import { placeLine } from './lieu.ts';
 import { bottle, day, fill, h, sureButton } from './dom.ts';
 import { chooseMap } from './fond.ts';
@@ -34,7 +34,7 @@ function dateField(iso: string | null, changed: (iso: string | null) => void): H
   return i;
 }
 
-const blank = (): Draft => ({ id: crypto.randomUUID(), title: '', body: '', preview: '', shown: ['title', 'from', 'spot', 'city'], parts: [], files_shown: [], onsite: false, recipient: '', lat: null, lon: null, visibility: null, place: null, once: false, hints: [], after_id: '', media: [], spot: '', city: '', opens_at: null, expires_at: null, google: true, reach: REACH[0] });
+const blank = (): Draft => ({ id: crypto.randomUUID(), title: '', body: '', preview: '', shown: ['title', 'from', 'spot', 'city'], parts: [], files_shown: [], onsite: false, recipient: '', lat: null, lon: null, visibility: null, place: null, once: false, hints: [], after_id: '', media: [], spot: '', city: '', opens_at: null, expires_at: null, google: true, reach: REACH[0], relay: false });
 const local = (): Draft | null => { try { return JSON.parse(localStorage.getItem(LOCAL) ?? 'null'); } catch { return null; } };
 
 const radio = (group: string, checked: boolean, label: string, hint: string, pick: () => void) =>
@@ -61,6 +61,9 @@ const googleBox = (on: boolean, changed: (on: boolean) => void) => h('div', {},
   h('label.oeil', {}, h('input', { type: 'checkbox', checked: on, onchange: (e: Event) => changed((e.target as HTMLInputElement).checked) }), tr('Visible aussi sur Google')),
   h('p.doux', {}, tr('Dans la recherche et dans Google Earth. Si tu l\'éteins plus tard, Google peut la montrer encore quelque temps.')));
 
+const relayBox = (on: boolean, changed: (on: boolean) => void) => h('div', {},
+  h('label.oeil', {}, h('input', { type: 'checkbox', checked: on, onchange: (e: Event) => changed((e.target as HTMLInputElement).checked) }), RELAY.label), h('p.doux', {}, RELAY.hint));
+
 export function writePage(id?: string): HTMLElement {
   const page = h('main.page.ecrire');
   if (!id) {
@@ -82,7 +85,7 @@ export function writePage(id?: string): HTMLElement {
 /** `base` : contenu enregistré au serveur, pour un brouillon repris. */
 function editor(page: HTMLElement, start: Draft, base?: string) {
   const d: Draft = upToDate({ ...blank(), ...start });
-  const fresh = !('created_at' in start);
+  const fresh = !('created_at' in start), follows = !!(start as Partial<MyBottle>).follows;
   // Aller voir Google Maps peut faire recharger la page au retour : l'étape et la recherche en cours sont gardées avec le reste.
   const left = resume(localStorage, d.id);
   let at: Step = left?.step ?? 1, asked = left?.asked ?? '', gone = false;
@@ -228,12 +231,14 @@ function editor(page: HTMLElement, start: Draft, base?: string) {
 
   // ---------- Récapitulatif : chaque ligne se touche pour changer son réglage ----------
   const edit: Partial<Record<Ligne, HTMLElement[]>> = {
-    qui: [who, toBox],
+    // Une bouteille qui voyage reste pour tout le monde.
+    qui: follows ? [h('p', {}, tr('À trouver sur la carte'))] : [who, toBox],
     vu: [veils.el],
     ouverture: [placeOf, reachBox, opening, opensBox],
     fin: [end],
     jeu: [hintList, zoneNote, trailBox],
     lieu: [h('div.reglages', {}, h('label.champ', {}, tr('Nom du lieu (facultatif)'), spot), h('label.champ', {}, tr('Ville (facultatif)'), city)), cover, sheetNote],
+    voyage: [relayBox(d.relay, (on) => { d.relay = on; keep(); })],
     google: [googleBox(d.google, (on) => { d.google = on; keep(); })],
   };
   const rows: Partial<Record<Ligne, HTMLDetailsElement>> = {}, values: Partial<Record<Ligne, HTMLElement>> = {};
@@ -241,7 +246,7 @@ function editor(page: HTMLElement, start: Draft, base?: string) {
   for (const [k, inside] of Object.entries(edit) as [Ligne, HTMLElement[]][]) rows[k] = h('details', {}, h('summary', {}, ...line(k)), h('div.reglage', {}, ...inside)) as HTMLDetailsElement;
   const placeRow = h('button', { type: 'button', onclick: () => step(2) }, ...line('endroit'));
   if (!d.visibility) rows.qui!.open = true;
-  const summary = h('div.recap', {}, rows.qui!, placeRow, ...(['vu', 'ouverture', 'fin', 'jeu', 'lieu', 'google'] as const).map((k) => rows[k]!)), advice = h('div.recap-avis');
+  const summary = h('div.recap', {}, rows.qui!, placeRow, ...(['vu', 'ouverture', 'fin', 'voyage', 'jeu', 'lieu', 'google'] as const).map((k) => rows[k]!)), advice = h('div.recap-avis');
   const update = () => {
     const pub = d.visibility === 'publique';
     toBox.hidden = placeOf.hidden = d.visibility !== 'privee'; reachBox.hidden = !toFind(d); trailBox.hidden = !pub; zoneNote.hidden = d.place === 'exacte' || !d.hints.length;
@@ -270,7 +275,7 @@ function editor(page: HTMLElement, start: Draft, base?: string) {
     step(3);
   } }, tr('Continuer'));
   const count = (n: number) => h('p.compte-pas', {}, tr`${n} sur 3`);
-  const first = h('div.temps', {}, h('div.titre-feuille', {}, count(1), h('h1', {}, tr('Écris ici')), inviteNote(tr('Pendant la bêta, jeter une bouteille est réservé aux invités. Sans compte, ton texte reste sur cet appareil.'))), h('div.plan-travail', {}, sheet, h('div.nuit', {}, extras)),
+  const first = h('div.temps', {}, h('div.titre-feuille', {}, count(1), h('h1', {}, tr('Écris ici')), follows ? h('p.conseil', {}, FOLLOWS) : null, inviteNote(tr('Pendant la bêta, jeter une bouteille est réservé aux invités. Sans compte, ton texte reste sur cet appareil.'))), h('div.plan-travail', {}, sheet, h('div.nuit', {}, extras)),
     h('div.cote', {}, h('p.annonce', {}, tr('Une fois jetée, son message ne change plus.')), files));
   const second = h('div.temps', {},
     h('div.entete', {}, small, h('div.bloc', {}, count(2), h('h1', { tabIndex: -1 }, tr('Où la jeter ?').replace(' ?', '\u00a0?')), h('p.doux', {}, tr('Ton message est dans la bouteille.')), h('button.lien', { type: 'button', onclick: () => step(1) }, tr('Dérouler la feuille')))),
@@ -298,7 +303,7 @@ function editor(page: HTMLElement, start: Draft, base?: string) {
 /** Ce qui se corrige encore après le jet : tout ce qui entoure la bouteille, jamais son message ni son vrai point. */
 function amendBox(page: HTMLElement, b: MyBottle): HTMLElement {
   const pub = b.visibility === 'publique', hints = b.hints.map((x) => ({ ...x })), media: Attached[] = [];
-  const next = { place: b.place!, spot: b.spot, city: b.city, google: b.google, expires_at: b.expires_at };
+  const next = { place: b.place!, spot: b.spot, city: b.city, google: b.google, relay: !!b.relay, expires_at: b.expires_at };
   // Mêmes cases qu'avant le jet. Le message, lui, ne change plus.
   const seen = upToDate({ ...b, hints: [] });
   let cover = !!b.cover || !!b.media?.some((m) => m.cover);
@@ -315,8 +320,8 @@ function amendBox(page: HTMLElement, b: MyBottle): HTMLElement {
   const save = h('button.contour', { type: 'button', onclick: async () => {
     save.disabled = true; say('');
     try {
-      const { google, ...both } = next, all = { ...both, preview: seen.preview, shown: seen.shown, parts: seen.parts, files_shown: seen.files_shown };
-      await api('PATCH', `/bottles/${b.id}`, { ...all, ...(pub ? { google } : {}), ...(toFind(b) ? { hints } : {}) });
+      const { google, relay, ...both } = next, all = { ...both, preview: seen.preview, shown: seen.shown, parts: seen.parts, files_shown: seen.files_shown };
+      await api('PATCH', `/bottles/${b.id}`, { ...all, ...(pub ? { google, relay } : {}), ...(toFind(b) ? { hints } : {}) });
       await sendFiles({ id: b.id, media }, say);
       const fresh = (await api<{ bottles: MyBottle[] }>('GET', '/bottles')).bottles.find((q) => q.id === b.id);
       if (fresh) thrown(page, fresh);
@@ -330,6 +335,7 @@ function amendBox(page: HTMLElement, b: MyBottle): HTMLElement {
     coverPicker(b.id, media, b.cover ?? null, (has) => { cover = has; redraw(); }),
     toFind(b) ? h('div', {}, h('p.legende', {}, tr('Indices')), hintsBox(hints, () => {})) : null,
     b.expires_at ? h('label.champ', {}, tr('Disparaît le (vide : jamais)'), dateField(next.expires_at, (at) => { next.expires_at = at; })) : null,
+    pub ? relayBox(next.relay, (on) => { next.relay = on; }) : null,
     pub ? googleBox(next.google, (on) => { next.google = on; }) : null, status, save);
 }
 
@@ -368,6 +374,7 @@ function thrown(page: HTMLElement, b: MyBottle, justNow = false) {
     b.expires_at ? h('p', {}, tr`${b.status === 'finie' ? tr('Elle a disparu') : tr('Elle disparaît')} le ${day(b.expires_at)}.`) : null,
     h('p.doux', {}, `${formatPos({ lat: b.lat!, lon: b.lon! })}. ${pub ? (b.found ? tr`Trouvée ${b.found} fois.` : tr('Pas encore trouvée.')) : b.onsite ? (b.found ? tr('Déjà ouverte sur place.') : tr('Pas encore ouverte.')) : b.status === 'ouverte' ? tr('Déjà lue.') : tr('Pas encore lue.')}`),
     (pub || b.onsite ? b.found : b.words) ? logBook(b) : null,
+    b.trips?.length ? h('section', {}, h('h2', {}, tr('Elle voyage')), h('p', {}, b.trips.length > 1 ? tr`${b.trips.length} personnes l'ont rejetée ailleurs, avec leur mot.` : tr('Une personne l\'a rejetée ailleurs, avec son mot.')), h('div.actions', {}, ...b.trips.map((id, i) => h('a.contour', { href: `/carte/${id}` }, b.trips!.length > 1 ? tr`Voir sur la carte (${i + 1})` : tr('Voir sur la carte'))))) : null,
     b.suspended || b.held ? null : againBox(b),
     b.suspended || b.status === 'finie' ? null : amendBox(page, b),
     h('div.actions', {}, h('a.contour', { href: '/mes-bouteilles' }, tr('Voir mes bouteilles jetées')), h('a.contour', { href: '/ecrire' }, tr('En écrire une autre'))));

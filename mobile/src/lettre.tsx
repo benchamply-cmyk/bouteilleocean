@@ -2,7 +2,7 @@ import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useState, type ComponentProps } from 'react';
 import { Image, Text, View } from 'react-native';
-import type { FileView, Kind } from '../../core/types.ts';
+import type { FileView, Kind, Leg } from '../../core/types.ts';
 import { fileUrl } from './api';
 import { Signaler } from './accord';
 import { Bandeau, Titre } from './affiche';
@@ -60,4 +60,19 @@ export function Letter({ heading, found, o, report }: { heading: string; found?:
       <Signaler label={tr("Signaler ce message")} what="message" send={report} />
     </View>
   );
+}
+
+/** Messages d'avant, dans une bouteille qui a voyagé. */
+export function Voyages({ legs }: { legs?: Leg[] }) {
+  const { T } = useLook();
+  return legs?.length ? <View style={S.bloc}>
+    <Text accessibilityRole="header" style={T.h2}>{tr('Elle a voyagé')}</Text>
+    <Text style={T.doux}>{tr('Ce qu\'elle disait avant d\'arriver ici, du premier message au dernier.')}</Text>
+    {legs.map((l) => <Paper key={`${l.num} ${l.thrown_at}`}>
+      {l.title ? <Text style={T.h2}>{l.title}</Text> : null}
+      {l.body ? <Text selectable style={T.lettre}>{l.body}</Text> : null}
+      <Files files={l.files} />
+      <View><Text style={T.signature}>{l.from || tr('Sans signature')}</Text><Text style={T.doux}>{tr`Bouteille n° ${l.num}, jetée le ${day(l.thrown_at)}`}</Text></View>
+    </Paper>)}
+  </View> : null;
 }

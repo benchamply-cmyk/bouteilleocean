@@ -2,6 +2,7 @@ import { codeOf, trophyOf, type Trophy } from '../../core/partage.ts';
 import { tr } from '../../core/langue.ts';
 import { api, session, type Attached, type Opened, type PublicBottle } from './api.ts';
 import { h } from './dom.ts';
+import { go } from './nav.ts';
 import { keepFile, shrinkPhoto, upload } from './fichiers.ts';
 import { inviteNote } from './invitation.ts';
 import { findOf, markSigned, receiptFor } from './trouvailles.ts';
@@ -35,14 +36,25 @@ function replyForm(o: To): HTMLElement {
 }
 
 /** Ce qu'on fait d'une bouteille ouverte : répondre, montrer sa trouvaille, puis jeter la sienne. */
-const after = (to: To, trophy: () => Trophy): HTMLElement => h('div.ensuite', {}, replyForm(to),
+const after = (to: To, trophy: () => Trophy, more: HTMLElement | null = null): HTMLElement => h('div.ensuite', {}, replyForm(to), more,
   h('section.jeu', {}, h('h2', {}, to.path.startsWith('/b/') ? tr('Dis-le au monde') : tr('Montre que tu l\'as trouvée')), h('p', {}, tr('Une image à publier ou à envoyer, sans rien dévoiler du message.')), trophyBox(trophy)),
   h('section.a-ton-tour', {}, h('h2', {}, tr('À ton tour')), h('p', {}, tr('Laisse un message quelque part, pour quelqu\'un ou pour le premier qui passe.')), h('p.actions', {}, h('a.bouton', { href: '/ecrire' }, tr('Jeter une bouteille'))),
     session.get() ? null : inviteNote(tr('Pendant la bêta, il faut une invitation pour créer un compte.'))));
 
 /** `seen` : la bouteille telle que la carte la montre. Rien d'autre n'entre dans l'image. */
 export const afterFind = (o: Opened, path: string, seen: PublicBottle | null): HTMLElement =>
-  after({ path, from: o.from, receipt: o.receipt, signed: o.signed, done: () => markSigned(o.id) }, () => trophyOf(seen, path.startsWith('/b/'), findOf(o.id)?.found_at ?? new Date().toISOString()));
+  after({ path, from: o.from, receipt: o.receipt, signed: o.signed, done: () => markSigned(o.id) }, () => trophyOf(seen, path.startsWith('/b/'), findOf(o.id)?.found_at ?? new Date().toISOString()), o.relay ? relayBox(o) : null);
+
+/** L'auteur l'a permis : qui trouve sa bouteille la jette ailleurs, avec un mot de plus. */
+function relayBox(o: Opened): HTMLElement {
+  const id = crypto.randomUUID(), error = h('p.erreur', { role: 'alert' });
+  const send = h('button.bouton', { type: 'button', onclick: async () => {
+    if (!session.get()) return go(`/connexion?retour=/carte/${o.id}`);
+    send.disabled = true; error.textContent = '';
+    try { await api('POST', `/carte/${o.id}/relay`, { id, receipt: o.receipt }); go(`/ecrire/${id}`); } catch (e) { send.disabled = false; error.textContent = (e as Error).message; }
+  } }, tr('La jeter ailleurs'));
+  return h('section.jeu', {}, h('h2', {}, tr('Fais-la voyager')), h('p', {}, tr('Ajoute ton mot et jette-la ailleurs. Celle-ci reste ici.')), send, error);
+}
 
 const KEY = 'reponses';
 const answered = (): string[] => { try { return JSON.parse(localStorage.getItem(KEY) ?? '[]') as string[]; } catch { return []; } };

@@ -20,7 +20,7 @@ import { bottleThing } from '../../../core/partage.ts';
 import { dropFiles, sendFiles } from '../envoi';
 import { Voiles } from '../voile';
 import { load, SIGN } from '../stock';
-import { Cover, Indices, Moment, SurGoogle } from './Ecrire';
+import { Cover, Indices, Moment, SurGoogle, Voyager } from './Ecrire';
 import { Button, Confirm, day, Field, Link, Options, Page, Paper, S, Status, useSay, useLook } from '../ui';
 import { tr } from '../../../core/langue.ts';
 
@@ -63,8 +63,8 @@ function Correction({ b, done, close }: { b: MyBottle; done: () => Promise<void>
   const put = (more: Partial<Draft>) => setD((x) => ({ ...x, ...more }));
   const save = () => run(async () => {
     // Le message et le vrai point n'y sont pas : ils ne changent plus.
-    const { preview, shown, parts, files_shown, place, spot, city, expires_at, hints, google } = d;
-    await api('PATCH', `/bottles/${b.id}`, { preview, shown, parts, files_shown, place, spot, city, expires_at, ...(toFind(b) ? { hints } : {}), ...(pub ? { google } : {}) });
+    const { preview, shown, parts, files_shown, place, spot, city, expires_at, hints, google, relay } = d;
+    await api('PATCH', `/bottles/${b.id}`, { preview, shown, parts, files_shown, place, spot, city, expires_at, ...(toFind(b) ? { hints } : {}), ...(pub ? { google, relay } : {}) });
     await sendFiles({ id: b.id, media }, (text) => setSay({ text }));
     dropFiles({ media });
     await done();
@@ -84,6 +84,7 @@ function Correction({ b, done, close }: { b: MyBottle; done: () => Promise<void>
       <Cover bottle={b.id} media={media} setMedia={setMedia} sent={cover} setSent={setCover} />
       {toFind(b) ? <><Text style={T.label}>{tr('Indices')}</Text><Indices hints={d.hints} onChange={(hints) => put({ hints })} /></> : null}
       {d.expires_at ? <Moment label={tr("Disparaît")} value={new Date(d.expires_at)} onChange={(t) => put({ expires_at: t?.toISOString() ?? null })} /> : null}
+      {pub ? <Voyager on={d.relay} onChange={(relay) => put({ relay })} /> : null}
       {pub ? <SurGoogle on={d.google} onChange={(google) => put({ google })} /> : null}
       <Status say={say} />
       <Button kind="contour" label={tr("Enregistrer")} onPress={save} />
@@ -115,6 +116,11 @@ export function Mienne({ route, navigation }: Props<'mienne'>) {
       {b.expires_at ? <Text style={T.p}>{b.status === 'finie' ? tr('Elle a disparu') : tr('Elle disparaît')}{tr` le ${day(b.expires_at)}.`}</Text> : null}
       <Text style={T.doux}>{formatPos({ lat: b.lat!, lon: b.lon! })}. {pub ? (b.found ? tr`Trouvée ${b.found} fois.` : tr('Pas encore trouvée.')) : b.onsite ? (b.found ? tr('Déjà ouverte sur place.') : tr('Pas encore ouverte.')) : b.status === 'ouverte' ? tr('Déjà lue.') : tr('Pas encore lue.')}</Text>
       {(pub || b.onsite ? b.found : b.words) ? <LogBook id={b.id} letter={!pub && !b.onsite} /> : null}
+      {b.trips?.length ? <View style={S.bloc}>
+        <Text accessibilityRole="header" style={T.h2}>{tr('Elle voyage')}</Text>
+        <Text style={T.p}>{b.trips.length > 1 ? tr`${b.trips.length} personnes l'ont rejetée ailleurs, avec leur mot.` : tr('Une personne l\'a rejetée ailleurs, avec son mot.')}</Text>
+        {b.trips.map((t, i) => <Button key={t} kind="contour" label={b.trips!.length > 1 ? tr`Voir sur la carte (${i + 1})` : tr('Voir sur la carte')} onPress={() => navigation.navigate('bouteille', { id: t })} />)}
+      </View> : null}
       {b.suspended || b.held ? null : <View style={S.bloc}>
         <Text accessibilityRole="header" style={T.h2}>{tr('Donne-lui une suite')}</Text>
         <Text style={T.doux}>{tr('Reprends son message et ses fichiers, complète-les, puis jette-la au même endroit ou ailleurs. Celle-ci ne bouge pas.')}</Text>

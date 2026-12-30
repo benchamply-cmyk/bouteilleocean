@@ -4,7 +4,10 @@ import { Linking, Platform, Text, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import { trophyPath, trophyThing, type Trophy } from '../../core/partage.ts';
 import type { Attached } from '../../core/types.ts';
-import { SITE } from './api';
+import { randomUUID } from 'expo-crypto';
+import { useNavigation } from '@react-navigation/native';
+import { api, SITE } from './api';
+import { session } from './stock';
 import { dropFile, keepFile, shareImage, shrinkPhoto } from './fichiers';
 import { keepWord, sendWord, words } from './passages';
 import { Partager } from './partager';
@@ -67,6 +70,20 @@ export function Trouvaille({ t }: { t: Trophy }) {
       {on ? <Button disabled={!image} label={image ? tr('Partager l\'image') : tr('L\'image se prépare…')} onPress={share} />
         : <Button label={tr('Montrer ma trouvaille')} onPress={() => { setSay(null); if (Platform.OS === 'ios') setOn(true); else void run(() => Linking.openURL(uri)); }} />}
       <Partager thing={trophyThing(t)} kind="contour" label={tr('Partager un lien')} />
+    </View>
+  );
+}
+
+/** L'auteur l'a permis : qui trouve sa bouteille la jette ailleurs, avec un mot de plus. */
+export function FaireVoyager({ id, receipt }: { id: string; receipt: string }) {
+  const { T } = useLook(), { navigate } = useNavigation(), [next] = useState(randomUUID), [say, , run] = useSay();
+  const go = () => run(async () => { if (!session.get()) return navigate('connexion'); await api('POST', `/carte/${id}/relay`, { id: next, receipt }); navigate('brouillon', { id: next }); });
+  return (
+    <View style={S.bloc}>
+      <Text accessibilityRole="header" style={T.h2}>{tr('Fais-la voyager')}</Text>
+      <Text style={T.p}>{tr('Ajoute ton mot et jette-la ailleurs. Celle-ci reste ici.')}</Text>
+      <Status say={say} />
+      <Button label={tr('La jeter ailleurs')} onPress={go} />
     </View>
   );
 }

@@ -30,6 +30,7 @@ Application indépendante, prévue pour [bouteilleocean.com](https://bouteilleoc
 - **Envoi direct** : le message part de l'app de messagerie de l'auteur, prêt à envoyer (`core/partage.ts`). Le contact reste sur son appareil. Instagram ne laisse pas préparer un message : il est copié, à coller.
 - **Répondre** : le destinataire d'une bouteille privée laisse un mot sans compte, lu par l'auteur seulement. Une réponse par appareil, vingt par bouteille. Si elle s'ouvre sur place, il faut l'avoir ouverte.
 - **Jeter à nouveau** : une de ses bouteilles redevient un brouillon neuf, fichiers compris, à compléter puis à jeter au même endroit ou ailleurs. L'ancienne ne bouge pas.
+- **Faire voyager** : si l'auteur a coché « Elle peut voyager », qui trouve sa bouteille en jette une autre ailleurs, avec son mot (`Api::relay`). Rien n'est recopié : les messages d'avant sont lus chez leurs auteurs à l'ouverture, et disparaissent s'ils décochent ou suppriment la leur. Leur endroit n'est jamais donné. Les apps d'avant ne montrent que le dernier mot.
 - **Montrer sa trouvaille** : une image à publier, dessinée sur l'appareil (`/trouvaille`), avec seulement ce que la carte montre déjà à tous.
 - **Contacts en bas de page** : `core/liens.ts`. Le lien Instagram apparaît dès que `INSTAGRAM` contient le nom du compte.
 - **Sans réseau** : la bouteille est gardée sur l'appareil avec le lieu et l'heure du dépôt, puis publiée au retour du réseau, quand le site est ouvert.

@@ -4,10 +4,10 @@ import { tr } from './langue.ts';
 
 /** Compte déjà vu pour chaque bouteille. */
 export type Seen = Record<string, number>;
-type Known = Pick<MyBottle, 'id' | 'visibility' | 'found' | 'words' | 'opened_at'>;
+type Known = Pick<MyBottle, 'id' | 'visibility' | 'found' | 'words' | 'opened_at' | 'trips'>;
 
 /** Tout ce qui est arrivé à une bouteille : ouvertures et mots, ou lecture du lien privé et réponses. */
-export const events = (b: Known): number => ((b.visibility === 'privee' ? (b.opened_at ? 1 : 0) : b.found) + (b.words ?? 0));
+export const events = (b: Known): number => ((b.visibility === 'privee' ? (b.opened_at ? 1 : 0) : b.found) + (b.words ?? 0) + (b.trips?.length ?? 0));
 export const seenNow = (list: Known[]): Seen => Object.fromEntries(list.map((b) => [b.id, events(b)]));
 /** Nombre de nouvelles par bouteille. Sans rien de noté, sur un appareil neuf par exemple, tout est considéré comme vu. */
 export function news(list: Known[], seen: Seen | null): Record<string, number> {

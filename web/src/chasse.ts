@@ -4,7 +4,7 @@ import { loadCountries } from './recherche.ts';
 import { distanceKm, frame, read3d } from '../../core/geo.ts';
 import { etapeOf } from '../../core/etape.ts';
 import { metres, reachOf, ZONE_M } from '../../core/recap.ts';
-import { api, session, type FileView, type Hint, type Opened, type Place, type PublicBottle } from './api.ts';
+import { api, session, type FileView, type Hint, type Leg, type Opened, type Place, type PublicBottle } from './api.ts';
 import { closedLines } from './voile.ts';
 import { closedText, hiddenFiles } from '../../core/voile.ts';
 import { contents, filesView } from './fichiers.ts';
@@ -38,6 +38,10 @@ export function opened(title: string, o: { title?: string; body?: string; from: 
     h('article.papier.deplie', {}, o.body ? h('p.texte', {}, o.body) : null, filesView(o.files),
       h('p.signature', {}, o.from || tr('Sans signature')), h('p.cachet', {}, tr`Bouteille n° ${o.num}, jetée le ${day(o.thrown_at)}${found ? tr`, trouvée le ${day(found)}` : ''}`)), zone);
 }
+
+/** Messages d'avant, dans une bouteille qui a voyagé. */
+const legsBox = (legs: Leg[] = []): HTMLElement | null => (legs.length ? h('section.voyages', {}, h('h2', {}, tr('Elle a voyagé')), h('p.doux', {}, tr('Ce qu\'elle disait avant d\'arriver ici, du premier message au dernier.')),
+  ...legs.map((l) => h('article.papier', {}, l.title ? h('h3', {}, l.title) : null, l.body ? h('p.texte', {}, l.body) : null, filesView(l.files), h('p.signature', {}, l.from || tr('Sans signature')), h('p.cachet', {}, tr`Bouteille n° ${l.num}, jetée le ${day(l.thrown_at)}`)))) : null);
 
 /** Bloquer l'auteur : ses bouteilles quittent ma carte, et les miennes quittent la sienne. */
 function blockBox(id: string): HTMLElement {
@@ -120,7 +124,7 @@ export function approach(b: PublicBottle, { panel, back, base, url, me, moved, o
         remember(o, pub ? undefined : base.slice('/b/'.length));
         done();
         const page = opened(o.receipt ? tr('Tu l\'as trouvée.') : tr('Ta bouteille est bien là.'), o, (r) => api('POST', `${base}/report`, { ...r, receipt: o.receipt }), o.receipt ? findOf(id)?.found_at : undefined);
-        fill(panel, back, page, o.receipt ? afterFind(o, base, seen ? b : null) : null, placeSheet(o), o.next.length ? h('section.jeu', {}, h('h2', {}, tr('Le parcours continue')), h('p.doux', {}, tr('Cette étape n\'apparaît que pour toi, sur cet appareil et dans ton compte.')),
+        fill(panel, back, page, legsBox(o.legs), o.receipt ? afterFind(o, base, seen ? b : null) : null, placeSheet(o), o.next.length ? h('section.jeu', {}, h('h2', {}, tr('Le parcours continue')), h('p.doux', {}, tr('Cette étape n\'apparaît que pour toi, sur cet appareil et dans ton compte.')),
           ...o.next.map((n) => h('button.bouton', { type: 'button', onclick: () => next(n.id) }, name(n)))) : null, pub && o.receipt && session.get() ? blockBox(id) : null);
         panel.scrollTo(0, 0);
         page.querySelector('header')!.focus({ preventScroll: true });
