@@ -12,7 +12,7 @@ await build({ entryPoints: ['web/src/accueil.ts'], bundle: true, minify: true, f
 
 // Les grands titres de la page de présentation prennent leur mesure ici, comme dans l'app web.
 const home = readFileSync('dist/index.html', 'utf8').replaceAll('&nbsp;', '\u00a0');
-const sized = (page) => page.replace(/<(h[123])>([^<]+)</g, (_, tag, text) => { const { word, shrink } = measure(text); return `<${tag} style="--mot:${word.toFixed(2)};--serre:${shrink.toFixed(2)}">${text}<`; });
+const sized = (page) => page.replace(/<(h[123])( class="[^"]*")?>([^<]+)</g, (_, tag, cls = '', text) => { const { word, shrink } = measure(text); return `<${tag}${cls} style="--mot:${word.toFixed(2)};--serre:${shrink.toFixed(2)}">${text}<`; });
 writeFileSync('dist/index.html', sized(home));
 
 // La même page en anglais, à l'adresse /en/. Un texte sans traduction arrête la construction.

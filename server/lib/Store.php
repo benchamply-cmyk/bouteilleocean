@@ -13,7 +13,7 @@ final class Store
     }
 
     /** Version de la base attendue par ce code. Chaque évolution ajoute une étape à la fin de migrate(), sans toucher aux précédentes. */
-    public const VERSION = 11;
+    public const VERSION = 12;
 
     /**
      * Amène la base à la version du code, sans perdre de ligne. Appelé à chaque demande : une seule lecture quand il n'y a rien à faire.
@@ -39,6 +39,7 @@ final class Store
             if ($from < 9) $this->reglages();
             if ($from < 10) $this->appareils();
             if ($from < 11) $this->visible();
+            if ($from < 12) $this->personnel();
             if ($from < self::VERSION) $this->remember('version', (string)self::VERSION);
         } finally {
             if ($mysql) $this->one("SELECT RELEASE_LOCK(CONCAT(DATABASE(), '-evolution')) AS n");
@@ -101,6 +102,15 @@ final class Store
             created_at VARCHAR(20) NOT NULL,
             UNIQUE (user_id, blocked_id)
         )');
+    }
+
+    /** Étape 12 : phrase à découvrir en approchant, papier de la lettre et mouvement de son texte. */
+    private function personnel(): void
+    {
+        // phrase : {"text", "m", "by"} ; NULL : aucune. m : distance où elle commence à se dévoiler, depuis le bord de la zone montrée.
+        $this->column('bottles', 'phrase', 'TEXT NULL');
+        $this->column('bottles', 'paper', "VARCHAR(10) NOT NULL DEFAULT 'feuille'");
+        $this->column('bottles', 'motion', "VARCHAR(10) NOT NULL DEFAULT 'pose'");
     }
 
     /** Étape 11 : visible ou caché, élément par élément, et bouteille privée à ouvrir sur place. */

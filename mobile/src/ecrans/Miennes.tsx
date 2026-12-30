@@ -14,7 +14,7 @@ import { sending, sendWaiting, takeBack, waiting } from '../envoi';
 import { forgetPassage, forgetWord, passages, sendPassages, words } from '../passages';
 import { save, session } from '../stock';
 import { Affichette } from '../affiche';
-import { Button, Confirm, day, Field, Link, moment, Page, S, Status, useSay, useStock, useLook } from '../ui';
+import { Button, Confirm, day, Field, Link, moment, Page, S, Status, useSay, useStock, useLook, Nom } from '../ui';
 import { tr } from '../../../core/langue.ts';
 
 const STATUS = { brouillon: tr('Brouillon'), en_mer: tr('En mer'), arrivee: tr('Arrivée'), ouverte: tr('Ouverte'), finie: tr('Terminée') };
@@ -53,19 +53,19 @@ export function Miennes({ head }: { head: ReactNode }) {
       {queue.length + stops.length + notes.length ? <View style={S.bloc}>
         <Text accessibilityRole="header" style={T.h2}>{tr('En attente de réseau')}</Text>
         {queue.map((w) => <View key={w.draft.id} style={L.rangee}>
-          <Text style={T.nom}>{w.draft.title || tr('Sans titre')}</Text>
+          <Nom said={w.draft.title} or={tr('Sans titre')} />
           <Text style={w.error ? T.erreur : T.doux}>{w.error ? tr`Refusée : ${w.error}` : tr`${formatPos({ lat: w.draft.lat!, lon: w.draft.lon! })}, jetée le ${day(w.dropped_at)}`}</Text>
           {sending(w.draft.id) ? <Text accessibilityLiveRegion="polite" style={T.label}>{sending(w.draft.id)}</Text>
             : <Link label={tr("Reprendre")} onPress={() => { save('brouillon', takeBack(w.draft.id)); navigate('onglets', { screen: 'ecrire' }); }} />}
         </View>)}
         {stops.map((p) => <View key={`p${p.id}`} style={L.rangee}>
-          <Text style={T.nom}>{p.title || tr('Une bouteille trouvée')}</Text>
+          <Nom said={p.title} or={tr('Une bouteille trouvée')} />
           <Text style={p.error ? T.erreur : T.doux}>{p.error ? tr`Pas ouverte : ${p.error}` : tr`Trouvée sur place le ${moment(p.spots.at(-1)!.at)}, à ouvrir`}</Text>
           <Confirm label={tr("Oublier ce passage")} sure={tr("Oublier pour de bon ?")} act={() => forgetPassage(p.id)} />
         </View>)}
         {notes.map((w) => <View key={`m${w.id}`} style={L.rangee}>
           <Text style={T.nom}>{w.title ? tr`Ton mot pour « ${w.title} »` : tr('Ton mot pour une bouteille')}</Text>
-          <Text style={w.error ? T.erreur : T.doux}>{w.error ? tr`Refusé : ${w.error}` : w.note || w.name}</Text>
+          <Text style={w.error ? T.erreur : T.extrait}>{w.error ? tr`Refusé : ${w.error}` : w.note || w.name}</Text>
           <Confirm label={tr("Retirer ce mot")} sure={tr("Retirer pour de bon ?")} act={() => forgetWord(w)} />
         </View>)}
         {queue.length && !token ? <Text style={T.erreur}>{tr('Connecte-toi pour que tes bouteilles partent.')}</Text> : null}
@@ -77,7 +77,7 @@ export function Miennes({ head }: { head: ReactNode }) {
             <View key={b.id} style={L.rangee}>
               <Pressable accessibilityRole="button" onPress={() => navigate(b.status === 'brouillon' ? 'brouillon' : 'mienne', { id: b.id })} style={S.ligne}>
                 <Affichette id={b.id} width={58} />
-                <View style={{ flex: 1 }}><Text style={T.nom}>{b.title || (b.num ? tr`Bouteille n° ${b.num}` : tr('Sans titre'))}</Text><Text style={T.doux}>{state(b)}</Text>{fresh[b.id] ? <Text style={[T.label, { alignSelf: 'flex-start', paddingHorizontal: 8, backgroundColor: P.plein, color: P.surPleinTexte, fontSize: 14 }]}>{tr('Nouveau')}</Text> : null}</View>
+                <View style={{ flex: 1 }}><Nom said={b.title} or={b.num ? tr`Bouteille n° ${b.num}` : tr('Sans titre')} /><Text style={T.doux}>{state(b)}</Text>{fresh[b.id] ? <Text style={[T.label, { alignSelf: 'flex-start', paddingHorizontal: 8, backgroundColor: P.plein, color: P.surPleinTexte, fontSize: 14 }]}>{tr('Nouveau')}</Text> : null}</View>
               </Pressable>
               {b.suspended ? null : <Confirm label={tr("Supprimer")} sure={tr("Supprimer pour toujours ?")} act={() => run(async () => { await api('DELETE', `/bottles/${b.id}`); setBottles(await refreshMine()); })} />}
             </View>))}</View>
@@ -85,7 +85,7 @@ export function Miennes({ head }: { head: ReactNode }) {
       {paths.length ? <View>
         <Text accessibilityRole="header" style={T.h2}>{tr('Mes parcours')}</Text>
         {paths.map((t) => <Pressable key={t[0].b.id} accessibilityRole="button" onPress={() => navigate('parcours', { id: t[0].b.id })} style={L.rangee}>
-          <Text style={T.nom}>{t[0].b.title || tr`Bouteille n° ${t[0].b.num}`}</Text><Text style={T.doux}>{t.length}{tr` étapes, ${t[0].b.found} départ${t[0].b.found > 1 ? 's' : ''}`}</Text>
+          <Nom said={t[0].b.title} or={tr`Bouteille n° ${t[0].b.num}`} /><Text style={T.doux}>{t.length}{tr` étapes, ${t[0].b.found} départ${t[0].b.found > 1 ? 's' : ''}`}</Text>
         </Pressable>)}
       </View> : null}
       {token && exportable(bottles).length ? <View style={S.bloc}>

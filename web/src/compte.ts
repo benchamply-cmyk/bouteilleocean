@@ -1,6 +1,6 @@
 import { logbookHead } from './carnet.ts';
 import { api, ApiError, session, type Block, type MyBottle } from './api.ts';
-import { day, download, fill, h, poster } from './dom.ts';
+import { day, download, fill, h, poster, said } from './dom.ts';
 import { dequeue } from '../../core/outbox.ts';
 import { formatPos } from '../../core/geo.ts';
 import { exportable, KML_FILE, KML_TYPE, myKml } from '../../core/kml.ts';
@@ -24,7 +24,7 @@ function waitingList(): HTMLElement | null {
   const list = waiting();
   if (!list.length) return null;
   const box = h('section.attente', {}, h('h2', {}, tr('En attente de réseau')), h('ul.miennes', {}, ...list.map((w) => h('li', {}, poster(w.draft, 'span.affichette.mini'), h('div.large', {},
-    h('strong', {}, w.draft.title || tr('Sans titre')), h('span.detail', {}, w.error ? tr`Refusée : ${w.error}` : tr`${formatPos({ lat: w.draft.lat!, lon: w.draft.lon! })}, jetée le ${day(w.dropped_at)}`)),
+    said('strong', w.draft.title, tr('Sans titre')), h('span.detail', {}, w.error ? tr`Refusée : ${w.error}` : tr`${formatPos({ lat: w.draft.lat!, lon: w.draft.lon! })}, jetée le ${day(w.dropped_at)}`)),
     h('button.lien', { type: 'button', onclick: () => {
       localStorage.setItem('brouillon', JSON.stringify({ ...w.draft, opens_at: w.opens_at, expires_at: w.expires_at }));
       dequeue(localStorage, w.draft.id);
@@ -114,7 +114,7 @@ export function accountPage(): HTMLElement {
       h('p.doux', {}, tr('Un fichier avec le titre, la date et la position exacte de tes bouteilles jetées, privées comprises : garde-le pour toi. Dans Google Earth, retire l\'import précédent avant d\'importer ce fichier.')),
       h('button.contour', { type: 'button', onclick: () => download(KML_FILE, KML_TYPE, myKml(bottles)) }, tr('Exporter mes bouteilles'))] : []));
     const fresh = freshNews(bottles);
-    fill(list, ...bottles.map((b) => h('li', {}, h('a', { href: `/ecrire/${b.id}` }, poster(b, 'span.affichette.mini'), h('span', {}, h('strong', {}, b.title || (b.num ? tr`Bouteille n° ${b.num}` : tr('Sans titre'))),
+    fill(list, ...bottles.map((b) => h('li', {}, h('a', { href: `/ecrire/${b.id}` }, poster(b, 'span.affichette.mini'), h('span', {}, said('strong', b.title, b.num ? tr`Bouteille n° ${b.num}` : tr('Sans titre')),
       h('span.detail', {}, b.suspended ? tr`Signalée, retirée pour vérification. Motif : ${motifLabel(b.motif ?? '')}`
         : b.status === 'brouillon' ? STATUS.brouillon
         : b.held ? tr('En vérification avant de paraître sur la carte')

@@ -967,5 +967,30 @@ $call('POST', '/moderation/bouteilles/bouteille-kim', $login('modo@exemple.fr'),
 $last = $mail('kim@exemple.fr')[1] ?? ['', '', ''];
 check($last[1] === 'Your bottle has been deleted' && str_contains($last[2], 'Your bottle “Hello” was reviewed') && str_contains($last[2], 'Reason: Advertising or scam') && str_contains($last[2], "Don't agree?"), 'décision écrite dans la langue du compte');
 
+// ---------- Phrase à découvrir, papier et mouvement ----------
+$plume = $login('plume@exemple.fr');
+$call('POST', '/me/terms', $plume, ['terms' => Api::TERMS]);
+$phrase = ['text' => 'Cherche le banc bleu', 'm' => 1000, 'by' => 'lettres'];
+$look = ['title' => 'Le banc', 'body' => 'Assieds-toi.', 'visibility' => 'publique', 'place' => 'exacte', 'lat' => 47.5, 'lon' => -3.1, 'hints' => [], 'shown' => [], 'phrase' => $phrase, 'paper' => 'nuit', 'motion' => 'maree', 'reach' => 100];
+$r = $call('PUT', '/bottles/plume-publique', $plume, $look);
+check($r[0] === 200 && $r[1]['phrase'] === $phrase && $r[1]['paper'] === 'nuit' && $r[1]['motion'] === 'maree', 'phrase, papier et mouvement gardés');
+$r = $call('PUT', '/bottles/plume-publique', $plume, array_diff_key($look, ['phrase' => 1, 'paper' => 1, 'motion' => 1]));
+check($r[1]['phrase'] === $phrase && $r[1]['paper'] === 'nuit', 'une app plus ancienne ne les efface pas');
+foreach ([['paper' => 'or'], ['motion' => 'x'], ['phrase' => 'x'], ['phrase' => ['m' => 10] + $phrase], ['phrase' => ['by' => 'x'] + $phrase], ['phrase' => ['text' => str_repeat('a', 81)] + $phrase]] as $bad) check($call('PUT', '/bottles/plume-publique', $plume, $bad + $look)[0] === 422, 'refusé : ' . json_encode($bad));
+$call('POST', '/bottles/plume-publique/throw', $plume);
+$card = array_column($call('GET', '/carte')[1]['bottles'], null, 'id')['plume-publique'];
+check($card['phrase'] === $phrase && $card['body'] === '', 'la phrase part avec la carte, pas le message');
+check(!str_contains(json_encode([$call('GET', '/carte.kml'), $page = $call('GET', '/bouteille/plume-publique')], JSON_UNESCAPED_UNICODE), 'banc bleu') && $page[0] === 200, 'la phrase ne va jamais chez Google');
+$r = $call('POST', '/carte/plume-publique/open', null, ['lat' => 47.5, 'lon' => -3.1, 'accuracy' => 5, 'receipt' => str_repeat('a', 32)]);
+check($r[0] === 200 && $r[1]['phrase'] === $phrase && $r[1]['paper'] === 'nuit' && $r[1]['motion'] === 'maree', 'bouteille ouverte : phrase, papier et mouvement');
+check($call('PATCH', '/bottles/plume-publique', $plume, ['phrase' => ['text' => 'Plus loin'] + $phrase])[1]['phrase']['text'] === 'Plus loin' && $call('PATCH', '/bottles/plume-publique', $plume, ['spot' => 'Port'])[1]['phrase']['text'] === 'Plus loin' && $call('PATCH', '/bottles/plume-publique', $plume, ['phrase' => null])[1]['phrase'] === null, 'la phrase se corrige et se retire après le jet');
+$call('PUT', '/bottles/plume-partout', $plume, ['visibility' => 'privee', 'onsite' => false] + $look);
+$r = $call('POST', '/bottles/plume-partout/throw', $plume)[1];
+$l = $call('GET', "/b/{$r['secret']}")[1];
+check($r['phrase'] === null && $l['paper'] === 'nuit' && $l['motion'] === 'maree', 'lisible de partout : le papier reste, la phrase tombe');
+$call('PUT', '/bottles/plume-surplace', $plume, ['visibility' => 'privee', 'onsite' => true] + $look);
+$r = $call('POST', '/bottles/plume-surplace/throw', $plume)[1];
+check($call('GET', "/b/{$r['secret']}/fiche")[1]['card']['phrase'] === $phrase, 'privée sur place : sa fiche donne la phrase');
+
 echo "\n$n tests, $fails échec(s)\n";
 exit($fails ? 1 : 0);

@@ -32,7 +32,9 @@ import { away, Button, C, Confirm, day, metres, moment, Field, Link, Page, Rond,
 import { atSea } from '../../../core/passeport.ts';
 import { SEA_ADVICE } from '../../../core/textes.ts';
 import { loadCountries } from '../pays';
-import { nameOf, teaser } from './Carte';
+import { nameOf } from './Carte';
+import { PhraseFloue } from '../papier';
+import { teaser } from '../../../core/papier.ts';
 import { tr } from '../../../core/langue.ts';
 
 /** Mot laissé à l'auteur après l'ouverture. */
@@ -61,8 +63,8 @@ function LogForm({ o }: { o: Opened }) {
   return (
     <View style={[S.bloc, { gap: 14, paddingTop: 18, borderTopWidth: 3, borderTopColor: P.bord }]}>
       <View><Text accessibilityRole="header" style={T.h2}>{o.from ? tr`Laisse un mot à ${o.from}` : tr('Laisse un mot dans la bouteille')}</Text><Text style={T.doux}>{tr('Seule la personne qui a écrit la bouteille le lira.')}</Text></View>
-      <Field label={tr("Ton mot")} multiline maxLength={280} value={note} onChangeText={setNote} />
-      <Field label={tr("Ton prénom")} maxLength={60} textContentType="givenName" value={who} onChangeText={setWho} />
+      <Field ecrit label={tr("Ton mot")} multiline maxLength={280} value={note} onChangeText={setNote} />
+      <Field ecrit label={tr("Ton prénom")} maxLength={60} textContentType="givenName" value={who} onChangeText={setWho} />
       <Status say={say} />
       <View style={S.actions}><Button kind="contour" label={photo ? tr('Changer la photo') : tr('Joindre une photo')} onPress={pick} /><Button label={tr("Laisser ce mot")} onPress={send} /></View>
       {photo ? <Text style={T.doux}>{tr('Une photo est jointe.')}</Text> : null}
@@ -145,12 +147,12 @@ export function Bouteille({ route, navigation }: Props<'bouteille'>) {
       {light}
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1 }}>
         <View style={{ padding: 20, paddingTop: 4, gap: 8, backgroundColor: P.barre }}>
-          <Titre text={title} color={C.jaune} />
+          <Titre ecrit={!!b.title} text={title} color={C.jaune} />
           <Text style={T_NUIT.doux}>{[b.from && tr`Par ${b.from}`, tr`jetée le ${day(b.thrown_at)}`, b.found ? tr`trouvée ${b.found} fois` : tr('jamais trouvée')].filter(Boolean).join(', ')}</Text>
         </View>
         <View style={S.page}>
           <View style={S.bloc}>
-            {text.length ? <TexteFerme parts={text} /> : <Text style={T.lettre}>{teaser(b)}</Text>}
+            {text.length ? <TexteFerme parts={text} /> : <Text style={T.p}>{teaser(b).text}</Text>}
             <Files files={b.files} />
             {b.body ? null : <Text style={T.doux}>{tr`La suite se lit là-bas, à moins de ${metres(reachOf(b))}.`}</Text>}
           </View>
@@ -159,6 +161,7 @@ export function Bouteille({ route, navigation }: Props<'bouteille'>) {
             {passage.error ? null : <Text style={T.doux}>{tr`Relevé le ${moment(passage.spots.at(-1)!.at)}. Elle s'ouvrira au retour du réseau, où que tu sois.${b.once ? tr(' Elle est unique : si quelqu\'un l\'ouvre avant, elle sera prise.') : ''}${b.place === 'exacte' ? '' : tr(' Tu peux faire d\'autres relevés dans la zone.')}`}</Text>}
             <Link label={tr("Oublier ce passage")} onPress={() => forgetPassage(id)} />
           </View> : null}
+          {b.phrase && !known && !gone ? <PhraseFloue b={b} phrase={b.phrase} me={marche.me} /> : null}
           {b.hints && !known && !gone ? <Indices b={b} marche={marche} /> : null}
           {left ? <Text style={T.p}>{tr`Dedans, à découvrir : ${left}.`}</Text> : null}
           {b.parcours && !known ? <Text style={T.p}>{tr('Elle fait partie d\'un parcours : en l\'ouvrant, tu découvres la suite.')}</Text> : null}

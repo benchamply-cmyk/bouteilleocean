@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { distanceKm, frame } from '../../../core/geo.ts';
 import type { Country } from '../../../core/passeport.ts';
 import { ALL, filtering, search, type Search } from '../../../core/recherche.ts';
-import type { PublicBottle } from '../../../core/types.ts';
+import { teaser } from '../../../core/papier.ts';
 import { knownBottles, mapDate, partialMap, refreshMap } from '../carte';
 import { around, Plan } from '../plan';
 import { lastFix, locate, type Fix } from '../position';
@@ -17,12 +17,11 @@ import { pointsOf } from '../../../core/trace.ts';
 import { knownTrace, refreshTrace } from '../trace';
 import { alertsOn } from '../taches';
 import { session } from '../stock';
-import { away, Button, C, Icone, Link, moment, Rond, S, Status, useSay, useStock, useLook } from '../ui';
+import { away, Button, C, Icone, Link, moment, Nom, Rond, S, Status, useSay, useStock, useLook } from '../ui';
 import { heights, Volet, type Cran } from '../volet';
 import { LOCALE, tr } from '../../../core/langue.ts';
 
 export const nameOf = (b: { title: string; num: number }): string => b.title || tr`Bouteille n° ${b.num}`;
-export const teaser = (b: PublicBottle): string => b.body || b.preview || (b.hints ? tr`${b.hints} indice${b.hints > 1 ? 's' : ''} à découvrir en approchant` : tr('Aucun indice'));
 
 export function Carte() {
   const { P, T } = useLook();
@@ -110,10 +109,10 @@ export function Carte() {
           renderItem={({ item: b }) => (
             <Pressable accessibilityRole="button" onPress={() => navigate('bouteille', { id: b.id })} style={({ pressed }) => [{ gap: 3, paddingVertical: 13, borderTopWidth: 2, borderTopColor: P.trait }, pressed && { opacity: 0.6 }]}>
               <View style={[S.ligne, { justifyContent: 'space-between' }]}>
-                <Text style={[T.nom, { flex: 1 }]}>{nameOf(b)}</Text>
+                <Nom said={b.title} or={nameOf(b)} style={{ flex: 1 }} />
                 {me ? <Text style={T.label}>{away(distanceKm(me, b))}</Text> : null}
               </View>
-              <Text numberOfLines={2} style={T.doux}>{teaser(b)}</Text>
+              <Text numberOfLines={2} style={teaser(b).said ? T.extrait : T.doux}>{teaser(b).text}</Text>
               {found.has(b.id) || b.parcours ? <Text style={[T.label, { alignSelf: 'flex-start', paddingHorizontal: 8, backgroundColor: P.plein, color: P.surPleinTexte, fontSize: 14 }]}>{found.has(b.id) ? tr('Trouvée') : tr('Parcours')}</Text> : null}
             </Pressable>
           )} />
