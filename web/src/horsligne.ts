@@ -1,5 +1,6 @@
 import { flush, readOutbox, type Waiting } from '../../core/outbox.ts';
 import { upload } from './fichiers.ts';
+import { sendCopies } from './garder.ts';
 import { api, session, type Draft } from './api.ts';
 import { tr } from '../../core/langue.ts';
 
@@ -19,7 +20,7 @@ export async function sendWaiting(): Promise<void> {
 
 export function startOffline(): void {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
-  const retry = () => { if (document.visibilityState === 'visible') void sendWaiting(); };
+  const retry = () => { if (document.visibilityState === 'visible') void sendWaiting().catch(() => {}).then(sendCopies).catch(() => {}); };
   addEventListener('online', retry);
   document.addEventListener('visibilitychange', retry);
   // « online » dit seulement qu'un réseau est là, pas qu'il mène quelque part : on réessaie aussi régulièrement.

@@ -17,6 +17,7 @@ import { chooseMap } from './fond.ts';
 import { enqueue, publish, type Waiting } from '../../core/outbox.ts';
 import { contents, coverPicker, filesView, picker } from './fichiers.ts';
 import { sendFiles, sendWaiting, waiting } from './horsligne.ts';
+import { keepButton, offerCopy } from './garder.ts';
 import { go } from './nav.ts';
 import { keepTrail, myTrail, type Before } from './parcours.ts';
 import { locate } from './position.ts';
@@ -348,8 +349,9 @@ function kept(page: HTMLElement, w: Waiting<Draft>) {
     h('p.grand-texte', { role: 'status' }, tr('Ta bouteille est gardée sur cet appareil, avec l\'endroit et l\'heure où tu l\'as jetée. Elle partira au retour du réseau, quand le site sera ouvert.')),
     session.get() ? null : h('p.erreur', {}, tr('Tu devras aussi te connecter pour qu\'elle parte.')),
     h('p.doux', {}, tr`${formatPos({ lat: w.draft.lat!, lon: w.draft.lon! })}. N'efface pas les données du navigateur d'ici là.`),
-    h('div.actions', {}, h('button.bouton', { type: 'button', onclick: () => void sendWaiting() }, tr('Réessayer maintenant')), h('a.contour', { href: '/ecrire' }, tr('En écrire une autre')), h('a.contour', { href: '/mes-bouteilles' }, tr('Voir mes bouteilles jetées'))));
+    h('div.actions', {}, h('button.bouton', { type: 'button', onclick: () => void sendWaiting() }, tr('Réessayer maintenant')), keepButton({ id: w.draft.id }), h('a.contour', { href: '/ecrire' }, tr('En écrire une autre')), h('a.contour', { href: '/mes-bouteilles' }, tr('Voir mes bouteilles jetées'))));
   scrollTo(0, 0);
+  offerCopy({ id: w.draft.id });
 }
 
 function thrown(page: HTMLElement, b: MyBottle, justNow = false) {
@@ -364,7 +366,7 @@ function thrown(page: HTMLElement, b: MyBottle, justNow = false) {
   const count = Object.fromEntries((['photo', 'voix', 'video'] as const).map((k) => [k, (b.media ?? []).filter((m) => m.kind === k && !m.cover).length]).filter(([, n]) => n));
   const open = Date.parse(b.arrives_at!) <= Date.now();
   page.classList.remove('temps-feuille');
-  fill(page, departure(justNow ? h('h1.partie', { 'aria-label': tr('Elle est partie.') }, h('span', {}, tr('Par')), h('span', {}, tr('tie'))) : said('h1', b.title, tr`Bouteille n° ${b.num}`)),
+  fill(page, departure(justNow ? h('h1.partie', { 'aria-label': tr('Elle est partie.') }, tr('Partie')) : said('h1', b.title, tr`Bouteille n° ${b.num}`)),
     b.suspended ? h('p.erreur', {}, tr`Cette bouteille a été signalée. Elle est retirée en attendant une vérification. Motif : ${motifLabel(b.motif ?? '')}.`) : null,
     h('p.grand-texte', {}, `${b.held ? tr('Elle est bien arrivée') : pub ? tr('Elle est sur la carte') : b.onsite ? tr('Elle s\'ouvre sur place, avec son lien') : tr('Elle se lit avec son lien')}. ${b.held ? tr('Elle contient un fichier : elle paraîtra sur la carte après une vérification.') : open ? tr('Elle peut déjà être ouverte.') : tr`Elle s'ouvrira le ${day(b.arrives_at!)}.`}`),
     pub ? h('div.partage', {}, link, copy, share) : b.suspended || b.status === 'finie' ? null : sendBox(b),
@@ -377,8 +379,9 @@ function thrown(page: HTMLElement, b: MyBottle, justNow = false) {
     (pub || b.onsite ? b.found : b.words) ? logBook(b) : null,
     b.suspended || b.held ? null : againBox(b),
     b.suspended || b.status === 'finie' ? null : amendBox(page, b),
-    h('div.actions', {}, h('a.contour', { href: '/mes-bouteilles' }, tr('Voir mes bouteilles jetées')), h('a.contour', { href: '/ecrire' }, tr('En écrire une autre'))));
+    h('div.actions', {}, b.suspended ? null : keepButton({ id: b.id }), h('a.contour', { href: '/mes-bouteilles' }, tr('Voir mes bouteilles jetées')), h('a.contour', { href: '/ecrire' }, tr('En écrire une autre'))));
   scrollTo(0, 0);
+  if (justNow) offerCopy({ id: b.id });
 }
 
 /** Jeter à nouveau : la même bouteille en brouillon, à compléter et à poser ici ou ailleurs. */

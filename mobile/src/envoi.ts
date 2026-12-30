@@ -1,5 +1,6 @@
 import NetInfo from '@react-native-community/netinfo';
 import { AppState } from 'react-native';
+import { flushCopies, waitingCopies } from '../../core/garder.ts';
 import { dequeue, flush, readOutbox, type Waiting } from '../../core/outbox.ts';
 import type { Draft } from '../../core/types.ts';
 import { api } from './api';
@@ -45,9 +46,17 @@ export function takeBack(id: string): Draft | undefined {
   return w && { ...w.draft, opens_at: w.opens_at, expires_at: w.expires_at };
 }
 
+let copying = false;
+/** Envoie les copies demandées sans réseau, après les bouteilles. */
+export async function sendCopies(): Promise<void> {
+  if (copying || !waitingCopies(store).length) return;
+  copying = true;
+  try { await flushCopies(store, api, waiting().map((w) => w.draft.id), !!session.get()); } finally { copying = false; }
+}
+
 /** Réessaie dès que le réseau revient, à l'ouverture de l'app, puis chaque minute tant qu'elle est affichée. `back` suit chaque retour du réseau. */
 export function startSending(back: () => void): () => void {
-  const all = () => { void sendWaiting().catch(() => {}); void sendPassages().catch(() => {}); };
+  const all = () => { void sendWaiting().catch(() => {}).then(sendCopies).catch(() => {}); void sendPassages().catch(() => {}); };
   const retry = () => { if (AppState.currentState === 'active') all(); };
   let cut = false;
   const net = NetInfo.addEventListener((s) => {

@@ -35,7 +35,9 @@ Application indépendante, prévue pour [bouteilleocean.com](https://bouteilleoc
 - **Jeter à nouveau** : une de ses bouteilles redevient un brouillon neuf, fichiers compris, à compléter puis à jeter au même endroit ou ailleurs. L'ancienne ne bouge pas.
 - **Montrer sa trouvaille** : une image à publier, dessinée sur l'appareil (`/trouvaille`), avec seulement ce que la carte montre déjà à tous.
 - **Contacts en bas de page** : `core/liens.ts`. Le lien Instagram apparaît dès que `INSTAGRAM` contient le nom du compte.
-- **Sans réseau** : la bouteille est gardée sur l'appareil avec le lieu et l'heure du dépôt, puis publiée au retour du réseau, quand le site est ouvert.
+- **Garder une copie** : après un jet ou une ouverture, une fenêtre propose d'envoyer la bouteille en PDF ou en ePub à l'adresse de son choix ; le bouton reste ensuite sur la page. Le fichier est composé par le serveur (`server/lib/Souvenir.php`), avec une carte dessinée ici, car Google interdit de sortir les siennes de ses services. Pour une bouteille publique trouvée, il ne montre que le lieu que la carte montre. L'adresse n'est pas gardée, l'e-mail ne contient aucun texte de la bouteille, et les envois sont limités par personne, par adresse et par jour.
+- **Le recueil de mes bouteilles** : un compte avec un mot de passe reçoit, depuis le carnet de bord, un ePub de toutes ses bouteilles jetées et trouvées, une carte par page (`server/lib/Carnet.php`). La personne choisit son style : Atlas de nuit, Parchemin ou Aquarelle. Les couvertures se montrent avec son prénom et son nombre de bouteilles ; le titre et le prénom se changent avant l'envoi. Un recueil vide a une page neutre. Le titre d'origine de chaque style est dans `Carnet::TITLES`. Il est recomposé à chaque demande : une bouteille supprimée ou bloquée n'y est plus. 300 bouteilles et 30 photos au plus.
+- **Sans réseau** : la bouteille est gardée sur l'appareil avec le lieu et l'heure du dépôt, puis publiée au retour du réseau, quand le site est ouvert. Une copie demandée part après elle.
 
 La position vient de l'appareil : une personne décidée peut la falsifier. Ne rien cacher de confidentiel.
 
@@ -77,7 +79,7 @@ Les codes de connexion s'affichent dans la console. `BO_LOCAL_GOOGLE=<clé>` act
 
 `node scripts/images.mjs` refait aussi `images/partage.jpg`, montrée quand un lien est partagé. Son texte vient de `scripts/build.mjs`, le même pour toutes les bouteilles.
 
-Le style commun au site et à l'app (couleurs, taille des titres, affichettes, animations) est dans `core/affiche.ts`, le logo dans `web/public/icone.svg`. Après un changement du logo, `node scripts/images.mjs` refait les icônes (demande Playwright). Police Archivo, sous licence OFL.
+Le style commun au site et à l'app (couleurs, taille des titres, affichettes, animations) est dans `core/affiche.ts`, le logo dans `web/public/icone.svg`. Après un changement du logo, `node scripts/images.mjs` refait les icônes (demande Playwright). Polices Archivo, et celles du recueil (`server/lib/carnet/`) : IM Fell English, Jim Nightshade, La Belle Aurore et Reenie Beanie sous licence OFL, Homemade Apple et Special Elite sous licence Apache 2.0.
 
 L'ouverture d'une bouteille est un film de 3,7 s, le même pour le site et l'app : `web/public/films/ouverture.mp4` (H.264, 720 × 1280, 30 images par seconde, sans son). Ses durées sont dans `core/ouverture.ts`, sa scène Blender dans `scripts/ouverture/` (`pip install bpy numpy scipy pillow`, puis `anim.py`, `post.py` et `film.sh`). Pour le remplacer, garder le format, les bords bleu nuit #063A4F et une dernière image jaune #FFD447 : elle se fond dans la page du message.
 
@@ -182,7 +184,7 @@ Ajouter une étape à la fin de `Store::migrate()` et augmenter `Store::VERSION`
 
 Ce dépôt est public : aucun secret, aucune adresse personnelle et aucune vraie bouteille n'y entrent.
 
-Côtes et pays : Natural Earth, domaine public (pays tirés du paquet `world-atlas`, licence ISC).
+Côtes et pays, y compris ceux des copies (`server/lib/copie/cotes.gz`, échelle 1:10 000 000) : Natural Earth, domaine public (pays tirés du paquet `world-atlas`, licence ISC).
 
 Contrôler la base en ligne : lancer à la main le workflow « Contrôler la base en ligne ». Il joue un parcours complet dans une transaction toujours annulée, donc rien ne reste dans la base.
 

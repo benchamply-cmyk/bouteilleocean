@@ -2,6 +2,7 @@ import { formatPos } from '../../core/geo.ts';
 import { api, ApiError, type Letter } from './api.ts';
 import { approach, closedView, opened, RADIUS } from './chasse.ts';
 import { bottle, day, fill, h, said } from './dom.ts';
+import { keepButton, offerCopy } from './garder.ts';
 import { placeSheet } from './lieu.ts';
 import { breakOpen, loadFilm } from './ouverture.ts';
 import { afterLetter } from './reponse.ts';
@@ -32,8 +33,9 @@ export function letterPage(secret?: string): HTMLElement {
     const head = () => h('header.affiche.depart.soir.nuit', {}, h('h1', {}, tr`${from} t'a envoyé une bouteille`), bottle('pose', '.devant.pied-noye'));
     const read = () => {
       try { localStorage.setItem(READ, '1'); } catch { /* elle se rouvrira fermée */ }
-      fill(page, opened(b.to ? tr`${b.to}, cette bouteille est pour toi` : tr('Cette bouteille est pour toi'), b, (r) => api('POST', `${base}/report`, r)), afterLetter(secret!, b.from), placeSheet(b), ...chart());
+      fill(page, opened(b.to ? tr`${b.to}, cette bouteille est pour toi` : tr('Cette bouteille est pour toi'), b, (r) => api('POST', `${base}/report`, r)), afterLetter(secret!, b.from), placeSheet(b), ...chart(), keepButton({ secret }));
       scrollTo(0, 0);
+      if (page.isConnected) offerCopy({ secret });
     };
     if (b.status === 'a_ouvrir' && card) {
       let me: Fix | null = null;

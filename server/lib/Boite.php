@@ -7,14 +7,14 @@ declare(strict_types=1);
  */
 final class Boite
 {
-    /** @param Closure(string $to, string $subject, string $body): bool $plain envoi simple de l'hébergement */
+    /** @param Closure(string $to, string $subject, string $body, ?array $file): bool $plain envoi simple de l'hébergement */
     public function __construct(private Store $store, private ?Smtp $smtp, private Closure $plain, private Closure $clock) {}
 
-    public function send(string $to, string $subject, string $body): bool
+    public function send(string $to, string $subject, string $body, ?array $file = null): bool
     {
-        $sent = $this->smtp?->send($to, $subject, $body) ?? false;
+        $sent = $this->smtp?->send($to, $subject, $body, $file) ?? false;
         $this->note();
-        return $sent || ($this->plain)($to, $subject, $body);
+        return $sent || ($this->plain)($to, $subject, $body, $file);
     }
 
     /** Contrôle sans envoyer de message : une fois par jour, après chaque mise en ligne ($mark change), et toutes les 30 minutes pendant une panne. */
