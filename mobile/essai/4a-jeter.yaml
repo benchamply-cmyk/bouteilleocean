@@ -1,0 +1,45 @@
+appId: com.bouteilleocean.app
+---
+# Android : première connexion, puis une bouteille publique jetée avec le réseau, sans fichier.
+- tapOn: { id: 'code' }
+- inputText: ${CODE}
+- tapOn: 'Continuer'
+- extendedWaitUntil: { visible: 'Avant de commencer', timeout: 30000 }
+- tapOn: 'J.ai au moins 15 ans.*'
+- tapOn: 'Accepter'
+- extendedWaitUntil: { visible: 'Continuer sans mot de passe', timeout: 30000 }
+- takeScreenshot: vues/6-mot-de-passe
+- tapOn: 'Continuer sans mot de passe'
+- extendedWaitUntil: { visible: 'Jeter la première', timeout: 30000 }
+- tapOn: 'Jeter la première'
+- tapOn: 'Ajouter un titre'
+- tapOn: { id: 'titre' }
+- inputText: 'Depuis Android'
+- tapOn: { id: 'message' }
+- inputText: 'Un mot sans photo.'
+- tapOn: 'Écris ici'
+- takeScreenshot: vues/6-ecrire
+- scrollUntilVisible: { element: 'Rouler la feuille', centerElement: true, timeout: 120000 }
+- tapOn: 'Rouler la feuille'
+- extendedWaitUntil: { visible: 'Où la jeter \?', timeout: 60000 }
+- waitForAnimationToEnd
+- scrollUntilVisible: { element: "Ici, où je suis", centerElement: true, timeout: 120000 }
+- tapOn: "Ici, où je suis"
+- extendedWaitUntil: { visible: 'Position trouvée.*', timeout: 60000 }
+- takeScreenshot: vues/8-lieu
+- repeat:
+    times: 10
+    while: { notVisible: 'Le point exact.*' }
+    commands:
+      - swipe: { start: '3%,60%', end: '3%,40%' }
+- scrollUntilVisible: { element: 'Le point exact.*', centerElement: true, timeout: 120000 }
+- tapOn: 'Le point exact.*'
+- scrollUntilVisible: { element: 'Continuer', timeout: 120000 }
+- tapOn: 'Continuer'
+- extendedWaitUntil: { visible: 'Avant de jeter', timeout: 60000 }
+- tapOn: 'À trouver sur la carte.*'
+- takeScreenshot: vues/8b-avant-de-jeter
+- scrollUntilVisible: { element: 'Jeter la bouteille', timeout: 120000 }
+- tapOn: 'Jeter la bouteille'
+- extendedWaitUntil: { visible: 'Elle est partie\.|Jetée', timeout: 90000 }
+- takeScreenshot: vues/9-partie
