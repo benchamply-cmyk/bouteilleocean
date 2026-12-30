@@ -78,6 +78,7 @@ const CONFIDENTIALITE: Doc = { title: tr('Confidentialité'), path: '/confidenti
     tr('OVH, en France, héberge le serveur, la base et les e-mails.'),
     tr('Netlify, aux États-Unis, publie le site et relaie les échanges de l\'app avec le serveur. OVH et Netlify tiennent leurs propres journaux techniques.'),
     tr('site: Google, si tu choisis ses vues de la carte, 3D comprise. Il reçoit alors ton adresse IP et ce que tu regardes sur la carte.'),
+    tr('Quand tu cherches une adresse, notre serveur transmet les mots tapés à Photon, un service de komoot, en Allemagne, sans ton nom, ton compte ni ton adresse IP. Si tu colles un lien court de Google Maps, il demande à Google où ce lien mène. Nous ne gardons pas ces recherches.'),
     tr('app: Quand tu demandes un itinéraire, notre serveur transmet ta position à Google, qui calcule le chemin, sans ton nom ni ton compte. Nous ne la gardons pas.'),
     tr('app: La carte vient de Google Maps, ou d\'Apple Plans si l\'app est compilée sans Google. Le fournisseur reçoit ton adresse IP et la zone regardée.'),
   ] },
@@ -132,7 +133,7 @@ const MENTIONS: Doc = { title: tr('Mentions légales'), path: '/mentions-legales
     tr('Pour un contenu illicite, le plus rapide est le lien « Signaler ce message », sous chaque bouteille ouverte. Sinon, écris-nous avec l\'adresse de la page et le motif.'),
   ] },
   { title: tr('Crédits'), items: [
-    tr('Côtes et pays : Natural Earth, domaine public. Photos : Ryan McGilchrist, Quino Al et Atlantios, sous licence CC0. Police Archivo, sous licence OFL.'),
+    tr('Côtes et pays : Natural Earth, domaine public. Recherche d\'adresse : données © les contributeurs d\'OpenStreetMap, licence ODbL. Photos : Ryan McGilchrist, Quino Al et Atlantios, sous licence CC0. Police Archivo, sous licence OFL.'),
   ] },
 ] };
 
