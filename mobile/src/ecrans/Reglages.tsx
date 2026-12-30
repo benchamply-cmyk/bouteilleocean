@@ -5,6 +5,7 @@ import { ALERT_M } from '../../../core/alertes.ts';
 import type { Block } from '../../../core/types.ts';
 import { Accord } from '../accord';
 import { Appareils } from '../appareils';
+import { Acces } from '../externe';
 import { MonMotDePasse } from '../motdepasse';
 import { api, SITE } from '../api';
 import { refreshMap } from '../carte';
@@ -51,11 +52,11 @@ export function Reglages() {
           <Switch testID="nouvelles" accessibilityLabel={tr("Notification quand on trouve une de mes bouteilles")} value={newsOn()} trackColor={{ true: C.nuit }}
             onValueChange={(v) => void runTold(async () => { if (v) await allowNotifications(); setNewsOn(v); })} />
         </View>
-        <View style={[S.ligne, { justifyContent: 'space-between' }]}>
+        {email.startsWith('+') ? null : <View style={[S.ligne, { justifyContent: 'space-between' }]}>
           <Text style={[T.p, { flex: 1 }]}>{tr('Un e-mail, au plus un par jour et par bouteille')}</Text>
           <Switch accessibilityLabel={tr("E-mail quand on trouve une de mes bouteilles")} value={mail} trackColor={{ true: C.nuit }}
             onValueChange={(v) => void runTold(async () => { await api('PATCH', '/me', { mail_news: v }); setMail(v); })} />
-        </View>
+        </View>}
         <Text style={T.doux}>{tr('Le téléphone vérifie de temps en temps, au moment qu\'il choisit : la notification peut arriver plusieurs heures après.')}</Text>
         <Status say={told} />
       </View> : null}
@@ -65,6 +66,7 @@ export function Reglages() {
           {email ? <Text style={T.doux}>{email}</Text> : null}
           {terms ? null : <Accord done={() => setTerms(true)} />}
           {email ? <MonMotDePasse email={email} has={secret} /> : null}
+          <Acces />
           <Appareils />
           <Link label={tr("Me déconnecter")} onPress={async () => { await api('POST', '/logout').catch(() => {}); leave(); }} />
           <Link label={tr("Télécharger mes données")} onPress={() => runMine(copyData)} />

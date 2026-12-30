@@ -8,9 +8,10 @@ import { claimFinds } from './trouvailles.ts';
 import { motifLabel } from '../../core/textes.ts';
 import { termsForm } from './textes.ts';
 import { traceBox } from './trace.ts';
-import type { Entered } from '../../core/types.ts';
+import type { Entered, Ticket } from '../../core/types.ts';
 import { passwordBox, passwordForm } from './motdepasse.ts';
 import { deviceName, devicesBox, protect } from './appareils.ts';
+import { accessBox, comeBack, depart, isEntered, linked, modes, withLabel, type Outside } from './externe.ts';
 import { trailList } from './parcours.ts';
 import { forgetNews, freshNews } from './nouvelles.ts';
 import { again, go } from './nav.ts';
@@ -56,20 +57,32 @@ export function loginPage(back: string, byCode = false): HTMLElement {
     void claimFinds().catch(() => {});
     if (r.terms === false) fill(page, h('h1', {}, tr('Avant de commencer')), termsForm(next)); else next();
   };
+  // Avec les SMS réglés, le même champ accepte un numéro. Avec Google ou Apple réglés, leurs boutons paraissent.
+  const offered = modes();
+  const label = () => { const t = h('span', {}, tr('Ton adresse e-mail')); void offered.then((m) => { if (m.includes('telephone')) t.textContent = tr('E-mail ou numéro de téléphone'); }); return t; };
+  const address = (value: string) => { const e = h('input', { type: 'email', name: 'username', required: true, autocomplete: 'username', value }); void offered.then((m) => { if (m.includes('telephone')) { e.type = 'text'; e.inputMode = 'email'; e.autocapitalize = 'none'; } }); return e; };
+  const outside = () => {
+    const box = h('div.externes');
+    void offered.then((m) => fill(box, ...(['apple', 'google'] as Outside[]).filter((w) => m.includes(w)).map((w) => h('button.contour.grand', { type: 'button', onclick: async () => {
+      error.textContent = '';
+      try { await depart(w, back); } catch (e) { error.textContent = (e as Error).message; }
+    } }, withLabel(w)))));
+    return box;
+  };
   const askPassword = (value = '') => {
-    const email = h('input', { type: 'email', name: 'username', required: true, autocomplete: 'username', value });
+    const email = address(value);
     const password = h('input', { type: 'password', name: 'current-password', required: true, autocomplete: 'current-password' });
     fill(page, head(), waitingList(), h('p.doux', {}, stay()),
       form(async () => enter(await api<Entered>('POST', '/auth/password', { email: email.value, password: password.value, lang: LANG, device: deviceName() }), () => go(back)),
-        h('label.champ', {}, tr('Ton adresse e-mail'), email), h('label.champ', {}, tr('Mot de passe'), password)),
+        h('label.champ', {}, label(), email), h('label.champ', {}, tr('Mot de passe'), password)),
       h('p.doux', {}, tr('Première fois, mot de passe oublié, ou pas envie d\'en avoir un ?')),
-      h('button.contour.grand', { type: 'button', onclick: () => { error.textContent = ''; askEmail(email.value); } }, tr('Recevoir un code par e-mail')));
+      h('button.contour.grand', { type: 'button', onclick: () => { error.textContent = ''; askEmail(email.value); } }, tr('Recevoir un code')), outside());
     (value ? password : email).focus();
   };
   const askEmail = (value = '') => {
-    const email = h('input', { type: 'email', name: 'username', required: true, autocomplete: 'username', value });
-    fill(page, head(), waitingList(), h('p.doux', {}, tr('On t\'envoie un code par e-mail. Tu pourras ensuite choisir un mot de passe, à enregistrer sur ton appareil.')),
-      form(async () => { await api('POST', '/auth/code', { email: email.value, lang: LANG }); askCode(email.value); }, h('label.champ', {}, tr('Ton adresse e-mail'), email)),
+    const email = address(value);
+    fill(page, head(), waitingList(), h('p.doux', {}, tr('On t\'envoie un code. Tu pourras ensuite choisir un mot de passe, à enregistrer sur ton appareil.')),
+      form(async () => { await api('POST', '/auth/code', { email: email.value, lang: LANG }); askCode(email.value); }, h('label.champ', {}, label(), email)),
       other(tr('J\'ai un mot de passe'), () => askPassword(email.value)));
     email.focus();
   };
@@ -82,7 +95,35 @@ export function loginPage(back: string, byCode = false): HTMLElement {
   };
   const choose = (email: string) => fill(page, h('h1', {}, tr('Mot de passe')), h('p.doux', {}, tr('Accepte de l\'enregistrer quand ton appareil le propose : il se remplira tout seul la prochaine fois.')),
     passwordForm(email, false, () => go(back)), h('button.lien', { type: 'button', onclick: () => { localStorage.setItem(NO_PASSWORD, '1'); go(back); } }, tr('Continuer sans mot de passe')));
-  if (byCode) askEmail(); else askPassword();
+  /** Google ou Apple ne répond pas de l'adresse, ou la personne a déjà un compte : un code prouve lequel, puis les deux sont reliés. */
+  const proveFirst = (swap: (more?: object) => Promise<Ticket>, value: string, sent = false) => {
+    if (!sent) {
+      const email = address(value);
+      fill(page, h('h1', {}, tr('Ton compte')), h('p.doux', {}, tr('Un code vérifie que ce compte est bien à toi. Il ne sera plus demandé ensuite.')),
+        form(async () => { await api('POST', '/auth/code', { email: email.value, lang: LANG }); proveFirst(swap, email.value, true); }, h('label.champ', {}, label(), email)));
+      email.focus();
+      return;
+    }
+    const code = h('input.code', { inputMode: 'numeric', autocomplete: 'one-time-code', required: true, maxLength: 7 });
+    fill(page, h('h1', {}, tr('Ton code')), h('p.doux', {}, tr`Si ${value} fait partie des testeurs, un code à 6 chiffres vient d'arriver. Regarde aussi dans les indésirables.`),
+      form(async () => arrive(swap, await swap({ email: value, code: code.value })), h('label.champ', {}, tr('Code à 6 chiffres'), code)),
+      other(tr('Changer d\'adresse ou recevoir un autre code'), () => proveFirst(swap, value)));
+    code.focus();
+  };
+  const arrive = async (swap: (more?: object) => Promise<Ticket>, t: Ticket): Promise<void> => {
+    if (isEntered(t)) await enter(t, () => go(trip!.back));
+    else if ('linked' in t) linked(trip!.back);
+    else if (t.need === 'code') proveFirst(swap, t.email);
+    else fill(page, h('h1', {}, tr('As-tu déjà un compte ?')), h('p.doux', {}, tr('Apple masque ton adresse : on ne peut pas retrouver ton compte tout seul.')),
+      h('button.bouton.grand', { type: 'button', onclick: () => proveFirst(swap, '') }, tr('J\'ai déjà un compte')),
+      form(async () => arrive(swap, await swap({ create: true })), h('p.doux', {}, tr('Sinon, continue pour en créer un.'))));
+  };
+  const trip = comeBack();
+  if (trip) {
+    const again = (message: string) => { if (session.get()) { go(trip.back); return; } askPassword(); error.textContent = message; };
+    if (!trip.swap) queueMicrotask(() => again(tr('La connexion n\'a pas abouti. Réessaie.')));
+    else { const { swap } = trip; fill(page, h('p.doux', {}, tr('Chargement…'))); void swap().then((t) => arrive(swap, t)).catch((e: Error) => again(e.message)); }
+  } else if (byCode) askEmail(); else askPassword();
   return page;
 }
 
@@ -138,6 +179,8 @@ export function accountPage(): HTMLElement {
   const mail = h('input', { type: 'checkbox', onchange: () => { mail.disabled = true; void api('PATCH', '/me', { mail_news: mail.checked }).catch((e: Error) => { mail.checked = !mail.checked; fail(e); }).finally(() => { mail.disabled = false; }); } });
   api<{ email: string; moderator: boolean; terms?: boolean; mail_news?: boolean; password?: boolean }>('GET', '/me').then((m) => {
     mail.checked = !!m.mail_news;
+    // Un compte créé avec un téléphone n'a pas d'adresse où écrire.
+    if (!m.email.includes('@')) mail.parentElement?.remove();
     who.textContent = m.email;
     secret.append(passwordBox(m.email, !!m.password));
     if (m.terms === false) fill(accord, h('h2', {}, tr('Conditions d\'utilisation')), termsForm(() => accord.replaceChildren()));
@@ -149,7 +192,7 @@ export function accountPage(): HTMLElement {
       h('button.lien', { type: 'button', onclick: () => void api('DELETE', `/blocks/${k.id}`).then(loadBlocked).catch(fail) }, tr('Débloquer'))))) : null);
   });
   void loadBlocked().catch(() => {});
-  return h('main.page', {}, h('h1', {}, tr('Mes bouteilles')), accord, waitingList(), error, list, paths, earth, traceBox(), blocked, h('section.compte', {}, h('h2', {}, tr('Mon compte')), who, h('label.coche', {}, mail, tr('M\'écrire quand on trouve une de mes bouteilles, au plus une fois par jour et par bouteille')), manage, secret, devicesBox(),
+  return h('main.page', {}, h('h1', {}, tr('Mes bouteilles')), accord, waitingList(), error, list, paths, earth, traceBox(), blocked, h('section.compte', {}, h('h2', {}, tr('Mon compte')), who, h('label.coche', {}, mail, tr('M\'écrire quand on trouve une de mes bouteilles, au plus une fois par jour et par bouteille')), manage, secret, accessBox(), devicesBox(),
     h('button.lien', { type: 'button', onclick: async () => { await api('POST', '/logout').catch(() => {}); session.set(null); localStorage.removeItem('mes-publiques'); forgetNews(); go('/carte'); } }, tr('Me déconnecter')),
     h('button.lien', { type: 'button', onclick: () => void api<object>('GET', '/me/export').then((all) => download('bouteille-ocean-mes-donnees.json', 'application/json', JSON.stringify(all, null, 2))).catch(fail) }, tr('Télécharger mes données')),
     confirm(tr('Supprimer mon compte'), tr('Supprimer le compte et toutes ses bouteilles ?'), async () => { await api('DELETE', '/me'); session.set(null); go('/carte'); })));

@@ -13,7 +13,7 @@ final class Store
     }
 
     /** Version de la base attendue par ce code. Chaque évolution ajoute une étape à la fin de migrate(), sans toucher aux précédentes. */
-    public const VERSION = 10;
+    public const VERSION = 11;
 
     /**
      * Amène la base à la version du code, sans perdre de ligne. Appelé à chaque demande : une seule lecture quand il n'y a rien à faire.
@@ -38,6 +38,7 @@ final class Store
             if ($from < 8) $this->trace();
             if ($from < 9) $this->reglages();
             if ($from < 10) $this->appareils();
+            if ($from < 11) $this->acces();
             if ($from < self::VERSION) $this->remember('version', (string)self::VERSION);
         } finally {
             if ($mysql) $this->one("SELECT RELEASE_LOCK(CONCAT(DATABASE(), '-evolution')) AS n");
@@ -99,6 +100,27 @@ final class Store
             label VARCHAR(120) NOT NULL,
             created_at VARCHAR(20) NOT NULL,
             UNIQUE (user_id, blocked_id)
+        )');
+    }
+
+    /** Étape 11 : téléphone, Google et Apple. */
+    private function acces(): void
+    {
+        // sub : numéro, ou identifiant donné par Google ou Apple. refresh : jeton d'Apple chiffré, pour retirer l'autorisation à la suppression.
+        $this->db->exec('CREATE TABLE IF NOT EXISTS identites (
+            provider VARCHAR(10) NOT NULL,
+            sub VARCHAR(190) NOT NULL,
+            user_id VARCHAR(32) NOT NULL,
+            refresh TEXT NOT NULL,
+            created_at VARCHAR(20) NOT NULL,
+            PRIMARY KEY (provider, sub),
+            UNIQUE (user_id, provider)
+        )');
+        // Connexion en cours chez Google ou Apple : quinze minutes, une seule fois. k : empreinte.
+        $this->db->exec('CREATE TABLE IF NOT EXISTS epreuves (
+            k VARCHAR(64) PRIMARY KEY,
+            data TEXT NOT NULL,
+            expires_at VARCHAR(20) NOT NULL
         )');
     }
 

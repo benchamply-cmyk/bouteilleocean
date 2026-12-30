@@ -37,10 +37,14 @@ export type Letter = Point & Spot & {
 };
 /** Personne bloquée, avec le nom sous lequel on l'a connue. */
 export type Block = { id: string; label: string; created_at: string };
-export type Config = { contact: string; google_maps_key: string; beta: boolean };
+export type Config = { contact: string; google_maps_key: string; beta: boolean; /** Façons de se connecter en plus de l'e-mail. Absent d'un serveur plus ancien. */ login?: Mode[] };
 
 /** Réponse à une connexion, par code ou par mot de passe. */
 export interface Entered { token: string; terms?: boolean; password?: boolean }
 
 /** Appareil connecté au compte. seen_at est au jour près ; null : connexion d'avant ce suivi. */
 export interface Device { id: string; device: string; created_at: string | null; seen_at: string | null; current: boolean }
+export type Mode = 'telephone' | 'apple' | 'google';
+/** Retour de Google ou d'Apple : connecté, ajouté au compte, ou une question d'abord. */
+export type Ticket = Entered | { linked: true } | { need: 'code' | 'choix'; email: string };
+export interface Access { linked: Mode[]; offered: Mode[] }

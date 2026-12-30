@@ -10,7 +10,7 @@ const MIN = 10;
  */
 export function passwordForm(email: string, old: boolean, done: () => void): HTMLElement {
   const error = h('p.erreur', { role: 'alert' });
-  const user = h('input', { type: 'email', name: 'username', autocomplete: 'username', value: email, readOnly: true });
+  const user = h('input', { type: 'text', name: 'username', autocomplete: 'username', value: email, readOnly: true });
   const now = h('input', { type: 'password', name: 'current-password', autocomplete: 'current-password', required: true });
   const next = h('input', { type: 'password', name: 'new-password', autocomplete: 'new-password', required: true, minLength: MIN });
   const b = h('button.bouton', { type: 'submit' }, tr('Enregistrer le mot de passe'));
@@ -18,7 +18,7 @@ export function passwordForm(email: string, old: boolean, done: () => void): HTM
     e.preventDefault(); b.disabled = true; error.textContent = '';
     try { await api('PUT', '/me/password', { password: next.value, ...(old ? { old: now.value } : {}) }); done(); } catch (x) { error.textContent = (x as Error).message; }
     b.disabled = false;
-  } }, h('label.champ', {}, tr('Ton adresse e-mail'), user), old ? h('label.champ', {}, tr('Mot de passe actuel'), now) : null,
+  } }, h('label.champ', {}, email.includes('@') ? tr('Ton adresse e-mail') : tr('Numéro de téléphone'), user), old ? h('label.champ', {}, tr('Mot de passe actuel'), now) : null,
   h('label.champ', {}, tr`Nouveau mot de passe, ${MIN} caractères au moins`, next), error, b);
 }
 

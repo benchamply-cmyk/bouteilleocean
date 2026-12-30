@@ -27,6 +27,7 @@ const CONFIDENTIALITE: Doc = { title: tr('Confidentialité'), path: '/confidenti
   ] },
   { title: tr('Ce que le service garde'), items: [
     tr('Ton adresse e-mail, pour te connecter, et ta signature.'),
+    tr('Ton numéro de téléphone, ou l\'identifiant que Google ou Apple nous donne, si tu choisis de te connecter ainsi.'),
     tr('Une empreinte de ton mot de passe, si tu en choisis un. Le mot de passe lui-même n\'est jamais gardé.'),
     tr('Les appareils connectés à ton compte : type d\'appareil et dates. Sur le site, un cookie réservé à la connexion la garde. Il ne sert à aucun suivi.'),
     tr('Tes bouteilles : texte, photos, voix, vidéos, aperçu, position, nom et ville du lieu, dates, et nombre de personnes qui les ont trouvées.'),
@@ -77,6 +78,7 @@ const CONFIDENTIALITE: Doc = { title: tr('Confidentialité'), path: '/confidenti
   { title: tr('Qui d\'autre reçoit des données'), items: [
     tr('OVH, en France, héberge le serveur, la base et les e-mails.'),
     tr('Netlify, aux États-Unis, publie le site et relaie les échanges de l\'app avec le serveur. OVH et Netlify tiennent leurs propres journaux techniques.'),
+    tr('Google ou Apple, seulement si tu choisis de te connecter avec eux : ils savent alors que tu utilises Bouteille Ocean. Pour un code par SMS, OVH et les opérateurs reçoivent ton numéro.'),
     tr('site: Google, si tu choisis ses vues de la carte, 3D comprise. Il reçoit alors ton adresse IP et ce que tu regardes sur la carte.'),
     tr('app: La carte vient de Google Maps, ou d\'Apple Plans si l\'app est compilée sans Google. Le fournisseur reçoit ton adresse IP et la zone regardée.'),
   ] },

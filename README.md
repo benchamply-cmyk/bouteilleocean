@@ -107,6 +107,8 @@ La vue 3D du site compte à part chez Google (« Immersive Maps »). Elle ne se 
 - Un compte est une adresse e-mail. Un code à 6 chiffres la vérifie à la création, et permet toujours d'entrer. Le mot de passe est facultatif : le gestionnaire du téléphone ou du navigateur l'enregistre et le remplit. Seule son empreinte est gardée (bcrypt, mêlée à la clé du serveur).
 - Une connexion dure six mois après le dernier usage. « Mon compte » liste les appareils connectés et permet de les déconnecter. Changer de mot de passe déconnecte les autres.
 - Sur le site, la connexion est dans un cookie que les scripts ne lisent pas (`web/src/session.ts`). Le serveur ne l'accepte qu'avec l'en-tête `X-BO`, qu'un autre site ne peut pas envoyer. Dans l'app, elle est dans le trousseau.
+- Téléphone, Google et Apple mènent au même compte (`server/lib/Acces.php`). Chaque mode ne paraît que si tous ses secrets sont là. Un compte existant n'est relié à Google ou Apple que s'ils répondent de l'adresse, ou après un code.
+- SMS : pays admis et plafond par jour dans `deploy/make-config.php`. Un compte créé avec un téléphone porte son numéro à la place de l'adresse et ne reçoit pas d'e-mail.
 - iOS propose d'enregistrer le mot de passe dans l'app grâce au domaine associé `webcredentials`, le même droit « Associated Domains » que pour les liens.
 
 ## Textes légaux et durées
@@ -138,6 +140,9 @@ Ajouter une étape à la fin de `Store::migrate()` et augmenter `Store::VERSION`
 | `BO_GOOGLE_MAPS_KEY` | facultatif, clé Google limitée au domaine et à l'API « Maps JavaScript » ; sans elle, le site garde sa carte simple |
 | `BO_ADMIN_EMAILS` | adresses qui ont accès à la page `/moderation` ; sans elles, personne n'y entre |
 | `BO_SMTP_PASSWORD` | mot de passe de la boîte contact@bouteilleocean.com ; les e-mails partent par elle, signés, et arrivent mieux. Absent ou refusé, l'envoi simple d'OVH prend le relais et la surveillance prévient |
+| `BO_GOOGLE_LOGIN_ID`, `BO_GOOGLE_LOGIN_SECRET` | facultatif, connexion avec Google ; adresse de retour `https://bouteilleocean.com/api/auth/retour/google` |
+| `BO_APPLE_LOGIN_ID`, `BO_APPLE_LOGIN_KEY_ID`, `BO_APPLE_LOGIN_KEY` | facultatif, connexion avec Apple : Services ID, identifiant et contenu de la clé .p8 ; adresse de retour `https://bouteilleocean.com/api/auth/retour/apple` |
+| `BO_SMS_KEY`, `BO_SMS_SECRET`, `BO_SMS_CONSUMER`, `BO_SMS_SERVICE`, `BO_SMS_SENDER` | facultatif, codes par SMS (payants) : clé d'API OVHcloud limitée à l'envoi, compte SMS, et nom d'expéditeur si OVHcloud en a validé un (sinon, numéro court) |
 | `BO_REVIEW_EMAIL`, `BO_REVIEW_CODE` | facultatif, compte d'essai à code fixe (6 chiffres) pour l'examen d'Apple ; à retirer après l'examen |
 
 Ce dépôt est public : aucun secret, aucune adresse personnelle et aucune vraie bouteille n'y entrent.

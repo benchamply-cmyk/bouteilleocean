@@ -6,6 +6,7 @@ $need = function (string $k): string {
     if ($v === '') { fwrite(STDERR, "Secret manquant : $k\n"); exit(1); }
     return $v;
 };
+$opt = fn(string $k): string => trim((string)getenv($k));
 $list = fn(string $v): array => array_values(array_filter(array_map(fn($e) => strtolower(trim($e)), preg_split('/[\s,;]+/', $v))));
 $emails = $list($need('BO_BETA_EMAILS'));
 echo "<?php\nreturn " . var_export([
@@ -24,6 +25,15 @@ echo "<?php\nreturn " . var_export([
     'review' => ['email' => trim((string)getenv('BO_REVIEW_EMAIL')), 'code' => trim((string)getenv('BO_REVIEW_CODE'))],
     // Pour que les liens du site s'ouvrent dans l'app iPhone.
     'apple_team' => trim((string)getenv('BO_APPLE_TEAM')),
+    // Autres façons de se connecter. Un réglage qui manque : ce mode n'est pas proposé.
+    'login' => [
+        'google' => ['id' => $opt('BO_GOOGLE_LOGIN_ID'), 'secret' => $opt('BO_GOOGLE_LOGIN_SECRET')],
+        'apple' => ['id' => $opt('BO_APPLE_LOGIN_ID'), 'team' => $opt('BO_APPLE_TEAM'), 'key_id' => $opt('BO_APPLE_LOGIN_KEY_ID'), 'key' => $opt('BO_APPLE_LOGIN_KEY')],
+        'sms' => ['key' => $opt('BO_SMS_KEY'), 'secret' => $opt('BO_SMS_SECRET'), 'consumer' => $opt('BO_SMS_CONSUMER'), 'service' => $opt('BO_SMS_SERVICE'), 'sender' => $opt('BO_SMS_SENDER')],
+        // Pays où un code part par SMS, et nombre de SMS par jour pour tout le service.
+        'sms_prefixes' => ['+33'],
+        'sms_a_day' => 100,
+    ],
     'proxy_key' => $need('BO_PROXY_KEY'),
     'google_maps_key' => trim((string)getenv('BO_GOOGLE_MAPS_KEY')),
 ], true) . ";\n";

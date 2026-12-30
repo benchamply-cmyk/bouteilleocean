@@ -44,6 +44,16 @@ jobs:
           BO_SMTP_PASSWORD: ${{ secrets.BO_SMTP_PASSWORD }}
           BO_PROXY_KEY: ${{ secrets.BO_PROXY_KEY }}
           BO_GOOGLE_MAPS_KEY: ${{ secrets.BO_GOOGLE_MAPS_KEY }}
+          BO_GOOGLE_LOGIN_ID: ${{ secrets.BO_GOOGLE_LOGIN_ID }}
+          BO_GOOGLE_LOGIN_SECRET: ${{ secrets.BO_GOOGLE_LOGIN_SECRET }}
+          BO_APPLE_LOGIN_ID: ${{ secrets.BO_APPLE_LOGIN_ID }}
+          BO_APPLE_LOGIN_KEY_ID: ${{ secrets.BO_APPLE_LOGIN_KEY_ID }}
+          BO_APPLE_LOGIN_KEY: ${{ secrets.BO_APPLE_LOGIN_KEY }}
+          BO_SMS_KEY: ${{ secrets.BO_SMS_KEY }}
+          BO_SMS_SECRET: ${{ secrets.BO_SMS_SECRET }}
+          BO_SMS_CONSUMER: ${{ secrets.BO_SMS_CONSUMER }}
+          BO_SMS_SERVICE: ${{ secrets.BO_SMS_SERVICE }}
+          BO_SMS_SENDER: ${{ secrets.BO_SMS_SENDER }}
         run: |
           mkdir -p envoi/bouteille-private envoi/www
           cp -r server/lib envoi/bouteille-private/

@@ -38,7 +38,9 @@ try {
     $box = isset($config['mail']) ? null : new Boite($store, $smtp, static fn(string $to, string $subject, string $body): bool => mail($to, mb_encode_mimeheader($subject, 'UTF-8'), $body,
         "From: Bouteille Ocean <$from>\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: 8bit", "-f$from"), time(...));
     $mail = $config['mail'] ?? $box->send(...);
-    $api = new Api($store, $config['key'] ?? server_key($priv . '/cle'), $mail, time(...), new Media($config['media'] ?? $priv . '/fichiers'), $config['beta_emails'] ?? [], $config['contact'] ?? '', $config['site'] ?? 'https://bouteilleocean.com', $config['google_maps_key'] ?? '', $config['admin_emails'] ?? [], $config['review'] ?? [], $config['apple_team'] ?? '');
+    $login = $config['login'] ?? [];
+    if (is_array($login['sms'] ?? null)) $login['sms'] = Sms::ready($login['sms']) ? (new Sms($login['sms']))->send(...) : null;
+    $api = new Api($store, $config['key'] ?? server_key($priv . '/cle'), $mail, time(...), new Media($config['media'] ?? $priv . '/fichiers'), $config['beta_emails'] ?? [], $config['contact'] ?? '', $config['site'] ?? 'https://bouteilleocean.com', $config['google_maps_key'] ?? '', $config['admin_emails'] ?? [], $config['review'] ?? [], $config['apple_team'] ?? '', $login);
     $headers = array_change_key_case(getallheaders(), CASE_LOWER);
     $uri = (string)preg_replace('#^/api(?=/|$)#', '', $_SERVER['REQUEST_URI'] ?? '/');
     $ip = Relay::clientIp($config['proxy_key'] ?? '', $headers, $_SERVER['REMOTE_ADDR'] ?? '', time());
@@ -51,6 +53,8 @@ try {
     [$code, $out] = [500, ['error' => 'serveur', 'message' => 'Le serveur a un problème. Réessaie plus tard.']];
 }
 http_response_code($code);
+// Retour de Google ou d'Apple vers la page, ou vers l'app.
+if (isset($out['__redirect'])) { header('Location: ' . $out['__redirect'], true, 303); exit; }
 // Connexion du site : illisible par les scripts, envoyée à ce site seulement. Un an : c'est le serveur qui décide de la vraie fin.
 if (isset($api) && $api->cookie !== null) setcookie(Api::COOKIE, $api->cookie, ['expires' => $api->cookie === '' ? 1 : time() + 365 * 86400, 'path' => '/api', 'secure' => true, 'httponly' => true, 'samesite' => 'Strict']);
 if (isset($out['__file'])) {

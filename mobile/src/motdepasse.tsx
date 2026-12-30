@@ -13,7 +13,7 @@ export function MotDePasse({ email, old = false, done }: { email: string; old?: 
   const save = () => run(async () => { await api('PUT', '/me/password', { password: next, ...(old ? { old: now } : {}) }); done(); });
   return (
     <View style={{ gap: 14 }}>
-      <Field label={tr('Ton adresse e-mail')} value={email} editable={false} textContentType="username" autoComplete="username" />
+      <Field label={email.startsWith('+') ? tr('Numéro de téléphone') : tr('Ton adresse e-mail')} value={email} editable={false} textContentType="username" autoComplete="username" />
       {old ? <Field label={tr('Mot de passe actuel')} value={now} onChangeText={setNow} secureTextEntry autoCapitalize="none" autoCorrect={false} textContentType="password" autoComplete="current-password" /> : null}
       <Field testID="nouveau-mot-de-passe" label={tr`Nouveau mot de passe, ${MIN} caractères au moins`} value={next} onChangeText={setNext} secureTextEntry autoCapitalize="none" autoCorrect={false} textContentType="newPassword" autoComplete="new-password" passwordRules={`minlength: ${MIN};`} />
       <Status say={say} />

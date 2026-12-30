@@ -24,10 +24,10 @@ $now = 1_800_000_000;
 $mails = [];
 $dir = sys_get_temp_dir() . '/bo-essais-' . bin2hex(random_bytes(4));
 $media = new Media($dir);
-$make = function (array $beta = [], array $more = []) use ($store, $media, &$mails, &$now): Api {
+$make = function (array $beta = [], array $more = [], array $login = []) use ($store, $media, &$mails, &$now): Api {
     return new Api($store, str_repeat('k', 32),
         function (string $to, string $s, string $b) use (&$mails): bool { $mails[] = [$to, $s, $b]; return true; },
-        function () use (&$now): int { return $now; }, $media, $beta, 'contact@exemple.fr', adminEmails: ['modo@exemple.fr'], review: $more);
+        function () use (&$now): int { return $now; }, $media, $beta, 'contact@exemple.fr', adminEmails: ['modo@exemple.fr'], review: $more, login: $login);
 };
 $api = $make();
 $call = function (string $m, string $p, ?string $token = null, ?array $in = null, string $ip = '1.1.1.1') use (&$api): array {
@@ -438,6 +438,87 @@ $call('POST', '/auth/code', null, ['email' => 'passe@exemple.fr']);
 $before = count($call('GET', '/me/sessions', $again)[1]['sessions']);
 $next = $call('POST', '/auth/verify', $again, ['email' => 'passe@exemple.fr', 'code' => $code()])[1]['token'];
 check($call('GET', '/me', $again)[0] === 401 && count($call('GET', '/me/sessions', $next)[1]['sessions']) === $before, 'nouvelle connexion du même appareil : elle remplace l\'ancienne');
+
+// ---------- Téléphone, Google et Apple ----------
+check($call('GET', '/config')[1]['login'] === [] && $call('POST', '/auth/depart', null, ['with' => 'google'])[0] === 404 && $call('POST', '/auth/code', null, ['email' => '0612345678'])[0] === 422, 'sans réglage : e-mail seul');
+$sms = []; $forms = []; $claims = [];
+$b64 = fn(string $s): string => rtrim(strtr(base64_encode($s), '+/', '-_'), '=');
+$ec = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
+openssl_pkey_export($ec, $pem);
+$login3 = ['google' => ['id' => 'g-id', 'secret' => 'g-secret'], 'apple' => ['id' => 'a-id', 'team' => 'EQUIPE', 'key_id' => 'CLE', 'key' => $pem], 'sms_a_day' => 6,
+    'sms' => function (string $to, string $t) use (&$sms): bool { $sms[] = [$to, $t]; return true; },
+    'http' => function (string $url, array $form) use (&$forms, &$claims, $b64): ?array { $forms[] = [$url, $form]; return str_ends_with($url, 'revoke') ? [] : ['id_token' => 'x.' . $b64((string)json_encode($claims)) . '.x', 'refresh_token' => 'a-garder']; }];
+$api = $make([], [], $login3);
+check($call('GET', '/config')[1]['login'] === ['telephone', 'apple', 'google'], 'modes proposés quand tous leurs réglages sont là');
+$smsCode = function () use (&$sms): string { preg_match('/\d{6}/', end($sms)[1], $m); return $m[0]; };
+$n0 = count($mails);
+$call('POST', '/auth/code', null, ['email' => '06 12 34 56 78'], '4.0.0.1');
+check(end($sms)[0] === '+33612345678' && !str_contains(end($sms)[1], '.com'), 'code envoyé par SMS, numéro normalisé, aucun lien');
+$tel = $call('POST', '/auth/verify', null, ['email' => '+33 6 12 34 56 78', 'code' => $smsCode()], '4.0.0.1')[1]['token'] ?? '';
+check($call('GET', '/me', $tel)[1]['email'] === '+33612345678' && $call('GET', '/me/acces', $tel)[1]['linked'] === ['telephone'], 'compte créé avec un téléphone');
+check($call('PUT', '/me/password', $tel, ['password' => 'Grand largue, mer 3'])[0] === 200 && $call('POST', '/auth/password', null, ['email' => '0612345678', 'password' => 'Grand largue, mer 3'])[0] === 200 && count($mails) === $n0, 'téléphone et mot de passe, sans e-mail envoyé');
+check($call('DELETE', '/me/acces/telephone', $tel)[0] === 409, 'seul numéro d\'un compte sans adresse : il reste');
+check($call('POST', '/auth/code', null, ['email' => '+8821234567890'], '4.0.0.2')[0] === 422, 'pays non admis : aucun SMS');
+$mix = $login('mixte@exemple.fr');
+$call('POST', '/me/acces/telephone/code', $mix, ['email' => '0612345678'], '4.0.0.3');
+check($call('POST', '/me/acces/telephone', $mix, ['email' => '0612345678', 'code' => $smsCode()], '4.0.0.3')[1]['error'] === 'autre_compte', 'numéro d\'un autre compte : refusé');
+$call('POST', '/me/acces/telephone/code', $mix, ['email' => '0700000001'], '4.0.0.3');
+check($call('POST', '/me/acces/telephone', $mix, ['email' => '0700000001', 'code' => $smsCode()], '4.0.0.3')[0] === 200 && end($mails)[1] === 'Nouvel accès à ton compte', 'numéro ajouté à un compte e-mail, titulaire prévenu');
+$api = $make(['invite@exemple.fr'], [], $login3);
+$k = count($sms);
+$call('POST', '/auth/code', null, ['email' => '0700000099'], '4.0.0.4');
+check(count($sms) === $k, 'bêta : numéro non invité, aucun SMS');
+$call('POST', '/auth/code', null, ['email' => '0700000001'], '4.0.0.4');
+check(count($sms) === $k + 1 && $call('GET', '/me', $call('POST', '/auth/verify', null, ['email' => '0700000001', 'code' => $smsCode()], '4.0.0.4')[1]['token'])[1]['email'] === 'mixte@exemple.fr', 'le numéro ajouté ouvre le même compte, même en bêta');
+$api = $make([], [], $login3);
+$got = []; for ($i = 10; $i < 14; $i++) $got[] = $call('POST', '/auth/code', null, ['email' => "07000000$i"], "4.0.1.$i")[0];
+check(end($got) === 429 && count($sms) === 6, 'plafond de SMS par jour pour tout le service');
+
+/** Va chez Google ou Apple et en revient. Renvoie le billet et la preuve. */
+$trip3 = function (string $who, array $c, ?string $t = null, array $more = []) use (&$claims, $call, &$api): array {
+    $d = $call('POST', '/auth/depart', $t, ['with' => $who] + $more, '5.0.0.1')[1];
+    parse_str((string)parse_url($d['url'], PHP_URL_QUERY), $q);
+    global $now;
+    $claims = $c + ['iss' => $who === 'google' ? 'https://accounts.google.com' : 'https://appleid.apple.com', 'aud' => $q['client_id'], 'exp' => $now + 60, 'nonce' => $q['nonce'], 'email_verified' => true];
+    $form = http_build_query(['state' => $q['state'], 'code' => 'c']);
+    $out = $who === 'google' ? $api->handle('GET', "/auth/retour/google?$form", [], '') : $api->handle('POST', '/auth/retour/apple', [], $form);
+    preg_match('/billet=(.+)$/', $out[1]['__redirect'], $m);
+    return ['billet' => $m[1] ?? '', 'proof' => $d['proof'], 'to' => $out[1]['__redirect'], 'form' => $form];
+};
+$swap = fn(array $r, array $more = [], ?string $t = null): array => $call('POST', '/auth/billet', $t, ['billet' => $r['billet'], 'proof' => $r['proof']] + $more, '5.0.0.1');
+$r = $trip3('google', ['sub' => 'g1', 'email' => 'marin@gmail.com']);
+check(str_starts_with($r['to'], 'https://bouteilleocean.com/connexion#billet=') && $swap(['proof' => 'faux'] + $r)[0] === 401, 'Google : billet inutile sans la preuve gardée par la page');
+$g = $swap($r);
+check($g[0] === 200 && $call('GET', '/me', $g[1]['token'])[1]['email'] === 'marin@gmail.com', 'Google : compte créé, sans code');
+check($swap($r)[0] === 401 && str_ends_with($api->handle('GET', "/auth/retour/google?{$r['form']}", [], '')[1]['__redirect'], 'refus=1'), 'billet et retour : une seule fois');
+check($call('GET', '/me', $swap($trip3('google', ['sub' => 'g1', 'email' => 'change@gmail.com']))[1]['token'])[1]['email'] === 'marin@gmail.com', 'Google : même personne, même compte, malgré une autre adresse');
+foreach ([['aud' => 'autre'], ['nonce' => 'autre'], ['iss' => 'https://mechant.example'], ['exp' => 1]] as $bad) $refus[] = $trip3('google', $bad + ['sub' => 'g9', 'email' => 'x@gmail.com'])['billet'];
+check(array_unique($refus) === [''], 'jeton d\'une autre app, rejoué, d\'un autre émetteur ou fini : refusé');
+$r = $trip3('google', ['sub' => 'g2', 'email' => 'mixte@exemple.fr']);
+check($swap($r)[1] === ['need' => 'code', 'email' => 'mixte@exemple.fr'], 'adresse dont Google ne répond pas : un code est demandé');
+$call('POST', '/auth/code', null, ['email' => 'mixte@exemple.fr'], '5.0.0.2');
+check($swap($r, ['email' => 'mixte@exemple.fr', 'code' => '000'])[0] === 401, 'mauvais code : rien n\'est relié');
+$g = $swap($r, ['email' => 'mixte@exemple.fr', 'code' => $code()]);
+check($g[0] === 200 && $call('GET', '/me/acces', $g[1]['token'])[1]['linked'] === ['google', 'telephone'], 'code donné : Google relié au compte existant');
+$r = $trip3('apple', ['sub' => 'a1', 'email' => 'abc@privaterelay.appleid.com', 'is_private_email' => 'true', 'email_verified' => 'true']);
+check($swap($r)[1]['need'] === 'choix', 'Apple, adresse masquée : la personne dit si elle a déjà un compte');
+[$h64, $c64, $s64] = explode('.', end($forms)[1]['client_secret']);
+$raw = (string)base64_decode(strtr($s64, '-_', '+/'));
+$int = function (string $x): string { $x = ltrim($x, "\0"); if (ord($x[0]) > 127) $x = "\0$x"; return "\x02" . chr(strlen($x)) . $x; };
+$der = $int(substr($raw, 0, 32)) . $int(substr($raw, 32));
+check(strlen($raw) === 64 && openssl_verify("$h64.$c64", "\x30" . chr(strlen($der)) . $der, openssl_pkey_get_details($ec)['key'], OPENSSL_ALGO_SHA256) === 1, 'Apple : secret signé, vérifiable avec la clé publique');
+$a = $swap($r, ['create' => true])[1]['token'];
+check($call('GET', '/me', $a)[1]['email'] === 'abc@privaterelay.appleid.com' && !str_contains(json_encode($store->all('SELECT * FROM identites')), 'a-garder'), 'Apple : compte créé, jeton gardé chiffré');
+$r = $trip3('google', ['sub' => 'g3', 'email' => 'z@gmail.com'], $a, ['link' => true, 'app' => true]);
+check(str_starts_with($r['to'], 'bouteilleocean://connexion?billet=') && $swap($r, [], $mix)[0] === 401 && $swap($r, [], $a)[1] === ['linked' => true], 'ajout depuis l\'app : seulement par le compte qui l\'a demandé');
+check($swap($trip3('google', ['sub' => 'g1', 'email' => 'marin@gmail.com'], $a, ['link' => true]), [], $a)[1]['error'] === 'autre_compte', 'compte Google d\'une autre personne : refusé');
+$call('DELETE', '/me/acces/google', $a);
+check($call('GET', '/me/acces', $a)[1]['linked'] === ['apple'], 'accès retiré');
+$call('DELETE', '/me', $a);
+check(end($forms)[0] === 'https://appleid.apple.com/auth/revoke' && end($forms)[1]['token'] === 'a-garder' && $store->all("SELECT * FROM identites WHERE provider = 'apple'") === [], 'compte supprimé : autorisation retirée aussi chez Apple');
+$api = $make(['invite@exemple.fr'], [], $login3);
+check($swap($trip3('google', ['sub' => 'g5', 'email' => 'inconnu@gmail.com']))[1]['error'] === 'beta', 'bêta : pas de nouveau compte par Google sans invitation');
+$api = $make();
 
 // ---------- Fin de compte ----------
 $tmp = $login('proche@exemple.fr');

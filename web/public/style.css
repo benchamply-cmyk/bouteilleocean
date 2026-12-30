@@ -210,3 +210,5 @@ textarea { resize: vertical; display: block; } input[type=radio], input[type=che
 }
 @media (prefers-reduced-motion: no-preference) { .flotte { animation: flotter 5s ease-in-out infinite alternate; } } @keyframes flotter { from { rotate: -3deg; transform: translateY(-6px); } to { rotate: 4deg; transform: translateY(8px); } }
 @media (prefers-reduced-motion: reduce) { .deplie { animation: none; } .voyage { transition: none; } }
+.externes { display: grid; gap: .6rem; margin-top: .6rem; } .externes:empty { display: none; }
+.connexion > .contour.grand { width: 100%; }
