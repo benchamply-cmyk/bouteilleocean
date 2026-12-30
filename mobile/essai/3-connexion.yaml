@@ -3,7 +3,6 @@ appId: com.bouteilleocean.app
 - launchApp: { stopApp: true }
 # Le bouton de la barre du haut.
 - tapOn: 'Connexion'
-- tapOn: 'Recevoir un code par e-mail'
 - tapOn: { id: 'email' }
 - inputText: 'sam@essai.test'
 - tapOn: 'Continuer'

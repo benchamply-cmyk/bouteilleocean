@@ -4,7 +4,8 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Animated, Easing, Image, Pressable, StyleSheet, Text, View, type ImageRequireSource, type LayoutChangeEvent } from 'react-native';
 import { BOTTLE, POSE_RATIO, poseHeight, SCROLL, SCROLL_AT, SCROLL_LEAN, slide, THROW_MS, throwAt } from '../../core/affiche.ts';
 import { Fond, PICTURES, Titre } from './affiche';
-import { C, Curl, F, Paper, useLook, themed, T_NUIT } from './ui';
+import { C, Curl, Paper, useLook, themed } from './ui';
+import type { Paper as PaperKind } from '../../core/types.ts';
 import { tr } from '../../core/langue.ts';
 
 export type Box = { x: number; y: number; width: number; height: number };
@@ -42,26 +43,28 @@ function Stage({ skip, children }: { skip: () => void; children: (s: Size) => Re
 /** Fin annoncée une seule fois, que l'animation aille au bout ou soit passée. */
 function useOnce(f: () => void) { const last = useRef(f), told = useRef(false); last.current = f; return useRef(() => { if (!told.current) { told.current = true; last.current(); } }).current; }
 
-type RollProps = { sheet: Box; title: string; body: string; name: string; /** Centre de la petite bouteille de l'étape suivante. */ to: { x: number; y: number }; onRolled: () => void; onDone: () => void };
+type RollProps = { sheet: Box; title: string; body: string; name: string; paper: PaperKind; /** Centre de la petite bouteille de l'étape suivante. */ to: { x: number; y: number }; onRolled: () => void; onDone: () => void };
 /** Roule la feuille, la glisse dans la bouteille, la bouche, puis la pose en tête de l'étape suivante. */
 export function RollUp(p: RollProps) {
   const rolled = useOnce(p.onRolled), done = useOnce(p.onDone);
   return <Stage skip={() => { rolled(); done(); }}>{(s) => <Rolling {...p} {...s} onRolled={rolled} onDone={done} />}</Stage>;
 }
-function Rolling({ sheet, title, body, name, to, onRolled, onDone, width: w, height: h }: RollProps & Size) {
-  const { T } = useLook();
-  const SHEET = useSheet();
-  const [paper, tube, drop, cork, away] = useRef(Array.from({ length: 5 }, () => new Animated.Value(0))).current;
+function Ecrit({ title, body, name }: { title: string; body: string; name: string }) {
+  const { T } = useLook(), SHEET = useSheet();
+  return <>{title ? <Text style={SHEET.titre}>{title}</Text> : null}<Text style={[SHEET.corps, { flexGrow: 1 }]}>{body}</Text>{name ? <Text style={T.signature}>{name}</Text> : null}</>;
+}
+function Rolling({ sheet, title, body, name, paper, to, onRolled, onDone, width: w, height: h }: RollProps & Size) {
+  const [flat, tube, drop, cork, away] = useRef(Array.from({ length: 5 }, () => new Animated.Value(0))).current;
   const [stopped, setStopped] = useState(false);
   useEffect(() => {
     const go = (v: Animated.Value, duration: number, easing = Easing.linear) => Animated.timing(v, { toValue: 1, duration, easing, useNativeDriver: true });
-    const first = Animated.sequence([go(paper, 1250), go(tube, 600), go(drop, 520), go(cork, 540)]), last = go(away, 620);
+    const first = Animated.sequence([go(flat, 1250), go(tube, 600), go(drop, 520), go(cork, 540)]), last = go(away, 620);
     first.start(({ finished }) => { if (!finished) return; setStopped(true); onRolled(); last.start((e) => { if (e.finished) onDone(); }); });
     return () => { first.stop(); last.stop(); };
-  }, [paper, tube, drop, cork, away, onRolled, onDone]);
+  }, [flat, tube, drop, cork, away, onRolled, onDone]);
 
   const from = Math.min(sheet.y + sheet.height, h), head = Math.max(sheet.y, 0), end = head + (from - head) * 0.25, long = from - sheet.y;
-  const up = curve(paper, (q) => mix(from, end, smooth(q)) - from), back = curve(paper, (q) => from - mix(from, end, smooth(q)));
+  const up = curve(flat, (q) => mix(from, end, smooth(q)) - from), back = curve(flat, (q) => from - mix(from, end, smooth(q)));
   const k = Math.min(1.25, (h * 0.62) / BOTTLE.height), bw = BOTTLE.width * k, bh = BOTTLE.height * k, cx = w / 2, cy = h - bh / 2 - h * 0.05;
   const above = cy - bh / 2 - SCROLL.height * k * 0.35, inside = cy - bh / 2 + SCROLL_AT * k;
   const rw = SCROLL.width * k, rh = SCROLL.height * k, wide = sheet.width / rh, fat = 44 / rw;
@@ -70,18 +73,14 @@ function Rolling({ sheet, title, body, name, to, onRolled, onDone, width: w, hei
   const gone = { x: curve(away, (q) => mix(cx, to.x, smooth(q))), y: curve(away, (q) => mix(cy, to.y, smooth(q)) - 40 * Math.sin(Math.PI * smooth(q))), s: curve(away, (q) => mix(1, SMALL_BOTTLE.height / bh, smooth(q))) };
   return (
     <>
-      <Animated.View style={[StyleSheet.absoluteFill, { opacity: Animated.multiply(curve(paper, (q) => Math.min(1, q * 5)), curve(away, (q) => 1 - smooth(q))) }]}><Fond photo="houle" width={w} height={h} /></Animated.View>
+      <Animated.View style={[StyleSheet.absoluteFill, { opacity: Animated.multiply(curve(flat, (q) => Math.min(1, q * 5)), curve(away, (q) => 1 - smooth(q))) }]}><Fond photo="houle" width={w} height={h} /></Animated.View>
       {stopped ? null : <>
         <Animated.View style={{ position: 'absolute', left: sheet.x, top: sheet.y, width: sheet.width, height: long, overflow: 'hidden', opacity: hidden(tube), transform: [{ translateY: up }] }}>
           <Animated.View style={{ height: sheet.height, transform: [{ translateY: back }] }}>
-            <Paper flat style={{ flex: 1 }}>
-              {title ? <Text style={SHEET.titre}>{title}</Text> : null}
-              <Text style={[SHEET.corps, { flexGrow: 1 }]}>{body}</Text>
-              {name ? <Text style={T.signature}>{name}</Text> : null}
-            </Paper>
+            <Paper flat paper={paper} style={{ flex: 1 }}><Ecrit title={title} body={body} name={name} /></Paper>
           </Animated.View>
         </Animated.View>
-        <Animated.View style={{ position: 'absolute', left: sheet.x, top: from - 22, opacity: hidden(tube), transform: [{ translateY: up }, { scaleY: curve(paper, (q) => mix(15, 44, Math.sqrt(smooth(q))) / 44) }] }}><Curl back width={sheet.width} height={44} /></Animated.View>
+        <Animated.View style={{ position: 'absolute', left: sheet.x, top: from - 22, opacity: hidden(tube), transform: [{ translateY: up }, { scaleY: curve(flat, (q) => mix(15, 44, Math.sqrt(smooth(q))) / 44) }] }}><Curl back width={sheet.width} height={44} /></Animated.View>
         <Piece source={PICTURES.rouleau} width={rw} height={rh} style={{ opacity: visible(tube), transform: [{ translateX: Animated.add(curve(tube, (q) => mix(sheet.x + sheet.width / 2, cx, smooth(q))), curve(drop, (q) => slide(q).side * k)) },
           { translateY: Animated.add(curve(tube, (q) => mix(end, above, smooth(q))), curve(drop, (q) => (inside - above) * q * q)) },
           { rotate: degrees(tube, (q) => mix(90, 0, smooth(q)) - SCROLL_LEAN) }, { rotate: degrees(drop, (q) => slide(q).turn + SCROLL_LEAN) }, { scaleX: curve(tube, (q) => mix(fat, 1, smooth(q))) }, { scaleY: curve(tube, (q) => mix(wide, 1, smooth(q))) }] }} />
@@ -125,7 +124,7 @@ function Throwing({ width: w, height: h, onDone }: Size & { onDone: () => void }
 }
 
 /** Écriture sur la feuille, la même dans les champs et dans l'animation. */
-export const useSheet = themed((P) => StyleSheet.create({
-  titre: { fontFamily: F.titre, fontSize: 27, lineHeight: 29, letterSpacing: -1.1, textTransform: 'uppercase', color: P.encre, padding: 0 },
-  corps: { ...T_NUIT.lettre, color: P.encre, minHeight: 300, padding: 0, textAlignVertical: 'top' },
+export const useSheet = themed((P, T) => StyleSheet.create({
+  titre: { ...T.titreEcrit, fontSize: 28, lineHeight: 33, color: P.encre, padding: 0 },
+  corps: { ...T.lettre, minHeight: 300, padding: 0, textAlignVertical: 'top' },
 }));

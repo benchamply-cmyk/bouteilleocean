@@ -9,7 +9,8 @@ import { Signaler } from '../accord';
 import { api, fileUrl, SITE } from '../api';
 import { block } from '../blocage';
 import { myKnown, refreshMine } from '../carte';
-import { Files } from '../lettre';
+import { EcrirePhrase } from '../papier';
+import { Feuille, Files } from '../lettre';
 import { sawNews } from '../nouvelles';
 import { PhotoLieu, placeText } from '../lieu';
 import type { Props } from '../nav';
@@ -22,7 +23,7 @@ import { dropFiles, sendFiles } from '../envoi';
 import { Voiles } from '../voile';
 import { load, SIGN } from '../stock';
 import { Cover, Indices, Moment, SurGoogle, Voyager } from './Ecrire';
-import { Button, Confirm, day, Field, Link, Options, Page, Paper, S, Status, useSay, useLook } from '../ui';
+import { Button, Confirm, day, Field, Link, Options, Page, Paper, S, Status, useSay, useLook, Nom } from '../ui';
 import { tr } from '../../../core/langue.ts';
 
 type Entry = { id: string; name: string; note: string; photo: string | null; found_at: string; account: boolean };
@@ -37,7 +38,7 @@ function LogBook({ id, letter }: { id: string; letter: boolean }) {
     <View>
       <Text accessibilityRole="header" style={T.h2}>{letter ? tr('Réponses') : tr('Qui l\'a trouvée')}</Text><Status say={say} />
       {log.map((e) => <View key={e.id} style={L.rangee}>
-        <Text style={T.nom}>{e.name || tr('Quelqu\'un')}</Text>{e.note ? <Text style={T.lettre}>{e.note}</Text> : null}
+        <Nom said={e.name} or={tr('Quelqu\'un')} />{e.note ? <Text style={T.lettre}>{e.note}</Text> : null}
         {e.photo ? <Image source={{ uri: fileUrl(e.photo) }} accessibilityLabel={tr("Photo laissée dans la bouteille")} resizeMode="cover" style={{ width: 220, height: 165, backgroundColor: P.trait }} /> : null}
         <Text style={T.doux}>{tr`Le ${day(e.found_at)}`}</Text>
         {e.name || e.note || e.photo ? <View style={[S.ligne, { flexWrap: 'wrap' }]}>
@@ -64,8 +65,8 @@ function Correction({ b, done, close }: { b: MyBottle; done: () => Promise<void>
   const put = (more: Partial<Draft>) => setD((x) => ({ ...x, ...more }));
   const save = () => run(async () => {
     // Le message et le vrai point n'y sont pas : ils ne changent plus.
-    const { preview, shown, parts, files_shown, place, spot, city, expires_at, hints, google, relay } = d;
-    await api('PATCH', `/bottles/${b.id}`, { preview, shown, parts, files_shown, place, spot, city, expires_at, ...(toFind(b) ? { hints } : {}), ...(pub ? { google, relay } : {}) });
+    const { preview, shown, parts, files_shown, place, spot, city, expires_at, hints, phrase, google, relay } = d;
+    await api('PATCH', `/bottles/${b.id}`, { preview, shown, parts, files_shown, place, spot, city, expires_at, ...(toFind(b) ? { hints, phrase } : {}), ...(pub ? { google, relay } : {}) });
     await sendFiles({ id: b.id, media }, (text) => setSay({ text }));
     dropFiles({ media });
     await done();
@@ -80,10 +81,10 @@ function Correction({ b, done, close }: { b: MyBottle; done: () => Promise<void>
       <Text style={T.label}>{tr('Position montrée')}</Text>
       <Options<Place> value={d.place!} onPick={(place) => put({ place })} list={PLACES} />
       {b.place === 'exacte' && d.place !== 'exacte' ? <Text style={T.p}>{tr('Le point exact était visible jusqu\'ici : quelqu\'un a pu le garder.')}</Text> : null}
-      <Field label={tr("Nom du lieu (facultatif)")} maxLength={80} value={d.spot} onChangeText={(spot) => put({ spot })} />
-      <Field label={tr("Ville (facultatif)")} maxLength={80} value={d.city} onChangeText={(city) => put({ city })} />
+      <Field ecrit label={tr("Nom du lieu (facultatif)")} maxLength={80} value={d.spot} onChangeText={(spot) => put({ spot })} />
+      <Field ecrit label={tr("Ville (facultatif)")} maxLength={80} value={d.city} onChangeText={(city) => put({ city })} />
       <Cover bottle={b.id} media={media} setMedia={setMedia} sent={cover} setSent={setCover} />
-      {toFind(b) ? <><Text style={T.label}>{tr('Indices')}</Text><Indices hints={d.hints} onChange={(hints) => put({ hints })} /></> : null}
+      {toFind(b) ? <><EcrirePhrase phrase={d.phrase} onChange={(phrase) => put({ phrase })} /><Text style={T.label}>{tr('Indices')}</Text><Indices hints={d.hints} onChange={(hints) => put({ hints })} /></> : null}
       {d.expires_at ? <Moment label={tr("Disparaît")} value={new Date(d.expires_at)} onChange={(t) => put({ expires_at: t?.toISOString() ?? null })} /> : null}
       {pub ? <Voyager on={d.relay} onChange={(relay) => put({ relay })} /> : null}
       {pub ? <SurGoogle on={d.google} onChange={(google) => put({ google })} /> : null}
@@ -106,14 +107,14 @@ export function Mienne({ route, navigation }: Props<'mienne'>) {
   const again = () => run(async () => { const next = randomUUID(); await api('POST', `/bottles/${b.id}/again`, { id: next }); navigation.navigate('brouillon', { id: next }); });
   return (
     <Page>
-      {just ? <Depart text={tr('Par\ntie')} label={tr("Elle est partie.")} /> : <Depart text={b.title || tr`Bouteille n° ${b.num}`} max={76} />}
+      {just ? <Depart text={tr('Par\ntie')} label={tr("Elle est partie.")} /> : <Depart ecrit={!!b.title} text={b.title || tr`Bouteille n° ${b.num}`} max={76} />}
       {b.suspended ? <Text style={T.erreur}>{tr`Cette bouteille a été signalée. Elle est retirée en attendant une vérification. Motif : ${motifLabel(b.motif ?? '')}.`}</Text> : null}
       <Text style={T.p}>{b.held ? tr('Elle est bien arrivée') : pub ? tr('Elle est sur la carte') : b.onsite ? tr('Elle s\'ouvre sur place, avec son lien') : tr('Elle se lit avec son lien')}. {b.held ? tr('Elle contient un fichier : elle paraîtra sur la carte après une vérification.') : open ? tr('Elle peut déjà être ouverte.') : tr`Elle s'ouvrira le ${day(b.arrives_at!)}.`}</Text>
       {pub ? <><Partager big thing={bottleThing(SITE, { id: b.id, lat: b.lat!, lon: b.lon!, place: b.place ?? '' })} /><Text selectable numberOfLines={1} style={T.doux}>{url}</Text></>
         : b.suspended || b.status === 'finie' ? null : <Envoyer b={b} />}
       {b.suspended || b.status === 'finie' ? null : <Prevenir />}
-      {b.body || b.files?.length || (just && b.title) ? <Paper>{just && b.title ? <Text style={T.h2}>{b.title}</Text> : null}{b.body ? <Text style={T.lettre}>{b.body}</Text> : null}<Files files={b.files} /></Paper> : null}
-      {placeText(b) ? <Text style={T.fort}>{placeText(b)}</Text> : null}
+      {b.body || b.files?.length || (just && b.title) ? <Paper paper={b.paper}>{just && b.title ? <Nom said={b.title} or="" /> : null}<Feuille o={b} /><Files files={b.files} /></Paper> : null}
+      {placeText(b) ? <Text style={T.signature}>{placeText(b)}</Text> : null}
       {b.cover ? <PhotoLieu uri={fileUrl(b.cover.url)} /> : null}
       {b.expires_at ? <Text style={T.p}>{b.status === 'finie' ? tr('Elle a disparu') : tr('Elle disparaît')}{tr` le ${day(b.expires_at)}.`}</Text> : null}
       <Text style={T.doux}>{formatPos({ lat: b.lat!, lon: b.lon! })}. {pub ? (b.found ? tr`Trouvée ${b.found} fois.` : tr('Pas encore trouvée.')) : b.onsite ? (b.found ? tr('Déjà ouverte sur place.') : tr('Pas encore ouverte.')) : b.status === 'ouverte' ? tr('Déjà lue.') : tr('Pas encore lue.')}</Text>

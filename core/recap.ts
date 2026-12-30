@@ -22,7 +22,7 @@ export const PLACES: [Place, string, string][] = [
 const placeLabel = (p: Place): string => PLACES.find(([k]) => k === p)![1];
 
 /** Brouillon repris tel qu'il était gardé : les réglages arrivés depuis prennent leur valeur de départ. */
-export const upToDate = <D extends Draft>(d: D): D => ({ ...d, google: d.google ?? true, reach: REACH.some((m) => m === d.reach) ? d.reach : REACH[0], onsite: d.onsite ?? false, relay: d.relay ?? false,
+export const upToDate = <D extends Draft>(d: D): D => ({ ...d, google: d.google ?? true, reach: REACH.some((m) => m === d.reach) ? d.reach : REACH[0], onsite: d.onsite ?? false, relay: d.relay ?? false, phrase: d.phrase ?? null, paper: d.paper ?? 'feuille', motion: d.motion ?? 'pose',
   // Le nom du lieu et la ville ne pouvaient pas se cacher.
   files_shown: d.files_shown ?? [], ...veil({ ...d, shown: d.files_shown ? d.shown : [...new Set([...d.shown, 'spot' as const, 'city' as const])] }) });
 /** Il faut aller sur place pour l'ouvrir : publique, ou privée réglée ainsi. */
@@ -64,7 +64,7 @@ export function recap(d: Draft, { name, cover, files = [] }: More, day: (iso: st
     spot && tr('nom du lieu'), city && tr('ville'), d.place === 'exacte' && cover && shows('cover') && tr('photo du lieu')].filter(Boolean);
   const sheet = [d.spot.trim(), d.city.trim(), cover && tr('photo du lieu')].filter(Boolean);
   const hints = d.hints.filter((h) => h.text.trim()).length;
-  const game = [hints ? tr`${hints} indice${hints > 1 ? 's' : ''}` : '', pub && d.after_id && tr('étape d\'un parcours')].filter(Boolean);
+  const game = [d.phrase?.text.trim() && tr('une phrase à découvrir'), hints ? tr`${hints} indice${hints > 1 ? 's' : ''}` : '', pub && d.after_id && tr('étape d\'un parcours')].filter(Boolean);
   const rows: ([Ligne, string, string] | false)[] = [
     ['qui', tr('Pour qui'), pub ? tr('tout le monde, sur la carte') : d.visibility ? (d.recipient.trim() ? tr`${d.recipient.trim()}, par un lien` : tr('une personne, par un lien')) : later],
     ['endroit', tr('Position montrée'), d.place ? placeLabel(d.place) : later],
@@ -72,7 +72,7 @@ export function recap(d: Draft, { name, cover, files = [] }: More, day: (iso: st
     !!d.visibility && ['ouverture', tr('Ouverture'), find ? tr`à moins de ${metres(d.reach)}, ${from}` : tr`avec le lien, de partout, ${from}`],
     (find || !!d.expires_at) && ['fin', tr('Fin'), [d.expires_at && tr`disparaît le ${day(d.expires_at)}`, find && d.once && tr('unique, pour la première personne sur place')].filter(Boolean).join(', ') || tr('intemporelle')],
     pub && ['voyage', tr('Peut-elle voyager ?'), d.relay ? tr('oui, qui la trouve peut la rejeter ailleurs') : tr('non, elle reste où tu la jettes')],
-    find && ['jeu', tr('Pour la trouver'), game.join(', ') || tr('aucun indice')],
+    find && ['jeu', tr('Pour la trouver'), game.join(', ') || tr('ni phrase ni indice')],
     !!d.visibility && ['lieu', tr('La fiche du lieu'), sheet.join(', ') || none],
     pub && ['google', tr('Sur Google'), !d.google ? tr('non') : d.after_id ? tr('non, une étape reste cachée') : tr('oui, dans la recherche et Google Earth')],
   ];
@@ -88,6 +88,7 @@ export function warnings(d: Draft, { afterOnce }: Pick<More, 'afterOnce'>): stri
     d.shown.includes('body') && (hints.length || d.once) && tr('Tout le message se lit déjà avant l\'ouverture : les indices ou la bouteille unique n\'y changent rien.'),
     hints.length < d.hints.length && tr('Un indice sans texte ne sera pas gardé.'),
     useless.length && tr`Un indice à ${metres(Math.max(...useless.map((h) => h.m)))} arrive trop tard : la bouteille s'ouvre déjà à ${metres(d.reach)}.`,
+    d.phrase?.text.trim() && !zone && d.phrase.m <= d.reach && tr`La phrase commence à ${metres(d.phrase.m)} : la bouteille s'ouvre déjà à ${metres(d.reach)}, elle apparaîtra d'un coup.`,
     d.visibility === 'publique' && d.after_id && afterOnce && tr('L\'étape d\'avant est une bouteille unique : seule la première personne qui l\'ouvre pourra trouver celle-ci.'),
   ].filter((t): t is string => !!t);
 }
