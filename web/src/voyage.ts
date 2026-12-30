@@ -44,7 +44,7 @@ export async function rollUp(page: HTMLElement, sheet: HTMLElement, settle: () =
   const left = box.left - base.left, top = box.top - base.top, from = Math.min(top + box.height, height), head = Math.max(top, 0);
   // Copie de la feuille : des textes simples, à la même place que les champs.
   const copy = h('div.copie', {}, ...[...sheet.querySelectorAll<HTMLTextAreaElement | HTMLInputElement>('textarea, input')].filter((f) => !f.hidden && f.value).map((f) => {
-    const at = f.getBoundingClientRect(), t = h(`p.${f.className || 'corps'}`, {}, f.value);
+    const at = f.getBoundingClientRect(), t = h(`p.${[...f.classList].join('.') || 'corps'}`, {}, f.value);
     t.style.cssText = `position:absolute;left:${at.left - box.left}px;top:${at.top - box.top}px;width:${at.width}px`;
     return t;
   }));
