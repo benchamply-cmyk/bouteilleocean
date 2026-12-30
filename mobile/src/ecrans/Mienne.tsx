@@ -15,6 +15,7 @@ import { PhotoLieu, placeText } from '../lieu';
 import type { Props } from '../nav';
 import { Depart } from '../affiche';
 import { Envoyer } from '../envoyer';
+import { Prevenir } from '../prevenir';
 import { Partager } from '../partager';
 import { bottleThing } from '../../../core/partage.ts';
 import { dropFiles, sendFiles } from '../envoi';
@@ -110,6 +111,7 @@ export function Mienne({ route, navigation }: Props<'mienne'>) {
       <Text style={T.p}>{b.held ? tr('Elle est bien arrivée') : pub ? tr('Elle est sur la carte') : b.onsite ? tr('Elle s\'ouvre sur place, avec son lien') : tr('Elle se lit avec son lien')}. {b.held ? tr('Elle contient un fichier : elle paraîtra sur la carte après une vérification.') : open ? tr('Elle peut déjà être ouverte.') : tr`Elle s'ouvrira le ${day(b.arrives_at!)}.`}</Text>
       {pub ? <><Partager big thing={bottleThing(SITE, { id: b.id, lat: b.lat!, lon: b.lon!, place: b.place ?? '' })} /><Text selectable numberOfLines={1} style={T.doux}>{url}</Text></>
         : b.suspended || b.status === 'finie' ? null : <Envoyer b={b} />}
+      {b.suspended || b.status === 'finie' ? null : <Prevenir />}
       {b.body || b.files?.length || (just && b.title) ? <Paper>{just && b.title ? <Text style={T.h2}>{b.title}</Text> : null}{b.body ? <Text style={T.lettre}>{b.body}</Text> : null}<Files files={b.files} /></Paper> : null}
       {placeText(b) ? <Text style={T.fort}>{placeText(b)}</Text> : null}
       {b.cover ? <PhotoLieu uri={fileUrl(b.cover.url)} /> : null}

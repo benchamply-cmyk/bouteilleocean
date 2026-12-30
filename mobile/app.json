@@ -42,8 +42,7 @@
         "isAndroidBackgroundLocationEnabled": true,
         "isAndroidForegroundServiceEnabled": false
       }],
-      "./plugins/sansPush.js",
-      "expo-notifications",
+      ["expo-notifications", { "mode": "production" }],
       "expo-background-task",
       "expo-sqlite",
       ["expo-secure-store", { "faceIDPermission": false }],

@@ -3,6 +3,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../lib/Api.php';
 require_once __DIR__ . '/../lib/Smtp.php';
 require_once __DIR__ . '/../lib/Trajet.php';
+require_once __DIR__ . '/../lib/Push.php';
 
 $fails = 0; $n = 0;
 function check(bool $ok, string $label): void { global $fails, $n; $n++; if (!$ok) $fails++; echo ($ok ? 'ok : ' : 'ÉCHEC : ') . $label . "\n"; }
@@ -28,10 +29,10 @@ $now = 1_800_000_000;
 $mails = [];
 $dir = sys_get_temp_dir() . '/bo-essais-' . bin2hex(random_bytes(4));
 $media = new Media($dir);
-$make = function (array $beta = [], array $more = [], ?Closure $route = null) use ($store, $media, &$mails, &$now): Api {
+$make = function (array $beta = [], array $more = [], ?Closure $route = null, ?Closure $push = null) use ($store, $media, &$mails, &$now): Api {
     return new Api($store, str_repeat('k', 32),
         function (string $to, string $s, string $b) use (&$mails): bool { $mails[] = [$to, $s, $b]; return true; },
-        function () use (&$now): int { return $now; }, $media, $beta, 'contact@exemple.fr', adminEmails: ['modo@exemple.fr'], review: $more, itinerary: $route);
+        function () use (&$now): int { return $now; }, $media, $beta, 'contact@exemple.fr', adminEmails: ['modo@exemple.fr'], review: $more, itinerary: $route, push: $push);
 };
 $api = $make();
 $call = function (string $m, string $p, ?string $token = null, ?array $in = null, string $ip = '1.1.1.1') use (&$api): array {
@@ -829,6 +830,65 @@ $store->run("UPDATE bottles SET files_shown = '[\"fichier-b\"]' WHERE id = 'sur-
 $redo = $call('POST', '/bottles/sur-place-01/again', $lou, ['id' => 'sur-place-02'])[1];
 check($redo['onsite'] === true && $redo['files_shown'] === array_column($store->all("SELECT id FROM media WHERE bottle_id = 'sur-place-02' AND rank_no = 1"), 'id') && $redo['files_shown'] !== ['fichier-b'], 'jeter à nouveau : ce qui était visible le reste, sur les copies');
 $call('DELETE', '/me', $lou); @rmdir($dir);
+
+// ---------- Notification immédiate ----------
+$sent = []; $answer = true; $had = $api;
+$api = $make(push: function (string $d, string $t, string $x, array $data, string $g) use (&$sent, &$answer): ?bool { $sent[] = [$d, $t, $x, $data]; return $answer; });
+$ines = $login('ines@exemple.fr'); $phone = str_repeat('ab', 32);
+$sea('sonne-0001', $ines, ['title' => 'Phare', 'shown' => ['title']]);
+$at = $store->one("SELECT lat, lon FROM bottles WHERE id = 'sonne-0001'") + ['accuracy' => 5];
+$at = ['lat' => (float)$at['lat'], 'lon' => (float)$at['lon']] + $at;
+$ring = function (string $ip) use ($call, &$api, $at, &$sent): array { $sent = []; $r = $call('POST', '/carte/sonne-0001/open', null, $at, $ip); $api->ringAll(); return $r; };
+$ring('9.2.0.1');
+check($sent === [], 'notification : rien sans téléphone inscrit');
+check($call('PUT', '/me/phone', $ines, ['device' => 'x'])[0] === 422 && $call('PUT', '/me/phone', null, ['device' => $phone])[0] === 401 && $call('PUT', '/me/phone', $ines, ['device' => $phone])[1] === ['on' => true], 'notification : téléphone inscrit, avec un compte');
+$r = $ring('9.2.0.2')[1]['receipt'];
+check(count($sent) === 1 && $sent[0][0] === $phone && str_contains($sent[0][2], 'Phare') && $sent[0][3] === ['page' => 'mienne', 'id' => 'sonne-0001'], 'notification : bouteille trouvée');
+$sent = []; $api->ringAll();
+check($sent === [], 'notification : une seule fois');
+$call('POST', '/carte/sonne-0001/open', null, $at + ['receipt' => $r], '9.2.0.2'); $api->ringAll();
+check($sent === [], 'notification : relire ne sonne pas');
+$call('POST', '/carte/sonne-0001/open', $ines, $at, '9.2.0.3'); $api->ringAll();
+check($sent === [], 'notification : l\'auteur ne se prévient pas lui-même');
+$call('POST', '/carte/sonne-0001/note', null, ['receipt' => $r, 'note' => 'Très secret']); $api->ringAll();
+check(count($sent) === 1 && $sent[0][1] === 'Tu as une réponse' && !str_contains(json_encode($sent, JSON_UNESCAPED_UNICODE), 'secret'), 'notification : réponse, sans son texte');
+$sea('sonne-0002', $ines, ['title' => 'Pour Paul', 'visibility' => 'privee']);
+$secret = $store->one("SELECT secret FROM bottles WHERE id = 'sonne-0002'")['secret'];
+$sent = []; $call('GET', "/b/$secret"); $call('GET', "/b/$secret"); $api->ringAll();
+check(count($sent) === 1 && $sent[0][1] === 'Ta bouteille est ouverte' && !str_contains($sent[0][2], 'Paul'), 'notification : bouteille privée ouverte par son lien, une fois, sans son titre');
+$sent = []; $call('POST', "/b/$secret/note", null, ['receipt' => str_repeat('z', 40), 'name' => 'Paul', 'note' => 'Reçue']); $api->ringAll();
+check(count($sent) === 1 && $sent[0][1] === 'Tu as une réponse', 'notification : réponse à une bouteille privée');
+$sea('sonne-0003', $ines, ['title' => 'Pour Léa', 'visibility' => 'privee', 'onsite' => true]);
+$secret = $store->one("SELECT secret FROM bottles WHERE id = 'sonne-0003'")['secret'];
+$sent = []; $call('POST', "/b/$secret/open", null, $at + ['receipt' => str_repeat('y', 40)]); $api->ringAll();
+check(count($sent) === 1 && $sent[0][1] === 'Ta bouteille est trouvée' && !str_contains($sent[0][2], 'Léa'), 'notification : bouteille privée ouverte sur place, sans son titre');
+$answer = null; $ring('9.2.0.4');
+check(count($sent) === 2 && $call('PUT', '/me/phone', $ines, ['device' => $phone])[1] === ['on' => false], 'notification en panne : un second essai, puis l\'app cherche elle-même');
+$answer = true; $ring('9.2.0.5');
+check($call('PUT', '/me/phone', $ines, ['device' => $phone])[1] === ['on' => true], 'notification rétablie');
+$other = $login('ivo@exemple.fr'); $call('PUT', '/me/phone', $other, ['device' => $phone]); $ring('9.2.0.6');
+check($sent === [], 'notification : un téléphone, un seul compte');
+$call('PUT', '/me/phone', $ines, ['device' => $phone]); $answer = false; $ring('9.2.0.7'); $answer = true; $ring('9.2.0.8');
+check($sent === [], 'notification : téléphone disparu, oublié');
+$call('PUT', '/me/phone', $ines, ['device' => $phone]); $call('POST', '/logout', $ines); $ring('9.2.0.9');
+check($sent === [] && $store->one('SELECT session FROM phones') === null, 'notification : plus rien après la déconnexion');
+$api = $had;
+check($call('PUT', '/me/phone', $other, ['device' => $phone])[1] === ['on' => false], 'sans clé Apple : l\'app cherche elle-même');
+$ec = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']); openssl_pkey_export($ec, $pem);
+$apns = new Push($store, $pem, 'ABC123DEFG', 'DEF123GHIJ', 'app', function () use (&$now): int { return $now; });
+$un = fn(string $v): string => (string)base64_decode(strtr($v, '-_', '+/'));
+$int = function (string $n): string { $n = ltrim($n, "\0"); if (ord($n[0]) > 127) $n = "\0$n"; return "\x02" . chr(strlen($n)) . $n; };
+$good = true;
+// Plusieurs signatures : leur longueur varie, et les zéros de tête doivent revenir.
+for ($k = 0; $k < 300; $k++) {
+    $store->remember('apns', ''); [$h, $p, $s] = explode('.', $jwt = $apns->token());
+    $rs = $int(substr($un($s), 0, 32)) . $int(substr($un($s), 32));
+    $good = $good && strlen($un($s)) === 64 && openssl_verify("$h.$p", "\x30" . chr(strlen($rs)) . $rs, openssl_pkey_get_details($ec)['key'], OPENSSL_ALGO_SHA256) === 1 && json_decode($un($p), true) === ['iss' => 'DEF123GHIJ', 'iat' => $now];
+}
+check($good, 'jeton Apple : signature valable');
+$now += 600; $same = $apns->token(); $now += 2000;
+check($same === $jwt && $apns->token() !== $jwt, 'jeton Apple : gardé, puis renouvelé avant une heure');
+check(Push::verdict(200, '') === true && Push::verdict(410, 'Unregistered') === false && Push::verdict(400, 'BadDeviceToken') === false && Push::verdict(403, 'InvalidProviderToken') === null && Push::verdict(0, '') === null, 'réponses d\'Apple');
 
 // ---------- Correction, limites, copie des données et vitesse ----------
 $rex = $login('rex@exemple.fr');

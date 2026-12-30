@@ -8,6 +8,7 @@ require_once $priv . '/lib/Api.php';
 require_once $priv . '/lib/Relay.php';
 require_once $priv . '/lib/Smtp.php';
 require_once $priv . '/lib/Trajet.php';
+require_once $priv . '/lib/Push.php';
 
 /** Clé secrète du serveur, tirée au premier démarrage puis conservée hors du dossier public. */
 function server_key(string $file): string
@@ -40,7 +41,8 @@ try {
         "From: Bouteille Ocean <$from>\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: 8bit", "-f$from"), time(...));
     $mail = $config['mail'] ?? $box->send(...);
     $api = new Api($store, $config['key'] ?? server_key($priv . '/cle'), $mail, time(...), new Media($config['media'] ?? $priv . '/fichiers'), $config['beta_emails'] ?? [], $config['contact'] ?? '', $config['site'] ?? 'https://bouteilleocean.com', $config['google_maps_key'] ?? '', $config['admin_emails'] ?? [], $config['review'] ?? [], $config['apple_team'] ?? '',
-        ($config['google_routes_key'] ?? '') === '' ? null : (new Trajet($config['google_routes_key']))->find(...));
+        ($config['google_routes_key'] ?? '') === '' ? null : (new Trajet($config['google_routes_key']))->find(...),
+        ($config['apns_key'] ?? '') === '' || ($config['apns_key_id'] ?? '') === '' || ($config['apple_team'] ?? '') === '' || !Push::possible() ? null : (new Push($store, $config['apns_key'], $config['apns_key_id'], $config['apple_team'], 'com.bouteilleocean.app', time(...)))->send(...));
     $headers = array_change_key_case(getallheaders(), CASE_LOWER);
     $uri = (string)preg_replace('#^/api(?=/|$)#', '', $_SERVER['REQUEST_URI'] ?? '/');
     $ip = Relay::clientIp($config['proxy_key'] ?? '', $headers, $_SERVER['REMOTE_ADDR'] ?? '', time());
@@ -80,8 +82,9 @@ if (isset($out['__raw'])) {
     exit;
 }
 echo json_encode($out, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
-// Une fois la réponse partie : contrôle de la boîte e-mail, e-mails de nouvelles, effacements prévus et bilan de la semaine, une fois par jour.
+// Une fois la réponse partie : notifications, contrôle de la boîte e-mail, e-mails de nouvelles, effacements prévus et bilan de la semaine, une fois par jour.
 if (isset($api)) {
     if (function_exists('fastcgi_finish_request')) fastcgi_finish_request();
+    try { $api->ringAll(); } catch (Throwable $e) { error_log('bouteille-ocean, notification : ' . $e->getMessage()); }
     try { $box?->verify((string)filemtime($priv . '/config.php')); $api->news(); $api->daily(); } catch (Throwable $e) { error_log('bouteille-ocean, tâche du jour : ' . $e->getMessage()); }
 }

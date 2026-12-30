@@ -24,6 +24,9 @@ echo "<?php\nreturn " . var_export([
     'review' => ['email' => trim((string)getenv('BO_REVIEW_EMAIL')), 'code' => trim((string)getenv('BO_REVIEW_CODE'))],
     // Pour que les liens du site s'ouvrent dans l'app iPhone.
     'apple_team' => trim((string)getenv('BO_APPLE_TEAM')),
+    // Notifications immédiates sur iPhone, facultatives : clé APNs (contenu du fichier .p8) et son identifiant.
+    'apns_key' => trim((string)getenv('BO_APNS_KEY_P8')),
+    'apns_key_id' => trim((string)getenv('BO_APNS_KEY_ID')),
     'proxy_key' => $need('BO_PROXY_KEY'),
     'google_maps_key' => trim((string)getenv('BO_GOOGLE_MAPS_KEY')),
     // Clé à part, jamais montrée : limitée à « Routes API ». Sans elle, l'app ouvre Google Maps.

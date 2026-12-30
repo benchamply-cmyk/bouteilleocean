@@ -78,6 +78,7 @@ const CONFIDENTIALITE: Doc = { title: tr('Confidentialité'), path: '/confidenti
   ] },
   { title: tr('Qui d\'autre reçoit des données'), items: [
     tr('OVH, en France, héberge le serveur, la base et les e-mails.'),
+    tr('app: Sur iPhone, si tu demandes à être prévenu, Apple transmet la notification : elle porte le numéro ou le titre public de la bouteille, jamais son message.'),
     tr('Netlify, aux États-Unis, publie le site et relaie les échanges de l\'app avec le serveur. OVH et Netlify tiennent leurs propres journaux techniques.'),
     tr('site: Google, si tu choisis ses vues de la carte, 3D comprise. Il reçoit alors ton adresse IP et ce que tu regardes sur la carte.'),
     tr('Quand tu cherches une adresse, notre serveur transmet les mots tapés à Photon, un service de komoot, en Allemagne, sans ton nom, ton compte ni ton adresse IP. Si tu colles un lien court de Google Maps, il demande à Google où ce lien mène. Nous ne gardons pas ces recherches.'),

@@ -86,11 +86,16 @@ final class Api
     /** Lien d'une bouteille privée : signes de son code, et réponses gardées par bouteille. */
     private const LINK_ABC = 'abcdefghjkmnpqrstuvwxyz23456789';
     private const ANSWERS = 20;
+    /** Notifications immédiates par jour et par compte. */
+    private const RINGS_A_DAY = 30;
     /** Étapes d'avant montrées dans une bouteille qui voyage. */
     private const LEGS = 20;
 
     /** Empreinte d'un mot de passe que personne n'a : même durée de calcul quand le compte n'existe pas. */
     private const NOBODY = '$2y$12$S9BMhdSULc6b.TfbtFewDOfDZNget8JyuBzzVQKS4NJbism.UcZuS';
+
+    /** @var array{string, array, string[], string[]}[] notifications à envoyer une fois la réponse partie */
+    private array $rings = [];
 
     /** Cookie à poser avec la réponse : une clé, '' pour l'effacer, null pour ne rien changer. */
     public ?string $cookie = null;
@@ -101,6 +106,7 @@ final class Api
      * @param string[] $betaEmails adresses admises pendant la bêta ; liste vide = inscription ouverte
      * @param string[] $adminEmails comptes qui ont accès à la modération
      * @param ?Closure(array $from, array $to, bool $walk): ?array $itinerary itinéraire (Trajet::find) ; absent sans clé Google
+     * @param ?Closure(string $device, string $title, string $text, array $data, string $group): ?bool $push notification immédiate (Push::send) ; absent sans clé Apple
      * @param array{email?: string, code?: string} $review compte de l'examinateur d'Apple, qui ne reçoit pas nos e-mails : code fixe à 6 chiffres
      */
     public function __construct(
@@ -118,6 +124,7 @@ final class Api
         private string $appleTeam = '',
         private ?Closure $itinerary = null,
         private Lieux $places = new Lieux(),
+        private ?Closure $push = null,
     ) {
         if (strlen($key) < 32) throw new InvalidArgumentException('Clé du serveur trop courte');
     }
@@ -220,6 +227,13 @@ final class Api
             if ($method === 'PATCH') return is_bool($in['mail_news'] ?? null) ? $this->wantNews($user, $in['mail_news']) : $this->rename($user, $in);
             if ($method === 'DELETE') return $this->deleteAccount($user);
         }
+        if ($path === '/me/phone') {
+            if ($method === 'PUT') return $this->keepPhone($user, $in);
+            if ($method === 'DELETE') {
+                $this->store->run('DELETE FROM phones WHERE session = ?', [$user['session']]);
+                return ['ok' => true];
+            }
+        }
         if ($method === 'POST' && $path === '/me/terms') {
             if (self::text($in, 'terms', 10) !== self::TERMS) throw new ApiError(409, 'conditions', 'Les conditions ont changé. Recharge la page, ou mets l\'app à jour.');
             $this->store->run('UPDATE users SET terms = ? WHERE id = ?', [self::TERMS, $user['id']]);
@@ -259,6 +273,7 @@ final class Api
             }
         }
         if ($method === 'POST' && $path === '/logout') {
+            $this->store->run('DELETE FROM phones WHERE session = ?', [$user['session']]);
             $this->store->run('DELETE FROM sessions WHERE token_hash = ?', [$user['session']]);
             $this->cookie = '';
             return ['ok' => true];
@@ -521,6 +536,49 @@ final class Api
         return ['ok' => true, 'mail_news' => $on];
     }
 
+    /** Garde le téléphone de cette connexion. « on » dit à l'app si les notifications partent d'ici : sinon, elle cherche les nouvelles elle-même. */
+    private function keepPhone(array $user, array $in): array
+    {
+        $device = strtolower(self::text($in, 'device', 200));
+        if (!preg_match('/^[a-f0-9]{64,200}$/', $device)) throw new ApiError(422, 'appareil', 'Demande illisible.');
+        if ($this->push === null) return ['on' => false];
+        // Un téléphone ne sert qu'un compte à la fois : le dernier connecté.
+        $this->store->transaction(function () use ($user, $device): void {
+            $this->store->run('DELETE FROM phones WHERE session = ? OR device = ?', [$user['session'], $device]);
+            $this->store->run('INSERT INTO phones (session, user_id, device) VALUES (?, ?, ?)', [$user['session'], $user['id'], $device]);
+        });
+        return ['on' => ($this->store->recall('push') ?? '') !== 'panne'];
+    }
+
+    /**
+     * Prévient l'auteur sur son téléphone, une fois la réponse partie. Apple transmet le texte : il ne dit rien du message, ni le titre s'il n'est pas public.
+     * @param array{string, string} $title en français, puis en anglais
+     * @param array{string, string} $what suite de « Ta bouteille… », de même
+     */
+    private function ring(array $b, array $title, array $what): void
+    {
+        if ($this->push === null || $b['suspended']) return;
+        [$fr, $en] = self::named($b['visibility'] === 'publique' && in_array('title', self::shown($b), true) ? $b : ['title' => ''] + $b);
+        $this->rings[] = [$b['user_id'], ['page' => 'mienne', 'id' => $b['id']], $title, ["$fr $what[0]", "$en $what[1]"]];
+    }
+
+    /** À appeler après chaque réponse. */
+    public function ringAll(): void
+    {
+        foreach (array_splice($this->rings, 0) as [$to, $data, $title, $text]) {
+            $phones = $this->store->all('SELECT p.device, u.lang FROM phones p JOIN sessions s ON s.token_hash = p.session JOIN users u ON u.id = p.user_id WHERE p.user_id = ? AND s.expires_at > ? AND u.blocked = 0', [$to, self::iso(($this->clock)())]);
+            // Une bouteille très visitée ne fait pas sonner sans arrêt.
+            if (!$phones || !$this->store->allow("sonnerie:$to", self::RINGS_A_DAY, 86400, ($this->clock)())) continue;
+            foreach ($phones as $p) {
+                $i = $p['lang'] === 'en' ? 1 : 0;
+                $send = fn(): ?bool => ($this->push)($p['device'], $title[$i], $text[$i], $data, $data['id']);
+                $ok = $send() ?? $send();
+                if ($ok === false) $this->store->run('DELETE FROM phones WHERE device = ?', [$p['device']]);
+                else $this->store->remember('push', $ok ? '' : 'panne');
+            }
+        }
+    }
+
     /** Supprime le compte et toutes ses bouteilles : les liens déjà partagés cessent de fonctionner. */
     private function deleteAccount(array $user): array
     {
@@ -531,7 +589,7 @@ final class Api
             $this->store->run('DELETE FROM blocks WHERE user_id = ? OR blocked_id = ?', [$user['id'], $user['id']]);
             $this->store->run('DELETE FROM finds WHERE user_id = ? OR (user_id IS NULL AND bottle_id IN (SELECT id FROM bottles WHERE user_id = ?))', [$user['id'], $user['id']]);
             foreach ($this->store->all('SELECT id FROM bottles WHERE user_id = ?', [$user['id']]) as $b) $this->unlink($b['id']);
-            foreach (['bottles', 'sessions', 'traces'] as $t) $this->store->run("DELETE FROM $t WHERE user_id = ?", [$user['id']]);
+            foreach (['bottles', 'sessions', 'traces', 'phones'] as $t) $this->store->run("DELETE FROM $t WHERE user_id = ?", [$user['id']]);
             $this->store->run('DELETE FROM login_codes WHERE email = ?', [$user['email']]);
             $this->store->run('DELETE FROM users WHERE id = ?', [$user['id']]);
         });
@@ -596,8 +654,8 @@ final class Api
         $opens = max($opens, $dropped);
         $expires = self::date($in, 'expires_at', $now);
         if ($expires !== null && $expires <= max($opens, $dropped)) throw new ApiError(422, 'fin', "La date de fin doit suivre la date d'ouverture.");
-        $held = false;
-        $this->store->transaction(function () use ($user, $id, $now, $dropped, $opens, $expires, &$held) {
+        $held = $new = false;
+        $this->store->transaction(function () use ($user, $id, $now, $dropped, $opens, $expires, &$held, &$new) {
             // Verrouille le compteur de l'auteur avant de relire la bouteille : deux jets simultanés se suivent.
             $this->store->run('UPDATE users SET next_num = next_num + 1 WHERE id = ?', [$user['id']]);
             $b = $this->own($user, $id);
@@ -624,11 +682,14 @@ final class Api
                 // Pendant la bêta, les auteurs sont connus. Une fois l'inscription ouverte, photos, voix et vidéos sont vues avant d'aller sur la carte.
                 $held = $parts !== [] && $this->betaEmails === [] && !$this->isAdmin($user);
             }
+            $new = true;
             if (!$this->store->allow('jet:' . $user['id'], self::THROWS_A_DAY, 86400, $now)) throw new ApiError(429, 'trop_de_bouteilles', self::THROWS_A_DAY . ' bouteilles par jour au plus. Celle-ci pourra partir demain.');
             $num = (int)$this->store->one('SELECT next_num FROM users WHERE id = ?', [$user['id']])['next_num'] - 1;
             $this->store->run('UPDATE bottles SET hints = ?, once = ?, preview = ?, after_id = ?, relay = ?, held = ?, contents = ?, num = ?, secret = ?, thrown_at = ?, arrives_at = ?, expires_at = ?, updated_at = ? WHERE id = ?',
                 [$b['hints'], (int)$b['once'], $b['preview'], $b['after_id'], (int)$b['relay'], (int)$held, json_encode((object)array_count_values(array_column($inside, 'kind'))), $num, self::linkCode(), self::iso($dropped), self::iso($opens), $expires === null ? null : self::iso($expires), self::iso($now), $id]);
         });
+        $before = $new && !$held ? $this->store->one('SELECT b.* FROM bottles b JOIN bottles n ON n.origin_id = b.id WHERE n.id = ? AND b.user_id <> n.user_id', [$id]) : null;
+        if ($before !== null) $this->ring($before, ['Ta bouteille voyage', 'Your bottle is travelling'], ['a été rejetée ailleurs, avec un mot de plus.', 'was thrown somewhere else, with one more note.']);
         if ($held) $this->tellModerator('Bouteille à vérifier', 'Une bouteille avec un fichier attend ton accord avant de paraître sur la carte.');
         return $this->mine($this->own($user, $id));
     }
@@ -909,7 +970,7 @@ final class Api
             if (!$whole) throw new ApiError(409, 'sur_place', "Cette bouteille s'ouvre seulement sur place. Mets l'app à jour pour l'ouvrir, ou ouvre son lien dans un navigateur.");
             return ['status' => 'a_ouvrir'] + $out;
         }
-        $this->store->run('UPDATE bottles SET opened_at = ?, news = ? WHERE id = ? AND opened_at IS NULL', [$now, $now, $b['id']]);
+        if ($this->store->run('UPDATE bottles SET opened_at = ?, news = ? WHERE id = ? AND opened_at IS NULL', [$now, $now, $b['id']]) === 1) $this->ring($b, ['Ta bouteille est ouverte', 'Your bottle is open'], ['a été ouverte avec son lien.', 'was opened with its link.']);
         return ['status' => 'ouverte', 'title' => $b['title'], 'body' => $b['body'], 'from' => $b['name'], 'files' => $this->files($b['id'])] + $this->wholePlace($b) + $out;
     }
 
@@ -1102,6 +1163,7 @@ final class Api
         if (!preg_match('/^[A-Za-z0-9_-]{32,64}$/', $receipt)) $receipt = self::secret();
         $this->store->run('INSERT INTO finds (id, token_hash, bottle_id, user_id, name, note, lat, lon, found_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
             [bin2hex(random_bytes(16)), $this->hash('find', $receipt), $id, $user['id'] ?? null, '', '', $b['lat'], $b['lon'], self::iso($at)]);
+        $this->ring($b, ['Ta bouteille est trouvée', 'Your bottle was found'], ['vient d\'être ouverte sur place.', 'was just opened on the spot.']);
         return $this->opened($b, $receipt, null, $user);
     }
 
@@ -1270,6 +1332,7 @@ final class Api
     {
         if ($this->store->run("UPDATE finds SET name = ?, note = ? WHERE id = ? AND name = '' AND note = ''", [$name, $note, $find]) !== 1) throw new ApiError(409, 'signe', 'Tu as déjà laissé un mot.');
         $this->store->run('UPDATE bottles SET news = COALESCE(news, ?) WHERE id = ?', [self::iso(($this->clock)()), $id]);
+        $this->ring($this->store->one('SELECT * FROM bottles WHERE id = ?', [$id]), ['Tu as une réponse', 'You got a reply'], ['a reçu un mot.', 'received a note.']);
         return ['ok' => true];
     }
 
@@ -1579,6 +1642,7 @@ final class Api
         if (!$this->store->first('jour', gmdate('Y-m-d', $now))) return;
         $before = fn(int $days): string => self::iso($now - $days * 86400);
         foreach (['sessions', 'login_codes'] as $t) $this->store->run("DELETE FROM $t WHERE expires_at < ?", [self::iso($now)]);
+        $this->store->run('DELETE FROM phones WHERE session NOT IN (SELECT token_hash FROM sessions)');
         $this->store->run('DELETE FROM reports WHERE closed_at < ?', [$before(self::KEEP_REPORTS)]);
         foreach ($this->store->all('SELECT id FROM bottles WHERE expires_at < ? AND thrown_at IS NOT NULL AND suspended = 0 LIMIT 200', [$before(self::KEEP_ENDED)]) as $b) $this->eraseBottle($b['id']);
         $idle = 'SELECT * FROM users WHERE COALESCE(seen_at, created_at) < ?';

@@ -13,7 +13,7 @@ final class Store
     }
 
     /** Version de la base attendue par ce code. Chaque évolution ajoute une étape à la fin de migrate(), sans toucher aux précédentes. */
-    public const VERSION = 12;
+    public const VERSION = 13;
 
     /**
      * Amène la base à la version du code, sans perdre de ligne. Appelé à chaque demande : une seule lecture quand il n'y a rien à faire.
@@ -40,6 +40,7 @@ final class Store
             if ($from < 10) $this->appareils();
             if ($from < 11) $this->visible();
             if ($from < 12) $this->voyage();
+            if ($from < 13) $this->telephones();
             if ($from < self::VERSION) $this->remember('version', (string)self::VERSION);
         } finally {
             if ($mysql) $this->one("SELECT RELEASE_LOCK(CONCAT(DATABASE(), '-evolution')) AS n");
@@ -126,6 +127,18 @@ final class Store
         $this->column('sessions', 'device', "VARCHAR(60) NOT NULL DEFAULT ''");
         $this->column('sessions', 'created_at', 'VARCHAR(20) NULL');
         $this->column('sessions', 'seen_at', 'VARCHAR(20) NULL');
+    }
+
+    /** Étape 12 : appareils à prévenir par une notification immédiate. Un par connexion : se déconnecter l'efface. */
+    private function telephones(): void
+    {
+        $this->db->exec('CREATE TABLE IF NOT EXISTS phones (
+            session VARCHAR(64) PRIMARY KEY,
+            user_id VARCHAR(32) NOT NULL,
+            device VARCHAR(200) NOT NULL
+        )');
+        // Le jeton signé pour Apple fait environ 200 signes.
+        if ($this->db->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql') $this->db->exec('ALTER TABLE etat MODIFY v VARCHAR(400) NOT NULL');
     }
 
     /** Étape 11 : une bouteille peut voyager, si son auteur le permet. origin_id : la bouteille que celle-ci prolonge. */
