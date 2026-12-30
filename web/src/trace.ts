@@ -3,7 +3,8 @@ import { frame } from '../../core/geo.ts';
 import { tr } from '../../core/langue.ts';
 import { api, session } from './api.ts';
 import { day, fill, h, sureButton } from './dom.ts';
-import { shareButton } from './lieu.ts';
+import { shareButton } from './partager.ts';
+import { traceThing } from '../../core/partage.ts';
 import { CoastMap } from './map.ts';
 
 /** Trace du compte connecté, ou null. */
@@ -21,7 +22,7 @@ export function traceBox(): HTMLElement {
     h('p.doux', {}, tr`Mise à jour le ${day(t.updated_at)}. ${t.secret ? tr('Toute personne qui a le lien peut la voir.') : tr('Toi seul la vois, sur la carte, une fois ton compte connecté.')}`),
     t.secret ? h('p.doux', {}, t.delay ? tr`Le lien ne montre pas les ${t.delay} derniers jours.` : tr('Le lien montre aussi ta dernière position.')) : null,
     h('div.actions', {}, ...(t.secret
-      ? [shareButton(tr('La trace de mon bateau'), `${location.origin}/trace/${t.secret}`), h('button.contour', { type: 'button', onclick: () => void act('DELETE', '/trace/partage') }, tr('Arrêter le partage'))]
+      ? [shareButton(() => traceThing(location.origin, t.secret!)), h('button.contour', { type: 'button', onclick: () => void act('DELETE', '/trace/partage') }, tr('Arrêter le partage'))]
       : [h('button.contour', { type: 'button', onclick: () => void act('POST', '/trace/partage', { delay: DELAY }) }, tr`Créer un lien, avec ${DELAY} jours de retard`),
         h('button.contour', { type: 'button', onclick: () => void act('POST', '/trace/partage', { delay: 0 }) }, tr('Créer un lien, sans retard'))])),
     sureButton(tr('Retirer ma trace'), tr('Effacer la trace et son lien ?'), () => act('DELETE', '/trace')), error] : []));

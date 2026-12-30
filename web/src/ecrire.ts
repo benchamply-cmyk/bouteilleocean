@@ -10,7 +10,7 @@ import { rewrite } from '../../core/voile.ts';
 import { veilBox } from './voile.ts';
 import { authorGuide, guideEditor } from './guide.ts';
 import { lookBox, moving, papier, phraseEditor } from './papier.ts';
-import { endOf, ENDS, HINT_M, metres, missing, PLACES, REACH, recap, setEnd, toFind, upToDate, warnings, type Ligne } from '../../core/recap.ts';
+import { FOLLOWS, RELAY, endOf, ENDS, HINT_M, metres, missing, PLACES, REACH, recap, setEnd, toFind, upToDate, warnings, type Ligne } from '../../core/recap.ts';
 import { placeLine } from './lieu.ts';
 import { bottle, day, fill, h, said, sureButton } from './dom.ts';
 import { chooseMap } from './fond.ts';
@@ -23,6 +23,8 @@ import { keepTrail, myTrail, type Before } from './parcours.ts';
 import { locate } from './position.ts';
 import { inviteNote } from './invitation.ts';
 import { contactField, sendBox } from './envoi.ts';
+import { bottleThing } from '../../core/partage.ts';
+import { shareButton } from './partager.ts';
 import { rollUp, throwAway } from './voyage.ts';
 import { tr } from '../../core/langue.ts';
 
@@ -35,7 +37,7 @@ function dateField(iso: string | null, changed: (iso: string | null) => void): H
   return i;
 }
 
-const blank = (): Draft => ({ id: crypto.randomUUID(), title: '', body: '', preview: '', shown: ['title', 'from', 'spot', 'city'], parts: [], files_shown: [], onsite: false, recipient: '', lat: null, lon: null, visibility: null, place: null, once: false, hints: [], after_id: '', media: [], spot: '', city: '', opens_at: null, expires_at: null, google: true, reach: REACH[0], phrase: null, paper: 'feuille', motion: 'pose' });
+const blank = (): Draft => ({ id: crypto.randomUUID(), title: '', body: '', preview: '', shown: ['title', 'from', 'spot', 'city'], parts: [], files_shown: [], onsite: false, recipient: '', lat: null, lon: null, visibility: null, place: null, once: false, hints: [], after_id: '', media: [], spot: '', city: '', opens_at: null, expires_at: null, google: true, reach: REACH[0], relay: false, phrase: null, paper: 'feuille', motion: 'pose' });
 const local = (): Draft | null => { try { return JSON.parse(localStorage.getItem(LOCAL) ?? 'null'); } catch { return null; } };
 
 const radio = (group: string, checked: boolean, label: string, hint: string, pick: () => void) =>
@@ -62,6 +64,9 @@ const googleBox = (on: boolean, changed: (on: boolean) => void) => h('div', {},
   h('label.oeil', {}, h('input', { type: 'checkbox', checked: on, onchange: (e: Event) => changed((e.target as HTMLInputElement).checked) }), tr('Visible aussi sur Google')),
   h('p.doux', {}, tr('Dans la recherche et dans Google Earth. Si tu l\'éteins plus tard, Google peut la montrer encore quelque temps.')));
 
+const relayBox = (on: boolean, changed: (on: boolean) => void) => h('div', {},
+  h('label.oeil', {}, h('input', { type: 'checkbox', checked: on, onchange: (e: Event) => changed((e.target as HTMLInputElement).checked) }), RELAY.label), h('p.doux', {}, RELAY.hint));
+
 export function writePage(id?: string): HTMLElement {
   const page = h('main.page.ecrire');
   if (!id) {
@@ -83,7 +88,7 @@ export function writePage(id?: string): HTMLElement {
 /** `base` : contenu enregistré au serveur, pour un brouillon repris. */
 function editor(page: HTMLElement, start: Draft, base?: string) {
   const d: Draft = upToDate({ ...blank(), ...start });
-  const fresh = !('created_at' in start);
+  const fresh = !('created_at' in start), follows = !!(start as Partial<MyBottle>).follows;
   // Aller voir Google Maps peut faire recharger la page au retour : l'étape et la recherche en cours sont gardées avec le reste.
   const left = resume(localStorage, d.id);
   let at: Step = left?.step ?? 1, asked = left?.asked ?? '', gone = false;
@@ -231,12 +236,14 @@ function editor(page: HTMLElement, start: Draft, base?: string) {
 
   // ---------- Récapitulatif : chaque ligne se touche pour changer son réglage ----------
   const edit: Partial<Record<Ligne, HTMLElement[]>> = {
-    qui: [who, toBox],
+    // Une bouteille qui voyage reste pour tout le monde.
+    qui: follows ? [h('p', {}, tr('À trouver sur la carte'))] : [who, toBox],
     vu: [veils.el],
     ouverture: [placeOf, reachBox, opening, opensBox],
     fin: [end],
     jeu: [guideBox, phraseEditor(d.phrase, (p) => { d.phrase = p; keep(); }), h('p.legende', {}, tr('Indices')), hintList, zoneNote, trailBox],
     lieu: [h('div.reglages', {}, h('label.champ', {}, tr('Nom du lieu (facultatif)'), spot), h('label.champ', {}, tr('Ville (facultatif)'), city)), cover, sheetNote],
+    voyage: [relayBox(d.relay, (on) => { d.relay = on; keep(); })],
     google: [googleBox(d.google, (on) => { d.google = on; keep(); })],
   };
   const rows: Partial<Record<Ligne, HTMLDetailsElement>> = {}, values: Partial<Record<Ligne, HTMLElement>> = {};
@@ -244,7 +251,7 @@ function editor(page: HTMLElement, start: Draft, base?: string) {
   for (const [k, inside] of Object.entries(edit) as [Ligne, HTMLElement[]][]) rows[k] = h('details', {}, h('summary', {}, ...line(k)), h('div.reglage', {}, ...inside)) as HTMLDetailsElement;
   const placeRow = h('button', { type: 'button', onclick: () => step(2) }, ...line('endroit'));
   if (!d.visibility) rows.qui!.open = true;
-  const summary = h('div.recap', {}, rows.qui!, placeRow, ...(['vu', 'ouverture', 'fin', 'jeu', 'lieu', 'google'] as const).map((k) => rows[k]!)), advice = h('div.recap-avis');
+  const summary = h('div.recap', {}, rows.qui!, placeRow, ...(['vu', 'ouverture', 'fin', 'voyage', 'jeu', 'lieu', 'google'] as const).map((k) => rows[k]!)), advice = h('div.recap-avis');
   const update = () => {
     const pub = d.visibility === 'publique';
     toBox.hidden = placeOf.hidden = d.visibility !== 'privee'; reachBox.hidden = !toFind(d); trailBox.hidden = !pub; guideBox.hidden = pub || !d.onsite; zoneNote.hidden = d.place === 'exacte' || !d.hints.length;
@@ -276,7 +283,7 @@ function editor(page: HTMLElement, start: Draft, base?: string) {
     step(3);
   } }, tr('Continuer'));
   const count = (n: number) => h('p.compte-pas', {}, tr`${n} sur 3`);
-  const first = h('div.temps', {}, h('div.titre-feuille', {}, count(1), h('h1', {}, tr('Écris ici')), inviteNote(tr('Pendant la bêta, jeter une bouteille est réservé aux invités. Sans compte, ton texte reste sur cet appareil.'))), h('div.plan-travail', {}, sheet, h('div.nuit', {}, extras)),
+  const first = h('div.temps', {}, h('div.titre-feuille', {}, count(1), h('h1', {}, tr('Écris ici')), follows ? h('p.conseil', {}, FOLLOWS) : null, inviteNote(tr('Pendant la bêta, jeter une bouteille est réservé aux invités. Sans compte, ton texte reste sur cet appareil.'))), h('div.plan-travail', {}, sheet, h('div.nuit', {}, extras)),
     h('div.cote', {}, h('p.annonce', {}, tr('Une fois jetée, son message ne change plus.')), look, files));
   const second = h('div.temps', {},
     h('div.entete', {}, small, h('div.bloc', {}, count(2), h('h1', { tabIndex: -1 }, tr('Où la jeter ?').replace(' ?', '\u00a0?')), h('p.doux', {}, tr('Ton message est dans la bouteille.')), h('button.lien', { type: 'button', onclick: () => step(1) }, tr('Dérouler la feuille')))),
@@ -304,7 +311,7 @@ function editor(page: HTMLElement, start: Draft, base?: string) {
 /** Ce qui se corrige encore après le jet : tout ce qui entoure la bouteille, jamais son message ni son vrai point. */
 function amendBox(page: HTMLElement, b: MyBottle): HTMLElement {
   const pub = b.visibility === 'publique', hints = b.hints.map((x) => ({ ...x })), media: Attached[] = [];
-  const next = { phrase: b.phrase, place: b.place!, spot: b.spot, city: b.city, google: b.google, expires_at: b.expires_at };
+  const next = { phrase: b.phrase, place: b.place!, spot: b.spot, city: b.city, google: b.google, relay: !!b.relay, expires_at: b.expires_at };
   // Mêmes cases qu'avant le jet. Le message, lui, ne change plus.
   const seen = upToDate({ ...b, hints: [] });
   let cover = !!b.cover || !!b.media?.some((m) => m.cover);
@@ -321,8 +328,8 @@ function amendBox(page: HTMLElement, b: MyBottle): HTMLElement {
   const save = h('button.contour', { type: 'button', onclick: async () => {
     save.disabled = true; say('');
     try {
-      const { google, phrase, ...both } = next, all = { ...both, preview: seen.preview, shown: seen.shown, parts: seen.parts, files_shown: seen.files_shown };
-      await api('PATCH', `/bottles/${b.id}`, { ...all, ...(pub ? { google } : {}), ...(toFind(b) ? { hints, phrase } : {}) });
+      const { google, relay, phrase, ...both } = next, all = { ...both, preview: seen.preview, shown: seen.shown, parts: seen.parts, files_shown: seen.files_shown };
+      await api('PATCH', `/bottles/${b.id}`, { ...all, ...(pub ? { google, relay } : {}), ...(toFind(b) ? { hints, phrase } : {}) });
       await sendFiles({ id: b.id, media }, say);
       const fresh = (await api<{ bottles: MyBottle[] }>('GET', '/bottles')).bottles.find((q) => q.id === b.id);
       if (fresh) thrown(page, fresh);
@@ -336,6 +343,7 @@ function amendBox(page: HTMLElement, b: MyBottle): HTMLElement {
     coverPicker(b.id, media, b.cover ?? null, (has) => { cover = has; redraw(); }),
     toFind(b) ? h('div', {}, phraseEditor(b.phrase, (p) => { next.phrase = p; }), h('p.legende', {}, tr('Indices')), hintsBox(hints, () => {})) : null,
     b.expires_at ? h('label.champ', {}, tr('Disparaît le (vide : jamais)'), dateField(next.expires_at, (at) => { next.expires_at = at; })) : null,
+    pub ? relayBox(next.relay, (on) => { next.relay = on; }) : null,
     pub ? googleBox(next.google, (on) => { next.google = on; }) : null, status, save);
 }
 
@@ -359,17 +367,16 @@ function thrown(page: HTMLElement, b: MyBottle, justNow = false) {
   const pub = b.visibility === 'publique';
   const url = `${location.origin}/carte/${b.id}`;
   const link = h('input', { value: url, readOnly: true, 'aria-label': tr('Lien à partager'), onfocus: () => link.select() });
-  const copy = h('button.bouton', { type: 'button', onclick: async () => {
+  const copy = h('button.contour', { type: 'button', onclick: async () => {
     try { await navigator.clipboard.writeText(url); copy.textContent = tr('Lien copié'); } catch { link.focus(); }
   } }, tr('Copier le lien'));
-  const share = 'share' in navigator ? h('button.contour', { type: 'button', onclick: () => navigator.share({ title: tr('Une bouteille à la mer'), url }).catch(() => {}) }, tr('Partager')) : null;
   const count = Object.fromEntries((['photo', 'voix', 'video'] as const).map((k) => [k, (b.media ?? []).filter((m) => m.kind === k && !m.cover).length]).filter(([, n]) => n));
   const open = Date.parse(b.arrives_at!) <= Date.now();
   page.classList.remove('temps-feuille');
   fill(page, departure(justNow ? h('h1.partie', { 'aria-label': tr('Elle est partie.') }, tr('Partie')) : said('h1', b.title, tr`Bouteille n° ${b.num}`)),
     b.suspended ? h('p.erreur', {}, tr`Cette bouteille a été signalée. Elle est retirée en attendant une vérification. Motif : ${motifLabel(b.motif ?? '')}.`) : null,
     h('p.grand-texte', {}, `${b.held ? tr('Elle est bien arrivée') : pub ? tr('Elle est sur la carte') : b.onsite ? tr('Elle s\'ouvre sur place, avec son lien') : tr('Elle se lit avec son lien')}. ${b.held ? tr('Elle contient un fichier : elle paraîtra sur la carte après une vérification.') : open ? tr('Elle peut déjà être ouverte.') : tr`Elle s'ouvrira le ${day(b.arrives_at!)}.`}`),
-    pub ? h('div.partage', {}, link, copy, share) : b.suspended || b.status === 'finie' ? null : sendBox(b),
+    pub ? h('div.partage', {}, link, shareButton(() => bottleThing(location.origin, { id: b.id, lat: b.lat!, lon: b.lon!, place: b.place ?? '' }), tr('Partager'), 'button.bouton'), copy) : b.suspended || b.status === 'finie' ? null : sendBox(b),
     b.body || justNow && b.title ? h(papier(b), {}, justNow && b.title ? said('h2', b.title) : null, b.phrase ? h('p.phrase.ecrit', {}, b.phrase.text) : null, moving(b.body)) : null,
     filesView(b.files) ?? (Object.keys(count).length ? h('p', {}, tr`Avec ${contents(count)}.`) : null),
     placeLine(b), b.cover ? h('img.photo-lieu', { src: b.cover.url, alt: tr('Photo du lieu') }) : null,
@@ -377,6 +384,7 @@ function thrown(page: HTMLElement, b: MyBottle, justNow = false) {
     h('p.doux', {}, `${formatPos({ lat: b.lat!, lon: b.lon! })}. ${pub ? (b.found ? tr`Trouvée ${b.found} fois.` : tr('Pas encore trouvée.')) : b.onsite ? (b.found ? tr('Déjà ouverte sur place.') : tr('Pas encore ouverte.')) : b.status === 'ouverte' ? tr('Déjà lue.') : tr('Pas encore lue.')}`),
     !pub && b.onsite && !b.suspended && b.status !== 'finie' ? authorGuide(b) : null,
     (pub || b.onsite ? b.found : b.words) ? logBook(b) : null,
+    b.trips?.length ? h('section', {}, h('h2', {}, tr('Elle voyage')), h('p', {}, b.trips.length > 1 ? tr`${b.trips.length} personnes l'ont rejetée ailleurs, avec leur mot.` : tr('Une personne l\'a rejetée ailleurs, avec son mot.')), h('div.actions', {}, ...b.trips.map((id, i) => h('a.contour', { href: `/carte/${id}` }, b.trips!.length > 1 ? tr`Voir sur la carte (${i + 1})` : tr('Voir sur la carte'))))) : null,
     b.suspended || b.held ? null : againBox(b),
     b.suspended || b.status === 'finie' ? null : amendBox(page, b),
     h('div.actions', {}, b.suspended ? null : keepButton({ id: b.id }), h('a.contour', { href: '/mes-bouteilles' }, tr('Voir mes bouteilles jetées')), h('a.contour', { href: '/ecrire' }, tr('En écrire une autre'))));

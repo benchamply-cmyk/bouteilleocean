@@ -60,6 +60,7 @@ const CONFIDENTIALITE: Doc = { title: tr('Confidentialité'), path: '/confidenti
     tr('La carte publique peut être téléchargée. Une copie déjà téléchargée ne disparaît pas quand tu supprimes ta bouteille.'),
     tr('Une bouteille privée se lit avec son lien. Toute personne qui a ce lien peut la lire.'),
     tr('Le contact de la personne à qui tu l\'envoies reste sur ton appareil. Un compte Instagram n\'est gardé avec la bouteille que si tu l\'écris dedans.'),
+    tr('Si tu coches « Elle peut voyager », qui trouve ta bouteille peut en jeter une autre ailleurs, où ton message et ses fichiers se lisent aussi. Si tu décoches ou supprimes la tienne, ils n\'y sont plus donnés.'),
     tr('La trace de ton bateau n\'est vue que de toi. Si tu crées un lien, toute personne qui l\'a peut la voir avec ta signature, jusqu\'à ce que tu arrêtes le partage.'),
     tr('Le mot, le prénom et la photo laissés dans une bouteille trouvée ou reçue sont lus par la personne qui l\'a écrite. Elle peut les retirer.'),
     tr('Une personne chargée de la modération peut lire une bouteille ou un mot signalé, et une bouteille publique qui contient un fichier.'),

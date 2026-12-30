@@ -1,7 +1,9 @@
-import { codeOf, firstName, letterIntro, letterSubject, letterText, letterUrl, mention, readContact, wayOf, WAYS, wayUrl, type Contact, type Way } from '../../core/partage.ts';
+import { channelOf, channelUrl, NAMES } from '../../core/canaux.ts';
+import { codeOf, firstName, letterThing, letterUrl, mention, readContact, type Contact } from '../../core/partage.ts';
 import { tr } from '../../core/langue.ts';
 import type { MyBottle } from './api.ts';
 import { fill, h } from './dom.ts';
+import { shareButton } from './partager.ts';
 
 /** Contact et mots du lien, par bouteille. Ils restent sur cet appareil : le serveur ne les reçoit pas. */
 const KEY = 'envois';
@@ -45,13 +47,11 @@ export function sendBox(b: MyBottle): HTMLElement {
   const copy = h('button.contour', { type: 'button', onclick: async () => { try { await copyLink(); note.textContent = tr('Lien copié. Dans un e-mail, il se colle avec ton texte.'); } catch { shown.focus(); } } }, tr('Copier le lien'));
   const draw = () => {
     shown.value = url();
-    const c = readContact(input.value), best = wayOf(c), text = letterText(b.recipient, url());
-    const order = [...WAYS].sort(([x], [y]) => Number(y === best) - Number(x === best));
-    const cls = (w: Way) => (w === best ? 'a.bouton' : 'a.contour');
-    fill(ways, ...order.map(([w, t]) => h(cls(w), { href: wayUrl(w, c, text, letterSubject()), target: w === 'whatsapp' || w === 'instagram' ? '_blank' : undefined, rel: 'noopener', onclick: () => {
-      if (w === 'instagram') { void navigator.clipboard?.writeText(text).catch(() => {}); note.textContent = tr('Message copié. Colle-le dans la conversation : Instagram ne laisse pas une autre app le préparer.'); }
-    } }, w === best && c ? tr`${t}, à ${c.kind === 'instagram' ? `@${c.value}` : c.value}` : t)),
-      'share' in navigator ? h('button.contour', { type: 'button', onclick: () => navigator.share({ title: letterSubject(), text: letterIntro(b.recipient), url: url() }).catch(() => {}) }, tr('Autre app')) : null);
+    const c = readContact(input.value), best = channelOf(c), t = letterThing(b.recipient, url(), c);
+    fill(ways, best && c ? h('a.bouton', { href: channelUrl(best, t, 'telephone'), target: best === 'instagram' ? '_blank' : undefined, rel: 'noopener', onclick: () => {
+      if (best === 'instagram') { void navigator.clipboard?.writeText(t.message).catch(() => {}); note.textContent = tr('Message copié. Colle-le dans Instagram, qui ne laisse pas une autre app le préparer.'); }
+    } }, tr`${NAMES[best]}, à ${c.kind === 'instagram' ? `@${c.value}` : c.value}`) : null,
+      shareButton(() => t, best ? tr('Choisir une autre app') : tr('Choisir une app'), best ? 'button.contour' : 'button.bouton'));
   };
   draw();
   return h('section.envoi', {}, h('h2', {}, name ? tr`Envoie-la à ${name}` : tr('Envoie-la')),

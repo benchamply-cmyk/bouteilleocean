@@ -5,7 +5,7 @@ import type { Draft } from '../core/types.ts';
 
 const NOW = Date.parse('2027-01-10T12:00:00Z');
 const d = (more: Partial<Draft> = {}): Draft => ({ id: 'x', title: 'Le phare', body: 'Bonjour', preview: '', shown: ['title', 'from', 'spot', 'city'], parts: null, files_shown: [], onsite: false, recipient: '', lat: 1, lon: 2, visibility: 'publique', place: 'exacte',
-  once: false, hints: [], after_id: '', media: [], google: true, reach: 100, spot: '', city: '', opens_at: null, expires_at: null, phrase: null, paper: 'feuille', motion: 'pose', ...more });
+  once: false, hints: [], after_id: '', media: [], google: true, reach: 100, relay: false, spot: '', city: '', opens_at: null, expires_at: null, phrase: null, paper: 'feuille', motion: 'pose', ...more });
 const rows = (x: Draft, more = {}) => Object.fromEntries(recap(x, { name: 'Sam', cover: false, ...more }, (iso) => iso.slice(0, 10)).map(([, k, v]) => [k, v]));
 
 test('rien ne part sans choix de l\'auteur', () => {
@@ -61,4 +61,12 @@ test('réglages qui se contredisent', () => {
 test('fin : intemporelle, unique, ou la date d\'une bouteille plus ancienne', () => {
   assert.deepEqual([endOf(d()), endOf(d({ once: true })), endOf(d({ expires_at: 'x' }))], ['jamais', 'unique', 'date']);
   assert.deepEqual([setEnd('jamais', 'x'), setEnd('unique', 'x'), setEnd('date', 'x')], [{ once: false, expires_at: null }, { once: true, expires_at: null }, { once: false, expires_at: 'x' }]);
+});
+
+test('le voyage : non au départ, et seulement pour une bouteille publique', () => {
+  const old = d({}) as Partial<Draft>; delete old.relay;
+  assert.equal(upToDate(old as Draft).relay, false, 'un brouillon d\'avant ne voyage pas');
+  const line = (x: Draft) => recap(x, { name: '', cover: false }, (t) => t).find(([k]) => k === 'voyage')?.[2] ?? '';
+  assert.match(line(d({ visibility: 'publique', relay: true })), /^oui/);
+  assert.equal(line(d({ visibility: 'privee', relay: true })), '');
 });
