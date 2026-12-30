@@ -82,6 +82,7 @@ export function Reglages() {
       </View> : null}
       <View style={S.bloc}>
         <Text accessibilityRole="header" style={T.h2}>{tr('À propos')}</Text>
+        <Link label={tr('Comment ça marche')} onPress={() => navigate('presentation')} />
         <Link label={tr("Conditions d'utilisation")} onPress={() => navigate('conditions')} />
         <Link label={tr("Confidentialité")} onPress={() => navigate('confidentialite')} />
         <Link label={tr("Mentions légales")} onPress={() => navigate('mentions')} />

@@ -19,34 +19,76 @@
   <link rel="stylesheet" href="/style.css">
   <link rel="alternate" hreflang="fr" href="https://bouteilleocean.com/">
   <link rel="alternate" hreflang="en" href="https://bouteilleocean.com/en/">
+  <script src="/entree.js"></script>
   <script type="module" src="/accueil.js"></script>
 </head>
 <body class="vitrine">
   <header class="haut">
     <a class="marque" href="/"><img src="/icone.svg" alt="" width="32" height="32">Bouteille Ocean</a>
-    <nav><a href="/carte">La carte</a><a href="/connexion" data-membre="non">Connexion</a><a href="/mes-bouteilles" data-membre="oui" hidden>Mes bouteilles</a><a href="/ecrire">Écrire</a></nav>
+    <nav><a href="/connexion" data-membre="non">Connexion</a><a class="large" href="/carte">Carte</a><a class="large" href="/mes-bouteilles">Mes bouteilles</a><a class="large" href="/passeport">Carnet de bord</a><a class="bouton" href="/ecrire">Écrire</a></nav>
   </header>
   <main>
     <section class="une soir nuit">
       <h1>Écris&nbsp;ici. On&nbsp;te&nbsp;lira là-bas.</h1>
-      <img class="devant pied-noye flotte" src="/images/pose.webp" alt="">
+      <img class="devant flotte" src="/images/pose.webp" alt="" width="729" height="1100">
       <div class="texte">
-        <p>Des messages en bouteille, partout dans le monde. Va les chercher et laisse le tien.</p>
-        <p>Pose une bouteille où tu veux sur la carte. Tout le monde voit l'aperçu. Pour lire la suite, il faut y aller.</p>
-        <p class="actions"><a class="bouton grand" href="/ecrire">Jeter une bouteille</a><a class="contour grand" href="/carte">Explorer la carte</a></p>
+        <p class="accroche">La chasse au trésor des messages en bouteille.</p>
+        <p>Quelqu'un laisse un message à un endroit réel. La carte t'en montre le début. Pour lire la suite, il faut y aller.</p>
+        <p class="actions"><a class="bouton grand" href="/carte">Explorer la carte</a><a class="contour grand" href="/ecrire">Jeter une bouteille</a></p>
       </div>
     </section>
-    <section class="faits">
-      <div><h2>Écris</h2><p>Un mot, une photo, ta voix. Tu choisis ce qui se voit et ce qui reste caché.</p></div>
-      <div><h2>Pose</h2><p>Ici, ou à l'autre bout du monde. Montre l'endroit exact, ou une zone à fouiller.</p></div>
-      <div><h2>Attends</h2><p>Assez près, la bouteille s'ouvre. Tu sais combien de personnes l'ont trouvée.</p></div>
+    <section class="duo">
+      <div class="nuit">
+        <h2>Tu cherches</h2>
+        <ol>
+          <li><h3>Choisis</h3><p>Chaque repère de la carte est une bouteille. Lis son aperçu.</p></li>
+          <li><h3>Vas-y</h3><p>Suis l'itinéraire. Parfois, des indices se dévoilent en approchant.</p></li>
+          <li><h3>Ouvre</h3><p>Assez près, le message s'ouvre sur ton téléphone. Laisse un mot à son auteur.</p></li>
+        </ol>
+        <p><strong>Aucun compte à créer.</strong></p>
+      </div>
+      <div>
+        <h2>Tu laisses</h2>
+        <ol>
+          <li><h3>Écris</h3><p>Un mot, une photo, ta voix. Tu choisis ce qui se voit et ce qui reste caché.</p></li>
+          <li><h3>Pose</h3><p>Ici, ou à l'autre bout du monde. Montre l'endroit exact, ou une zone à fouiller.</p></li>
+          <li><h3>Attends</h3><p>Quelqu'un passe, et la bouteille s'ouvre. Tu sais combien de personnes l'ont trouvée.</p></li>
+        </ol>
+        <p data-beta="oui"><strong>Avec un compte, sur invitation pendant la bêta.</strong></p>
+        <p data-beta="non" hidden><strong>Avec un compte gratuit.</strong></p>
+      </div>
+    </section>
+    <section class="exemple">
+      <h2>L'aperçu ici, le message là-bas</h2>
+      <p class="accroche">La bouteille est dans ton téléphone. L'endroit, lui, est bien réel.</p>
+      <div class="cote-a-cote">
+        <div><p><strong>Exemple. Sur la carte, tout le monde lit ça :</strong></p>
+          <div class="apercu nuit"><h3>La cale des pêcheurs</h3><p class="indice">Assieds-toi sur la cale et attends que le phare s'allume.</p><p>Le reste du message se lit sur place, à moins de 100 m.</p></div></div>
+        <div><p><strong>Une fois sur place, tu lis la suite :</strong></p>
+          <div class="papier"><h3>La cale des pêcheurs</h3><p class="texte">Mon grand-père amarrait son canot ici tous les soirs. Reste cinq minutes, et regarde le phare s'allumer. Laisse-moi un mot avant de partir.</p><p class="signature">Anne</p></div></div>
+      </div>
+    </section>
+    <section class="vitrine-carte">
+      <div class="fond" data-carte></div>
+      <div class="panneau">
+        <h2>Va les chercher</h2>
+        <p>Des messages sont cachés dans le monde. Leur aperçu se lit ici, le reste seulement sur place.</p>
+        <p class="actions"><a class="contour" href="/carte?proches">Voir les plus proches de moi</a></p>
+        <ul class="liste" data-liste hidden></ul>
+        <p class="actions"><a class="bouton" href="/carte">Voir toutes les bouteilles</a></p>
+      </div>
     </section>
     <section class="large-mer houle nuit">
       <h2>Même en pleine mer</h2>
       <p>Pas de réseau ? Ta bouteille garde le lieu et l'heure, et part à ton retour en ligne.</p>
       <p>Pour une seule personne ? Ne la mets pas sur la carte. Envoie-lui juste le lien.</p>
     </section>
+    <section class="bientot" data-beta="oui">
+      <div><h2>Bientôt sur iPhone et Android</h2>
+        <p>L'app est en test avec quelques proches. En attendant, la carte est ouverte à tous dans ton navigateur. Pour jeter ta propre bouteille dès maintenant, demande une invitation.</p></div>
+      <a class="bouton grand" href="mailto:contact@bouteilleocean.com?subject=Invitation%20Bouteille%20Ocean">Demander une invitation</a>
+    </section>
   </main>
-  <footer class="bas"><a href="/conditions">Conditions</a><a href="/confidentialite">Confidentialité</a><a href="/mentions-legales">Mentions légales</a><a href="/en/" lang="en" data-langue="en">English</a></footer>
+  <footer class="bas"><a href="/conditions">Conditions</a><a href="/confidentialite">Confidentialité</a><a href="/mentions-legales">Mentions légales</a><a href="mailto:contact@bouteilleocean.com">Nous écrire</a><a href="/en/?presentation" lang="en" data-langue="en">English</a></footer>
 </body>
 </html>

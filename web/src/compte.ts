@@ -13,6 +13,7 @@ import { passwordBox, passwordForm } from './motdepasse.ts';
 import { deviceName, devicesBox, protect } from './appareils.ts';
 import { trailList } from './parcours.ts';
 import { forgetNews, freshNews } from './nouvelles.ts';
+import { inviteNote } from './invitation.ts';
 import { again, go } from './nav.ts';
 import { LANG, tr } from '../../core/langue.ts';
 
@@ -48,6 +49,8 @@ export function loginPage(back: string, byCode = false): HTMLElement {
   };
   const head = () => h('header.affiche.houle.nuit', {}, h('h1', {}, tr('Connexion')));
   const stay = () => tr('Cet appareil reste ensuite connecté, sauf si tu ne l\'utilises pas pendant 6 mois.');
+  const why = () => h('p', {}, h('strong', {}, tr('Un compte sert à jeter des bouteilles et à garder ton carnet de bord. Pour chercher, tu n\'en as pas besoin.')));
+  const invite = () => inviteNote(tr('Pendant la bêta, les comptes sont ouverts sur invitation.'));
   const other = (label: string, act: () => void) => h('button.lien', { type: 'button', onclick: () => { error.textContent = ''; act(); } }, label);
   const enter = async (r: Entered, next: () => void) => {
     session.set(r.token);
@@ -59,25 +62,25 @@ export function loginPage(back: string, byCode = false): HTMLElement {
   const askPassword = (value = '') => {
     const email = h('input', { type: 'email', name: 'username', required: true, autocomplete: 'username', value });
     const password = h('input', { type: 'password', name: 'current-password', required: true, autocomplete: 'current-password' });
-    fill(page, head(), waitingList(), h('p.doux', {}, stay()),
+    fill(page, head(), waitingList(), why(), h('p.doux', {}, stay()),
       form(async () => enter(await api<Entered>('POST', '/auth/password', { email: email.value, password: password.value, lang: LANG, device: deviceName() }), () => go(back)),
         h('label.champ', {}, tr('Ton adresse e-mail'), email), h('label.champ', {}, tr('Mot de passe'), password)),
       h('p.doux', {}, tr('Première fois, mot de passe oublié, ou pas envie d\'en avoir un ?')),
-      h('button.contour.grand', { type: 'button', onclick: () => { error.textContent = ''; askEmail(email.value); } }, tr('Recevoir un code par e-mail')));
+      h('button.contour.grand', { type: 'button', onclick: () => { error.textContent = ''; askEmail(email.value); } }, tr('Recevoir un code par e-mail')), invite());
     (value ? password : email).focus();
   };
   const askEmail = (value = '') => {
     const email = h('input', { type: 'email', name: 'username', required: true, autocomplete: 'username', value });
     fill(page, head(), waitingList(), h('p.doux', {}, tr('On t\'envoie un code par e-mail. Tu pourras ensuite choisir un mot de passe, à enregistrer sur ton appareil.')),
       form(async () => { await api('POST', '/auth/code', { email: email.value, lang: LANG }); askCode(email.value); }, h('label.champ', {}, tr('Ton adresse e-mail'), email)),
-      other(tr('J\'ai un mot de passe'), () => askPassword(email.value)));
+      other(tr('J\'ai un mot de passe'), () => askPassword(email.value)), invite());
     email.focus();
   };
   const askCode = (email: string) => {
     const code = h('input.code', { inputMode: 'numeric', autocomplete: 'one-time-code', required: true, maxLength: 7 });
     fill(page, h('h1', {}, tr('Ton code')), h('p.doux', {}, tr`Si ${email} fait partie des testeurs, un code à 6 chiffres vient d'arriver. Regarde aussi dans les indésirables.`),
       form(async () => enter(await api<Entered>('POST', '/auth/verify', { email, code: code.value, lang: LANG, device: deviceName() }), () => (byCode || !localStorage.getItem(NO_PASSWORD) ? choose(email) : go(back))), h('label.champ', {}, tr('Code à 6 chiffres'), code)),
-      other(tr('Changer d\'adresse ou recevoir un autre code'), () => askEmail(email)));
+      other(tr('Changer d\'adresse ou recevoir un autre code'), () => askEmail(email)), invite());
     code.focus();
   };
   const choose = (email: string) => fill(page, h('h1', {}, tr('Mot de passe')), h('p.doux', {}, tr('Accepte de l\'enregistrer quand ton appareil le propose : il se remplira tout seul la prochaine fois.')),

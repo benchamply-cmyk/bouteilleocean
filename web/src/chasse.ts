@@ -14,7 +14,7 @@ import { searchBox } from './recherche.ts';
 import { myTrace } from './trace.ts';
 import { pointsOf } from '../../core/trace.ts';
 import { locate, type Fix } from './position.ts';
-import { LOCALE, tr } from '../../core/langue.ts';
+import { LANG, LOCALE, tr } from '../../core/langue.ts';
 
 /** Rayon affiché, en km, autour d'une position approximative. */
 export const RADIUS: Record<Place, number> = { exacte: 0, quartier: ZONE_M.quartier / 1000, region: ZONE_M.region / 1000 };
@@ -117,8 +117,11 @@ export function mapPage(wanted?: string): HTMLElement {
   /** Bouteilles d'un même endroit, touchées ensemble sur la carte. */
   let stack: string[] | null = null, shown = 100, partial = false;
   // Une version plus ancienne de l'app ouvre ici la vue 3D sur un endroit. L'adresse s'efface : recharger la page ne la relance pas.
+  // Bouton « Voir les plus proches de moi » de la page d'accueil.
+  const near = !wanted && new URLSearchParams(location.search).has('proches');
+  try { localStorage.setItem('carte-vue', '1'); } catch { /* stockage refusé : l'accueil se montrera encore */ }
   const relief = wanted ? null : read3d(location.hash);
-  if (relief) history.replaceState(null, '', '/carte');
+  if (relief || near) history.replaceState(null, '', '/carte');
   const map = chooseMap({ onSelect: (id) => select(id), onStack: (ids) => { stack = ids; list(); panel.scrollTo(0, 0); } }, relief);
   let seen = foundIds();
   /** Trace du bateau de la personne connectée : elle seule la reçoit. */
@@ -161,11 +164,11 @@ export function mapPage(wanted?: string): HTMLElement {
     box.set(bottles);
     drawList();
     fill(panel, intro(), boat,
-      bottles.length > 1 ? h('button.contour', { type: 'button', onclick: (e: Event) => around(e.currentTarget as HTMLButtonElement) }, me ? tr('Actualiser ma position') : tr('Voir les plus proches de moi')) : null,
+      bottles.length > 1 ? h('button.contour', { type: 'button', 'data-proches': '', onclick: (e: Event) => around(e.currentTarget as HTMLButtonElement) }, me ? tr('Actualiser ma position') : tr('Voir les plus proches de moi')) : null,
       bottles.length
         ? h('div', {}, box.el, results)
         : h('div.vide', {}, h('p', {}, tr('Aucune bouteille sur la carte pour l\'instant.')), h('a.bouton', { href: '/ecrire' }, tr('Jeter la première'))),
-      h('p.petit', {}, h('a', { href: '/confidentialite' }, tr('Confidentialité'))));
+      h('p.petit', {}, h('a', { href: LANG === 'fr' ? '/?presentation' : '/en/?presentation' }, tr('Comment ça marche')), ' · ', h('a', { href: '/confidentialite' }, tr('Confidentialité'))));
   };
 
   const around = async (b: HTMLButtonElement) => {
@@ -233,6 +236,7 @@ export function mapPage(wanted?: string): HTMLElement {
     merge();
     list();
     void syncFound().then((more) => { if (more && results.isConnected) drawList(); });
+    if (near) { const b = panel.querySelector<HTMLButtonElement>('[data-proches]'); if (b) void around(b); }
     if (!wanted) return;
     if (bottles.some((b) => b.id === wanted)) select(wanted);
     else panel.prepend(h('p.erreur', { role: 'alert' }, tr('Cette bouteille n\'est plus sur la carte.')));

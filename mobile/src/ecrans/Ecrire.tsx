@@ -17,6 +17,7 @@ import { api, ApiError, fileUrl } from '../api';
 import { myKnown, refreshMine } from '../carte';
 import { dropFiles, sendFiles, waiting } from '../envoi';
 import { dropFile, keepFile, localFile, shrinkPhoto } from '../fichiers';
+import { Invitation } from '../invitation';
 import { FileItem } from '../lettre';
 import type { Props } from '../nav';
 import { PhotoLieu, placeText } from '../lieu';
@@ -281,7 +282,8 @@ function Editor({ start, fresh, reset }: { start: Draft & { files?: FileView[]; 
     <View ref={root} collapsable={false} style={{ flex: 1 }}>
     {!rolled ? <Page key="feuille" top={fresh}>
       {light}
-      <Bandeau photo="houle" height={264} under={under}><Titre text={tr("Écris ici")} max={100} color={C.jaune} /></Bandeau>
+      <Bandeau photo="houle" height={264} under={under}><Titre text={tr("Écris ici")} max={100} color={C.jaune} />
+        <Invitation covered={70} text={tr('Jeter une bouteille demande un compte, ouvert sur invitation pendant la bêta. Ton texte reste sur cet appareil en attendant.')} /></Bandeau>
       <View ref={sheet} collapsable={false} style={{ marginTop: -70 }}><Paper>
         {titled ? <TextInput testID="titre" accessibilityLabel={tr("Titre")} autoFocus={!d.title} placeholder={tr("Ton titre")} placeholderTextColor="#4C6B77" maxLength={120} multiline scrollEnabled={false} submitBehavior="blurAndSubmit" value={d.title} onChangeText={(title) => put({ title: title.replace(/\n+/g, ' ') })} style={SHEET.titre} /> : null}
         <TextInput testID="message" accessibilityLabel={tr("Message")} placeholder={tr("Écris ce que tu veux…")} placeholderTextColor="#4C6B77" multiline scrollEnabled={false} maxLength={5000} value={d.body} onChangeText={(body) => put({ body })} style={SHEET.corps} />
