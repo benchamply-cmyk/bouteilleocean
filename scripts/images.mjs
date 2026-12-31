@@ -4,9 +4,13 @@ import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
-const full = readFileSync('web/public/icone.svg', 'utf8').replace(' rx="224"', '');
-const symbol = full.replace(/<rect [^>]*fill="url\(#g\)"\/>/, '');
-const bare = symbol.replace(/<path d="M512 \d+V128"[^>]*\/>/g, '');
+const logo = readFileSync('web/public/icone.svg', 'utf8');
+// Le téléphone arrondit lui-même les coins : le contour jaune remplit les angles.
+const full = logo.replace('<g clip-path="url(#d)">', '<rect width="1024" height="1024" fill="#ECC55C"/><g>');
+const symbol = logo.replace(/<g clip-path="url\(#d\)">.*?<\/g>/, '');
+// Android découpe l'icône en rond ou en carré : le disque blanc tient dans la zone toujours visible, le jaune autour vient d'app.json.
+const bare = symbol.replace('</defs>', '</defs><circle cx="512" cy="512" r="312" fill="#FFFBF1"/>').replace('scale(0.84)', 'scale(0.56)');
+const night = symbol.replaceAll('#FAF0D2', '#164F68').replaceAll('#F1D487', '#1F6079').replaceAll('#1F6B82', '#FFFBF1').replaceAll('#12485F', '#ECC55C');
 
 const browser = await chromium.launch(), page = await browser.newPage();
 async function draw(svg, width, height, path, { margin = 0, opaque = false } = {}) {
@@ -17,8 +21,9 @@ async function draw(svg, width, height, path, { margin = 0, opaque = false } = {
 await draw(full, 192, 192, 'web/public/icone-192.png', { opaque: true });
 await draw(full, 512, 512, 'web/public/icone-512.png', { opaque: true });
 await draw(full, 1024, 1024, 'mobile/assets/icone.png', { opaque: true });
-await draw(bare, 1024, 1024, 'mobile/assets/icone-android.png', { margin: 120 });
+await draw(bare, 1024, 1024, 'mobile/assets/icone-android.png');
 await draw(symbol, 1024, 1024, 'mobile/assets/ouverture.png');
+await draw(night, 1024, 1024, 'mobile/assets/ouverture-nuit.png');
 
 // Repère de carte : une épingle bleu nuit, la bouteille en verre clair et sa lettre jaune. Déjà ouverte : une petite bouteille cassée, sans épingle. Proportions dans core/affiche.ts.
 for (const [name, width, height] of [['repere', 62, 78], ['repere-ouvert', 48, 48]]) {
