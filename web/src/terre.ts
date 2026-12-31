@@ -69,13 +69,13 @@ function dressed(img: ImageBitmap): HTMLCanvasElement {
   return c;
 }
 
-/** Fait tourner le globe dans `place`. Sans WebGL ou sans image, l'océan bleu de la page suffit. */
-export async function spin(place: HTMLElement): Promise<void> {
+/** Fait tourner le globe dans `place`. `file` : son image, quand elle ne vient pas du site. Sans WebGL ou sans image, l'océan bleu de la page suffit. */
+export async function spin(place: HTMLElement, file?: Blob): Promise<void> {
   const canvas = h('canvas', { role: 'img', 'aria-label': tr('Globe qui tourne, avec les océans et les continents.') }), gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false });
   if (!gl) return;
   const small = place.clientWidth * Math.min(2, devicePixelRatio) < 1100 || gl.getParameter(gl.MAX_TEXTURE_SIZE) < 4096;
   const [img] = await Promise.all([
-    fetch(small ? '/images/terre-petite.webp' : '/images/terre.webp').then((r) => (r.ok ? r.blob() : Promise.reject(new Error('globe')))).then((b) => createImageBitmap(b)),
+    (file ? Promise.resolve(file) : fetch(small ? '/images/terre-petite.webp' : '/images/terre.webp').then((r) => (r.ok ? r.blob() : Promise.reject(new Error('globe'))))).then((b) => createImageBitmap(b)),
     document.fonts.load('italic 12px "IM Fell English"'), document.fonts.load('12px "IM Fell English SC"'),
   ]);
   const program = gl.createProgram();

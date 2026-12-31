@@ -41,7 +41,7 @@ export function Globe({ markers, trace, dots, user, fly, sight, low = 14, onShow
           else if (m?.t === 'point') onPoint?.(m.p);
           else if (m?.t === 'lieu') onSight({ p: m.p, km: m.km });
         }} />
-      {shown ? null : <View style={{ position: 'absolute', left: 14, bottom: 14, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, minHeight: 44, backgroundColor: C.nuit }}><ActivityIndicator color={C.jaune} /><Text style={T_NUIT.p}>{tr('Le globe 3D se charge…')}</Text></View>}
+      {shown ? null : <View style={{ position: 'absolute', left: 14, bottom: 14, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, minHeight: 44, borderRadius: 22, backgroundColor: C.nuit }}><ActivityIndicator color={C.jaune} /><Text style={T_NUIT.p}>{tr('Le globe 3D se charge…')}</Text></View>}
     </View>
   );
 }

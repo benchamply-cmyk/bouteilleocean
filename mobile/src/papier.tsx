@@ -94,7 +94,7 @@ export function Papiers({ d, put }: { d: Draft; put: (more: Partial<Draft>) => v
       <Text accessibilityRole="header" style={T.h2}>{tr('Papier')}</Text>
       <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
         {PAPERS.map(([v, label, hint]) => <Pressable key={v} accessibilityRole="radio" accessibilityLabel={label} accessibilityHint={hint} accessibilityState={{ checked: d.paper === v }} onPress={() => pick({ paper: v })}
-          style={{ flexGrow: 1, flexBasis: '45%', borderWidth: 4, borderColor: d.paper === v ? P.plein : 'transparent' }}>
+          style={{ flexGrow: 1, flexBasis: '45%', borderWidth: 2, borderRadius: 18, padding: 2, borderColor: d.paper === v ? P.choisi : 'transparent' }}>
           <Paper flat paper={v} style={{ padding: 14, minHeight: 64, justifyContent: 'center' }}><Nom text={label} /></Paper>
         </Pressable>)}
       </View>
@@ -122,7 +122,7 @@ export function EcrirePhrase({ phrase, onChange }: { phrase: Phrase | null; onCh
         <Text style={T.label}>{tr('Elle commence à se dévoiler')}</Text>
         <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {HINT_M.map((m) => <Pressable key={m} accessibilityRole="radio" accessibilityState={{ checked: p.m === m }} accessibilityLabel={tr`À moins de ${metres(m)}`} onPress={() => change({ m })}
-            style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, borderWidth: 3, borderColor: P.bord, backgroundColor: p.m === m ? P.plein : undefined }}><Text style={[T.label, p.m === m && { color: P.surPlein }]}>{metres(m)}</Text></Pressable>)}
+            style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 22, borderWidth: 1, borderColor: p.m === m ? P.plein : P.encre, backgroundColor: p.m === m ? P.plein : undefined }}><Text style={[T.label, p.m === m && { color: P.surPlein }]}>{metres(m)}</Text></Pressable>)}
         </View>
         <Options value={p.by} onPick={(by) => change({ by })} list={BYS} />
         <Text style={T.label}>{tr('À mi-chemin, on lira')}</Text>

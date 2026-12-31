@@ -102,7 +102,11 @@ export function drawGround(canvas: HTMLCanvasElement, o: Sheet, ready: () => voi
         // Une terre coupée au 180e méridien n'a pas de côte à cet endroit.
         if (last && !(Math.abs(lon) > 179.98 && Math.abs(last[0]) > 179.98)) line.lineTo(x, y); else line.moveTo(x, y);
       });
-      if (pts.length) { fill.closePath(); if (Math.abs(pts[0][0]) < 179.98) line.closePath(); }
+      if (!pts.length) continue;
+      fill.closePath();
+      // Retour au premier point. `closePath` irait au dernier point levé, au 180e méridien : un trait barrerait la Russie.
+      const [lon, lat] = pts[0];
+      if (!(Math.abs(lon) > 179.98 && Math.abs(pts.at(-1)![0]) > 179.98)) line.lineTo(X(mercX(lon) + n), Y(mercY(lat)));
     }
     return { fill, line };
   };

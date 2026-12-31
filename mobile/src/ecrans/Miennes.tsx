@@ -30,7 +30,7 @@ async function exportKml(): Promise<void> {
   await shareText(KML_FILE, myKml(await refreshMine()));
 }
 
-export function Miennes({ head }: { head: ReactNode }) {
+export function Miennes({ head, plus }: { head: ReactNode; /** Océan ajouté pendant la bulle de guidage. */ plus: number }) {
   const { P, T, L } = useLook();
   const { navigate } = useNavigation();
   useStock();
@@ -49,7 +49,7 @@ export function Miennes({ head }: { head: ReactNode }) {
     navigate('lettre', { secret });
   });
   return (
-    <Page top head={head}>
+    <Page top plus={plus} ocean="pacifique">{head}
       {queue.length + stops.length + notes.length ? <View style={S.bloc}>
         <Text accessibilityRole="header" style={T.h2}>{tr('En attente de réseau')}</Text>
         {queue.map((w) => <View key={w.draft.id} style={L.rangee}>
@@ -77,7 +77,7 @@ export function Miennes({ head }: { head: ReactNode }) {
             <View key={b.id} style={L.rangee}>
               <Pressable accessibilityRole="button" onPress={() => navigate(b.status === 'brouillon' ? 'brouillon' : 'mienne', { id: b.id })} style={S.ligne}>
                 <Affichette id={b.id} width={58} />
-                <View style={{ flex: 1 }}><Nom said={b.title} or={b.num ? tr`Bouteille n° ${b.num}` : tr('Sans titre')} /><Text style={T.doux}>{state(b)}</Text>{fresh[b.id] ? <Text style={[T.label, { alignSelf: 'flex-start', paddingHorizontal: 8, backgroundColor: P.plein, color: P.surPleinTexte, fontSize: 14 }]}>{tr('Nouveau')}</Text> : null}</View>
+                <View style={{ flex: 1 }}><Nom said={b.title} or={b.num ? tr`Bouteille n° ${b.num}` : tr('Sans titre')} /><Text style={T.doux}>{state(b)}</Text>{fresh[b.id] ? <Text style={[T.label, { alignSelf: 'flex-start', paddingHorizontal: 8, borderRadius: 11, overflow: 'hidden', backgroundColor: P.plein, color: P.surPlein, fontSize: 14 }]}>{tr('Nouveau')}</Text> : null}</View>
               </Pressable>
               {b.suspended ? null : <Confirm label={tr("Supprimer")} sure={tr("Supprimer pour toujours ?")} act={() => run(async () => { await api('DELETE', `/bottles/${b.id}`); setBottles(await refreshMine()); })} />}
             </View>))}</View>

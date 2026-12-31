@@ -17,11 +17,11 @@ const server = createServer((q, r) => {
   const file = `web/public${q.url}`;
   if (file.endsWith('.css')) r.setHeader('content-type', 'text/css');
   if (existsSync(file)) r.end(readFileSync(file)); else { r.statusCode = 404; r.end(); }
-}).listen(8099);
+}).listen(8098);
 const browser = await chromium.launch();
 const make = async (locale, name, o, q = 0.72) => {
   const tab = await browser.newPage({ locale });
-  await tab.goto('http://localhost:8099/');
+  await tab.goto('http://localhost:8098/');
   const url = await tab.evaluate(([o, q]) => window.dessine(o, 'image/webp', q), [o, q]);
   writeFileSync(`web/public/images/${name}.webp`, Buffer.from(url.split(',')[1], 'base64'));
   await tab.close();

@@ -6,17 +6,15 @@ appId: com.bouteilleocean.app
 - extendedWaitUntil: { visible: 'Explorer la carte', timeout: 60000 }
 - takeScreenshot: vues/0-accueil
 - tapOn: 'Explorer la carte'
+# Les bulles de guidage ne se montrent qu'une fois.
+- extendedWaitUntil: { visible: 'Passer', timeout: 60000 }
+- tapOn: 'Passer'
 - extendedWaitUntil: { visible: '.*(Le phare|La dune).*', timeout: 60000 }
 # Les repères arrivent après la liste.
 - runScript: { file: pause.js, env: { SECONDES: '8' } }
 - takeScreenshot: vues/1-carte
-# La carte s'ouvre sur le dessin de Bouteille Ocean. Le globe 3D se choisit dans le menu ou au premier toucher, et les bouteilles restent.
-# Android lit aussi la vue choisie à la suite.
-- tapOn: 'Affichage de la carte.*'
-- extendedWaitUntil: { visible: 'Globe 3D.*', timeout: 20000 }
-- takeScreenshot: vues/1b-affichages
+# La carte s'ouvre sur le dessin de Bouteille Ocean. Le globe 3D se choisit en haut de la carte ou au premier toucher, et les bouteilles restent.
 - tapOn: 'Globe 3D.*'
-- extendedWaitUntil: { notVisible: 'Notre Carte.*', timeout: 20000 }
 - runScript: { file: pause.js, env: { SECONDES: '4' } }
 - takeScreenshot: vues/1c-globe
 # Recherche et filtres : le volet monte et montre les champs.

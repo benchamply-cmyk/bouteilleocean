@@ -68,15 +68,15 @@ function Environs({ plan, name, zone, me = null, trails, height = 340 }: { plan:
   // Le fond ne change pas pendant la marche : il ne se redessine qu'avec le zoom, qui fixe l'épaisseur des traits.
   const ground = useMemo(() => all.map((s, i) => <Path key={i} d={s.d} fill={s.fill ?? 'none'} stroke={s.stroke} strokeWidth={s.w ? s.w * mpp : 0} strokeDasharray={s.dash?.map((n) => n * mpp)} strokeLinecap={s.dash ? 'butt' : 'round'} strokeLinejoin="round" />), [all, mpp]);
   const press = (text: string, label: string, act: () => void) => (
-    <Pressable key={text} accessibilityRole="button" accessibilityLabel={label} onPress={act} style={({ pressed }) => ({ width: 46, height: 46, alignItems: 'center', justifyContent: 'center', backgroundColor: C.nuit, opacity: pressed ? 0.7 : 1 })}>
-      <Text allowFontScaling={false} style={{ fontFamily: F.gras, fontSize: 24, color: C.jaune }}>{text}</Text>
+    <Pressable key={text} accessibilityRole="button" accessibilityLabel={label} onPress={act} style={({ pressed }) => ({ width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: C.papier, opacity: pressed ? 0.7 : 1 })}>
+      <Text allowFontScaling={false} style={{ fontFamily: F.gras, fontSize: 24, color: C.nuit }}>{text}</Text>
     </Pressable>);
   return (
-    <View onLayout={(e: LayoutChangeEvent) => setWide(e.nativeEvent.layout.width)} style={{ height, overflow: 'hidden', backgroundColor: k.terre }}>
+    <View onLayout={(e: LayoutChangeEvent) => setWide(e.nativeEvent.layout.width)} style={{ height, overflow: 'hidden', borderRadius: 14, backgroundColor: k.terre }}>
       <View accessible accessibilityRole="image" accessibilityLabel={tr`Carte des environs de ${name}`} style={{ flex: 1 }} {...hand.panHandlers}>
         <Svg width={wide} height={height} viewBox={`${view.x - w / 2} ${view.y - t / 2} ${w} ${t}`}>
           <G>{ground}</G>
-          {zone ? <Circle cx={0} cy={0} r={zone} fill="rgba(255,212,71,0.35)" stroke={C.nuit} strokeWidth={3 * mpp} /> : null}
+          {zone ? <Circle cx={0} cy={0} r={zone} fill="rgba(236,197,92,0.35)" stroke={C.nuit} strokeWidth={1.5 * mpp} /> : null}
           {trails.filter((q) => q.length > 1).flatMap((q, i) => { const d = trailPath(plan, q); return ([[C.nuit, 8], [C.jaune, 4]] as const).map(([color, n]) => <Path key={`${i} ${n}`} d={d} fill="none" stroke={color} strokeWidth={n * mpp} strokeLinecap="round" strokeLinejoin="round" />); })}
           {labels(plan, { ...view, half: w / 2 }, mpp, t / 2).flatMap((n) => [true, false].map((halo) => <Mot key={`${n.t} ${halo}`} x={n.x} y={n.y} textAnchor="middle" fontFamily={n.k === 4 ? F.texte : F.gras} fontSize={n.size * mpp} fill={halo ? k.halo : k.nom} stroke={halo ? k.halo : 'none'} strokeWidth={halo ? 4 * mpp : 0}>{n.t}</Mot>))}
           <Dessin href={REPERE} x={-17 * mpp} y={-46 * mpp} width={34 * mpp} height={46 * mpp} />

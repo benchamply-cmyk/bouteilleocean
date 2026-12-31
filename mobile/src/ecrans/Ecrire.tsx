@@ -6,7 +6,7 @@ import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, 
 import * as ImagePicker from 'expo-image-picker';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { ActionSheetIOS, Platform, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { ActionSheetIOS, Keyboard, LayoutAnimation, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatPos, plusCode, type Point } from '../../../core/geo.ts';
 import { enqueue, publish, type Waiting } from '../../../core/outbox.ts';
@@ -27,9 +27,10 @@ import { PhotoLieu } from '../lieu';
 import { around, Plan, span, type Carte as PlanCarte } from '../plan';
 import { locate } from '../position';
 import { changed, forget, load, save, session, SIGN, store } from '../stock';
-import { Bandeau, Depart, Titre } from '../affiche';
+import { Depart } from '../affiche';
+import { Bulle, PLUS, usePending } from '../bulles';
 import { Prevenir } from '../prevenir';
-import { Button, C, Check, day, Field, Link, Options, Page, Paper, S, Status, T_NUIT, useSay, useLook, themed } from '../ui';
+import { Button, Check, COINS, day, Field, HAUT, Link, Mer, Options, Page, Paper, S, Status, useSay, useLook, themed } from '../ui';
 import { ChoixGuide } from '../guide';
 import { EcrirePhrase, Papiers } from '../papier';
 import { Voiles } from '../voile';
@@ -231,16 +232,25 @@ function Editor({ start, fresh, base, reset }: { start: Draft & { files?: FileVi
   const [row, setRow] = useState<Ligne | null>(d.visibility ? null : 'qui');
   const alerts = warnings(d, { afterOnce: before.some(([id, , once]) => id === d.after_id && once) });
 
-  // Trois temps : la feuille, l'endroit, puis le récapitulatif. `rolling` est la place de la feuille pendant qu'elle se roule.
+  // Trois sections : la feuille, l'endroit, puis qui peut la lire. Celle qu'on utilise s'ouvre, les autres se réduisent à une ligne. `rolling` est la place de la feuille pendant qu'elle se roule.
   const [part, setPart] = useState<1 | 2 | 3>(left?.step ?? 1), [rolling, setRolling] = useState<Box | null>(null), [landed, setLanded] = useState<(() => void) | null>(null);
-  const calm = useCalm(), inset = useSafeAreaInsets(), root = useRef<ComponentRef<typeof View>>(null), sheet = useRef<ComponentRef<typeof View>>(null), head = fresh ? inset.top + 16 : 20, under = fresh ? inset.top : 0;
-  // Photo sous la barre d'état : l'heure et la batterie passent en blanc.
-  const light = useIsFocused() && fresh ? <StatusBar style="light" /> : null, { width: wide } = useWindowDimensions();
-  const turn = (to: 1 | 2 | 3) => { setSay(null); setPart(to); };
-  const count = <Text style={T.label}>{tr`${part} sur 3`}</Text>;
+  const calm = useCalm(), inset = useSafeAreaInsets(), root = useRef<ComponentRef<typeof View>>(null), sheet = useRef<ComponentRef<typeof View>>(null), scroll = useRef<ComponentRef<typeof ScrollView>>(null), under = fresh ? inset.top : 0;
+  const boxes = [useRef<ComponentRef<typeof View>>(null), useRef<ComponentRef<typeof View>>(null), useRef<ComponentRef<typeof View>>(null)], sea = useRef<ComponentRef<typeof View>>(null);
+  // L'océan passe sous la barre d'état : l'heure et la batterie sont en blanc.
+  const light = useIsFocused() ? <StatusBar style="light" /> : null, { height: tall } = useWindowDimensions();
+  // La carte prend la place de ce qu'on fait : grande pour choisir l'endroit, petite pour écrire et publier, réduite à un bord sous le clavier.
+  const pending = usePending(part === 1 ? 'message' : 'qui');
+  const [typing, setTyping] = useState(false), big = under + Math.round(Math.min(330, tall * 0.38)), room = typing ? under + 44 : part === 2 ? big : under + HAUT.onglet + 24 + (pending ? PLUS : 0);
+  const glide = useCallback(() => { if (!calm && Platform.OS === 'ios') LayoutAnimation.configureNext(LayoutAnimation.create(280, 'easeInEaseOut', 'opacity')); }, [calm]);
+  useEffect(() => {
+    const ios = Platform.OS === 'ios', open = Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', () => { glide(); setTyping(true); }), shut = Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', () => { glide(); setTyping(false); });
+    return () => { open.remove(); shut.remove(); };
+  }, [glide]);
+  const turn = (to: 1 | 2 | 3) => { setSay(null); Keyboard.dismiss(); glide(); setPart(to); scroll.current?.scrollTo({ y: 0, animated: false }); };
   const roll = () => {
     if (!d.body.trim() && !filled) return setSay({ text: tr('Écris un mot, ou ajoute un fichier, avant de rouler la feuille.'), bad: true });
     if (calm) return turn(2);
+    Keyboard.dismiss();
     root.current?.measureInWindow((x0, y0) => sheet.current?.measureInWindow((x, y, width, height) => setRolling({ x: x - x0, y: y - y0, width, height })));
   };
   const next = () => {
@@ -326,9 +336,8 @@ function Editor({ start, fresh, base, reset }: { start: Draft & { files?: FileVi
   };
 
   if (kept) return (
-    <Page top={fresh}>
+    <Page top={fresh} head={<Depart text={session.get() ? tr('Jetée') : tr('Elle attend ta connexion')} />}>
       {light}
-      <Depart text={session.get() ? tr('Jetée') : tr('Elle attend ta connexion')} max={70} under={under} />
       <Text style={T.p}>{tr`Ta bouteille est gardée sur ce téléphone, avec l'endroit et l'heure où tu l'as jetée. ${session.get() ? tr('Elle partira au retour du réseau.') : tr('Elle partira dès que tu seras connecté à ton compte.')}`}</Text>
       <Text style={T.doux}>{tr`${formatPos({ lat: kept.draft.lat!, lon: kept.draft.lon! })}. App fermée, c'est le téléphone qui choisit le moment de l'envoi. Ouvre l'app pour l'envoyer tout de suite.`}</Text>
       {session.get() ? null : <Button label={tr("Me connecter")} onPress={() => navigate('connexion')} />}
@@ -339,14 +348,34 @@ function Editor({ start, fresh, base, reset }: { start: Draft & { files?: FileVi
     </Page>
   );
 
+  const lines = recap(d, { name, cover: hasCover, files: inside.map((f) => f.id) }, day), said = (k: Ligne) => lines.find(([l]) => l === k)?.[2] ?? '';
+  /** Ligne d'une section, toujours visible : son rang, son nom et ce qui y est choisi. */
+  const head = (n: 1 | 2 | 3, label: string, value: string, done: boolean, go: () => void) => {
+    const on = part === n, full = on || done;
+    return <Pressable testID={`section-${n}`} accessibilityRole="button" accessibilityState={{ expanded: on }} onPress={() => { if (!on) go(); }} style={({ pressed }) => [S.ligne, { minHeight: 64, paddingVertical: 6, borderTopWidth: n > 1 ? 1 : 0, borderTopColor: P.trait, opacity: pressed && !on ? 0.6 : 1 }]}>
+      <View style={{ width: 32, alignItems: 'center' }}>{n === 1 && !on && done ? <SmallBottle hidden={!!rolling} /> : <View style={[E.rang, full && { borderColor: P.plein, backgroundColor: P.plein }]}><Text allowFontScaling={false} style={[T.label, full && { color: P.surPlein }]}>{n}</Text></View>}</View>
+      <View style={{ flex: 1 }}><Text style={on ? T.h2 : T.nom}>{label}</Text>{on ? null : <Text numberOfLines={1} style={T.doux}>{value}</Text>}</View>
+      {on ? null : <Text style={[T.doux, { textDecorationLine: 'underline' }]}>{done ? tr('Modifier') : tr('Ouvrir')}</Text>}
+    </Pressable>;
+  };
+
   return (
-    <View ref={root} collapsable={false} style={{ flex: 1 }}>
-    {part === 1 ? <Page key="feuille" top={fresh}>
+    <View ref={root} collapsable={false} style={{ flex: 1, backgroundColor: P.fond }}>
       {light}
-      <Bandeau photo="houle" height={264} under={under}><Text style={T_NUIT.label}>{tr`${1} sur 3`}</Text><Titre text={tr("Écris ici")} max={100} color={C.jaune} />
-        <Invitation covered={70} text={tr('Pendant la bêta, jeter une bouteille est réservé aux invités. Sans compte, ton texte reste sur cet appareil.')} /></Bandeau>
-      {start.follows ? <Text style={[T.p, { marginTop: 14, marginBottom: 80 }]}>{FOLLOWS}</Text> : null}
-      <View ref={sheet} collapsable={false} style={{ marginTop: -70 }}><Paper paper={d.paper}><Champs>{({ P, T, SHEET }) => <>
+      <View ref={sea} collapsable={false} style={{ height: room }}>
+        <Plan ref={map} pins={point ? [{ id: d.id, ...point, label: d.title || tr('Ta bouteille'), place: d.place }] : []} bar={part === 2 && !typing ? (views) => <View style={{ position: 'absolute', top: under + 10, left: 14 }}>{views}</View> : () => null}
+          mapPadding={{ top: under, left: 0, right: 0, bottom: 24 }} onPress={part === 2 ? (e) => { const c = e.nativeEvent.coordinate; setWhere(null); setAsked(''); setPoint({ lat: c.latitude, lon: c.longitude }); } : undefined}
+          initialRegion={point ? around(point, span(d.place)) : { latitude: 34, longitude: -30, latitudeDelta: 70, longitudeDelta: 70 }} />
+        {part === 2 || point ? null : <Mer from={under} to={room - 24} />}
+        {part === 2 ? null : <Pressable accessibilityRole="button" accessibilityLabel={tr('Choisir l\'endroit sur la carte')} onPress={() => (part === 1 ? roll() : turn(2))} style={StyleSheet.absoluteFill} />}
+      </View>
+      <ScrollView ref={scroll} style={{ flex: 1, marginTop: -24, backgroundColor: P.fond, ...COINS }} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: (fresh ? 0 : inset.bottom) + 32 }}>
+        <View ref={boxes[0]} collapsable={false}>
+          {head(1, tr('Ton message'), d.title.trim() || d.body.trim().split('\n')[0] || (filled ? tr('Avec un fichier') : tr('Pas encore écrit')), !!d.body.trim() || filled, () => turn(1))}
+          {part === 1 ? <View style={E.dedans}>
+            {start.follows ? <Text style={T.p}>{FOLLOWS}</Text> : null}
+            <Invitation text={tr('Pendant la bêta, jeter une bouteille est réservé aux invités. Sans compte, ton texte reste sur cet appareil.')} />
+      <View ref={sheet} collapsable={false} style={{ marginTop: 4 }}><Paper paper={d.paper}><Champs>{({ P, T, SHEET }) => <>
         {titled ? <TextInput testID="titre" accessibilityLabel={tr("Titre")} autoFocus={!d.title} placeholder={tr("Ton titre")} placeholderTextColor={P.efface} maxLength={120} multiline scrollEnabled={false} submitBehavior="blurAndSubmit" value={d.title} onChangeText={(title) => put({ title: title.replace(/\n+/g, ' ') })} style={SHEET.titre} /> : null}
         <TextInput testID="message" accessibilityLabel={tr("Message")} placeholder={tr("Écris ce que tu veux…")} placeholderTextColor={P.efface} multiline scrollEnabled={false} maxLength={5000} value={d.body} onChangeText={(body) => setD((x) => ({ ...x, ...rewrite(x, body) }))} style={SHEET.corps} />
         {signed ? <TextInput accessibilityLabel={tr("Signature, la même pour toutes tes bouteilles")} autoFocus={!name} placeholder={tr("Ta signature")} placeholderTextColor={P.efface} maxLength={60} value={name} onChangeText={setName} style={[T.signature, { padding: 0 }]} /> : null}
@@ -358,63 +387,60 @@ function Editor({ start, fresh, base, reset }: { start: Draft & { files?: FileVi
 
       <Papiers d={d} put={put} />
       <Picker bottle={d.id} media={d.media.filter((a) => !a.cover)} setMedia={(media) => put({ media: [...media, ...d.media.filter((a) => a.cover)] })} sent={sent} setSent={setSent} />
-
-      <Text style={T.doux}>{tr('Une fois jetée, son message ne change plus.')}</Text>
-      <Status say={say} />
-      <Button big label={tr("Rouler la feuille")} onPress={roll} />
-      <Button kind="contour" label={tr("Garder en brouillon")} onPress={later} />
-    </Page> : part === 2 ? <Page key="voyage" top={fresh}>
-      <View style={[S.ligne, { alignItems: 'flex-start', gap: 16 }]}>
-        <SmallBottle hidden={!!rolling} />
-        <View style={{ flex: 1 }}>{count}<Titre text={tr("Où la jeter ?")} room={wide - 104} /><Text style={T.doux}>{tr('Ton message est dans la bouteille.')}</Text><Link label={tr("Dérouler la feuille")} onPress={() => turn(1)} /></View>
-      </View>
-
-      <View style={S.bloc}>
-        <Adresse text={asked} onText={setAsked} onPlace={(p, km) => { setWhere(null); setPoint(p, km); }} />
-        <Button kind="contour" label={tr("Ici, où je suis")} onPress={here} />
-        <View style={{ height: 300, overflow: 'hidden' }}>
-          <Plan ref={map} pins={point ? [{ id: d.id, ...point, label: d.title || tr('Ta bouteille'), place: d.place }] : []} onPress={(e) => { const c = e.nativeEvent.coordinate; setWhere(null); setAsked(''); setPoint({ lat: c.latitude, lon: c.longitude }); }}
-            initialRegion={point ? around(point, span(d.place)) : { latitude: 40, longitude: -5, latitudeDelta: 60, longitudeDelta: 60 }} />
+            <Text style={T.doux}>{tr('Une fois jetée, son message ne change plus.')}</Text>
+            <Status say={say} />
+            <Button big label={tr("Rouler la feuille")} onPress={roll} />
+          </View> : null}
         </View>
-        <Status say={where} />
-        {point ? <Text style={T.doux}>{tr`${formatPos(point)}. Code plus : ${plusCode(point)}. `.trim()}</Text>
-          : <Text style={T.doux}>{tr('Cherche une adresse, touche la carte, ou utilise ta position.')}</Text>}
-        <Text style={T.label}>{tr('Position montrée')}</Text>
-        <Options<Place> value={d.place} onPick={(place) => put({ place })} list={PLACES} />
-        <Text style={T.doux}>{PLACE_ADVICE}</Text>
-      </View>
-      <Status say={say} />
-      <Button big label={tr("Continuer")} onPress={next} />
-      <Button kind="contour" label={tr("Garder en brouillon")} onPress={later} />
-    </Page> : <Page key="avant" top={fresh}>
-      <View>{count}<Titre text={tr("Avant de jeter")} max={60} /><Link label={tr("Revenir à l'endroit")} onPress={() => turn(2)} /></View>
-      <View style={{ marginHorizontal: -20, backgroundColor: P.feuille }}>
-        {recap(d, { name, cover: hasCover, files: inside.map((f) => f.id) }, day).map(([k, title, value]) => {
+        <View ref={boxes[1]} collapsable={false}>
+          {head(2, tr('L\'endroit'), point ? said('endroit') : tr('Pas encore choisi'), !!point && !!d.place, () => (part === 1 ? roll() : turn(2)))}
+          {part === 2 ? <View style={E.dedans}>
+            <Adresse text={asked} onText={setAsked} onPlace={(p, km) => { setWhere(null); setPoint(p, km); }} />
+            <Button kind="contour" label={tr("Ici, où je suis")} onPress={here} />
+            <Status say={where} />
+            <Text style={T.doux}>{point ? tr`${formatPos(point)}. Code plus : ${plusCode(point)}. `.trim() : tr('Cherche une adresse, touche la carte, ou utilise ta position.')}</Text>
+            <Text style={T.label}>{tr('Position montrée')}</Text>
+            <Options<Place> value={d.place} onPick={(place) => put({ place })} list={PLACES} />
+            <Text style={T.doux}>{PLACE_ADVICE}</Text>
+            <Status say={say} />
+            <Button big label={tr("Continuer")} onPress={next} />
+          </View> : null}
+        </View>
+        <View ref={boxes[2]} collapsable={false}>
+          {head(3, tr('Qui peut la lire'), d.visibility ? said('qui') : tr('Pas encore choisi'), !!d.visibility, () => (part === 1 ? roll() : next()))}
+          {part === 3 ? <View style={E.dedans}>
+            <View>
+        {lines.filter(([k]) => k !== 'endroit').map(([k, title, value]) => {
           const on = row === k;
-          return <View key={k} style={{ borderBottomWidth: 2, borderBottomColor: P.trait }}>
-            <Pressable testID={`ligne-${k}`} accessibilityRole="button" accessibilityState={k === 'endroit' ? undefined : { expanded: on }} onPress={() => (k === 'endroit' ? turn(2) : setRow(on ? null : k))}
-              style={({ pressed }) => [S.ligne, { paddingHorizontal: 20, paddingVertical: 12, minHeight: 60, opacity: pressed ? 0.6 : 1 }]}>
+          return <View key={k} style={{ borderBottomWidth: 1, borderBottomColor: P.trait }}>
+            <Pressable testID={`ligne-${k}`} accessibilityRole="button" accessibilityState={{ expanded: on }} onPress={() => { glide(); setRow(on ? null : k); }}
+              style={({ pressed }) => [S.ligne, { paddingVertical: 10, minHeight: 58, opacity: pressed ? 0.6 : 1 }]}>
               <View style={{ flex: 1 }}><Text style={T.doux}>{title}</Text><Text style={T.label}>{value}</Text></View>
-              <Text accessible={false} style={T.h2}>{k === 'endroit' ? '›' : on ? '−' : '+'}</Text>
+              <Text accessible={false} style={T.h2}>{on ? '−' : '+'}</Text>
             </Pressable>
-            {on ? <View style={[S.bloc, { paddingHorizontal: 20, paddingBottom: 20 }]}>{edit[k]?.()}</View> : null}
+            {on ? <View style={[S.bloc, { paddingBottom: 18 }]}>{edit[k]?.()}</View> : null}
           </View>;
         })}
-      </View>
-      {alerts.map((t) => <Text key={t} style={[T.p, E.alerte]}>{t}</Text>)}
-      <Status say={say} />
-      <Button big label={opens ? tr`Jeter, ouverture le ${day(opens.toISOString())}` : tr('Jeter la bouteille')} onPress={cast} />
-      <Button kind="contour" label={tr("Garder en brouillon")} onPress={later} />
-    </Page>}
-    {rolling ? <RollUp sheet={rolling} title={d.title} body={d.body} name={name} paper={d.paper} to={{ x: 20 + SMALL_BOTTLE.width / 2, y: head + SMALL_BOTTLE.height / 2 }} onRolled={() => turn(2)} onDone={() => setRolling(null)} /> : null}
+            </View>
+            {alerts.map((t) => <Text key={t} style={[T.p, E.alerte]}>{t}</Text>)}
+            <Status say={say} />
+            <Button big label={opens ? tr`Jeter, ouverture le ${day(opens.toISOString())}` : tr('Jeter la bouteille')} onPress={cast} />
+          </View> : null}
+        </View>
+        <View style={{ marginTop: 18 }}><Button kind="contour" label={tr("Garder en brouillon")} onPress={later} /></View>
+      </ScrollView>
+      <Bulle name={part === 1 ? 'message' : part === 2 ? 'endroit' : 'qui'} targets={part === 2 ? [sea, boxes[1]] : [boxes[part - 1]]} on={!rolling && !landed && !typing} inside={part === 2} within={root} pad={part === 2 ? 0 : 10} />
+    {rolling ? <RollUp sheet={rolling} title={d.title} body={d.body} name={name} paper={d.paper} to={{ x: 20 + 16, y: big - 24 + 10 + 6 + SMALL_BOTTLE.height / 2 }} onRolled={() => turn(2)} onDone={() => setRolling(null)} /> : null}
     {landed ? <ThrowAway onDone={() => { setLanded(null); landed(); }} /> : null}
     </View>
   );
 }
 const useE = themed((P) => StyleSheet.create({
-  apercu: { backgroundColor: P.carte, padding: 16, gap: 4 },
-  alerte: { paddingLeft: 12, borderLeftWidth: 4, borderLeftColor: P.bord },
-  rond: { width: 44, height: 44, borderRadius: 22, borderWidth: 2.5, borderColor: P.bord, alignItems: 'center', justifyContent: 'center' },
+  apercu: { borderRadius: 14, borderWidth: 1, borderColor: P.trait, backgroundColor: P.carte, padding: 16, gap: 4 },
+  alerte: { paddingLeft: 12, borderLeftWidth: 4, borderLeftColor: P.plein },
+  dedans: { gap: 16, paddingTop: 6, paddingBottom: 20 },
+  rang: { width: 32, height: 32, borderRadius: 16, borderWidth: 1, borderColor: P.encre, alignItems: 'center', justifyContent: 'center' },
+  rond: { width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: P.encre, alignItems: 'center', justifyContent: 'center' },
 }));
 
 /** Champs posés sur la feuille : leurs couleurs et leur écriture sont celles du papier choisi. */

@@ -14,12 +14,12 @@ import relief from '../../web/public/monde/relief.bin';
 import reliefLoin from '../../web/public/monde/relief-loin.bin';
 import italique from '../../web/public/polices/im-fell-400-italique.woff2';
 import capitales from '../../web/public/polices/im-fell-sc-400.woff2';
-import archivo from '../../web/public/polices/archivo-700.woff2';
+import alegreya from '../../web/public/polices/alegreya-sans-700.woff2';
 
 /** Fichiers de la carte, tous dans l'app. Leur nom est celui du site. */
 const FILES: Record<string, number> = {
   'cotes.txt': cotes, 'monde/cotes-pres.txt': cotesPres, 'monde/lacs.txt': lacs, 'monde/relief.bin': relief, 'monde/relief-loin.bin': reliefLoin,
-  'polices/im-fell-400-italique.woff2': italique, 'polices/im-fell-sc-400.woff2': capitales, 'polices/archivo-700.woff2': archivo,
+  'polices/im-fell-400-italique.woff2': italique, 'polices/im-fell-sc-400.woff2': capitales, 'polices/alegreya-sans-700.woff2': alegreya,
   'images/repere.png': require('../../web/public/images/repere.png') as number, 'images/repere-ouvert.png': require('../../web/public/images/repere-ouvert.png') as number,
 };
 const fileOf = async (asset: number) => new File((await Asset.fromModule(asset).downloadAsync()).localUri!);

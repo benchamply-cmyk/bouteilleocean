@@ -17,7 +17,7 @@ export function Voiles({ d, put, name, cover, files }: { d: Draft; put: (more: P
   const text = paragraphs(d), all = elements(d, { name, cover, files }), seen = all.filter((e) => e.shown), get = (k: string) => seen.find((e) => e.key === k)?.text;
   const parts = d.shown.includes('body') ? d.parts! : closedText({ body: '', preview: d.preview, parts: d.parts });
   const open = seen.filter((e) => !['title', 'from', 'spot', 'city'].includes(e.key)), place = [get('spot'), get('city')].filter(Boolean).join(', ');
-  const row = { borderTopWidth: 2, borderTopColor: P.trait, paddingVertical: 10, gap: 4 } as const, mark = { backgroundColor: C.jaune, color: C.nuit } as const;
+  const row = { borderTopWidth: 1, borderTopColor: P.trait, paddingVertical: 10, gap: 4 } as const, mark = { backgroundColor: C.jaune, color: C.nuit } as const;
   return (
     <View style={S.bloc}>
       <Text style={T.p}>{tr('En jaune, ce qui reste caché jusqu\'à l\'ouverture. Dans un paragraphe, touche un mot pour en montrer seulement le début.')}</Text>
@@ -35,7 +35,7 @@ export function Voiles({ d, put, name, cover, files }: { d: Draft; put: (more: P
       </View>
       {text.some((p) => p.seen > 0) ? null : <Field ecrit label={tr('Une accroche à lire avant de l\'ouvrir (facultatif)')} multiline maxLength={PREVIEW_MAX} placeholder={tr("Un indice, le début de l'histoire…")} value={d.preview} onChangeText={(preview) => put({ preview })} />}
       <Text style={T.label}>{tr('Avant de l\'ouvrir, on verra')}</Text>
-      <SurNuit.Provider value><View style={{ backgroundColor: C.nuit, padding: 16, gap: 4 }}>
+      <SurNuit.Provider value><View style={{ backgroundColor: C.nuit, borderRadius: 14, padding: 16, gap: 4 }}>
         <Nom said={get('title')} or={tr('Bouteille n° …')} />
         {place ? <Text style={[T_NUIT.lettre, { fontSize: 18, lineHeight: 24 }]}>{place}</Text> : null}
         {get('from') ? <Text style={T_NUIT.doux}>{tr`Par ${get('from')!}`}</Text> : null}

@@ -113,8 +113,8 @@ function Grappe({ at, n, size, onPress }: { at: Point; n: number; size: number; 
   return (
     <Marker coordinate={{ latitude: at.lat, longitude: at.lon }} anchor={{ x: 0.5, y: 0.5 }} tracksViewChanges={tracks} accessibilityLabel={tr`${n} bouteilles, zoomer pour les voir`} onPress={onPress}>
       <View collapsable={false} style={{ width: box, height: box, alignItems: 'center', justifyContent: 'center' }}>
-        <View style={{ width: size, height: size, borderRadius: size / 2, borderWidth: 3, borderColor: C.blanc, backgroundColor: C.nuit, alignItems: 'center', justifyContent: 'center' }}>
-          <Text allowFontScaling={false} style={{ fontFamily: F.gras, fontSize: Math.round(size * (n > 999 ? 0.3 : 0.4)), color: C.jaune }}>{n}</Text>
+        <View style={{ width: size, height: size, borderRadius: size / 2, borderWidth: 2, borderColor: C.clair, backgroundColor: C.nuit, alignItems: 'center', justifyContent: 'center' }}>
+          <Text allowFontScaling={false} style={{ fontFamily: F.gras, fontSize: Math.round(size * (n > 999 ? 0.3 : 0.4)), color: C.clair }}>{n}</Text>
         </View>
       </View>
     </Marker>
@@ -175,7 +175,7 @@ export const Plan = forwardRef<Carte, Omit<MapViewProps, 'style'> & { pins: Pin[
         {broken.map((p) => <Cassee key={`${p.id} ouverte`} p={p} size={small} onPress={onPin && (() => onPin(p.id))} />)}
         {grouped(whole, scale).map(({ items: [p, ...others], lat, lon }) => others.length ? <Grappe key={`${p.id} ${others.length}`} at={{ lat, lon }} n={others.length + 1} size={size.group} onPress={() => enter({ lat, lon, items: [p, ...others] })} /> : (
           <Fragment key={p.id}>
-            {zone(p) ? <Circle center={{ latitude: p.lat, longitude: p.lon }} radius={zone(p)} fillColor="rgba(255,212,71,0.35)" strokeColor={C.nuit} strokeWidth={3} zIndex={3} /> : null}
+            {zone(p) ? <Circle center={{ latitude: p.lat, longitude: p.lon }} radius={zone(p)} fillColor="rgba(236,197,92,0.35)" strokeColor={C.nuit} strokeWidth={1.5} zIndex={3} /> : null}
             <Repere p={p} width={size.width} height={size.height} onPress={onPin && (() => onPin(p.id))} />
           </Fragment>
         ))}

@@ -42,7 +42,7 @@ export function Adresse({ text, onText, onPlace }: { text: string; onText: (t: s
       <Field testID="adresse" label={tr('Chercher une adresse')} placeholder={tr('Rue et ville, ou nom du lieu')} value={text} onChangeText={type} maxLength={1000} autoCorrect={false} returnKeyType="search" clearButtonMode="while-editing" submitBehavior="submit"
         onSubmitEditing={() => (found.length && foundFor.current === text.trim() ? choose(found[0]) : void look(text.trim()))} />
       <Status say={say} />
-      {found.length ? <View style={{ borderWidth: 3, borderColor: P.bord, backgroundColor: P.carte }}>
+      {found.length ? <View style={{ borderWidth: 1, borderRadius: 14, overflow: 'hidden', borderColor: P.bord, backgroundColor: P.carte }}>
         {found.map((f, i) => <Pressable key={`${f.lat} ${f.lon} ${i}`} accessibilityRole="button" onPress={() => choose(f)}
           style={({ pressed }) => ({ minHeight: 56, justifyContent: 'center', paddingHorizontal: 14, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: P.trait, opacity: pressed ? 0.6 : 1 })}>
           <Text style={T.label}>{f.label}</Text>{f.detail ? <Text style={T.doux}>{f.detail}</Text> : null}
