@@ -1,4 +1,4 @@
-// La bouteille qui se casse, jouée une seule fois, quand on la trouve : l'écran se trouble, le film passe, le message apparaît dessous.
+// La bouteille qui redevient sable, jouée une seule fois, quand on la trouve : l'écran se trouble, le film passe, le message apparaît dessous.
 import { OPENING } from '../../core/ouverture.ts';
 import { tr } from '../../core/langue.ts';
 import { h } from './dom.ts';

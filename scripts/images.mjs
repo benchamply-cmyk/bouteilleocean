@@ -25,7 +25,7 @@ await draw(bare, 1024, 1024, 'mobile/assets/icone-android.png');
 await draw(symbol, 1024, 1024, 'mobile/assets/ouverture.png');
 await draw(night, 1024, 1024, 'mobile/assets/ouverture-nuit.png');
 
-// Repère de carte : une épingle bleu nuit, la bouteille en verre clair et sa lettre jaune. Déjà ouverte : une petite bouteille cassée, sans épingle. Proportions dans core/affiche.ts.
+// Repère de carte : une épingle bleu nuit, la bouteille en verre clair et sa lettre jaune. Déjà ouverte : un petit tas de sable et son bouchon, sans épingle. Proportions dans core/affiche.ts.
 for (const [name, width, height] of [['repere', 62, 78], ['repere-ouvert', 48, 48]]) {
   const svg = readFileSync(`scripts/${name}.svg`, 'utf8');
   await draw(svg, width * 3, height * 3, `web/public/images/${name}.png`);

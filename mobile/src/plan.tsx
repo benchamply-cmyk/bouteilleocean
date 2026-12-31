@@ -25,7 +25,7 @@ import { tr } from '../../core/langue.ts';
 
 /** Rayon affiché, en mètres, autour d'une position approximative. */
 const zone = (p: Pin): number => (p.place ? ZONE_M[p.place] : 0);
-/** `done` : déjà ouverte, une petite bouteille cassée, sans épingle ni groupe. */
+/** `done` : déjà ouverte, un petit tas de sable et son bouchon, sans épingle ni groupe. */
 export type Pin = Point & { id: string; label: string; /** Null : pas encore choisie par l'auteur. */ place: Place | null; done?: boolean };
 const REPERE = require('../assets/images/repere.png') as ImageRequireSource, OUVERTE = require('../assets/images/repere-ouvert.png') as ImageRequireSource;
 

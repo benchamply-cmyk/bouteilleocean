@@ -26,7 +26,7 @@ export function groups<T extends Point & { id: string }>(list: T[], world: numbe
   return out.map(({ lat, lon, items }) => ({ lat, lon, items }));
 }
 
-/** Les bouteilles cassées ne se regroupent pas et ne comptent pas dans les nombres : seules celles qui restent à trouver le font. */
+/** Les bouteilles ouvertes ne se regroupent pas et ne comptent pas dans les nombres : seules celles qui restent à trouver le font. */
 export const apart = <T extends { done?: boolean }>(list: T[]): { whole: T[]; broken: T[] } => ({ whole: list.filter((m) => !m.done), broken: list.filter((m) => m.done) });
 
 /** Zoom arrondi à la demi-puissance de deux : les groupes ne changent pas à chaque pixel. */
