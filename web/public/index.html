@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Bottle Earth : des messages en bouteille</title>
   <meta name="description" content="Écris ici. On te lira là-bas. Des messages en bouteille à aller chercher, partout dans le monde.">
-  <meta name="theme-color" content="#12485F" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#0B3142" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#063A4F" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#042230" media="(prefers-color-scheme: dark)">
   <meta property="og:title" content="Bottle Earth">
   <meta property="og:description" content="Écris ici. On te lira là-bas.">
   <meta property="og:image" content="https://bottle-earth.com/images/partage.jpg">
@@ -16,7 +16,7 @@
   <link rel="icon" href="/icone.svg" type="image/svg+xml">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/icone-192.png">
-  <link rel="preload" href="/polices/alegreya-sans-700.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/polices/archivo-large-900.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/style.css">
   <link rel="alternate" hreflang="fr" href="https://bottle-earth.com/">
   <link rel="alternate" hreflang="en" href="https://bottle-earth.com/en/">
@@ -26,24 +26,22 @@
 <body class="vitrine">
   <header class="haut">
     <a class="marque" href="/"><img src="/icone.svg" alt="" width="32" height="32">Bottle Earth</a>
-    <nav><a class="large" href="/carte">Carte</a><a class="large" href="/passeport">Carnet</a><a href="/connexion" data-membre="non">Connexion</a><a class="bouton" href="/ecrire"><span class="court">Jeter</span><span class="long">Jeter une bouteille</span></a></nav>
+    <nav><a href="/connexion" data-membre="non">Connexion</a><a class="large" href="/carte">Carte</a><a class="large" href="/passeport">Carnet</a><a class="bouton" href="/ecrire">Jeter</a></nav>
   </header>
   <main>
-    <section class="une nuit">
-      <div class="planete" data-globe></div>
+    <section class="une soir nuit">
       <h1>Écris&nbsp;ici. On&nbsp;te&nbsp;lira là-bas.</h1>
       <img class="devant flotte" src="/images/pose.webp" alt="" width="729" height="1100">
       <div class="texte">
         <p class="accroche">La version moderne des messages en bouteille.</p>
         <p>Quelqu'un laisse un message à un endroit réel. La carte t'en montre le début. Pour lire la suite, il faut y aller.</p>
-        <p class="actions"><a class="bouton grand" href="/carte">Explorer la carte</a><a class="contour grand" href="#comment">Comment ça marche</a></p>
+        <p class="actions"><a class="bouton grand" href="/carte">Explorer la carte</a><a class="contour grand" href="/ecrire">Jeter une bouteille</a></p>
       </div>
     </section>
-    <div class="explique" id="comment">
-    <section class="deux">
-      <div>
+    <section class="duo">
+      <div class="nuit">
         <h2>Tu cherches</h2>
-        <ol class="etapes-de">
+        <ol>
           <li><h3>Choisis</h3><p>Chaque repère de la carte est une bouteille. Lis son aperçu.</p></li>
           <li><h3>Vas-y</h3><p>Suis l'itinéraire. Parfois, des indices se dévoilent en approchant.</p></li>
           <li><h3>Ouvre</h3><p>Assez près, le message s'ouvre sur ton téléphone. Laisse un mot à son auteur.</p></li>
@@ -52,7 +50,7 @@
       </div>
       <div>
         <h2>Tu laisses</h2>
-        <ol class="etapes-de">
+        <ol>
           <li><h3>Écris</h3><p>Un mot, une photo, ta voix. Tu choisis ce qui se voit et ce qui reste caché.</p></li>
           <li><h3>Jette</h3><p>Ici, ou à l'autre bout du monde. Montre l'endroit exact, ou une zone à fouiller.</p></li>
           <li><h3>Attends</h3><p>Quelqu'un passe, et la bouteille s'ouvre. Tu sais combien de personnes l'ont trouvée.</p></li>
@@ -63,6 +61,7 @@
     </section>
     <section class="exemple">
       <h2>L'aperçu ici, le message là-bas</h2>
+      <p class="accroche">La bouteille est dans ton téléphone. L'endroit, lui, est bien réel.</p>
       <div class="cote-a-cote">
         <div><p><strong>Exemple. Sur la carte, tout le monde lit ça :</strong></p>
           <div class="apercu nuit"><h3 class="ecrit">La cale des pêcheurs</h3><p class="indice ecrit">Assieds-toi sur la cale et attends que le phare s'allume.</p><p>La suite se lit là-bas, à moins de 100 m.</p></div></div>
@@ -70,29 +69,6 @@
           <div class="papier"><h3 class="ecrit">La cale des pêcheurs</h3><p class="texte">Mon grand-père amarrait son canot ici tous les soirs. Reste cinq minutes, et regarde le phare s'allumer. Laisse-moi un mot avant de partir.</p><p class="signature">Anne</p></div></div>
       </div>
     </section>
-    <section>
-      <h2>Ce que tu peux mettre dedans</h2>
-      <ul class="tuiles">
-        <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19l1-4L16 5l3 3L9 18z M14 7l3 3"/></svg><h3>Un mot</h3><p>Quelques lignes, sur le papier de ton choix.</p></li>
-        <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h4l2-3h4l2 3h4v11H4z"/><circle cx="12" cy="13" r="3.500"/></svg><h3>Une photo ou une vidéo</h3><p>Visible sur la carte, ou cachée jusqu'à l'ouverture.</p></li>
-        <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0z M5 11a7 7 0 0 0 14 0 M12 18v3"/></svg><h3>Ta voix</h3><p>Un message enregistré, à écouter sur place.</p></li>
-        <li><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15.500 8.500l-2 5-5 2 2-5z"/></svg><h3>Des indices</h3><p>Ils se dévoilent un par un, quand on approche.</p></li>
-        <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21c-4-5-6-8-6-11a6 6 0 0 1 12 0c0 3-2 6-6 11z"/><circle cx="12" cy="10" r="2"/></svg><h3>Un endroit</h3><p>Le point exact, ou une zone à fouiller.</p></li>
-        <li><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></svg><h3>Une date</h3><p>Elle peut s'ouvrir plus tard, ou une seule fois.</p></li>
-      </ul>
-    </section>
-    <section>
-      <h2>Ce que tu peux faire ici</h2>
-      <ul class="tuiles">
-        <li><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6"/><path d="M15.500 15.500L20 20"/></svg><h3>Chercher</h3><p>Parcours la carte, ou tape un lieu, un pays, un mot.</p></li>
-        <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3h4v5l3 4v9H7v-9l3-4z M7 15h10"/></svg><h3>Jeter</h3><p>Laisse une bouteille ici, ou à l'autre bout du monde.</p></li>
-        <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v12H4z M4 7l8 6 8-6"/></svg><h3>Envoyer à une personne</h3><p>Ta bouteille reste hors de la carte. Seul ton lien l'ouvre.</p></li>
-        <li><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/><path d="M8 18h7a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h7"/></svg><h3>Créer un parcours</h3><p>Une bouteille en dévoile une autre, comme une chasse au trésor.</p></li>
-        <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18H6z M9 8h6 M9 12h6"/></svg><h3>Tenir ton carnet</h3><p>Tes trouvailles, tes bouteilles jetées, les pays et les distances.</p></li>
-        <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9a14 14 0 0 1 18 0 M6.500 13a9 9 0 0 1 11 0 M12 18h.01 M4 3l16 18"/></svg><h3>Écrire sans réseau</h3><p>Ta bouteille garde le lieu et l'heure, et part à ton retour en ligne.</p></li>
-      </ul>
-    </section>
-    </div>
     <section class="vitrine-carte">
       <div class="fond" data-carte></div>
       <div class="panneau">
@@ -102,6 +78,11 @@
         <ul class="liste" data-liste hidden></ul>
         <p class="actions"><a class="bouton" href="/carte">Voir toutes les bouteilles</a></p>
       </div>
+    </section>
+    <section class="large-mer houle nuit">
+      <h2>Même en pleine mer</h2>
+      <p>Pas de réseau ? Ta bouteille garde le lieu et l'heure, et part à ton retour en ligne.</p>
+      <p>Pour une seule personne ? Ne la mets pas sur la carte. Envoie-lui juste le lien.</p>
     </section>
   </main>
   <footer class="bas"><a href="/conditions">Conditions</a><a href="/confidentialite">Confidentialité</a><a href="/mentions-legales">Mentions légales</a><a href="mailto:contact@bottle-earth.com">Nous écrire</a><a href="https://bottle-earth.com">bottle-earth.com</a><a href="/en/?presentation" lang="en" data-langue="en">English</a></footer>

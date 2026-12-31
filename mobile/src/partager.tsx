@@ -4,7 +4,7 @@ import { Linking, Modal, Platform, Pressable, ScrollView, Share, Text, View } fr
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { channels, channelUrl, DRAWN, LOGOS, mapsUrl, NAMES, SCHEMES, type Channel, type Maps, type Thing } from '../../core/canaux.ts';
-import { Button, Rond, S, Status, SurNuit, useLook, useSay, COINS } from './ui';
+import { Button, Rond, S, Status, SurNuit, useLook, useSay } from './ui';
 import { tr } from '../../core/langue.ts';
 
 /** Envoie par une app. Instagram ne laisse pas préparer un message : il est copié, à coller. */
@@ -41,8 +41,8 @@ export function FeuillePartage({ thing, open, close }: { thing: Thing; open: boo
   return (
     <Modal visible={open} transparent animationType="slide" onRequestClose={close}>
       <SurNuit.Provider value={false}>
-        <Pressable accessible={false} style={{ flex: 1, backgroundColor: 'rgba(18,72,95,0.35)' }} onPress={close} />
-        <ScrollView style={{ flexGrow: 0, maxHeight: '80%', backgroundColor: P.fond, ...COINS }} contentContainerStyle={[S.page, { paddingBottom: inset.bottom + 20 }]}>
+        <Pressable accessible={false} style={{ flex: 1, backgroundColor: 'rgba(6,58,79,0.35)' }} onPress={close} />
+        <ScrollView style={{ flexGrow: 0, maxHeight: '80%', backgroundColor: P.fond }} contentContainerStyle={[S.page, { paddingBottom: inset.bottom + 20 }]}>
           <Text accessibilityRole="header" style={T.h2}>{tr('Partager')}</Text>
           <View style={row}>
             {channels(thing, 'app', (c) => here.includes(c)).map((c) => tile(c, NAMES[c], async () => { await sendBy(c, thing); if (c === 'instagram') setSay({ text: COPIED }); else close(); }))}

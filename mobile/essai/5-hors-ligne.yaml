@@ -5,10 +5,10 @@ appId: ${APP_ID}
 - tapOn: { id: 'message' }
 - inputText: 'Jetée sans serveur.'
 # Toucher la page ferme le clavier.
-- tapOn: 'Ton message.*'
+- tapOn: 'Écris ici'
 - scrollUntilVisible: { element: 'Rouler la feuille', centerElement: true, timeout: 120000 }
 - tapOn: 'Rouler la feuille'
-- extendedWaitUntil: { visible: 'Chercher une adresse', timeout: 60000 }
+- extendedWaitUntil: { visible: 'Où la jeter \?', timeout: 60000 }
 - waitForAnimationToEnd
 - scrollUntilVisible: { element: "Ici, où je suis", centerElement: true, timeout: 120000 }
 - tapOn: "Ici, où je suis"
@@ -28,7 +28,7 @@ appId: ${APP_ID}
       - swipe: { start: '3%,60%', end: '3%,40%' }
 - scrollUntilVisible: { element: 'Continuer', timeout: 120000 }
 - tapOn: 'Continuer'
-- extendedWaitUntil: { visible: 'Pour qui.*', timeout: 60000 }
+- extendedWaitUntil: { visible: 'Avant de jeter', timeout: 60000 }
 - tapOn: "Pour quelqu'un, par un lien.*"
 - scrollUntilVisible: { element: 'Jeter la bouteille', timeout: 120000 }
 - tapOn: 'Jeter la bouteille'

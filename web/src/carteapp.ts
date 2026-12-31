@@ -46,5 +46,5 @@ w.boGlobe = (s) => {
   // Montrée une fois le relief d'ensemble dessiné, ou au plus tard au bout d'une seconde et demie.
   if (first) { const t0 = performance.now(), wait = () => { if (shown) return; if (map!.ready() || performance.now() - t0 > 1500) { shown = true; tell({ t: 'affiche' }); } else setTimeout(wait, 50); }; wait(); }
 };
-Promise.all([font('IM Fell English', 'im-fell-400-italique', { style: 'italic' }), font('IM Fell English SC', 'im-fell-sc-400', {}), font('Alegreya Sans', 'alegreya-sans-700', { weight: '700' }), image(PIN_URL), image(DONE_URL)])
+Promise.all([font('IM Fell English', 'im-fell-400-italique', { style: 'italic' }), font('IM Fell English SC', 'im-fell-sc-400', {}), font('Archivo', 'archivo-700', { weight: '700' }), image(PIN_URL), image(DONE_URL)])
   .then(() => tell({ t: 'pret' }), () => tell({ t: 'echec' }));

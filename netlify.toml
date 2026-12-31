@@ -94,6 +94,12 @@
   force = true
 
 [[redirects]]
+  from = "https://bouteilleocean.com/voyage"
+  to = "https://bottle-earth.com/voyage"
+  status = 302
+  force = true
+
+[[redirects]]
   from = "https://bouteilleocean.com/trace/*"
   to = "https://bottle-earth.com/trace/:splat"
   status = 302
@@ -186,6 +192,11 @@
 [[redirects]]
   from = "/invitation/*"
   to = "/partage-invitation.html"
+  status = 200
+
+[[redirects]]
+  from = "/voyage"
+  to = "/partage-voyage.html"
   status = 200
 
 [[redirects]]

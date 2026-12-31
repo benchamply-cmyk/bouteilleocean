@@ -9,6 +9,7 @@ require_once __DIR__ . '/Page.php';
 require_once __DIR__ . '/Souvenir.php';
 require_once __DIR__ . '/Carnet.php';
 require_once __DIR__ . '/Lieux.php';
+require_once __DIR__ . '/Voyage.php';
 
 final class ApiError extends RuntimeException
 {
@@ -83,6 +84,8 @@ final class Api
     private const TRACE_BYTES = 500_000;
     private const TRACE_POINTS = 10_000;
     private const TRACE_DELAYS = [0, 3];
+    /** Jours de retard du voyage public. */
+    private const TRIP_DELAY = 3;
     /** Points notés par l'app : par envoi, puis en tout. Au-delà de TRACE_GAP secondes entre deux, le chemin est estimé. */
     private const PAS = 500;
     private const PAS_MAX = 20_000;
@@ -155,6 +158,7 @@ final class Api
         private Lieux $places = new Lieux(),
         private ?Closure $push = null,
         private ?Closure $plan = null,
+        private Voyage $trip = new Voyage(),
     ) {
         if (strlen($key) < 32) throw new InvalidArgumentException('Clé du serveur trop courte');
     }
@@ -174,7 +178,7 @@ final class Api
     {
         if ($method === 'GET' && $path === '/health') return ['ok' => true, 'service' => 'bouteille-ocean', 'base' => $this->store->version(), 'mail' => $this->mailWorks(), 'signed' => Boite::works($this->store)];
         // La clé Google Maps est publique par nature : elle est limitée au domaine dans la console Google.
-        if ($method === 'GET' && $path === '/config') return ['contact' => $this->contact, 'google_maps_key' => $this->googleMapsKey, 'beta' => $this->betaEmails !== [], 'route' => $this->itinerary !== null];
+        if ($method === 'GET' && $path === '/config') return ['contact' => $this->contact, 'google_maps_key' => $this->googleMapsKey, 'beta' => $this->betaEmails !== [], 'route' => $this->itinerary !== null, 'voyage' => $this->tripSetting() !== null];
         // Dit à iOS que les liens du site s'ouvrent dans l'app. L'identifiant d'équipe est lisible dans toute app publiée.
         if ($method === 'GET' && $path === '/apple-app-site-association') {
             if ($this->appleTeam === '') throw new ApiError(404, 'introuvable', 'Adresse inconnue.');
@@ -234,6 +238,9 @@ final class Api
         if ($method === 'POST' && $path === '/recueil/couvertures') return $this->covers($in, $this->userOrNull($headers));
         if ($method === 'POST' && $path === '/copie') return $this->sendCopy($in, $ip, $this->userOrNull($headers));
         if ($method === 'GET' && preg_match('#^/trace/([A-Za-z0-9_-]{32})$#', $path, $m)) return $this->sharedTrace($m[1]);
+
+        if ($method === 'GET' && $path === '/voyage') return ['voyage' => $this->voyage()];
+        if ($method === 'GET' && preg_match('#^/voyage/relief/(\d{1,2})/(\d{1,5})/(\d{1,5})$#', $path, $m)) return $this->relief((int)$m[1], (int)$m[2], (int)$m[3]);
 
         $user = $this->user($headers);
         if ($method === 'POST' && $path === '/auth/cookie') {
@@ -750,6 +757,7 @@ final class Api
             foreach (['bottles', 'sessions', 'trace_points', 'traces', 'phones'] as $t) $this->store->run("DELETE FROM $t WHERE user_id = ?", [$user['id']]);
             $this->store->run('DELETE FROM login_codes WHERE email = ?', [$user['email']]);
             $this->store->run('DELETE FROM users WHERE id = ?', [$user['id']]);
+            if (($this->tripSetting()['user'] ?? null) === $user['id']) $this->store->remember('voyage', '');
         });
         if (isset($user['session'])) $this->cookie = '';
         return ['ok' => true];
@@ -1156,18 +1164,96 @@ final class Api
     }
 
     /** Ce qui se dessine : tronçons, avec l'heure Unix de chaque point à côté, dates de début et de fin, et dernière position montrée. Un point seul n'a pas de tronçon. */
-    private static function traceView(array $lines, int $until = PHP_INT_MAX): array
+    private static function traceView(array $lines, int $until = PHP_INT_MAX, int $since = 0): array
     {
         $out = [];
         $all = [];
         foreach ($lines as [$estimated, $pts]) {
-            $kept = array_values(array_filter($pts, fn(array $p): bool => $p[2] <= $until));
+            $kept = array_values(array_filter($pts, fn(array $p): bool => $p[2] <= $until && $p[2] >= $since));
             array_push($all, ...$kept);
             if (count($kept) > 1) $out[] = ['estimated' => $estimated, 'points' => array_map(fn(array $p): array => [$p[0], $p[1]], $kept), 'times' => array_column($kept, 2)];
         }
         $times = array_column($all, 2);
         $last = $all ? $all[array_search(max($times), $times, true)] : null;
         return ['lines' => $out, 'from' => $times ? self::iso(min($times)) : null, 'to' => $times ? self::iso(max($times)) : null, 'last' => $last ? ['lat' => $last[0], 'lon' => $last[1], 'at' => $last[2]] : null];
+    }
+
+    // ---------- Voyage : la seule trace montrée à tout le monde, publiée par un compte de modération ----------
+
+    /** @return ?array{user: string, from: int, to: ?int} null : aucun voyage publié */
+    private function tripSetting(): ?array { return json_decode((string)$this->store->recall('voyage'), true); }
+
+    /** Jours choisis par le compte connecté, à remettre dans les champs. */
+    private function tripDates(array $user): array
+    {
+        $t = $this->tripSetting();
+        $mine = ($t['user'] ?? null) === $user['id'];
+        return ['start' => $mine ? gmdate('Y-m-d', $t['from']) : null, 'end' => $mine && $t['to'] !== null ? gmdate('Y-m-d', $t['to']) : null];
+    }
+
+    /** `start` cache tout ce qui précède le départ, `end` ce qui suit l'arrivée : une maison, un port d'attache. */
+    private function publishTrip(array $user, array $in): void
+    {
+        $day = function (string $k) use ($in): ?int {
+            $t = self::text($in, $k, 10);
+            if ($t === '') return null;
+            $d = DateTimeImmutable::createFromFormat('!Y-m-d', $t, new DateTimeZone('UTC'));
+            if (!$d || $d->format('Y-m-d') !== $t) throw new ApiError(422, 'jour', 'Date illisible.');
+            return $d->getTimestamp();
+        };
+        [$from, $to] = [$day('start'), $day('end')];
+        if ($from === null) throw new ApiError(422, 'jour', 'Choisis le jour du départ.');
+        if ($to !== null && $to < $from) throw new ApiError(422, 'jour', 'Le voyage finit avant de commencer.');
+        $this->store->remember('voyage', json_encode(['user' => $user['id'], 'from' => $from, 'to' => $to === null ? null : $to + 86399]));
+    }
+
+    /**
+     * Retard fixe, appliqué ici : aucun réglage ne le raccourcit, et les jours cachés ne quittent jamais le serveur.
+     * Les bouteilles suivent la même règle, y compris leur nombre.
+     */
+    private function voyage(): ?array
+    {
+        $set = $this->tripSetting();
+        if ($set === null) return null;
+        $who = $this->store->one('SELECT name FROM users WHERE id = ? AND blocked = 0', [$set['user']]);
+        if ($who === null) return null;
+        $until = min($set['to'] ?? PHP_INT_MAX, ($this->clock)() - self::TRIP_DELAY * 86400);
+        $t = $this->store->one('SELECT * FROM traces WHERE user_id = ?', [$set['user']]);
+        $lines = $t === null ? [] : $this->traceLines($t);
+        $view = self::traceView($lines, $until, $set['from']);
+        $points = array_values(array_filter(array_merge(...array_column($lines, 1)), fn(array $p): bool => $p[2] >= $set['from'] && $p[2] <= $until));
+        usort($points, fn(array $a, array $b): int => $a[2] <=> $b[2]);
+        $left = 1; // Un seul nom demandé par visite : la page n'attend jamais longtemps.
+        $stops = array_map(function (array $s) use (&$left): array { return $s + ['name' => $this->placeName($s['lat'], $s['lon'], $left)]; }, Voyage::stops($points));
+        $now = self::iso(($this->clock)());
+        $rows = $this->store->all("SELECT id, lat, lon, place, thrown_at, expires_at FROM bottles WHERE user_id = ? AND visibility = 'publique' AND thrown_at >= ? AND thrown_at <= ? AND suspended = 0 AND held = 0 AND after_id IS NULL ORDER BY thrown_at, id LIMIT 500",
+            [$set['user'], self::iso($set['from']), self::iso(max(0, $until))]);
+        $bottles = array_map(function (array $b) use ($now): array {
+            $p = self::shownPosition($b);
+            $over = $b['expires_at'] !== null && $b['expires_at'] <= $now;
+            return ['id' => $over ? null : $b['id'], 'lat' => $over ? round($p['lat'], 1) : $p['lat'], 'lon' => $over ? round($p['lon'], 1) : $p['lon'], 'at' => (int)strtotime($b['thrown_at'])];
+        }, $rows);
+        return ['name' => $who['name'], 'delay' => self::TRIP_DELAY, 'start' => $set['from'], 'over' => $set['to'] !== null && $set['to'] <= $until, 'stops' => $stops, 'bottles' => $bottles] + $view;
+    }
+
+    /** Ville la plus proche d'une escale, demandée une fois puis gardée. Vide : aucune, ou pas encore connue. */
+    private function placeName(float $lat, float $lon, int &$left): string
+    {
+        $k = sprintf('escale:%.2f,%.2f', $lat, $lon);
+        $now = ($this->clock)();
+        [$name, $at] = json_decode((string)$this->store->recall($k), true) ?? ['', 0];
+        if ($name !== '' || $now - $at < 86400 || $left < 1) return $name;
+        $left--;
+        try { $name = mb_substr($this->places->near($lat, $lon), 0, 60); } catch (Throwable $e) { error_log('bouteille-ocean, escale : ' . $e->getMessage()); }
+        $this->store->remember($k, json_encode([$name, $now], JSON_UNESCAPED_UNICODE));
+        return $name;
+    }
+
+    private function relief(int $z, int $x, int $y): array
+    {
+        $at = $this->voyage()['last'] ?? null;
+        $png = $at !== null && Voyage::around($z, $x, $y, $at['lat'], $at['lon']) ? $this->trip->tile($z, $x, $y) : null;
+        return ['__type' => 'image/png', '__raw' => $png ?? throw new ApiError(404, 'introuvable', 'Adresse inconnue.'), '__age' => 30 * 86400];
     }
 
     // ---------- Destinataire : lien secret, sans compte ----------
@@ -1879,6 +1965,11 @@ final class Api
         if ($method === 'GET' && $path === '/moderation') return $this->toModerate();
         if ($path === '/moderation/invitation' && in_array($method, ['GET', 'POST'], true)) return $this->shareInvitation($method === 'POST');
         if ($path === '/moderation/invitation' && $method === 'PUT') return $this->setInstall($in);
+        if ($path === '/moderation/voyage') {
+            if ($method === 'PUT') $this->publishTrip($user, $in);
+            if ($method === 'DELETE') $this->store->remember('voyage', '');
+            if (in_array($method, ['GET', 'PUT', 'DELETE'], true)) return $this->tripDates($user);
+        }
         if ($method === 'POST' && preg_match('#^/moderation/(bouteilles|mots)/([A-Za-z0-9-]{8,64})$#', $path, $m)) {
             $this->decide($m[1] === 'mots', $m[2], $in);
             return ['ok' => true];

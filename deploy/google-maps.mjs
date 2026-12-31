@@ -21,9 +21,8 @@ try {
     if (!r.ok() || u.pathname.startsWith('/api/') || /Authenticate|QuotaService/.test(u.pathname)) log(r.status(), u.origin + u.pathname);
   });
   await page.goto(`${site}/carte`, { waitUntil: 'load', timeout: 45_000 });
-  // Le globe se choisit avec son bouton, ou se propose au premier mouvement de la carte. Les bulles de guidage couvrent la page à la première visite.
-  await page.getByRole('button', { name: 'Passer', exact: true }).click({ timeout: 5_000 }).catch(() => {});
-  await page.getByRole('group', { name: 'Affichage de la carte' }).getByRole('button', { name: 'Globe 3D', exact: true }).click({ timeout: 20_000 }).catch(() => {});
+  // Le globe se choisit dans le menu, ou se propose au premier mouvement de la carte.
+  await page.getByLabel('Affichage de la carte').selectOption('globe', { timeout: 20_000 }).catch(() => {});
   const button = page.getByRole('button', { name: 'Ouvrir le globe 3D' });
   if (!await button.waitFor({ timeout: 20_000 }).then(() => true, () => false)) problems.push('Le globe 3D n\'est plus proposé sur la carte du site : clé absente ou serveur en panne.');
   else {

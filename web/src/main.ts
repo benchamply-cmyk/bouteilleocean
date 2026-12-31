@@ -8,10 +8,10 @@ import { textPage } from './textes.ts';
 import { moderationPage } from './moderation.ts';
 import { passportPage } from './passeport.ts';
 import { tracePage } from './trace.ts';
+import { tripLink, tripPage } from './traversee.ts';
 import { trailPage } from './parcours.ts';
 import { writePage } from './ecrire.ts';
 import { markMenu } from './nouvelles.ts';
-import { closeTip, resetTips } from './bulles.ts';
 import { footLinks } from './pied.ts';
 import { trophyPage } from './trophee.ts';
 import { again, back, go, setRouter, visit } from './nav.ts';
@@ -33,6 +33,7 @@ const pages: [RegExp, string, (arg?: string) => HTMLElement][] = [
   [/^\/invitation\/([A-Za-z0-9-]{4,40})[^/]*$/, tr('Une invitation'), (code) => (session.get() ? h('main.page', {}, h('h1', {}, tr('Bienvenue à bord')), h('p', {}, tr('Ton compte est déjà ouvert sur cet appareil.')), h('a.bouton', { href: '/carte' }, tr('Voir la carte'))) : loginPage('/carte', false, code))],
   [/^\/b\/([A-Za-z0-9_-]{12,120})$/, tr('Une bouteille pour toi'), letterPage],
   [/^\/trouvaille$/, tr('Ma trouvaille'), trophyPage],
+  [/^\/voyage$/, tr('Voyage'), () => tripPage()],
   [/^\/trace\/([A-Za-z0-9_-]{32})$/, tr('Un trajet en mer'), tracePage],
   [/^\/moderation$/, tr('Modération'), () => (session.get() ? moderationPage() : loginPage('/moderation'))],
   [/^\/confidentialite$/, tr('Confidentialité'), () => textPage('confidentialite')],
@@ -48,7 +49,7 @@ function switchLang(e: Event) {
 }
 
 /** La page de présentation, même pour une personne qui arrive d'habitude sur la carte. */
-const how = () => h('a', { href: LANG === 'fr' ? '/?presentation' : '/en/?presentation', onclick: resetTips }, tr('Comment ça marche'));
+const how = () => h('a', { href: LANG === 'fr' ? '/?presentation' : '/en/?presentation' }, tr('Comment ça marche'));
 
 /** Heure de la dernière visite de la carte, ou de toute page pour une personne connectée. L'accueil la lit (entree.js) : passé une heure, il se montre de nouveau. */
 function noteVisit() {
@@ -57,22 +58,19 @@ function noteVisit() {
 
 function render() {
   noteVisit();
-  closeTip();
   const path = location.pathname.replace(/(.)\/$/, '$1');
   const hit = pages.map(([re, title, page]) => ({ m: re.exec(path), title, page })).find((p) => p.m);
   if (path === '/globe') return app.replaceChildren(globePage());
   if (path === '/trouvaille' && 'ReactNativeWebView' in window) return app.replaceChildren(trophyPage());
   document.title = hit ? tr`${hit.title} · Bottle Earth` : tr('Bottle Earth');
-  const link = (to: string, icon: Parameters<typeof menuIcon>[0], text: string | HTMLElement[], cls = 'a', also = to) => h(cls, { href: to, 'aria-current': path === to || path === also ? 'page' : undefined }, menuIcon(icon), ...[text].flat());
+  const link = (to: string, icon: Parameters<typeof menuIcon>[0], text: string, cls = 'a', also = to) => h(cls, { href: to, 'aria-current': path === to || path === also ? 'page' : undefined }, menuIcon(icon), text);
   const logbook = link('/passeport', 'passeport', tr('Carnet'), 'a', '/mes-bouteilles');
   // Sur téléphone, « Connexion » reste en haut : la barre du bas garde les trois pages de l'app.
   const signIn = session.get() || path === '/connexion' ? null : h('a.entrer', { href: '/connexion' }, tr('Connexion'));
   void markMenu(logbook, tr('Carnet')).catch(() => {});
-  // Le Pacifique derrière le carnet, l'Atlantique ailleurs.
-  app.dataset.mer = /^\/(passeport|mes-bouteilles|parcours)/.test(path) ? 'pacifique' : 'atlantique';
   app.replaceChildren(
     h('header.haut', {}, h('a.marque', { href: LANG === 'fr' ? '/' : '/en/' }, h('img', { src: '/icone.svg', alt: '', width: 32, height: 32 }), tr('Bottle Earth')), signIn,
-      h('nav', {}, link('/carte', 'carte', tr('Carte')), logbook, link('/ecrire', 'miennes', [h('span.court', {}, tr('Jeter')), h('span.long', {}, tr('Jeter une bouteille'))], 'a.bouton'))),
+      h('nav', {}, link('/carte', 'carte', tr('Carte')), tripLink(link('/voyage', 'voyage', tr('Voyage'))), logbook, link('/ecrire', 'miennes', tr('Jeter'), 'a.bouton'))),
     hit ? hit.page(hit.m![1]) : h('main.page', {}, h('h1', {}, tr('Rien à cet endroit')), h('p', {}, h('a', { href: '/carte' }, tr('Revenir à la carte')))),
   );
   if (!path.startsWith('/carte')) {

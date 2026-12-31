@@ -5,9 +5,10 @@ import { Image, Text, View } from 'react-native';
 import type { FileView, Kind, Leg, Look, Phrase } from '../../core/types.ts';
 import { fileUrl } from './api';
 import { Signaler } from './accord';
+import { Bandeau, Titre } from './affiche';
 import { TexteAnime } from './papier';
 import { OPENING } from '../../core/ouverture.ts';
-import { Nom, Button, C, day, Paper, S, useLook } from './ui';
+import { Nom, Button, C, day, Paper, S, T_NUIT, useLook } from './ui';
 import { tr } from '../../core/langue.ts';
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -21,7 +22,7 @@ function Voice({ uri }: { uri: string }) {
     player.play();
   };
   return (
-    <View style={[S.ligne, { backgroundColor: P.carte, padding: 12, borderWidth: 1, borderRadius: 14, borderColor: P.trait }]}>
+    <View style={[S.ligne, { backgroundColor: P.carte, padding: 12, borderWidth: 2, borderColor: P.trait }]}>
       <Button kind="contour" label={s.playing ? tr('Pause') : tr('Écouter')} onPress={play} />
       <Text style={[T.doux, { fontVariant: ['tabular-nums'] }]}>{clock(s.currentTime)}{s.duration ? ` / ${clock(s.duration)}` : ''}</Text>
     </View>
@@ -56,12 +57,13 @@ function Cachet({ from, text }: { from: string; text: string }) {
 
 /** Bouteille ouverte : son titre en grand sur la photo, sa feuille, le signalement. `found` est la date de découverte, si elle compte : commune à la chasse et au lien privé. */
 export function Letter({ heading, found, o, report }: { heading: string; found?: string; o: Look & { title?: string; body?: string; phrase?: Phrase | null; from: string; num: number; thrown_at: string; files?: FileView[] }; report: ComponentProps<typeof Signaler>['send'] }) {
-  const { T } = useLook();
   return (
     <View style={S.bloc}>
-      {o.title ? <Text style={T.doux}>{heading}</Text> : null}
-      <Text accessibilityRole="header" style={T.h1}>{o.title || heading}</Text>
-      <Paper paper={o.paper} style={{ marginTop: 6, marginBottom: 18 }}>
+      <Bandeau photo="plage" height={340} above>
+        {o.title ? <Text style={T_NUIT.label}>{heading}</Text> : null}
+        <Titre ecrit={!!o.title} text={o.title || heading} max={50} color={C.jaune} />
+      </Bandeau>
+      <Paper paper={o.paper} style={{ marginTop: -100, marginBottom: 18 }}>
         <Feuille o={o} />
         <Files files={o.files} />
         <Cachet from={o.from} text={tr`Bouteille n° ${o.num}, jetée le ${day(o.thrown_at)}${found ? tr`, trouvée le ${day(found)}` : ''}`} />

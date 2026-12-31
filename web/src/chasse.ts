@@ -2,7 +2,7 @@ import { SEA_ADVICE } from '../../core/textes.ts';
 import { atSea } from '../../core/passeport.ts';
 import { loadCountries } from './recherche.ts';
 import { distanceKm, frame, read3d } from '../../core/geo.ts';
-import { ARRIVE_KM, ARRIVE_MS, ARRIVE_WAIT, landing } from '../../core/vol.ts';
+import { ARRIVE_KM, ARRIVE_WAIT, landing } from '../../core/vol.ts';
 import { etapeOf } from '../../core/etape.ts';
 import { isAnywhere, metres, restOf, ZONE_M } from '../../core/recap.ts';
 import { api, session, type FileView, type Hint, type Leg, type Look, type Opened, type Phrase, type Place, type PublicBottle } from './api.ts';
@@ -12,8 +12,6 @@ import { contents, filesView } from './fichiers.ts';
 import { afterFind } from './reponse.ts';
 import { footLinks } from './pied.ts';
 import { day, fill, h, said, sureButton } from './dom.ts';
-import { closeTip, resetTips, tip } from './bulles.ts';
-import { shareRoom } from './place.ts';
 import { moving, papier, phraseBox } from './papier.ts';
 import { teaser } from '../../core/papier.ts';
 import { guideView, myTrail } from './guide.ts';
@@ -204,8 +202,8 @@ export function mapPage(wanted?: string): HTMLElement {
   const near = !wanted && new URLSearchParams(location.search).has('proches');
   const relief = wanted ? null : read3d(location.hash);
   if (relief || near) history.replaceState(null, '', '/carte');
-  const map = chooseMap({ onSelect: (id) => select(id), onStack: (ids) => { stack = ids; list(); room.sheet('fiche'); panel.scrollTo(0, 0); } }, relief);
-  const main = h('main.chasse', {}, map.el, panel), room = shareRoom(main, map.el, panel);
+  const map = chooseMap({ onSelect: (id) => select(id), onStack: (ids) => { stack = ids; list(); panel.scrollTo(0, 0); } }, relief);
+  const main = h('main.chasse', {}, map.el, panel);
   let seen = foundIds();
   /** Trace du bateau de la personne connectée : elle seule la reçoit. */
   const boat = h('button.lien', { type: 'button', hidden: true }, tr('Voir la trace de mon bateau'));
@@ -254,7 +252,7 @@ export function mapPage(wanted?: string): HTMLElement {
         ? h('div', {}, box.el, results)
         : h('div.vide', {}, h('p', {}, tr('Pas encore de bouteille ici.')), h('a.bouton', { href: '/ecrire' }, tr('Jeter la première'))),
       h('button.contour', { type: 'button', onclick: (e: Event) => void since(e.currentTarget as HTMLButtonElement) }, tr('Toutes les bouteilles depuis le début')),
-      h('p.petit', {}, h('a', { href: LANG === 'fr' ? '/?presentation' : '/en/?presentation', onclick: resetTips }, tr('Comment ça marche')), ' · ', h('a', { href: '/confidentialite' }, tr('Confidentialité')), ...footLinks().flatMap((a) => [' · ', a])));
+      h('p.petit', {}, h('a', { href: LANG === 'fr' ? '/?presentation' : '/en/?presentation' }, tr('Comment ça marche')), ' · ', h('a', { href: '/confidentialite' }, tr('Confidentialité')), ...footLinks().flatMap((a) => [' · ', a])));
   };
 
   /** Toutes les bouteilles depuis le début, à la place des repères. */
@@ -282,7 +280,7 @@ export function mapPage(wanted?: string): HTMLElement {
 
   /** La liste, là où on l'avait laissée. */
   let listAt = 0;
-  const toList = () => { closeTip(); room.sheet('fiche'); list(); panel.scrollTo(0, listAt); };
+  const toList = () => { list(); panel.scrollTo(0, listAt); };
   // Retour du navigateur : d'une bouteille à la liste, ou à la bouteille d'avant, sans recharger la carte.
   onBack((path) => {
     const id = path.split('/')[2];
@@ -297,24 +295,20 @@ export function mapPage(wanted?: string): HTMLElement {
     endSince?.();
     if (location.pathname === '/carte') listAt = panel.scrollTop;
     if (location.pathname !== `/carte/${id}`) visit(`/carte/${id}`);
-    closeTip(); room.sheet('fiche');
-    setTimeout(() => { if (panel.isConnected && location.pathname === `/carte/${id}` && main.dataset.place === 'fiche') tip('bouteille', [panel]); }, 700);
     closeKeep();
     const draw = () => { seen = foundIds(); map.setMarkers([...new Set([...box.result(), b])].map(marker), id); };
     draw();
     map.center(b, b.place === 'exacte' ? 1000 : 40);
     const back = h('button.lien', { type: 'button', onclick: () => { visit('/carte'); toList(); } }, tr('← Toutes les bouteilles'));
-    approach(b, { panel, back, base: `/carte/${id}`, me: () => me, moved: (p) => { me = p; map.setUser(p); }, opened: () => { draw(); room.sheet('lecture'); }, next: (n) => { merge(); select(n); }, seen: publicOnes.has(id) });
+    approach(b, { panel, back, base: `/carte/${id}`, me: () => me, moved: (p) => { me = p; map.setUser(p); }, opened: draw, next: (n) => { merge(); select(n); }, seen: publicOnes.has(id) });
   };
 
   const idle = () => main.isConnected && location.pathname === '/carte';
-  const hint = (ms: number) => { if (!wanted) setTimeout(() => { if (idle()) tip('carte', [map.el], () => map.spot?.() ?? null); }, ms); };
-  /** La carte descend du monde vers une bouteille encore à ouvrir. La bulle de guidage attend qu'elle soit posée. */
+  /** La carte descend du monde vers une bouteille encore à ouvrir. */
   const arrive = () => {
     const closed = bottles.filter((b) => !isBroken(b, seen)), b = arrived || wanted || near || relief ? null : landing(closed.length ? closed : bottles, me);
     arrived = true;
     if (b) setTimeout(() => { if (idle() && !box.on()) map.arrive(b, ARRIVE_KM); }, ARRIVE_WAIT);
-    hint(b ? ARRIVE_WAIT + ARRIVE_MS + 300 : 600);
   };
   panel.append(intro(), h('p.doux', {}, tr('Chargement des bouteilles…')));
   api<{ bottles: PublicBottle[]; partial?: boolean }>('GET', '/carte').then((r) => {

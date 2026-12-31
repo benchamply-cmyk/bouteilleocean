@@ -63,7 +63,7 @@ export const trailPath = (o: Point, t: Trail): string => t.map(([lat, lon], i) =
 /** Un tracé à dessiner. `w` et `dash` sont en points d'écran : l'épaisseur ne change pas avec le zoom. */
 export type Stroke = { d: string; fill?: string; stroke?: string; w?: number; dash?: number[] };
 export const COLORS = {
-  jour: { terre: '#FFF6D8', mer: '#8CC7D8', sable: '#FFE08A', vert: '#CFE3AE', maison: '#DDCB94', bord: '#C2AC66', rue: '#FFFFFF', sentier: '#7A5A1E', rail: '#6F7F86', nom: '#12485F', halo: '#FFF6D8' },
+  jour: { terre: '#FFF6D8', mer: '#8CC7D8', sable: '#FFE08A', vert: '#CFE3AE', maison: '#DDCB94', bord: '#C2AC66', rue: '#FFFFFF', sentier: '#7A5A1E', rail: '#6F7F86', nom: '#063A4F', halo: '#FFF6D8' },
   nuit: { terre: '#0F4154', mer: '#042230', sable: '#3A5A52', vert: '#17503F', maison: '#28637A', bord: '#0A2F3E', rue: '#5E93A6', sentier: '#E9CF7A', rail: '#A9C6D1', nom: '#FFFFFF', halo: '#042230' },
 };
 /** Couches de la carte, du fond vers le dessus. */

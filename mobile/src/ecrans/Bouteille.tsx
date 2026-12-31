@@ -1,6 +1,6 @@
 import { useIsFocused } from '@react-navigation/native';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useLayoutEffect, useRef, useState, type ComponentRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Linking, Platform, ScrollView, Text, Vibration, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
@@ -32,9 +32,8 @@ import { closedText, hiddenFiles } from '../../../core/voile.ts';
 import { unreachable } from '../reseau';
 import { session } from '../stock';
 import { findOf, proof, receiptFor, steps } from '../trouvailles';
-import { around, Plan } from '../plan';
-import { Bulle } from '../bulles';
-import { away, Button, COINS, Confirm, day, moment, Link, Page, Rond, S, Status, useSay, useStock, type Say, useLook } from '../ui';
+import { Titre } from '../affiche';
+import { away, Button, C, Confirm, day, moment, Link, Page, Rond, S, Status, T_NUIT, useSay, useStock, type Say, useLook } from '../ui';
 import { atSea } from '../../../core/passeport.ts';
 import { SEA_ADVICE } from '../../../core/textes.ts';
 import { loadCountries } from '../pays';
@@ -95,7 +94,6 @@ function Fiche({ route, navigation, playing, breakOpen }: Props<'bouteille'> & {
     }
   });
 
-  const fiche = useRef<ComponentRef<typeof View>>(null);
   const marche = useMarche(id, b, !!known || !!o);
   const light = useIsFocused() ? <StatusBar style="light" /> : null;
   useLayoutEffect(() => { navigation.setOptions({ headerRight: () => <RondPartager thing={bottleThing(LINKS, b ?? { id, lat: 0, lon: 0, place: '' }, prive ? linkOf(id) : undefined)} /> }); }, [navigation, id, b, prive]);
@@ -132,13 +130,12 @@ function Fiche({ route, navigation, playing, breakOpen }: Props<'bouteille'> & {
   );
   const ready = Date.parse(b.arrives_at) <= Date.now(), gone = b.once && b.found > 0 && !known, title = nameOf(b), text = closedText(b), left = contents(hiddenFiles(b));
   return (
-    <View style={{ flex: 1, backgroundColor: P.fond }}>
+    <View style={{ flex: 1, backgroundColor: P.feuille }}>
       {light}
-      <View style={{ height: 190 }}><Plan pins={[{ id, lat: b.lat, lon: b.lon, label: title, place: b.place }]} initialRegion={around(b, 600)} mapPadding={{ top: 0, left: 0, right: 0, bottom: 24 }} bar={() => null} /></View>
-      <View ref={fiche} collapsable={false} style={{ flex: 1, marginTop: -24 }}><ScrollView style={{ flex: 1, backgroundColor: P.fond, ...COINS }} contentContainerStyle={{ flexGrow: 1 }}>
-        <View style={{ paddingHorizontal: 20, paddingTop: 24, gap: 6 }}>
-          <Text accessibilityRole="header" style={T.h1}>{title}</Text>
-          <Text style={T.doux}>{[b.from && tr`Par ${b.from}`, tr`jetée le ${day(b.thrown_at)}`, b.found ? tr`trouvée ${b.found} fois` : tr('jamais trouvée')].filter(Boolean).join(', ')}</Text>
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1 }}>
+        <View style={{ padding: 20, paddingTop: 4, gap: 8, backgroundColor: P.barre }}>
+          <Titre ecrit={!!b.title} text={title} color={C.jaune} />
+          <Text style={T_NUIT.doux}>{[b.from && tr`Par ${b.from}`, tr`jetée le ${day(b.thrown_at)}`, b.found ? tr`trouvée ${b.found} fois` : tr('jamais trouvée')].filter(Boolean).join(', ')}</Text>
         </View>
         <View style={S.page}>
           <View style={S.bloc}>
@@ -162,8 +159,7 @@ function Fiche({ route, navigation, playing, breakOpen }: Props<'bouteille'> & {
           <FicheLieu b={b} before />
           {b.place === 'exacte' ? null : <Text style={T.doux}>{tr('Le point est approximatif. La bouteille est quelque part dans la zone entourée.')}</Text>}
         </View>
-      </ScrollView></View>
-      <Bulle name="bouteille" targets={[fiche]} on={!known && !any} />
+      </ScrollView>
       <Geste b={b} marche={marche} known={!!known} say={say} open={open}
         off={known ? '' : gone ? tr('Déjà trouvée') : ready ? '' : tr`S'ouvre le ${day(b.arrives_at)}`} again={!!passage} guided={prive} map={() => (prive ? void Linking.openURL(googleDirectionsUrl(b)) : navigation.navigate('itineraire', { id }))} />
     </View>
@@ -187,11 +183,11 @@ function Geste({ b, marche, known, off, again, say, open, map, guided }: { b: Pu
     : on && here?.at === 'pres' ? <Text accessibilityLiveRegion="polite" style={T.fort}>{off || tr`Encore ${away(here.left / 1000)} avant de l'ouvrir.`}</Text>
     : <>{off ? <Text style={T.fort}>{off}</Text> : null}<Button big label={guided ? tr('Guidez-moi') : b.place === 'exacte' ? tr('Y aller') : tr('Aller vers la zone')} onPress={go} /></>;
   return (
-    <View style={{ padding: 20, paddingTop: 14, paddingBottom: inset.bottom + 14, gap: 10, borderTopWidth: 1, borderTopColor: P.trait, backgroundColor: P.fond }}>
+    <View style={{ padding: 20, paddingTop: 14, paddingBottom: inset.bottom + 14, gap: 10, backgroundColor: P.panneau }}>
       <View style={[S.ligne, { gap: 14 }]}>
         {me ? <>
-          <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: P.plein, alignItems: 'center', justifyContent: 'center', transform: [{ rotate: `${to - (on ? north ?? 0 : 0)}deg` }] }}>
-            <Svg width={28} height={28} viewBox="0 0 24 24"><Path d="M12 2l7 19-7-4.5L5 21z" fill={P.surPlein} /></Svg>
+          <View style={{ width: 58, height: 58, borderRadius: 29, backgroundColor: P.plein, alignItems: 'center', justifyContent: 'center', transform: [{ rotate: `${to - (on ? north ?? 0 : 0)}deg` }] }}>
+            <Svg width={32} height={32} viewBox="0 0 24 24"><Path d="M12 2l7 19-7-4.5L5 21z" fill={P.surPlein} /></Svg>
           </View>
           <View style={{ flex: 1 }}><Text style={T.chiffre}>{away(m! / 1000)}</Text><Text style={T.doux}>{tr`Vers ${windOf(to)}`}</Text></View>
         </> : <Text style={[T.p, { flex: 1 }]}>{b.place === 'exacte' ? tr('Le point exact est sur la carte.') : tr('La carte montre une zone à fouiller.')}</Text>}

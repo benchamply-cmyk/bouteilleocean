@@ -1,5 +1,5 @@
 Copyright 2020 The Archivo Project Authors (https://github.com/Omnibus-Type/Archivo)
-Copyright 2013 The Alegreya Sans Project Authors (https://github.com/huertatipografica/Alegreya-Sans)
+Copyright 2020 The Newsreader Project Authors (http://github.com/productiontype/Newsreader)
 Copyright 2022 The Shantell Sans Project Authors (https://github.com/arrowtype/shantell-sans)
 Copyright (c) 2010, Igino Marini (mail@iginomarini.com), IM Fell English et IM Fell English SC
 

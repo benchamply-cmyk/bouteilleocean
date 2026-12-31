@@ -23,7 +23,7 @@
     },
     "android": {
       "package": "com.bottleearth.app",
-      "adaptiveIcon": { "foregroundImage": "./assets/icone-android.png", "backgroundColor": "#ECC55C" },
+      "adaptiveIcon": { "foregroundImage": "./assets/icone-android.png", "backgroundColor": "#FFD447" },
       "blockedPermissions": ["android.permission.SYSTEM_ALERT_WINDOW", "android.permission.FOREGROUND_SERVICE_LOCATION"],
       "intentFilters": [{
         "action": "VIEW",
@@ -52,10 +52,10 @@
         "microphonePermission": "Pour enregistrer ta voix ou le son d'une vidéo dans une bouteille."
       }],
       ["expo-audio", { "microphonePermission": "Pour enregistrer ta voix ou le son d'une vidéo dans une bouteille.", "enableBackgroundPlayback": false }],
-      ["expo-font", { "fonts": ["./assets/polices/ArchivoExpanded-Black.ttf", "./assets/polices/AlegreyaSans-Medium.ttf", "./assets/polices/AlegreyaSans-MediumItalic.ttf", "./assets/polices/AlegreyaSans-Bold.ttf", "./assets/polices/ShantellSans-Medium.ttf", "./assets/polices/ShantellSans-Bold.ttf"] }],
+      ["expo-font", { "fonts": ["./assets/polices/ArchivoExpanded-Black.ttf", "./assets/polices/Archivo-Medium.ttf", "./assets/polices/Archivo-Bold.ttf", "./assets/polices/Newsreader-Medium.ttf", "./assets/polices/Newsreader-Bold.ttf", "./assets/polices/ShantellSans-Medium.ttf", "./assets/polices/ShantellSans-Bold.ttf"] }],
       "expo-video",
       "@react-native-community/datetimepicker",
-      ["expo-splash-screen", { "image": "./assets/ouverture.png", "imageWidth": 160, "backgroundColor": "#ECC55C", "dark": { "image": "./assets/ouverture-nuit.png", "backgroundColor": "#0B3142" } }]
+      ["expo-splash-screen", { "image": "./assets/ouverture.png", "imageWidth": 160, "backgroundColor": "#FFD447", "dark": { "image": "./assets/ouverture-nuit.png", "backgroundColor": "#042230" } }]
     ]
   }
 }

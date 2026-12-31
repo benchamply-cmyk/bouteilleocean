@@ -12,7 +12,7 @@ export const placeText = (b: Pick<Spot, 'spot' | 'city'>): string => [b.spot, b.
 export function PhotoLieu({ uri, small = false }: { uri: string; small?: boolean }) {
   const { P } = useLook();
   const [failed, setFailed] = useState('');
-  return failed === uri ? null : <Image source={{ uri }} accessibilityLabel={tr("Photo du lieu")} resizeMode="cover" onError={() => setFailed(uri)} style={{ width: small ? 180 : '100%', aspectRatio: 16 / 9, borderRadius: 14, backgroundColor: P.trait }} />;
+  return failed === uri ? null : <Image source={{ uri }} accessibilityLabel={tr("Photo du lieu")} resizeMode="cover" onError={() => setFailed(uri)} style={{ width: small ? 180 : '100%', aspectRatio: 16 / 9, backgroundColor: P.trait }} />;
 }
 
 /** Fiche du lieu (`before` : bouteille encore fermée, la photo reste petite) : photo, nom, ville, coordonnées et code plus. Une zone n'a ni coordonnées ni code, qui passeraient pour le vrai point. */

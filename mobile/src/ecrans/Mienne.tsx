@@ -41,7 +41,7 @@ function LogBook({ id, letter }: { id: string; letter: boolean }) {
       <Text accessibilityRole="header" style={T.h2}>{letter ? tr('Réponses') : tr('Qui l\'a trouvée')}</Text><Status say={say} />
       {log.map((e) => <View key={e.id} style={L.rangee}>
         <Nom said={e.name} or={tr('Quelqu\'un')} />{e.note ? <Text style={T.lettre}>{e.note}</Text> : null}
-        {e.photo ? <Image source={{ uri: fileUrl(e.photo) }} accessibilityLabel={tr("Photo laissée dans la bouteille")} resizeMode="cover" style={{ width: 220, height: 165, borderRadius: 14, backgroundColor: P.trait }} /> : null}
+        {e.photo ? <Image source={{ uri: fileUrl(e.photo) }} accessibilityLabel={tr("Photo laissée dans la bouteille")} resizeMode="cover" style={{ width: 220, height: 165, backgroundColor: P.trait }} /> : null}
         <Text style={T.doux}>{tr`Le ${day(e.found_at)}`}</Text>
         {e.name || e.note || e.photo ? <View style={[S.ligne, { flexWrap: 'wrap' }]}>
           <Link label={tr("Retirer ce mot")} onPress={() => run(async () => { await api('DELETE', `/bottles/${id}/log/${e.id}`); await load(); })} />
@@ -108,8 +108,8 @@ export function Mienne({ route, navigation }: Props<'mienne'>) {
   const url = `${LINKS}/carte/${b.id}`;
   const again = () => run(async () => { const next = randomUUID(); await api('POST', `/bottles/${b.id}/again`, { id: next }); navigation.navigate('brouillon', { id: next }); });
   return (
-    <Page head={just ? <Depart text={tr('Partie')} label={tr("Elle est partie.")} /> : undefined}>
-      {just ? null : <Text accessibilityRole="header" style={T.h1}>{b.title || tr`Bouteille n° ${b.num}`}</Text>}
+    <Page>
+      {just ? <Depart text={tr('Partie')} label={tr("Elle est partie.")} /> : <Depart ecrit={!!b.title} text={b.title || tr`Bouteille n° ${b.num}`} max={56} />}
       {b.suspended ? <Text style={T.erreur}>{tr`Cette bouteille a été signalée. Elle est retirée en attendant une vérification. Motif : ${motifLabel(b.motif ?? '')}.`}</Text> : null}
       <Text style={T.p}>{b.held ? tr('Elle est bien arrivée') : pub ? tr('Elle est sur la carte') : b.onsite ? tr('Elle s\'ouvre sur place, avec son lien') : tr('Elle se lit avec son lien')}. {b.held ? tr('Elle contient un fichier : elle paraîtra sur la carte après une vérification.') : open ? tr('Elle peut déjà être ouverte.') : tr`Elle s'ouvrira le ${day(b.arrives_at!)}.`}</Text>
       {pub ? <><Partager big thing={bottleThing(LINKS, { id: b.id, lat: b.lat!, lon: b.lon!, place: b.place ?? '' })} /><Text selectable numberOfLines={1} style={T.doux}>{url}</Text></>
