@@ -13,11 +13,11 @@ appId: com.bouteilleocean.app
 - inputText: 'Depuis Android'
 - tapOn: { id: 'message' }
 - inputText: 'Un mot sans photo.'
-- tapOn: 'Écris ici'
+- tapOn: 'Ton message.*'
 - takeScreenshot: vues/6-ecrire
 - scrollUntilVisible: { element: 'Rouler la feuille', centerElement: true, timeout: 120000 }
 - tapOn: 'Rouler la feuille'
-- extendedWaitUntil: { visible: 'Où la jeter \?', timeout: 60000 }
+- extendedWaitUntil: { visible: 'Chercher une adresse', timeout: 60000 }
 - waitForAnimationToEnd
 - scrollUntilVisible: { element: "Ici, où je suis", centerElement: true, timeout: 120000 }
 - tapOn: "Ici, où je suis"
@@ -37,7 +37,7 @@ appId: com.bouteilleocean.app
       - swipe: { start: '3%,60%', end: '3%,40%' }
 - scrollUntilVisible: { element: 'Continuer', timeout: 120000 }
 - tapOn: 'Continuer'
-- extendedWaitUntil: { visible: 'Avant de jeter', timeout: 60000 }
+- extendedWaitUntil: { visible: 'Pour qui.*', timeout: 60000 }
 - tapOn: 'À trouver sur la carte.*'
 - takeScreenshot: vues/8b-avant-de-jeter
 - scrollUntilVisible: { element: 'Jeter la bouteille', timeout: 120000 }

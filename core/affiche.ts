@@ -1,20 +1,19 @@
-/** Le style « Affiche », commun au site et à l'app : couleurs, taille des grands titres, affichettes des bouteilles et lancer. */
+/** Le style commun au site et à l'app : couleurs, taille des grands titres, affichettes des bouteilles et lancer. */
 
-export const JAUNE = '#FFD447', NUIT = '#063A4F', BLANC = '#FFFFFF';
+export const JAUNE = '#ECC55C', NUIT = '#12485F', BLANC = '#FFFFFF';
 
 // ---------- Grands titres ----------
 
-/** Largeur des capitales d'Archivo Expanded Black, en centièmes du corps. Un caractère absent compte pour une capitale moyenne. */
-const WIDE: Record<string, number> = { A: 95, B: 93, C: 94, D: 93, E: 86, F: 81, G: 101, H: 101, I: 40, J: 76, K: 99, L: 79, M: 118, N: 101, O: 101, P: 86, Q: 101, R: 94, S: 88, T: 88, U: 99, V: 94, W: 123, X: 96, Y: 97, Z: 88,
-  0: 81, 1: 73, 2: 81, 3: 81, 4: 82, 5: 81, 6: 81, 7: 76, 8: 83, 9: 81, ' ': 29, '\'': 32, '’': 32, '.': 38, ',': 38, '-': 42, '°': 40, '«': 64, '»': 64, '!': 39, Œ: 149, Æ: 149 };
-/** Les lettres sont resserrées d'autant, en fraction du corps. */
-export const TIGHT = 0.045;
-const width = (text: string) => [...text.toUpperCase()].reduce((n, c) => n + (WIDE[c] ?? WIDE[c.normalize('NFD')[0]] ?? 101) / 100 - TIGHT, 0);
+/** Largeur des lettres d'Alegreya Sans grasse, en centièmes du corps. Un caractère absent compte pour une lettre large. */
+const WIDE: Record<string, number> = { a: 49, b: 53, c: 39, d: 53, e: 48, f: 33, g: 50, h: 54, i: 27, j: 29, k: 50, l: 27, m: 81, n: 53, o: 50, p: 52, q: 52, r: 35, s: 39, t: 34, u: 53, v: 45, w: 70, x: 47, y: 45, z: 43,
+  A: 60, B: 58, C: 52, D: 66, E: 51, F: 46, G: 60, H: 70, I: 30, J: 34, K: 59, L: 44, M: 80, N: 70, O: 65, P: 56, Q: 65, R: 59, S: 50, T: 51, U: 64, V: 59, W: 91, X: 63, Y: 56, Z: 55,
+  0: 53, 1: 36, 2: 48, 3: 44, 4: 51, 5: 44, 6: 49, 7: 44, 8: 50, 9: 49, ' ': 16, '\'': 21, '’': 21, '.': 23, ',': 23, '-': 31, '°': 30, '«': 43, '»': 43, '!': 27, '?': 34, ':': 23, œ: 77, Œ: 87, æ: 70, Æ: 87 };
+const width = (text: string) => [...text].reduce((n, c) => n + (WIDE[c] ?? WIDE[c.normalize('NFD')[0]] ?? 70) / 100, 0);
 
-/** Mesure d'un titre en capitales, pour un corps de 1 : son mot le plus long (l'espace insécable ne coupe pas), et la réduction due à sa longueur. */
+/** Mesure d'un titre, pour un corps de 1 : son mot le plus long (l'espace insécable ne coupe pas), et la réduction due à sa longueur. */
 export function measure(text: string): { word: number; shrink: number } {
   const words = text.trim().split(/[ \n]+/);
-  return { word: Math.max(1, ...words.map(width)), shrink: Math.max(0.36, Math.min(1, Math.sqrt(9 / Math.max(1, width(text.trim()))))) };
+  return { word: Math.max(1, ...words.map(width)), shrink: Math.max(0.5, Math.min(1, Math.sqrt(14 / Math.max(1, width(text.trim()))))) };
 }
 /** Corps d'un titre qui tient dans `room` sans couper un mot, au plus `max`. Sous `min`, un mot trop long passe à la ligne. */
 export function titleSize(text: string, room: number, max: number, min = 22): number {
@@ -25,7 +24,7 @@ export function titleSize(text: string, room: number, max: number, min = 22): nu
 // ---------- Menu ----------
 
 /** Icônes du menu et des boutons, tracées dans un carré de 24. `ring` : rond ajouté au milieu, sa hauteur et son rayon. */
-export const ICONS: Record<'carte' | 'miennes' | 'passeport' | 'chercher' | 'vues' | 'viser' | 'reglages' | 'partager', { path: string; ring?: [number, number] }> = {
+export const ICONS: Record<'carte' | 'miennes' | 'passeport' | 'chercher' | 'vues' | 'viser' | 'reglages' | 'partager' | 'coupe', { path: string; ring?: [number, number] }> = {
   carte: { path: 'M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z', ring: [9.5, 2.4] },
   miennes: { path: 'M10 3h4v4.5c0 1.5 3 2.5 3 6V19a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2v-5.5c0-3.5 3-4.5 3-6zM10 15h4' },
   passeport: { path: 'M6 3h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM9 17.5h6', ring: [10, 3.4] },
@@ -33,6 +32,8 @@ export const ICONS: Record<'carte' | 'miennes' | 'passeport' | 'chercher' | 'vue
   vues: { path: 'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5' },
   viser: { path: 'M12 2v4M12 18v4M2 12h4M18 12h4', ring: [12, 6] },
   reglages: { path: 'M3 8h10M19 8h2M3 16h2M11 16h10M13 8a3 3 0 1 0 6 0a3 3 0 1 0-6 0M5 16a3 3 0 1 0 6 0a3 3 0 1 0-6 0' },
+  /** Réseau barré. */
+  coupe: { path: 'M2.5 9a14 14 0 0 1 19 0M5.8 12.6a9.2 9.2 0 0 1 12.4 0M9 16a4.5 4.5 0 0 1 6 0M12 19.5h.01M4.5 3.5l15 17' },
   partager: { path: 'M12 15V3M8 7l4-4 4 4M5 12v8h14v-8' },
 };
 
@@ -66,7 +67,7 @@ export function pinSize(world: number, side: number): { width: number; height: n
   return { width: Math.round((height * PIN.width) / PIN.height), height, group: Math.round((36 + 10 * near) * screen) };
 }
 
-/** Côté de la bouteille cassée, centrée sur le lieu : une miette de loin, un petit dessin de près. */
+/** Côté du tas de sable d'une bouteille ouverte, centrée sur le lieu : une miette de loin, un petit dessin de près. */
 export function brokenSize(world: number, side: number): number {
   const zoom = Math.log2(Math.max(1, world) / 256), near = Math.max(0, Math.min(1, (zoom - 3) / 12)), screen = Math.max(0.8, Math.min(1, side / 900));
   return Math.round((10 + 26 * near ** 1.5) * screen);

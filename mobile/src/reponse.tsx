@@ -1,12 +1,16 @@
 import * as ImagePicker from 'expo-image-picker';
 import { useState } from 'react';
-import { Linking, Platform, Share, Text, View } from 'react-native';
+import { Linking, Platform, Text, View } from 'react-native';
 import { WebView } from 'react-native-webview';
-import { trophyPath, trophyText, type Trophy } from '../../core/partage.ts';
+import { trophyPath, trophyThing, type Trophy } from '../../core/partage.ts';
 import type { Attached } from '../../core/types.ts';
-import { SITE } from './api';
+import { randomUUID } from 'expo-crypto';
+import { useNavigation } from '@react-navigation/native';
+import { api, SITE } from './api';
+import { session } from './stock';
 import { dropFile, keepFile, shareImage, shrinkPhoto } from './fichiers';
 import { keepWord, sendWord, words } from './passages';
+import { Partager } from './partager';
 import { unreachable } from './reseau';
 import { Button, C, Field, S, Status, useLook, useSay } from './ui';
 import { tr } from '../../core/langue.ts';
@@ -37,10 +41,10 @@ export function Reponse(o: To) {
     }
   });
   return (
-    <View style={[S.bloc, { gap: 14, paddingTop: 18, borderTopWidth: 3, borderTopColor: P.bord }]}>
+    <View style={[S.bloc, { gap: 14, paddingTop: 18, borderTopWidth: 1, borderTopColor: P.trait }]}>
       <View><Text accessibilityRole="header" style={T.h2}>{o.from ? tr`Réponds à ${o.from}` : tr('Réponds à l\'auteur')}</Text><Text style={T.doux}>{tr('Seule la personne qui a écrit la bouteille le lira.')}</Text></View>
-      <Field label={tr("Ton mot")} multiline maxLength={280} value={note} onChangeText={setNote} />
-      <Field label={tr("Ton prénom")} maxLength={60} textContentType="givenName" value={who} onChangeText={setWho} />
+      <Field ecrit label={tr("Ton mot")} multiline maxLength={280} value={note} onChangeText={setNote} />
+      <Field ecrit label={tr("Ton prénom")} maxLength={60} textContentType="givenName" value={who} onChangeText={setWho} />
       <Status say={say} />
       <View style={S.actions}><Button kind="contour" label={photo ? tr('Changer la photo') : tr('Joindre une photo')} onPress={pick} /><Button label={tr("Envoyer ma réponse")} onPress={send} /></View>
       {photo ? <Text style={T.doux}>{tr('Une photo est jointe.')}</Text> : null}
@@ -65,7 +69,21 @@ export function Trouvaille({ t }: { t: Trophy }) {
       <Status say={say} />
       {on ? <Button disabled={!image} label={image ? tr('Partager l\'image') : tr('L\'image se prépare…')} onPress={share} />
         : <Button label={tr('Montrer ma trouvaille')} onPress={() => { setSay(null); if (Platform.OS === 'ios') setOn(true); else void run(() => Linking.openURL(uri)); }} />}
-      <Button kind="contour" label={tr('Partager seulement un texte')} onPress={() => Share.share({ message: trophyText(t) }).catch(() => {})} />
+      <Partager thing={trophyThing(t)} kind="contour" label={tr('Partager un lien')} />
+    </View>
+  );
+}
+
+/** L'auteur l'a permis : qui trouve sa bouteille la jette ailleurs, avec un mot de plus. */
+export function FaireVoyager({ id, receipt }: { id: string; receipt: string }) {
+  const { T } = useLook(), { navigate } = useNavigation(), [next] = useState(randomUUID), [say, , run] = useSay();
+  const go = () => run(async () => { if (!session.get()) return navigate('connexion'); await api('POST', `/carte/${id}/relay`, { id: next, receipt }); navigate('brouillon', { id: next }); });
+  return (
+    <View style={S.bloc}>
+      <Text accessibilityRole="header" style={T.h2}>{tr('Fais-la voyager')}</Text>
+      <Text style={T.p}>{tr('Ajoute ton mot et jette-la ailleurs. Celle-ci reste ici.')}</Text>
+      <Status say={say} />
+      <Button label={tr('La jeter ailleurs')} onPress={go} />
     </View>
   );
 }

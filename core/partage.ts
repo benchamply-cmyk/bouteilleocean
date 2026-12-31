@@ -1,5 +1,6 @@
 /** Envoi d'une bouteille privée, et image d'une trouvaille. Les messages partent du téléphone de la personne, jamais du serveur, qui ne reçoit aucun contact. */
-import { instagramUrl, SITE_URL } from './liens.ts';
+import type { Thing } from './canaux.ts';
+import { SITE_URL } from './liens.ts';
 import { tr } from './langue.ts';
 
 /** Longueur du code qui finit un lien privé (server/lib/Api.php). Les liens d'avant n'en ont pas. */
@@ -36,27 +37,21 @@ export function readContact(text: string): Contact | null {
   return /^\+?\d{6,15}$/.test(tel) ? { kind: 'tel', value: tel } : null;
 }
 
-export type Way = 'mail' | 'sms' | 'whatsapp' | 'instagram';
-export const WAYS: [Way, string][] = [['whatsapp', 'WhatsApp'], ['sms', 'SMS'], ['mail', tr('E-mail')], ['instagram', 'Instagram']];
-/** Le moyen qui va avec le contact donné ; WhatsApp reste proposé à côté pour un numéro. */
-export const wayOf = (c: Contact | null): Way | null => (!c ? null : c.kind === 'tel' ? 'sms' : c.kind);
-
-/** Ouvre l'app de messagerie, prête à envoyer. Instagram ne laisse pas préparer un message : son lien mène au profil, et le texte est à coller. */
-export function wayUrl(way: Way, c: Contact | null, text: string, subject: string): string {
-  const e = encodeURIComponent;
-  if (way === 'mail') return `mailto:${c?.kind === 'mail' ? e(c.value).replace('%40', '@') : ''}?subject=${e(subject)}&body=${e(text)}`;
-  if (way === 'sms') return `sms:${c?.kind === 'tel' ? c.value : ''}?&body=${e(text)}`;
-  // Sans indicatif, WhatsApp ne reconnaît pas le numéro : il laisse alors choisir la personne.
-  if (way === 'whatsapp') return `https://wa.me/${c?.kind === 'tel' && c.value.startsWith('+') ? c.value.slice(1) : ''}?text=${e(text)}`;
-  return c?.kind === 'instagram' ? instagramUrl(c.value) : 'https://www.instagram.com/direct/inbox/';
-}
-
 export const letterSubject = (): string => tr('Une bouteille à la mer pour toi');
 export function letterIntro(recipient: string): string {
   const name = firstName(recipient);
   return name ? tr`${name}, je t'ai jeté une bouteille à la mer.` : tr('Je t\'ai jeté une bouteille à la mer.');
 }
-export const letterText = (recipient: string, url: string): string => `${letterIntro(recipient)} ${tr`Ouvre-la ici : ${url}`}`;
+export const letterThing = (recipient: string, url: string, to: Contact | null): Thing => ({ title: letterSubject(), intro: letterIntro(recipient), message: `${letterIntro(recipient)} ${tr`Ouvre-la ici : ${url}`}`, url, secret: true, to });
+export function traceThing(site: string, secret: string): Thing {
+  const url = `${site}/trace/${secret}`, title = tr('La trace de mon bateau');
+  return { title, intro: title, message: `${title} : ${url}`, url, secret: true };
+}
+/** Bouteille de la carte. Le message ne dit rien d'elle, comme l'aperçu du lien. `spot` : seulement un point que l'auteur montre exactement. */
+export function bottleThing(site: string, b: { id: string; lat: number; lon: number; place: string }, /** Lien d'une bouteille privée. */ link?: string): Thing {
+  const url = link ?? `${site}/carte/${b.id}`, intro = tr('Une bouteille à la mer attend qu\'on aille l\'ouvrir.');
+  return { title: tr('Une bouteille à la mer'), intro, message: `${intro} ${url}`, url, spot: b.place === 'exacte' ? { lat: b.lat, lon: b.lon } : undefined, ...(link ? { secret: true } : {}) };
+}
 
 // ---------- Montrer sa trouvaille ----------
 
@@ -69,7 +64,9 @@ export const trophyOf = (seen: Seen | null, letter: boolean, date: string): Trop
   // Une bouteille unique déjà ouverte n'est plus à trouver : la carte en propose d'autres.
   url: seen && !seen.once ? `${SITE_URL}/carte/${seen.id}` : letter ? SITE_URL : `${SITE_URL}/carte` });
 export const trophyHead = (t: Trophy): string => (t.letter ? tr('J\'ai reçu une bouteille à la mer') : tr('J\'ai trouvé une bouteille à la mer'));
-export const trophyText = (t: Trophy): string => `${t.letter ? tr('J\'ai reçu une bouteille à la mer.') : t.from ? tr`J'ai trouvé la bouteille de ${t.from}.` : tr('J\'ai trouvé une bouteille à la mer.')} ${t.letter ? tr`Jette la tienne : ${t.url}` : tr`À toi de chercher la tienne : ${t.url}`}`;
+const trophyIntro = (t: Trophy): string => (t.letter ? tr('J\'ai reçu une bouteille à la mer.') : t.from ? tr`J'ai trouvé la bouteille de ${t.from}.` : tr('J\'ai trouvé une bouteille à la mer.'));
+export const trophyText = (t: Trophy): string => `${trophyIntro(t)} ${t.letter ? tr`Jette la tienne : ${t.url}` : tr`À toi de chercher la tienne : ${t.url}`}`;
+export const trophyThing = (t: Trophy): Thing => ({ title: trophyHead(t), intro: trophyIntro(t), message: trophyText(t), url: t.url });
 
 /** Page du site qui dessine l'image pour l'app. Ce qui suit # reste sur l'appareil. */
 export const trophyPath = (t: Trophy): string => `/trouvaille#${encodeURIComponent(JSON.stringify(t))}`;

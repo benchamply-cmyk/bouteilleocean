@@ -1,0 +1,17 @@
+name: Essayer la carte des environs
+# Vraies tuiles d'OpenFreeMap, autour de lieux publics : seulement quand ce code change, ou à la main.
+on:
+  pull_request:
+    paths: [server/lib/Plan.php, deploy/essai-plan.php, .github/workflows/plan.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with: { php-version: '8.4' }
+      - run: php deploy/essai-plan.php

@@ -18,16 +18,30 @@ export type PublicBottle = Point & Spot & {
   place: Place; thrown_at: string; arrives_at: string; /** Départ ou étape d'un parcours. */ parcours?: boolean;
   /** Distance d'ouverture en mètres, absente des copies plus anciennes : voir reachOf. */ reach?: number;
   /** Message en passages visibles ou cachés, et fichiers visibles avant l'ouverture. Absents d'une bouteille ou d'une copie plus ancienne : voir closedText. */
-  parts?: Part[] | null; files?: FileView[];
+  parts?: Part[] | null; files?: FileView[]; phrase?: Phrase | null;
 };
-export type Opened = Point & Spot & { id: string; signed: boolean; next: PublicBottle[]; files: FileView[]; num: number; title: string; body: string; from: string; thrown_at: string; receipt: string };
+export type Opened = Point & Spot & Look & { phrase?: Phrase | null; id: string; signed: boolean; next: PublicBottle[]; files: FileView[]; num: number; /** Absents d'un serveur ou d'une copie plus anciens. */ relay?: boolean; legs?: Leg[]; /** Ouverte sans être sur place. */ far?: boolean; title: string; body: string; from: string; thrown_at: string; receipt: string };
+/** Message d'avant, dans une bouteille qui a voyagé. */
+export type Leg = { num: number; title: string; body: string; from: string; thrown_at: string; files: FileView[] };
 export type Hint = { m: number; text: string };
+/** Phrase floue qui se dévoile en approchant, dès `m` mètres du bord de la zone montrée, par lettres ou par mots. */
+export type By = 'lettres' | 'mots';
+export type Phrase = { text: string; m: number; by: By };
+/** Papier de la lettre, et mouvement de son texte à l'ouverture. Absents d'une copie plus ancienne : voir core/papier.ts. */
+export type Paper = 'feuille' | 'affiche' | 'main' | 'nuit';
+export type Motion = 'pose' | 'mots' | 'maree';
+/** Carte des environs d'une bouteille privée à trouver, gardée sans réseau : son rayon en mètres, et ce qu'elle montre en plus de l'eau. */
+export type GuideShow = 'chemins' | 'batiments' | 'noms';
+export type Guide = { r: number; show: GuideShow[] };
+export type Look = { paper?: Paper; motion?: Motion };
 export type Draft = {
   id: string; title: string; body: string; preview: string; shown: Shown[]; recipient: string;
   lat: number | null; lon: number | null; visibility: 'publique' | 'privee' | null; /** Null : pas encore choisie. */ place: Place | null; once: boolean; hints: Hint[]; after_id: string; media: Attached[];
   /** Visible aussi sur Google : recherche et Google Earth. */ google: boolean; /** Distance d'ouverture, en mètres. */ reach: number;
   /** Le message, découpé. Null : brouillon d'avant ce choix. */ parts: Part[] | null; /** Fichiers visibles avant l'ouverture. */ files_shown: string[];
   /** Bouteille privée qui s'ouvre seulement sur place. */ onsite: boolean;
+  /** Qui la trouve peut la rejeter ailleurs, avec un mot de plus. */ relay: boolean;
+  phrase: Phrase | null; paper: Paper; motion: Motion; /** Absent d'un brouillon plus ancien : voir GUIDE dans core/plan.ts. */ guide?: Guide;
   /** Nom du lieu et ville, écrits par l'auteur. */
   spot: string; city: string;
   /** Dates choisies par l'auteur ; null : tout de suite, ou jamais. */
@@ -35,10 +49,10 @@ export type Draft = {
 };
 export type MyBottle = Draft & {
   files?: FileView[]; cover?: FileView | null;
-  num: number | null; found: number; /** Mots laissés par ceux qui l'ont trouvée. */ words?: number; opened_at?: string | null; secret: string | null; suspended: boolean; motif?: string; held?: boolean;
+  num: number | null; found: number; /** Mots laissés par ceux qui l'ont trouvée. */ words?: number; /** Prolonge la bouteille d'une autre personne. */ follows?: boolean; /** Bouteilles de la carte qui prolongent celle-ci. */ trips?: string[]; opened_at?: string | null; /** Première fois que quelqu'un d'autre a ouvert le lien. */ received_at?: string | null; secret: string | null; suspended: boolean; motif?: string; held?: boolean;
   status: 'brouillon' | 'en_mer' | 'arrivee' | 'ouverte' | 'finie'; created_at: string; thrown_at: string | null; arrives_at: string | null;
 };
-export type Letter = Point & Spot & {
+export type Letter = Point & Spot & Look & {
   /** a_ouvrir : arrivée, mais elle s'ouvre seulement sur place. */ status: 'en_mer' | 'ouverte' | 'a_ouvrir';
   /** Ce qui s'en voit avant de l'ouvrir. Absent d'une bouteille d'avant ce choix : elle s'ouvre directement. */ card?: PublicBottle; num: number; from: string; to: string; place: Place;
   thrown_at: string; arrives_at: string; title?: string; body?: string; files?: FileView[];
