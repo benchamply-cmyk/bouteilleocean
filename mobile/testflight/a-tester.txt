@@ -1,3 +1,11 @@
+Nouveau dans cette version
+- L'app s'appelle Bottle Earth : nouveau nom et nouvelle icône. Ton compte et tes bouteilles ne changent pas.
+- Ouvre une bouteille : le verre redevient du sable, puis la lettre apparaît.
+- Regarde la carte, redessinée comme une carte marine ancienne. Zoome, puis passe au globe 3D.
+- Touche « Toutes les bouteilles depuis le début » pour les voir apparaître une à une.
+- Jette une bouteille publique « De partout » : on peut la lire sans se déplacer.
+- Dans les réglages, enregistre ton trajet, puis essaie « Ajouter ma position » sans réseau.
+
 Pour commencer
 1. Crée ton compte avec un e-mail ou un numéro de téléphone, sans code.
 2. Trouve une bouteille sur la carte, et regarde-la s'ouvrir.
