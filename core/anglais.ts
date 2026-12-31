@@ -240,6 +240,7 @@ export const EN: Record<string, string> = {
   'Sans connexion. Appuie pour réessayer.': 'No connection. Tap to retry.',
   'Sans réseau. Appuie pour savoir de quand date la carte.': 'No network. Tap to see how old the map is.',
   'Le globe 3D n\'est pas disponible sur cet appareil.': 'The 3D globe isn\'t available on this device.',
+  'Google refuse le globe 3D à cette adresse. Notre Carte reste là.': 'Google refuses the 3D globe at this address. Our Map stays here.',
   'Le globe 3D ne se charge pas. Réessaie plus tard.': 'The 3D globe won\'t load. Try again later.',
   'Globe 3D des bouteilles': '3D globe of the bottles',
   'Zoomer': 'Zoom in',
