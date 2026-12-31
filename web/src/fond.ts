@@ -6,13 +6,14 @@ import type { Dot } from '../../core/depuis.ts';
 import type { TraceLine } from '../../core/trace.ts';
 import { read3d, type Point } from '../../core/geo.ts';
 import { VUES, type Vue } from '../../core/affichages.ts';
+import { ARRIVE_MS } from '../../core/vol.ts';
 import { tr } from '../../core/langue.ts';
 
 /** Accord pour Google : « 1 » donné, « 0 » refusé ou retiré. Sans réponse, la carte le demande au premier mouvement. */
 const CONSENT = 'carte-google';
 const agreed = () => localStorage.getItem(CONSENT);
 
-export type Ground = MapView & { /** La personne cherche : le globe 3D prend le relais, comme après un mouvement. */ wake(): void; /** Montre un endroit, large de `km`, y compris si le globe ne s'ouvre qu'ensuite. */ goTo(p: Point, km: number): void };
+export type Ground = MapView & { /** La personne cherche : le globe 3D prend le relais, comme après un mouvement. */ wake(): void; /** Montre un endroit, large de `km`, y compris si le globe ne s'ouvre qu'ensuite. */ goTo(p: Point, km: number): void; /** Descend vers un endroit sur la carte dessinée, si personne n'y a encore touché. Rien n'est demandé à Google. */ arrive(p: Point, km: number): void };
 
 /** Attentes entre deux essais quand il y a du réseau mais que Google ou le serveur ne répond pas. */
 const PAUSES = [5_000, 20_000, 60_000, 300_000];
@@ -39,6 +40,8 @@ export function chooseMap(ev: MapEvents, wanted: ReturnType<typeof read3d> = nul
   const bar = h('div.choix-carte.fait', { hidden: true, role: 'group', 'aria-label': tr('Affichage de la carte') }, ...pills);
   /** Sans connexion, et seulement alors : une petite icône sur la carte. */
   const off = h('button.sans-reseau', { type: 'button', hidden: true, title: tr('Sans connexion. Appuie pour réessayer.'), 'aria-label': tr('Sans connexion. Appuie pour réessayer.') }, menuIcon('coupe'));
+  let taken = false;
+  for (const kind of ['pointerdown', 'wheel', 'keydown']) el.addEventListener(kind, () => { taken = true; }, { capture: true, passive: true });
   el.append(view.el, bar, note, off, offer);
 
   const say = (text: string) => { note.textContent = text; note.hidden = !text; };
@@ -158,6 +161,7 @@ export function chooseMap(ev: MapEvents, wanted: ReturnType<typeof read3d> = nul
     setTrace(l) { state.trace = l; view.setTrace?.(l); },
     center(p, z) { view.center(p, z); wake(); },
     goTo(p, km) { aim = { p, km }; if (view === coast) coast.center(p, 40); else view.look(aim); wake(); },
+    arrive(p, km) { if (view === coast && !taken) coast.fly({ p, km }, ARRIVE_MS); },
     sight: () => view.sight(),
     spot: () => view.spot?.() ?? null,
     look(s) { view.look(s); },

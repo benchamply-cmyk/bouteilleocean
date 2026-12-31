@@ -22,6 +22,7 @@ import { Bulle } from '../bulles';
 import { DepuisLeDebut } from '../depuis';
 import type { Dot } from '../../../core/depuis.ts';
 import { heights, Volet, type Cran } from '../volet';
+import { landing } from '../../../core/vol.ts';
 import { LOCALE, tr } from '../../../core/langue.ts';
 
 const NONE: Pin[] = [];
@@ -76,6 +77,9 @@ export function Carte() {
     return (me ? [...list].sort((a, b) => distanceKm(me, a) - distanceKm(me, b)) : list).slice(0, shown);
   }, [all, bottles, stack, shown, me]);
   const pins = useMemo(() => bottles.map((b) => ({ id: b.id, lat: b.lat, lon: b.lon, label: nameOf(b), place: b.place, done: isBroken(b, found) })), [bottles, found]);
+  // La carte descend du monde vers une bouteille encore à ouvrir : la plus proche si la position est déjà connue, sinon la dernière jetée.
+  const [landed, setLanded] = useState(false);
+  const arrive = useMemo(() => { const closed = all.filter((b) => !isBroken(b, found)); return landing(closed.length ? closed : all, me); }, [all, found, me]);
   const find = () => run(async () => {
     const p = await locate();
     setMe(p); setSay(null); setAt((c) => (c === 'bas' ? c : 'milieu'));
@@ -88,7 +92,7 @@ export function Carte() {
   const size = heights(room, inset.top + 74), signedOut = !session.get();
   return (
     <View style={{ flex: 1, backgroundColor: P.fond }} onLayout={(e) => setRoom(e.nativeEvent.layout.height)}>
-      <Plan ref={map} pins={since ? NONE : pins} dots={since ? dots : undefined} trace={trace?.lines} me={me} onPin={(id) => navigate('bouteille', { id })} onStack={(ids) => { setStack(ids); setAt((c) => (c === 'bas' ? 'milieu' : c)); }} showsUserLocation={me !== null}
+      <Plan ref={map} arrive={arrive} onLanded={() => setLanded(true)} pins={since ? NONE : pins} dots={since ? dots : undefined} trace={trace?.lines} me={me} onPin={(id) => navigate('bouteille', { id })} onStack={(ids) => { setStack(ids); setAt((c) => (c === 'bas' ? 'milieu' : c)); }} showsUserLocation={me !== null}
         mapPadding={{ top: inset.top + 64, left: 0, right: 0, bottom: at === 'bas' ? size.bas : size.milieu }} initialRegion={{ latitude: 30, longitude: -10, latitudeDelta: 110, longitudeDelta: 110 }}
         bar={(views) => <>
           <View style={{ position: 'absolute', top: inset.top + 10, left: 14, right: 14, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8 }}>
@@ -102,7 +106,7 @@ export function Carte() {
         </>} />
       {/* La partie de la carte que le volet laisse voir. */}
       <View ref={mapped} collapsable={false} pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: size.milieu }} />
-      <Bulle name="carte" targets={[mapped]} on={room > 0 && at === 'milieu' && !loading} inside />
+      <Bulle name="carte" targets={[mapped]} on={room > 0 && at === 'milieu' && !loading && (landed || !arrive)} inside />
       {room ? <Volet size={size} at={at} onAt={setAt} head={
         <View style={[S.ligne, { justifyContent: 'space-between', minHeight: 56, paddingHorizontal: 20, paddingBottom: 8 }]}>
           <Text accessibilityRole="header" maxFontSizeMultiplier={1.3} style={[T.h2, { flexShrink: 1 }]}>{since ? tr('Depuis le début') : stack ? tr`${near.length} au même endroit` : me ? tr('Près de toi') : tr('Va les chercher')}</Text>

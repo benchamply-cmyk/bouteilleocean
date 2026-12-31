@@ -3,6 +3,7 @@ import { brokenSize, JAUNE, NUIT, pinSize, TOUCH } from '../../core/affiche.ts';
 import { apart, grouper, opening, stacked, type Group } from '../../core/grappes.ts';
 import { wrapLon, type Point } from '../../core/geo.ts';
 import { drawGround, drawShade, groundReady, INK, mercX, mercY as merc, rimmed, type Sheet } from './atlas.ts';
+import { ease, flight } from '../../core/vol.ts';
 import { unrolled, type TraceLine } from '../../core/trace.ts';
 import { tr } from '../../core/langue.ts';
 
@@ -136,6 +137,7 @@ export class CoastMap implements MapView {
     this.draw();
   }
   center(p: Point, zoom = 40) {
+    cancelAnimationFrame(this.flight);
     this.cx = mercX(p.lon); this.cy = mercY(p.lat);
     this.scale = Math.max(this.scale, this.min() * Math.min(zoom, 150));
     this.draw();
@@ -151,13 +153,14 @@ export class CoastMap implements MapView {
     this.cx = mercX(p.lon); this.cy = mercY(p.lat) - (this.pad.top - this.pad.bottom) / 2 / this.scale;
     this.draw();
   }
-  /** Y aller en glissant. */
-  fly(to: Sight) {
-    const from = this.sight(), t0 = performance.now(), dLon = wrapLon(to.p.lon - from.p.lon), y0 = mercY(from.p.lat), y1 = mercY(to.p.lat);
+  /** Y aller en glissant, en `ms`. Le premier geste arrête le mouvement. */
+  fly(to: Sight, ms = 700) {
+    const from = this.sight(), t0 = performance.now(), across = (s: Sight) => 40075 * Math.cos((s.p.lat * Math.PI) / 180);
+    const x = mercX(from.p.lon), path = flight({ x, y: mercY(from.p.lat), w: from.km / across(from) }, { x: x + wrapLon(to.p.lon - from.p.lon) / 360, y: mercY(to.p.lat), w: to.km / across(to) });
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return this.look(to);
     const step = () => {
-      const t = Math.min(1, (performance.now() - t0) / 700), e = t * t * (3 - 2 * t);
-      this.look(t === 1 ? to : { p: { lon: wrapLon(from.p.lon + dLon * e), lat: unmerc(0, y0 + (y1 - y0) * e).lat }, km: from.km * (to.km / from.km) ** e });
+      const t = Math.min(1, (performance.now() - t0) / ms), at = path.at(ease(t)), p = unmerc(at.x, at.y);
+      this.look(t === 1 ? to : { p, km: at.w * across({ p, km: 0 }) });
       this.moving = performance.now();
       if (t < 1) this.flight = requestAnimationFrame(step);
     };
@@ -172,6 +175,7 @@ export class CoastMap implements MapView {
   /** Au plus loin, le monde habité remplit la carte : l'Antarctique et les pôles restent hors cadre. */
   private min() { return Math.max(this.el.clientWidth, this.el.clientHeight / (BOTTOM - TOP), 1); }
   private zoom(k: number, px = this.el.clientWidth / 2, py = this.el.clientHeight / 2) {
+    cancelAnimationFrame(this.flight);
     const before = this.at(px, py);
     this.scale = Math.max(this.min(), Math.min(this.min() * 4000, this.scale * k));
     const after = this.at(px, py);
@@ -226,7 +230,7 @@ export class CoastMap implements MapView {
         '+': () => this.zoom(1.5), '-': () => this.zoom(1 / 1.5),
       };
       if (!moves[e.key]) return;
-      e.preventDefault(); this.moving = performance.now(); moves[e.key](); this.draw(); this.ev.onMove?.();
+      e.preventDefault(); cancelAnimationFrame(this.flight); this.moving = performance.now(); moves[e.key](); this.draw(); this.ev.onMove?.();
     });
   }
 
