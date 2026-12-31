@@ -2,11 +2,12 @@ import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useState, type ComponentProps } from 'react';
 import { Image, Text, View } from 'react-native';
-import type { FileView, Kind } from '../../core/types.ts';
+import type { FileView, Kind, Leg, Look, Phrase } from '../../core/types.ts';
 import { fileUrl } from './api';
 import { Signaler } from './accord';
-import { Bandeau, Titre } from './affiche';
-import { Button, C, day, Paper, S, T_NUIT, useLook } from './ui';
+import { TexteAnime } from './papier';
+import { OPENING } from '../../core/ouverture.ts';
+import { Nom, Button, C, day, Paper, S, useLook } from './ui';
 import { tr } from '../../core/langue.ts';
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -20,7 +21,7 @@ function Voice({ uri }: { uri: string }) {
     player.play();
   };
   return (
-    <View style={[S.ligne, { backgroundColor: P.carte, padding: 12, borderWidth: 2, borderColor: P.trait }]}>
+    <View style={[S.ligne, { backgroundColor: P.carte, padding: 12, borderWidth: 1, borderRadius: 14, borderColor: P.trait }]}>
       <Button kind="contour" label={s.playing ? tr('Pause') : tr('Écouter')} onPress={play} />
       <Text style={[T.doux, { fontVariant: ['tabular-nums'] }]}>{clock(s.currentTime)}{s.duration ? ` / ${clock(s.duration)}` : ''}</Text>
     </View>
@@ -43,21 +44,44 @@ export function Files({ files }: { files?: FileView[] }) {
   return files?.length ? <View style={S.bloc}>{files.map((f) => <FileItem key={f.id} kind={f.kind} uri={fileUrl(f.url)} />)}</View> : null;
 }
 
+/** Phrase et message, dans les couleurs et l'écriture du papier qui les porte. */
+export function Feuille({ o }: { o: Look & { body?: string; phrase?: Phrase | null } }) {
+  const { T } = useLook();
+  return <>{o.phrase ? <Text selectable style={T.phrase}>{o.phrase.text}</Text> : null}{o.body ? <TexteAnime text={o.body} motion={o.motion} wait={OPENING.film - OPENING.full} /> : null}</>;
+}
+function Cachet({ from, text }: { from: string; text: string }) {
+  const { T } = useLook();
+  return <View><Text style={from ? T.signature : T.label}>{from || tr('Sans signature')}</Text><Text style={T.doux}>{text}</Text></View>;
+}
+
 /** Bouteille ouverte : son titre en grand sur la photo, sa feuille, le signalement. `found` est la date de découverte, si elle compte : commune à la chasse et au lien privé. */
-export function Letter({ heading, found, o, report }: { heading: string; found?: string; o: { title?: string; body?: string; from: string; num: number; thrown_at: string; files?: FileView[] }; report: ComponentProps<typeof Signaler>['send'] }) {
+export function Letter({ heading, found, o, report }: { heading: string; found?: string; o: Look & { title?: string; body?: string; phrase?: Phrase | null; from: string; num: number; thrown_at: string; files?: FileView[] }; report: ComponentProps<typeof Signaler>['send'] }) {
   const { T } = useLook();
   return (
     <View style={S.bloc}>
-      <Bandeau photo="plage" height={340} covered={100}>
-        {o.title ? <Text style={T_NUIT.label}>{heading}</Text> : null}
-        <Titre text={o.title || heading} max={76} color={C.jaune} />
-      </Bandeau>
-      <Paper style={{ marginTop: -100, marginBottom: 18 }}>
-        {o.body ? <Text selectable style={T.lettre}>{o.body}</Text> : null}
+      {o.title ? <Text style={T.doux}>{heading}</Text> : null}
+      <Text accessibilityRole="header" style={T.h1}>{o.title || heading}</Text>
+      <Paper paper={o.paper} style={{ marginTop: 6, marginBottom: 18 }}>
+        <Feuille o={o} />
         <Files files={o.files} />
-        <View><Text style={T.signature}>{o.from || tr('Sans signature')}</Text><Text style={T.doux}>{tr`Bouteille n° ${o.num}, jetée le ${day(o.thrown_at)}${found ? tr`, trouvée le ${day(found)}` : ''}`}</Text></View>
+        <Cachet from={o.from} text={tr`Bouteille n° ${o.num}, jetée le ${day(o.thrown_at)}${found ? tr`, trouvée le ${day(found)}` : ''}`} />
       </Paper>
       <Signaler label={tr("Signaler ce message")} what="message" send={report} />
     </View>
   );
+}
+
+/** Messages d'avant, dans une bouteille qui a voyagé. */
+export function Voyages({ legs }: { legs?: Leg[] }) {
+  const { T } = useLook();
+  return legs?.length ? <View style={S.bloc}>
+    <Text accessibilityRole="header" style={T.h2}>{tr('Elle a voyagé')}</Text>
+    <Text style={T.doux}>{tr('Ce qu\'elle disait avant d\'arriver ici, du premier message au dernier.')}</Text>
+    {legs.map((l) => <Paper key={`${l.num} ${l.thrown_at}`}>
+      {l.title ? <Nom said={l.title} or="" /> : null}
+      {l.body ? <Text selectable style={T.lettre}>{l.body}</Text> : null}
+      <Files files={l.files} />
+      <View><Text style={T.signature}>{l.from || tr('Sans signature')}</Text><Text style={T.doux}>{tr`Bouteille n° ${l.num}, jetée le ${day(l.thrown_at)}`}</Text></View>
+    </Paper>)}
+  </View> : null;
 }

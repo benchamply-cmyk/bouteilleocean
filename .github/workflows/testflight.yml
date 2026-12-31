@@ -3,6 +3,7 @@ name: TestFlight
 # Signature : l'archive est faite sans certificat, puis signée à l'envoi avec le certificat de distribution géré par Apple.
 # Aucun certificat de développement n'est créé ni révoqué : les autres apps du même compte Apple ne sont pas touchées.
 # Secrets propres à cette app : BO_ASC_KEY_P8, BO_ASC_KEY_ID, BO_ASC_ISSUER_ID (clé App Store Connect, rôle Admin), BO_APPLE_TEAM, BO_GOOGLE_MAPS_IOS_KEY.
+# Le texte « Éléments à tester » est rempli après l'envoi : l'invitation, puis mobile/testflight/a-tester.txt, à mettre à jour avant chaque envoi.
 # Clé Google distincte de celle du site, limitée à com.bouteilleocean.app.
 on:
   workflow_dispatch:
@@ -39,11 +40,13 @@ jobs:
             CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION=${{ github.run_number }} | grep -E "error|\*\*"
           test "$(/usr/libexec/PlistBuddy -c "Print :ApplicationProperties:CFBundleVersion" "$RUNNER_TEMP/app.xcarchive/Info.plist")" = ${{ github.run_number }}
           test "$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$RUNNER_TEMP"/app.xcarchive/Products/Applications/*.app/Info.plist)" = ${{ github.run_number }}
-      # Une archive sans signature perd ses droits particuliers à l'export. Cette signature locale, sans certificat, les fait suivre.
-      - name: Garder les liens du site
+      # Une archive sans signature perd ses droits particuliers à l'export. Une signature locale, sans certificat, les fait suivre.
+      - name: Préparer les droits
         run: |
-          printf '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict><key>com.apple.developer.associated-domains</key><array><string>applinks:bouteilleocean.com</string><string>webcredentials:bouteilleocean.com</string></array></dict></plist>' > "$RUNNER_TEMP/liens.plist"
-          codesign --force --sign - --entitlements "$RUNNER_TEMP/liens.plist" "$RUNNER_TEMP"/app.xcarchive/Products/Applications/*.app
+          droits() { printf '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict>%s</dict></plist>' "$2" > "$RUNNER_TEMP/$1.plist"; }
+          liens='<key>com.apple.developer.associated-domains</key><array><string>applinks:bouteilleocean.com</string><string>webcredentials:bouteilleocean.com</string></array>'
+          droits liens "$liens"
+          droits tout "$liens<key>aps-environment</key><string>production</string>"
       - name: Signer et envoyer
         env:
           KEY_ID: ${{ secrets.BO_ASC_KEY_ID }}
@@ -66,19 +69,40 @@ jobs:
           }
           # D'abord sur le disque : l'app signée doit porter son identifiant, sinon iOS lui refuse le trousseau et personne ne reste connecté.
           /usr/libexec/PlistBuddy -c "Set :destination export" "$RUNNER_TEMP/export.plist"
-          # Si Apple refuse les liens du site (droit « Associated Domains » absent de l'identifiant), l'app part sans eux.
-          if ! exporter essai; then
-            echo "::warning::Envoi sans les liens du site : activer Associated Domains pour com.bouteilleocean.app dans le compte développeur Apple."
-            codesign --remove-signature "$RUNNER_TEMP"/app.xcarchive/Products/Applications/*.app
-            rm -rf "$RUNNER_TEMP/essai"
-            exporter essai
+          # Si Apple refuse un droit absent de l'identifiant (« Push Notifications », puis « Associated Domains »), l'app part sans lui.
+          app=$(echo "$RUNNER_TEMP"/app.xcarchive/Products/Applications/*.app)
+          essayer() { rm -rf "$RUNNER_TEMP/essai"; codesign --force --sign - --entitlements "$RUNNER_TEMP/$1.plist" "$app" && exporter essai; }
+          if ! essayer tout; then
+            echo "::warning::Envoi sans notifications immédiates : activer Push Notifications pour com.bouteilleocean.app dans le compte développeur Apple."
+            if ! essayer liens; then
+              echo "::warning::Envoi sans les liens du site : activer Associated Domains pour com.bouteilleocean.app dans le compte développeur Apple."
+              codesign --remove-signature "$app"
+              rm -rf "$RUNNER_TEMP/essai"
+              exporter essai
+            fi
           fi
           unzip -q "$RUNNER_TEMP"/essai/*.ipa -d "$RUNNER_TEMP/ipa"
           codesign -d --entitlements - --xml "$RUNNER_TEMP"/ipa/Payload/*.app 2>/dev/null | grep -q "$TEAM.com.bouteilleocean.app" || { echo "::error::App signée sans son identifiant"; exit 1; }
           codesign -d --entitlements - --xml "$RUNNER_TEMP"/ipa/Payload/*.app 2>/dev/null | grep -q "webcredentials:bouteilleocean.com" || echo "::warning::Les liens du site ne s'ouvriront pas dans l'app, et iOS n'y proposera pas d'enregistrer le mot de passe"
+          codesign -d --entitlements - --xml "$RUNNER_TEMP"/ipa/Payload/*.app 2>/dev/null | grep -q "aps-environment" || echo "::warning::Pas de notification immédiate dans cette version : l'app cherchera les nouvelles elle-même"
           /usr/libexec/PlistBuddy -c "Set :destination upload" "$RUNNER_TEMP/export.plist"
           exporter envoi
       - name: Effacer la clé
         if: always()
         working-directory: .
         run: rm -f "$RUNNER_TEMP/asc.p8"
+  # Dès qu'Apple a reçu la version, sans attendre la fin de son traitement : les testeurs sont prévenus avec le bon texte.
+  elements:
+    needs: envoyer
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22 }
+      - name: Éléments à tester
+        run: node mobile/testflight/remplir.mjs ${{ github.run_number }}
+        env:
+          ASC_P8: ${{ secrets.BO_ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.BO_ASC_KEY_ID }}
+          ASC_ISSUER: ${{ secrets.BO_ASC_ISSUER_ID }}

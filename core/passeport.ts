@@ -44,7 +44,9 @@ export function countryAt(countries: Country[], p: Point): string | null {
 }
 
 /** Bilan d'une liste de découvertes, dans l'ordre où elles ont été faites. La distance relie chaque bouteille à la suivante à vol d'oiseau. */
-export function passport(finds: Point[], countries: Country[]) {
+export function passport(all: (Point & { far?: boolean })[], countries: Country[]) {
+  // Lue à distance, une bouteille est dans le carnet, mais personne ne s'est déplacé.
+  const finds = all.filter((f) => !f.far);
   const km = finds.slice(1).reduce((sum, p, i) => sum + distanceKm(finds[i], p), 0);
   const places = finds.map((p) => countryAt(countries, p));
   const codes = [...new Set(places.filter((c) => c !== null))];

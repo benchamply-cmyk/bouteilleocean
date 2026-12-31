@@ -1,9 +1,12 @@
+import { teaser } from '../../core/papier.ts';
 import { session } from './session.ts';
 import type { Config, PublicBottle } from '../../core/types.ts';
 import { ZONE_M } from '../../core/recap.ts';
 import { tr } from '../../core/langue.ts';
-import { h } from './dom.ts';
+import { h, said } from './dom.ts';
 import { CoastMap } from './map.ts';
+import { resetTips } from './bulles.ts';
+import { spin } from './terre.ts';
 
 /** Langue choisie à la main : le site la lit sur l'appareil, et Netlify dans ce cookie pour choisir la page d'accueil. */
 export function keepLang(lang: string): void {
@@ -18,7 +21,6 @@ try {
 } catch { /* stockage refusé : « Connexion » reste */ }
 
 const get = <T>(path: string): Promise<T> => fetch(`/api${path}`, { headers: { 'X-BO': '1' } }).then((r) => (r.ok ? r.json() as Promise<T> : Promise.reject(new Error(String(r.status)))));
-const teaser = (b: PublicBottle) => b.body || b.preview || (b.hints ? tr`${b.hints} indice${b.hints > 1 ? 's' : ''} à découvrir en approchant` : tr('Aucun indice'));
 
 /** Carte de l'accueil : la vraie, en image. Les trois bouteilles les plus récentes sont à côté. */
 function showMap(place: HTMLElement): void {
@@ -30,10 +32,14 @@ function showMap(place: HTMLElement): void {
     const list = document.querySelector<HTMLElement>('[data-liste]')!;
     // Une bouteille unique déjà ouverte ne peut plus l'être : elle reste sur la carte, pas dans cette liste.
     const last = bottles.filter((b) => !(b.once && b.found)).sort((a, b) => b.thrown_at.localeCompare(a.thrown_at)).slice(0, 3);
-    list.append(...last.map((b) => h('li', {}, h('a', { href: `/carte/${b.id}` }, h('strong', {}, b.title || tr`Bouteille n° ${b.num}`), h('span.extrait', {}, teaser(b))))));
+    list.append(...last.map((b) => h('li', {}, h('a', { href: `/carte/${b.id}` }, said('strong', b.title, tr`Bouteille n° ${b.num}`), h(teaser(b).said ? 'span.extrait.ecrit' : 'span.extrait', {}, teaser(b).text)))));
     list.hidden = !last.length;
   }).catch(() => { /* sans réseau, la carte vide et ses boutons suffisent */ });
 }
+// « Comment ça marche » mène ici : les bulles de guidage se remontrent ensuite sur les pages.
+if (new URLSearchParams(location.search).has('presentation')) resetTips();
+const sphere = document.querySelector<HTMLElement>('[data-globe]');
+if (sphere) void spin(sphere).catch(() => { /* sans image ou sans 3D, l'océan de la page suffit */ });
 const place = document.querySelector<HTMLElement>('[data-carte]');
 if (place) {
   showMap(place);

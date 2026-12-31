@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react';
 import { Linking, Platform, Switch, Text, View } from 'react-native';
 import { ALERT_M } from '../../../core/alertes.ts';
 import type { Block } from '../../../core/types.ts';
+import { INSTAGRAM, instagramUrl, MAIL, SITE_URL } from '../../../core/liens.ts';
+import { SENDS } from '../envoyer';
 import { Accord } from '../accord';
 import { Appareils } from '../appareils';
 import { MonInvitation } from '../invitation';
@@ -11,9 +13,11 @@ import { api, SITE } from '../api';
 import { refreshMap } from '../carte';
 import { shareText } from '../fichiers';
 import { forget, save, session } from '../stock';
-import { newsOn, setNewsOn } from '../nouvelles';
+import { newsOn, pushed, setNewsOn } from '../nouvelles';
 import { forgetTrace } from '../trace';
+import { forgetTrajet } from '../trajet';
 import { MaTrace } from '../tracevue';
+import { resetTips } from '../bulles';
 import { alertsOn, allowNotifications, turnAlerts } from '../taches';
 import { Button, Confirm, Link, Page, S, Status, useSay, useStock, useLook } from '../ui';
 import { tr } from '../../../core/langue.ts';
@@ -29,11 +33,11 @@ export function Reglages() {
   const { navigate } = useNavigation();
   useStock();
   const [email, setEmail] = useState(''), [busy, setBusy] = useState(false), [say, , run] = useSay(), [mine, , runMine] = useSay();
-  const [terms, setTerms] = useState(true), [mail, setMail] = useState(false), [secret, setSecret] = useState(false), [chief, setChief] = useState(false), [told, , runTold] = useSay();
+  const [terms, setTerms] = useState(true), [mail, setMail] = useState(false), [secret, setSecret] = useState(false), [simple, setSimple] = useState(false), [proof, setProof] = useState(''), [chief, setChief] = useState(false), [told, , runTold] = useSay();
   const token = session.get(), [blocks, setBlocks] = useState<Block[]>([]);
   const loadBlocks = async () => setBlocks((await api<{ blocks: Block[] }>('GET', '/blocks')).blocks);
-  useEffect(() => { if (token) api<{ email: string; moderator?: boolean; terms?: boolean; mail_news?: boolean; password?: boolean }>('GET', '/me').then((m) => { setEmail(m.email); setChief(!!m.moderator); setSecret(!!m.password); setMail(!!m.mail_news); setTerms(m.terms !== false); }).catch(() => {}); if (token) void loadBlocks().catch(() => {}); else setBlocks([]); }, [token]);
-  const leave = () => { session.set(null); forget('miennes'); forget('nouvelles-vues'); forget('nouvelles-dites'); forget('passeport'); forgetTrace(); save('signature', ''); };
+  useEffect(() => { if (token) api<{ email: string; moderator?: boolean; terms?: boolean; mail_news?: boolean; password?: boolean; simple?: boolean; proof?: string }>('GET', '/me').then((m) => { setEmail(m.email); setChief(!!m.moderator); setSecret(!!m.password); setSimple(!!m.simple); setProof(m.proof ?? ''); setMail(!!m.mail_news); setTerms(m.terms !== false); }).catch(() => {}); if (token) void loadBlocks().catch(() => {}); else setBlocks([]); }, [token]);
+  const leave = () => { session.set(null); forget('miennes'); forget('nouvelles-vues'); forget('nouvelles-dites'); forget('nouvelles-serveur'); forget(SENDS); forget('passeport'); forgetTrace(); forgetTrajet(); save('signature', ''); };
   return (
     <Page>
       <View style={S.bloc}>
@@ -53,12 +57,12 @@ export function Reglages() {
           <Switch testID="nouvelles" accessibilityLabel={tr("Notification quand on trouve une de mes bouteilles")} value={newsOn()} trackColor={{ true: P.plein }}
             onValueChange={(v) => void runTold(async () => { if (v) await allowNotifications(); setNewsOn(v); })} />
         </View>
-        <View style={[S.ligne, { justifyContent: 'space-between' }]}>
+        {email && !email.includes('@') ? null : <View style={[S.ligne, { justifyContent: 'space-between' }]}>
           <Text style={[T.p, { flex: 1 }]}>{tr('Un e-mail, au plus un par jour et par bouteille')}</Text>
           <Switch accessibilityLabel={tr("E-mail quand on trouve une de mes bouteilles")} value={mail} trackColor={{ true: P.plein }}
             onValueChange={(v) => void runTold(async () => { await api('PATCH', '/me', { mail_news: v }); setMail(v); })} />
-        </View>
-        <Text style={T.doux}>{tr('Le téléphone vérifie de temps en temps, au moment qu\'il choisit : la notification peut arriver plusieurs heures après.')}</Text>
+        </View>}
+        <Text style={T.doux}>{pushed() ? tr('La notification arrive aussitôt, si le téléphone a du réseau.') : tr('Le téléphone vérifie de temps en temps, au moment qu\'il choisit : la notification peut arriver plusieurs heures après.')}</Text>
         <Status say={told} />
       </View> : null}
       <View style={S.bloc}>
@@ -66,11 +70,11 @@ export function Reglages() {
         {token ? <>
           {email ? <Text style={T.doux}>{email}</Text> : null}
           {terms ? null : <Accord done={() => setTerms(true)} />}
-          {email ? <MonMotDePasse email={email} has={secret} /> : null}
+          {email ? <MonMotDePasse email={email} has={secret} simple={simple && proof !== 'code'} /> : null}
           <Appareils />
           <Link label={tr("Me déconnecter")} onPress={async () => { await api('POST', '/logout').catch(() => {}); leave(); }} />
           <Link label={tr("Télécharger mes données")} onPress={() => runMine(copyData)} />
-          <Confirm label={tr("Supprimer mon compte")} sure={tr("Supprimer le compte et toutes ses bouteilles ?")} act={() => runMine(async () => { await api('DELETE', '/me'); leave(); })} />
+          {proof === 'code' ? <Link label={tr('Supprimer mon compte : confirme d\'abord ton e-mail')} onPress={() => navigate('connexion', { code: true })} /> : <Confirm label={tr("Supprimer mon compte")} sure={tr("Supprimer le compte et toutes ses bouteilles ?")} act={() => runMine(async () => { await api('DELETE', '/me'); leave(); })} />}
           <Status say={mine} />
         </> : <Button label={tr("Me connecter")} onPress={() => navigate('connexion')} />}
       </View>
@@ -85,11 +89,13 @@ export function Reglages() {
       </View> : null}
       <View style={S.bloc}>
         <Text accessibilityRole="header" style={T.h2}>{tr('À propos')}</Text>
-        <Link label={tr('Comment ça marche')} onPress={() => navigate('presentation')} />
+        <Link label={tr('Comment ça marche')} onPress={() => { resetTips(); navigate('presentation'); }} />
         <Link label={tr("Conditions d'utilisation")} onPress={() => navigate('conditions')} />
         <Link label={tr("Confidentialité")} onPress={() => navigate('confidentialite')} />
         <Link label={tr("Mentions légales")} onPress={() => navigate('mentions')} />
-        <Link label={tr("Le site bouteilleocean.com")} onPress={() => Linking.openURL('https://bouteilleocean.com')} />
+        <Link label={tr("Le site bouteilleocean.com")} onPress={() => Linking.openURL(SITE_URL)} />
+        <Link label={tr('Nous écrire')} onPress={() => Linking.openURL(`mailto:${MAIL}`).catch(() => {})} />
+        {INSTAGRAM ? <Link label={tr('Instagram')} onPress={() => Linking.openURL(instagramUrl(INSTAGRAM))} /> : null}
       </View>
     </Page>
   );

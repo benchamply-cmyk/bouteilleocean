@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { closeUp, ease, flight, landing } from '../core/vol.ts';
+import { ease, flight, landing } from '../core/vol.ts';
 
 const near = (a: number, b: number, e = 1e-6) => assert.ok(Math.abs(a - b) <= e * Math.max(1, Math.abs(b)), `${a} loin de ${b}`);
 
@@ -23,12 +23,4 @@ test('arrivée : la plus proche si la position est connue, sinon la dernière je
   assert.equal(landing([a, b], null), b);
   assert.equal(landing([a, b], { lat: 11, lon: 11 }), a);
   assert.equal(landing([], null), null);
-});
-test('vue 3D : descend sur la bouteille regardée, et laisse les autres vues en place', () => {
-  const m = [{ lat: 10, lon: 10, radius: 0 }], zone = [{ lat: 10, lon: 10, radius: 10 }];
-  assert.deepEqual(closeUp({ p: { lat: 10.1, lon: 10 }, km: 300 }, m), { p: { lat: 10, lon: 10 }, km: 3 });
-  assert.equal(closeUp({ p: { lat: 10, lon: 10 }, km: 300 }, zone).km, 60);
-  for (const s of [{ p: { lat: 10, lon: 10 }, km: 12000 }, { p: { lat: 14, lon: 10 }, km: 300 }, { p: { lat: 10, lon: 10 }, km: 1 }]) assert.equal(closeUp(s, m), s);
-  const s = { p: { lat: 0, lon: 0 }, km: 100 };
-  assert.equal(closeUp(s, []), s);
 });

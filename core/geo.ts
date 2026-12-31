@@ -83,8 +83,6 @@ export function circlePoints({ lat, lon }: Point, km: number, n = 48): Point[] {
   });
 }
 
-/** Projet Google Earth partagé de Bouteille Ocean : toutes les bouteilles publiques, lues par Google dans /api/carte.kml. */
-export const EARTH_PROJECT = 'https://earth.google.com/earth/d/1_lKIoqsLWP-JwZWv2CmPoP6py6DT7aNe?usp=sharing';
 /** Flèche des liens externes, en texte : sans le second caractère, l'iPhone la dessine en emoji. */
 export const OUT = '↗\uFE0E';
 

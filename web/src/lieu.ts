@@ -5,7 +5,7 @@ import { tr } from '../../core/langue.ts';
 
 export const placeLine = (b: Pick<Spot, 'spot' | 'city'>): HTMLElement | null => {
   const text = [b.spot, b.city].filter(Boolean).join(', ');
-  return text ? h('p.lieu', {}, text) : null;
+  return text ? h('p.lieu.ecrit', {}, text) : null;
 };
 
 /** Bouton qui copie un texte et le dit. */
@@ -16,9 +16,9 @@ function copyButton(label: string, text: string): HTMLButtonElement {
   return b;
 }
 
-/** Fiche du lieu : photo, nom, ville, coordonnées et code plus. Une zone n'a ni coordonnées ni code, qui passeraient pour le vrai point. */
-export function placeSheet(b: Spot & Point & { place?: Place }): HTMLElement | null {
-  const photo = b.cover ? h('img.photo-lieu', { src: b.cover, alt: tr('Photo du lieu'), loading: 'lazy', onerror: () => photo!.remove() }) : null, line = placeLine(b);
+/** Fiche du lieu (`before` : bouteille encore fermée, la photo reste petite) : photo, nom, ville, coordonnées et code plus. Une zone n'a ni coordonnées ni code, qui passeraient pour le vrai point. */
+export function placeSheet(b: Spot & Point & { place?: Place }, before = false): HTMLElement | null {
+  const photo = b.cover ? h(before ? 'img.photo-lieu.petite' : 'img.photo-lieu', { src: b.cover, alt: tr('Photo du lieu'), loading: 'lazy', onerror: () => photo!.remove() }) : null, line = placeLine(b);
   const exact = (b.place ?? 'exacte') === 'exacte', code = exact ? plusCode(b) : '';
   if (!photo && !line && !exact) return null;
   return h('section.fiche-lieu', {}, photo, line,
@@ -31,12 +31,3 @@ export const directions = (b: Point & { place: Place }, tag = 'a.contour'): HTML
   const label = b.place === 'exacte' ? tr('Y aller') : tr('Aller vers la zone');
   return h(tag, { href: googleDirectionsUrl(b), target: '_blank', rel: 'noopener' }, label);
 };
-
-/** Feuille de partage du téléphone, ou lien copié sur un ordinateur qui n'en a pas. */
-export function shareButton(title: string, url: string): HTMLButtonElement {
-  const b = h('button.contour', { type: 'button', onclick: async () => {
-    if ('share' in navigator) return void navigator.share({ title, url }).catch(() => {});
-    try { await (navigator as Navigator).clipboard.writeText(url); b.textContent = tr('Lien copié'); } catch { b.textContent = url; }
-  } }, tr('Partager'));
-  return b;
-}

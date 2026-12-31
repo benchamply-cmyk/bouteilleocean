@@ -14,7 +14,7 @@ function Puces<V extends string>({ label, value, list, onPick }: { label: string
       <Text style={T.label}>{label}</Text>
       <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {list.map(([v, text]) => <Pressable key={v} accessibilityRole="radio" accessibilityState={{ checked: v === value }} onPress={() => onPick(v)}
-          style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 12, borderWidth: 3, borderColor: P.bord, backgroundColor: v === value ? P.plein : 'transparent' }}>
+          style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 22, borderWidth: 1, borderColor: v === value ? P.plein : P.encre, backgroundColor: v === value ? P.plein : 'transparent' }}>
           <Text style={[T.label, v === value && { color: P.surPlein }]}>{text}</Text>
         </Pressable>)}
       </View>

@@ -30,14 +30,15 @@ jobs:
       - name: Contrôler, prévenir ou refermer
         run: |
           pannes=$(deploy/surveiller.sh)
-          # Google Maps, dans un vrai navigateur : un affichage de carte par contrôle, deux si le premier échoue.
-          if [ "${{ steps.outil.outcome }}" = success ]; then
+          ouverte=$(gh issue list --state open --author "github-actions[bot]" --json number,title --jq "map(select(.title == \"$TITRE\"))[0].number // empty")
+          # Globe 3D de Google, dans un vrai navigateur : chaque essai compte dans les 5 000 chargements gratuits du mois, donc toutes les six heures seulement, sauf pendant une panne.
+          if [ "${{ github.event_name }}" = schedule ] && [ $((10#$(date -u +%H) % 6)) -ne 0 ] && [ -z "$ouverte" ]; then :
+          elif [ "${{ steps.outil.outcome }}" = success ]; then
             google=$(node deploy/google-maps.mjs) || google="Le contrôle de Google Maps s'est arrêté avant la fin."
             [ -z "$google" ] || { sleep 60; google=$(node deploy/google-maps.mjs) || google="Le contrôle de Google Maps s'est arrêté avant la fin."; }
             [ -z "$google" ] || pannes="${pannes:+$pannes$'\n'}$google"
           else echo "::warning::Google Maps n'a pas été contrôlé : navigateur d'essai non installé."; fi
           [ "${{ inputs.essai }}" != true ] || pannes="Ceci est un essai de l'alerte : rien n'est en panne."
-          ouverte=$(gh issue list --state open --author "github-actions[bot]" --json number,title --jq "map(select(.title == \"$TITRE\"))[0].number // empty")
           if [ -n "$pannes" ]; then
             echo "$pannes"
             [ -n "$ouverte" ] || gh issue create --title "$TITRE" --assignee "$GITHUB_REPOSITORY_OWNER" --body "$pannes"

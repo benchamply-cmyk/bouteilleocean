@@ -15,6 +15,12 @@ module.exports = ({ config }) => {
     m.modResults = [...m.modResults.filter((p) => p.key !== key), { type: 'property', key, value: 'false' }];
     return m;
   }));
+  // Menu de partage : sans cette liste, Android répond qu'aucune de ces apps n'est installée. La même que dans app.json pour l'iPhone (core/canaux.ts).
+  plugins.push((c) => withAndroidManifest(c, (m) => {
+    const intent = config.ios.infoPlist.LSApplicationQueriesSchemes.map((s) => ({ action: [{ $: { 'android:name': 'android.intent.action.VIEW' } }], data: [{ $: { 'android:scheme': s } }] }));
+    m.modResults.manifest.queries = [...(m.modResults.manifest.queries ?? []), { intent }];
+    return m;
+  }));
   // Google Play refuse deux envois du même numéro : la construction donne le sien.
   const versionCode = Number(process.env.VERSION_ANDROID) || 1;
   return { ...config, plugins, android: { ...config.android, versionCode, config: { googleMaps: { apiKey: process.env.GOOGLE_MAPS_ANDROID?.trim() || 'sans-cle' } } } };

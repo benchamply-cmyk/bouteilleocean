@@ -13,7 +13,7 @@ final class Store
     }
 
     /** Version de la base attendue par ce code. Chaque évolution ajoute une étape à la fin de migrate(), sans toucher aux précédentes. */
-    public const VERSION = 10;
+    public const VERSION = 17;
 
     /**
      * Amène la base à la version du code, sans perdre de ligne. Appelé à chaque demande : une seule lecture quand il n'y a rien à faire.
@@ -38,6 +38,13 @@ final class Store
             if ($from < 8) $this->trace();
             if ($from < 9) $this->reglages();
             if ($from < 10) $this->appareils();
+            if ($from < 11) $this->visible();
+            if ($from < 12) $this->personnel();
+            if ($from < 13) $this->guidage();
+            if ($from < 14) $this->voyage();
+            if ($from < 15) $this->telephones();
+            if ($from < 16) $this->column('finds', 'far', 'INT NOT NULL DEFAULT 0'); // Ouverte sans être sur place.
+            if ($from < 17) $this->trajet();
             if ($from < self::VERSION) $this->remember('version', (string)self::VERSION);
         } finally {
             if ($mysql) $this->one("SELECT RELEASE_LOCK(CONCAT(DATABASE(), '-evolution')) AS n");
@@ -102,6 +109,41 @@ final class Store
         )');
     }
 
+    /** Étape 13 : « Guidez-moi ». Carte des environs gardée avec la bouteille, tracé de la marche, et moment où le lien a été ouvert. */
+    private function guidage(): void
+    {
+        // guide : {"r", "show"}, rayon et contenu de la carte choisis par l'auteur ; NULL : le choix de départ.
+        $this->column('bottles', 'guide', 'VARCHAR(200) NULL');
+        $this->column('bottles', 'received_at', 'VARCHAR(20) NULL');
+        // trail : points [lat, lon] que la personne a choisi de montrer à l'auteur. NULL : aucun.
+        $this->column('finds', 'trail', 'MEDIUMTEXT NULL');
+        // k : ce qui a servi à dessiner la carte. S'il change, elle se redessine.
+        $this->db->exec('CREATE TABLE IF NOT EXISTS plans (bottle_id VARCHAR(64) PRIMARY KEY, k VARCHAR(120) NOT NULL, data MEDIUMTEXT NOT NULL)');
+    }
+
+    /** Étape 12 : phrase à découvrir en approchant, papier de la lettre et mouvement de son texte. */
+    private function personnel(): void
+    {
+        // phrase : {"text", "m", "by"} ; NULL : aucune. m : distance où elle commence à se dévoiler, depuis le bord de la zone montrée.
+        $this->column('bottles', 'phrase', 'TEXT NULL');
+        $this->column('bottles', 'paper', "VARCHAR(10) NOT NULL DEFAULT 'feuille'");
+        $this->column('bottles', 'motion', "VARCHAR(10) NOT NULL DEFAULT 'pose'");
+    }
+
+    /** Étape 11 : visible ou caché, élément par élément, et bouteille privée à ouvrir sur place. */
+    private function visible(): void
+    {
+        // veil : le message découpé en [caché, longueur], dans l'ordre. NULL : bouteille d'avant ce choix, où preview et shown disent tout.
+        $this->column('bottles', 'veil', 'TEXT NULL');
+        // files_shown : identifiants des fichiers visibles avant l'ouverture. onsite : bouteille privée qui s'ouvre seulement sur place.
+        $this->column('bottles', 'files_shown', 'TEXT NULL');
+        $this->column('bottles', 'onsite', 'INT NOT NULL DEFAULT 0');
+        // Le nom du lieu et la ville étaient toujours montrés : les bouteilles d'avant le restent. veil est NULL pour elles seules.
+        foreach ($this->all("SELECT DISTINCT shown FROM bottles WHERE veil IS NULL AND shown NOT LIKE '%spot%'") as $r) {
+            $this->run('UPDATE bottles SET shown = ? WHERE shown = ? AND veil IS NULL', [ltrim($r['shown'] . ',spot,city', ','), $r['shown']]);
+        }
+    }
+
     /** Étape 10 : mot de passe facultatif, et appareils connectés. Les connexions d'avant n'ont ni nom ni date de départ. */
     private function appareils(): void
     {
@@ -110,6 +152,27 @@ final class Store
         $this->column('sessions', 'device', "VARCHAR(60) NOT NULL DEFAULT ''");
         $this->column('sessions', 'created_at', 'VARCHAR(20) NULL');
         $this->column('sessions', 'seen_at', 'VARCHAR(20) NULL');
+    }
+
+    /** Étape 15 : appareils à prévenir par une notification immédiate. Un par connexion : se déconnecter l'efface. */
+    private function telephones(): void
+    {
+        $this->db->exec('CREATE TABLE IF NOT EXISTS phones (
+            session VARCHAR(64) PRIMARY KEY,
+            user_id VARCHAR(32) NOT NULL,
+            device VARCHAR(200) NOT NULL
+        )');
+        // Le jeton signé pour Apple fait environ 200 signes.
+        if ($this->db->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql') $this->db->exec('ALTER TABLE etat MODIFY v VARCHAR(400) NOT NULL');
+    }
+
+    /** Étape 14 : une bouteille peut voyager, si son auteur le permet. origin_id : la bouteille que celle-ci prolonge. */
+    private function voyage(): void
+    {
+        $this->column('bottles', 'relay', 'INT NOT NULL DEFAULT 0');
+        $this->column('bottles', 'origin_id', 'VARCHAR(64) NULL');
+        // Rejouée après une coupure, cette étape trouve l'index déjà là.
+        try { $this->db->exec('CREATE INDEX bottles_origin ON bottles (origin_id)'); } catch (PDOException) { }
     }
 
     /** Étape 9 : présence sur Google (recherche et Google Earth) et distance d'ouverture, choisies pour chaque bouteille. Celles d'avant gardent leurs 50 m. */
@@ -129,6 +192,18 @@ final class Store
             updated_at VARCHAR(20) NOT NULL,
             secret VARCHAR(64) NULL UNIQUE,
             delay_days INT NOT NULL DEFAULT 3
+        )');
+    }
+
+    /** Étape 17 : points du trajet notés par l'app, à part de la trace envoyée d'un bloc par une autre app. `at` : heure Unix. */
+    private function trajet(): void
+    {
+        $this->db->exec('CREATE TABLE IF NOT EXISTS trace_points (
+            user_id VARCHAR(32) NOT NULL,
+            at INT NOT NULL,
+            lat DOUBLE PRECISION NOT NULL,
+            lon DOUBLE PRECISION NOT NULL,
+            PRIMARY KEY (user_id, at)
         )');
     }
 

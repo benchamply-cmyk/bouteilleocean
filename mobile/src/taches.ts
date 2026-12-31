@@ -7,8 +7,8 @@ import { alertText, HERE, planZones, type Zone } from '../../core/alertes.ts';
 import { distanceKm } from '../../core/geo.ts';
 import { newsText } from '../../core/nouvelles.ts';
 import { knownBottles, myKnown, refreshMap, refreshMine } from './carte';
-import { sendWaiting, waiting } from './envoi';
-import { newsOn, untold } from './nouvelles';
+import { sendCopies, sendWaiting, waiting } from './envoi';
+import { newsOn, pushed, untold } from './nouvelles';
 import { sendPassages } from './passages';
 import { toFix } from './position';
 import { changed, load, save, session } from './stock';
@@ -30,17 +30,18 @@ const notify = (title: string, body: string, data: Record<string, string>) =>
 /** Envoie ce qui attend. Si l'app n'est pas à l'écran, une notification le dit. */
 async function sendQuietly(): Promise<void> {
   const n = await sendWaiting();
+  await sendCopies().catch(() => {});
   const [found, ...more] = await sendPassages();
   if (found && AppState.currentState !== 'active') await notify(more.length ? tr`${more.length + 1} bouteilles sont ouvertes` : tr('Ta bouteille est ouverte'), tr`Le réseau est revenu : « ${found.title || tr`Bouteille n° ${found.num}`} » peut se lire.`, { page: 'bouteille', id: found.id });
   const left = waiting().some((w) => w.error);
   if (n && AppState.currentState !== 'active') await notify(n > 1 ? tr`${n} bouteilles sont parties` : tr('Ta bouteille est partie'), left ? tr('Une autre a été refusée : ouvre l\'app pour voir pourquoi.') : tr('Le réseau est revenu, elle est publiée.'), { page: 'miennes' });
 }
 
-/** Bouteilles trouvées depuis le dernier passage. Le téléphone va les demander lui-même : aucun service de notification n'est utilisé. */
+/** Bouteilles trouvées depuis le dernier passage, cherchées par le téléphone quand le serveur ne peut pas le prévenir lui-même. */
 async function tellNews(): Promise<void> {
   if (!newsOn() || !session.get()) return;
   const [b, ...more] = untold(await refreshMine());
-  if (b && AppState.currentState !== 'active') await notify(more.length ? tr`Des nouvelles de ${more.length + 1} bouteilles` : tr('Des nouvelles de ta bouteille'), newsText(b), more.length ? { page: 'miennes' } : { page: 'mienne', id: b.id });
+  if (b && !pushed() && AppState.currentState !== 'active') await notify(more.length ? tr`Des nouvelles de ${more.length + 1} bouteilles` : tr('Des nouvelles de ta bouteille'), newsText(b), more.length ? { page: 'miennes' } : { page: 'mienne', id: b.id });
 }
 export async function allowNotifications(): Promise<void> {
   if (!(await Notifications.requestPermissionsAsync()).granted) throw new Error(tr('Les notifications sont refusées. Autorise-les pour Bouteille Ocean dans les réglages du téléphone.'));

@@ -1,23 +1,15 @@
-/** Mouvements de caméra : l'arrivée sur une bouteille à l'ouverture de la carte, et la descente en vue 3D. Sans dépendance, pour le site et l'app. */
+/** Mouvements de caméra : l'arrivée sur une bouteille à l'ouverture, et le trajet de la carte dessinée d'un endroit à l'autre. Sans dépendance, pour le site et l'app. */
 import { distanceKm, type Point } from './geo.ts';
-
-/** Endroit regardé : son centre et la hauteur visible, en km. */
-type Sight = { p: Point; km: number };
 
 /** Durée de l'arrivée à l'ouverture, en ms, et temps laissé pour voir le monde avant de partir. */
 export const ARRIVE_MS = 2600, ARRIVE_WAIT = 450;
+/** Hauteur montrée à l'arrivée, en km : la bouteille se voit, et le pays se reconnaît. */
+export const ARRIVE_KM = 900;
 
 /** Bouteille où mener la personne à l'ouverture : la plus proche si sa position est déjà connue, sinon la dernière jetée. */
 export function landing<B extends Point & { thrown_at: string }>(bottles: B[], me: Point | null): B | null {
   if (!bottles.length) return null;
   return bottles.reduce((a, b) => ((me ? distanceKm(me, b) < distanceKm(me, a) : b.thrown_at > a.thrown_at) ? b : a));
-}
-
-/** Vue rapprochée de la bouteille que la carte montre déjà en son centre. Sans bouteille assez centrée, ou de trop loin, la vue ne change pas. */
-export function closeUp(s: Sight, markers: (Point & { radius: number })[]): Sight {
-  if (s.km > 1500 || !markers.length) return s;
-  const m = markers.reduce((a, b) => (distanceKm(s.p, b) < distanceKm(s.p, a) ? b : a)), km = Math.max(3, m.radius * 6);
-  return distanceKm(s.p, m) < s.km / 4 && km < s.km ? { p: { lat: m.lat, lon: m.lon }, km } : s;
 }
 
 /** Vue à plat : centre et hauteur visible, dans la même unité. */
