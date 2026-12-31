@@ -63,6 +63,9 @@ final class Api
     /** Motifs de signalement, les mêmes que dans core/textes.ts. */
     public const MOTIFS = ['illegal' => 'Contenu illégal, haineux, violent ou sexuel', 'personne' => 'Vie privée ou harcèlement d\'une personne', 'danger' => 'Lieu dangereux, interdit ou privé', 'pub' => 'Publicité ou arnaque', 'autre' => 'Autre raison'];
     private const MOTIFS_EN = ['illegal' => 'Illegal, hateful, violent or sexual content', 'personne' => 'Privacy or harassment of a person', 'danger' => 'Dangerous, forbidden or private place', 'pub' => 'Advertising or scam', 'autre' => 'Other reason'];
+    /** Motifs d'une décision : ceux d'un signalement, et un de plus, réservé à la modération. */
+    private const DECISIONS = self::MOTIFS + ['config' => 'Bouteille mal configurée ou jetée pour un essai'];
+    private const DECISIONS_EN = self::MOTIFS_EN + ['config' => 'Bottle set up incorrectly or thrown as a test'];
     private const GRAVES = ['illegal', 'personne', 'danger'];
     /** Sans motif grave, nombre de personnes venues sur place qui doivent signaler avant un retrait. */
     private const ENOUGH = 3;
@@ -749,6 +752,7 @@ final class Api
         $this->store->transaction(function () use ($user) {
             $this->store->run('DELETE FROM reports WHERE bottle_id IN (SELECT id FROM bottles WHERE user_id = ?) OR find_id IN (SELECT id FROM finds WHERE user_id = ?)', [$user['id'], $user['id']]);
             $this->store->run('UPDATE reports SET user_id = NULL WHERE user_id = ?', [$user['id']]);
+            $this->store->run("UPDATE decisions SET author_id = NULL, label = '' WHERE author_id = ?", [$user['id']]);
             $this->store->run('DELETE FROM blocks WHERE user_id = ? OR blocked_id = ?', [$user['id'], $user['id']]);
             $this->store->run('DELETE FROM finds WHERE user_id = ? OR (user_id IS NULL AND bottle_id IN (SELECT id FROM bottles WHERE user_id = ?))', [$user['id'], $user['id']]);
             foreach ($this->store->all('SELECT id FROM bottles WHERE user_id = ?', [$user['id']]) as $b) $this->unlink($b['id']);
@@ -1963,6 +1967,7 @@ final class Api
         // Même réponse que pour une adresse inconnue : la page n'existe pas pour les autres.
         if (!$this->isAdmin($user)) throw new ApiError(404, 'introuvable', 'Adresse inconnue.');
         if ($method === 'GET' && $path === '/moderation') return $this->toModerate();
+        if ($method === 'GET' && $path === '/moderation/bouteilles') return $this->allPublic();
         if ($path === '/moderation/invitation' && in_array($method, ['GET', 'POST'], true)) return $this->shareInvitation($method === 'POST');
         if ($path === '/moderation/invitation' && $method === 'PUT') return $this->setInstall($in);
         if ($path === '/moderation/voyage') {
@@ -1971,40 +1976,50 @@ final class Api
             if (in_array($method, ['GET', 'PUT', 'DELETE'], true)) return $this->tripDates($user);
         }
         if ($method === 'POST' && preg_match('#^/moderation/(bouteilles|mots)/([A-Za-z0-9-]{8,64})$#', $path, $m)) {
-            $this->decide($m[1] === 'mots', $m[2], $in);
+            $this->decide($user, $m[1] === 'mots', $m[2], $in);
             return ['ok' => true];
         }
         if ($method === 'POST' && preg_match('#^/moderation/comptes/([a-f0-9]{32})$#', $path, $m) && is_bool($in['blocked'] ?? null)) {
             $who = $this->store->one('SELECT * FROM users WHERE id = ?', [$m[1]]) ?? throw new ApiError(404, 'introuvable', "Ce compte n'existe plus.");
             if ($this->isAdmin($who)) throw new ApiError(409, 'moderateur', 'Un compte de modération ne se bloque pas.');
             $this->store->run('UPDATE users SET blocked = ? WHERE id = ?', [(int)$in['blocked'], $who['id']]);
+            $this->trail($user, $in['blocked'] ? 'bloquer' : 'debloquer', 'compte', '', $who['id'], $in['blocked'] ? $this->motif($in) : '');
             if ($in['blocked']) {
                 $this->store->run('DELETE FROM sessions WHERE user_id = ?', [$who['id']]);
                 $this->tell($who['id'], ['Ton compte est bloqué', 'Your account is blocked'], [
-                    "Ton compte Bottle Earth est bloqué par décision de la modération : tes bouteilles ne sont plus visibles et tu ne peux plus te connecter.\n\nMotif : " . self::MOTIFS[$this->motif($in)] . "\n\nPour faire effacer ce compte et ses données, écris à la même adresse.",
-                    "Your Bottle Earth account has been blocked by the moderators: your bottles are no longer visible and you can no longer sign in.\n\nReason: " . self::MOTIFS_EN[$this->motif($in)] . "\n\nTo have this account and its data erased, write to the same address."], true);
+                    "Ton compte Bottle Earth est bloqué par décision de la modération : tes bouteilles ne sont plus visibles et tu ne peux plus te connecter.\n\nMotif : " . self::DECISIONS[$this->motif($in)] . "\n\nPour faire effacer ce compte et ses données, écris à la même adresse.",
+                    "Your Bottle Earth account has been blocked by the moderators: your bottles are no longer visible and you can no longer sign in.\n\nReason: " . self::DECISIONS_EN[$this->motif($in)] . "\n\nTo have this account and its data erased, write to the same address."], true);
             } elseif ($who['blocked']) $this->tell($who['id'], ['Ton compte est débloqué', 'Your account is unblocked'], ['Tu peux de nouveau te connecter à Bottle Earth, et tes bouteilles sont de retour.', 'You can sign in to Bottle Earth again, and your bottles are back.']);
             return ['ok' => true];
         }
         throw new ApiError(404, 'introuvable', 'Adresse inconnue.');
     }
 
-    private function motif(array $in, string $else = 'autre'): string { return isset(self::MOTIFS[$in['motif'] ?? '']) ? $in['motif'] : ($else === '' ? 'autre' : $else); }
+    private function motif(array $in, string $else = 'autre'): string { return isset(self::DECISIONS[$in['motif'] ?? '']) ? $in['motif'] : ($else === '' ? 'autre' : $else); }
+
+    /** Note qui a décidé quoi, sans recopier le contenu supprimé. */
+    private function trail(array $by, string $action, string $item, string $label, ?string $author, string $motif): void
+    {
+        $this->insert('decisions', ['id' => bin2hex(random_bytes(16)), 'at' => self::iso(($this->clock)()), 'by_id' => $by['id'], 'action' => $action, 'item' => $item, 'label' => $label, 'author_id' => $author, 'motif' => $motif]);
+    }
 
     /** Garde ou supprime une bouteille ou un mot, puis prévient son auteur et les comptes qui l'avaient signalé. */
-    private function decide(bool $note, string $id, array $in): void
+    private function decide(array $by, bool $note, string $id, array $in): void
     {
         $x = $this->store->one($note ? 'SELECT f.*, b.title, b.num FROM finds f JOIN bottles b ON b.id = f.bottle_id WHERE f.id = ?' : 'SELECT * FROM bottles WHERE id = ?', [$id]) ?? throw new ApiError(404, 'introuvable', "Ce contenu n'existe plus.");
         $keep = match ($in['action'] ?? null) { 'garder' => true, 'supprimer' => false, default => throw new ApiError(422, 'action', 'Décision inconnue.') };
         $now = self::iso(($this->clock)());
         $open = 'closed_at IS NULL AND ' . ($note ? 'find_id = ?' : 'bottle_id = ? AND find_id IS NULL');
         $reports = $this->store->all("SELECT kind, user_id FROM reports WHERE $open ORDER BY created_at, id", [$id]);
+        // Une bouteille privée que personne n'a signalée, ou un brouillon, reste hors de portée de la modération.
+        if (!$note && !$reports && !$x['suspended'] && !$x['held'] && ($x['visibility'] !== 'publique' || $x['thrown_at'] === null)) throw new ApiError(404, 'introuvable', "Ce contenu n'existe plus.");
         $motif = $this->motif($in, ($x['motif'] ?? '') ?: ($reports[0]['kind'] ?? ''));
-        [$why, $whyEn] = ["\n\nMotif : " . self::MOTIFS[$motif], "\n\nReason: " . self::MOTIFS_EN[$motif]];
+        [$why, $whyEn] = ["\n\nMotif : " . self::DECISIONS[$motif], "\n\nReason: " . self::DECISIONS_EN[$motif]];
         // La décision est écrite avant les e-mails : un envoi raté ne la défait pas.
-        $this->store->transaction(function () use ($note, $keep, $id, $now, $open) {
+        $this->store->transaction(function () use ($by, $x, $motif, $note, $keep, $id, $now, $open) {
             if ($keep) $this->store->run($note ? 'UPDATE finds SET suspended = 0 WHERE id = ?' : "UPDATE bottles SET suspended = 0, held = 0, motif = '', reviewed_at = ? WHERE id = ?", $note ? [$id] : [$now, $id]);
             $this->store->run("UPDATE reports SET closed_at = ? WHERE $open", [$now, $id]);
+            $this->trail($by, $keep ? 'garder' : 'supprimer', $note ? 'mot' : 'bouteille', $x['title'] !== '' ? $x['title'] : "n° {$x['num']}", $x['user_id'], $keep ? '' : $motif);
         });
         [$name, $nameEn] = self::named($x);
         if (!$keep) $note ? $this->eraseNote($id) : $this->eraseBottle($id);
@@ -2060,6 +2075,7 @@ final class Api
         foreach (['sessions', 'login_codes'] as $t) $this->store->run("DELETE FROM $t WHERE expires_at < ?", [self::iso($now)]);
         $this->store->run('DELETE FROM phones WHERE session NOT IN (SELECT token_hash FROM sessions)');
         $this->store->run('DELETE FROM reports WHERE closed_at < ?', [$before(self::KEEP_REPORTS)]);
+        $this->store->run('DELETE FROM decisions WHERE at < ?', [$before(self::KEEP_REPORTS)]);
         foreach ($this->store->all('SELECT id FROM bottles WHERE expires_at < ? AND thrown_at IS NOT NULL AND suspended = 0 LIMIT 200', [$before(self::KEEP_ENDED)]) as $b) $this->eraseBottle($b['id']);
         $idle = 'SELECT * FROM users WHERE COALESCE(seen_at, created_at) < ?';
         // Effacé seulement après un e-mail parti depuis un mois. Revenir, même une fois, annule tout.
@@ -2104,16 +2120,31 @@ final class Api
         $notes = $this->store->all('SELECT f.*, u.blocked, b.title, b.num FROM finds f JOIN bottles b ON b.id = f.bottle_id LEFT JOIN users u ON u.id = f.user_id WHERE f.suspended = 1 ORDER BY f.found_at, f.id LIMIT 200');
         return [
             'stats' => $this->stats(),
-            'bottles' => array_map(fn(array $b): array => ['id' => $b['id'], 'num' => (int)$b['num'], 'title' => $b['title'], 'body' => $b['body'], 'preview' => $b['preview'], 'phrase' => self::phraseText($b), 'hints' => array_column(json_decode($b['hints'], true), 'text'),
-                'from' => $b['name'], 'lat' => (float)$b['lat'], 'lon' => (float)$b['lon'], 'thrown_at' => $b['thrown_at'], 'visibility' => $b['visibility'], 'suspended' => (bool)$b['suspended'], 'held' => (bool)$b['held'],
-                'account' => $b['user_id'], 'blocked' => (bool)$b['blocked'], 'files' => $this->files($b['id']), 'legs' => $this->legs($b, null), ...$this->wholePlace($b), 'reports' => $why[$b['id']] ?? []], $bottles),
+            'bottles' => array_map(fn(array $b): array => $this->toCheck($b, $why[$b['id']] ?? []), $bottles),
             'notes' => array_map(function (array $f) use ($why): array {
                 $p = $this->store->one('SELECT id FROM media WHERE find_id = ? AND ready = 1', [$f['id']]);
                 return ['id' => $f['id'], 'name' => $f['name'], 'note' => $f['note'], 'photo' => $p === null ? null : $this->url($p['id']), 'found_at' => $f['found_at'], 'bottle' => $f['title'] ?: "Bouteille n° {$f['num']}",
                     'account' => $f['user_id'], 'blocked' => (bool)$f['blocked'], 'reports' => $why[$f['id']] ?? []];
             }, $notes),
             'blocked' => $this->store->all('SELECT id, name, email FROM users WHERE blocked = 1 ORDER BY email LIMIT 200'),
+            'decisions' => $this->store->all('SELECT d.at, d.action, d.item, d.label, d.motif, m.email AS moderator, a.name AS author FROM decisions d LEFT JOIN users m ON m.id = d.by_id LEFT JOIN users a ON a.id = d.author_id ORDER BY d.at DESC, d.id LIMIT 50'),
         ];
+    }
+
+    /** Ce que la modération voit d'une bouteille : tout son contenu. */
+    private function toCheck(array $b, array $reports): array
+    {
+        return ['id' => $b['id'], 'num' => (int)$b['num'], 'title' => $b['title'], 'body' => $b['body'], 'preview' => $b['preview'], 'phrase' => self::phraseText($b), 'hints' => array_column(json_decode($b['hints'], true), 'text'),
+            'from' => $b['name'], 'lat' => (float)$b['lat'], 'lon' => (float)$b['lon'], 'thrown_at' => $b['thrown_at'], 'visibility' => $b['visibility'], 'suspended' => (bool)$b['suspended'], 'held' => (bool)$b['held'],
+            'account' => $b['user_id'], 'blocked' => (bool)$b['blocked'], 'files' => $this->files($b['id']), 'legs' => $this->legs($b, null), ...$this->wholePlace($b), 'reports' => $reports];
+    }
+
+    /** Bouteilles publiques de tous les membres, les plus récentes d'abord. Celles qui attendent une décision sont dans la file, les privées n'y sont jamais. */
+    private function allPublic(): array
+    {
+        $list = $this->store->all('SELECT b.*, u.name, u.blocked, ' . self::COVER . " FROM bottles b JOIN users u ON u.id = b.user_id
+            WHERE b.visibility = 'publique' AND b.thrown_at IS NOT NULL AND b.suspended = 0 AND b.held = 0 ORDER BY b.thrown_at DESC, b.id LIMIT 200");
+        return ['bottles' => array_map(fn(array $b): array => $this->toCheck($b, []), $list), 'partial' => count($list) === 200];
     }
 
     /** Efface une bouteille, ses fichiers et ses signalements. */

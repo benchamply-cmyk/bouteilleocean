@@ -705,6 +705,19 @@ check($call('POST', '/moderation/bouteilles/modere-a', $modo, ['action' => 'autr
 $call('POST', '/moderation/bouteilles/modere-a', $modo, ['action' => 'garder']);
 check(in_array('modere-a', $ids(), true) && $call('GET', '/moderation', $modo)[1]['bottles'] === [], 'bouteille rétablie');
 
+// ---------- Droit de regard sur toutes les bouteilles publiques ----------
+$sea('regard-a', $ana, ['title' => 'Mal réglée']); $sea('regard-prive', $ana, ['visibility' => 'privee']); $call('PUT', '/bottles/regard-brouillon', $ana, $pub);
+check($call('GET', '/moderation/bouteilles', $ana)[0] === 404 && $call('GET', '/moderation/bouteilles')[0] === 401, 'toutes les bouteilles : réservées à la modération');
+$all = array_column($call('GET', '/moderation/bouteilles', $modo)[1]['bottles'], null, 'id');
+check(($all['regard-a']['from'] ?? '') === 'Ana' && !isset($all['regard-prive']) && !isset($all['regard-brouillon']), 'toutes les bouteilles : publiques, sans les privées ni les brouillons');
+check($call('POST', '/moderation/bouteilles/regard-prive', $modo, ['action' => 'supprimer'])[0] === 404 && $call('POST', '/moderation/bouteilles/regard-brouillon', $modo, ['action' => 'supprimer'])[0] === 404 && $store->one("SELECT COUNT(*) AS n FROM bottles WHERE id IN ('regard-prive', 'regard-brouillon')")['n'] == 2, 'privée non signalée ou brouillon : hors de portée');
+check($call('POST', '/moderation/bouteilles/regard-a', $bob, ['action' => 'supprimer'])[0] === 404 && in_array('regard-a', $ids(), true), 'un membre ne supprime pas la bouteille d\'un autre');
+check($call('POST', '/moderation/bouteilles/regard-a', $modo, ['action' => 'supprimer', 'motif' => 'config'])[0] === 200 && !in_array('regard-a', $ids(), true) && end($mails)[0] === 'ana@exemple.fr' && str_contains(end($mails)[2], 'mal configurée'), 'supprimée sans signalement : l\'auteur reçoit le motif');
+$d = $call('GET', '/moderation', $modo)[1]['decisions'];
+$d = array_values(array_filter($d, fn(array $x): bool => $x['label'] === 'Mal réglée'))[0] ?? [];
+check($d === ['at' => $d['at'] ?? '', 'action' => 'supprimer', 'item' => 'bouteille', 'label' => 'Mal réglée', 'motif' => 'config', 'moderator' => 'modo@exemple.fr', 'author' => 'Ana'], 'trace : qui a supprimé quoi, et pourquoi');
+$call('DELETE', '/bottles/regard-prive', $ana); $call('DELETE', '/bottles/regard-brouillon', $ana);
+
 // ---------- Motifs, avis à l'auteur et retrait ----------
 $mail = function (string $to) use (&$mails): array { return array_values(array_filter($mails, fn(array $m): bool => $m[0] === $to)); };
 $report = fn(string $ip, array $x, ?string $who = null) => $call('POST', '/carte/motif-ana/report', $who, $x, $ip)[1];
