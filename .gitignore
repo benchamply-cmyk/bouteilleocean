@@ -6,3 +6,4 @@ dist/
 .env*
 *.p8
 *.p12
+dist-carnet/

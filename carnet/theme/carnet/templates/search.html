@@ -1,0 +1,30 @@
+<!-- wp:template-part {"slug":"tete","tagName":"header"} /-->
+
+<!-- wp:group {"tagName":"main","style":{"spacing":{"padding":{"top":"2.5rem","left":"1.1rem","right":"1.1rem"},"margin":{"top":"0"}}},"layout":{"type":"constrained"}} -->
+<main class="wp-block-group" style="margin-top:0;padding-top:2.5rem;padding-right:1.1rem;padding-left:1.1rem"><!-- wp:query-title {"type":"search"} /-->
+<!-- wp:query {"query":{"inherit":true}} -->
+<div class="wp-block-query"><!-- wp:post-template {"className":"carnet-liste","style":{"spacing":{"blockGap":"2.5rem"}}} -->
+<!-- wp:post-title {"isLink":true} /-->
+
+<!-- wp:carnet/entete /-->
+
+<!-- wp:post-featured-image {"isLink":true,"aspectRatio":"3/2","sizeSlug":"large","style":{"border":{"radius":"10px"}}} /-->
+
+<!-- wp:post-excerpt {"moreText":"Lire la suite","excerptLength":45} /-->
+<!-- /wp:post-template -->
+
+<!-- wp:query-pagination {"layout":{"type":"flex","justifyContent":"space-between"}} -->
+<!-- wp:query-pagination-previous {"label":"Plus récents"} /-->
+
+<!-- wp:query-pagination-next {"label":"Plus anciens"} /-->
+<!-- /wp:query-pagination -->
+
+<!-- wp:query-no-results -->
+<!-- wp:paragraph -->
+<p>Rien à lire ici pour le moment.</p>
+<!-- /wp:paragraph -->
+<!-- /wp:query-no-results --></div>
+<!-- /wp:query --></main>
+<!-- /wp:group -->
+
+<!-- wp:template-part {"slug":"pied","tagName":"footer"} /-->

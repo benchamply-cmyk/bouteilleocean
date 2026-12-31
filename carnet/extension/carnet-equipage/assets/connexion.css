@@ -1,0 +1,10 @@
+body.login { background: #12485f; color: #fff; }
+.login h1 a { background: none; width: auto; height: auto; text-indent: 0; font-size: 1.9rem; font-weight: 700; color: #fff; }
+.login h1 a:hover, .login h1 a:focus { color: #ecc55c; }
+.login form { border: 0; border-radius: 16px; color: #12313f; }
+.login form .input { font-size: 1.15rem; }
+.login .button-primary { float: none; width: 100%; min-height: 46px; background: #ecc55c; border-color: #ecc55c; color: #12313f; font-weight: 700; }
+.login .button-primary:hover, .login .button-primary:focus { background: #f5d680; border-color: #f5d680; color: #12313f; }
+.login #nav a, .login #backtoblog a, .login .privacy-policy-page-link a { color: #fff; }
+.carnet-ou { margin: 24px 0 0; text-align: center; }
+.login .message, .login #login_error, .login .notice { color: #12313f; }

@@ -1,0 +1,24 @@
+/*
+Theme Name: Carnet
+Description: Thème du carnet d'équipage. Couleurs, textes et mises en page se changent dans Apparence › Éditeur.
+Version: 0.1.0
+Requires at least: 6.6
+Requires PHP: 8.1
+License: GPL-2.0-or-later
+Text Domain: carnet
+*/
+a { text-underline-offset: .15em; }
+:focus-visible { outline: 3px solid #ecc55c; outline-offset: 2px; }
+.carnet-tete { border-bottom: 6px solid #ecc55c; }
+.carnet-menu { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem 1.1rem; }
+.carnet-menu a { display: inline-flex; align-items: center; min-height: 44px; color: #fff; text-decoration: none; }
+.carnet-menu a:hover { text-decoration: underline; }
+.carnet-menu .est-action { padding: 0 1.1rem; border-radius: 10px; background: #ecc55c; color: #12313f; font-weight: 700; }
+.carnet-entete { margin-block: .4rem 1.25rem; color: #4a616c; font-size: 1rem; }
+.carnet-badge { display: inline-block; margin: 0; padding: .1em .6em; border-radius: 6px; background: #12485f; color: #fff; font-size: .85rem; font-weight: 700; }
+.carnet-interne { margin-block: 1.5rem; padding: 1rem 1.2rem; border-radius: 10px; background: #eef4f6; }
+.carnet-interne > * + * { margin-top: 1rem; }
+.wp-block-post-title { overflow-wrap: anywhere; text-wrap: balance; }
+.wp-block-audio audio, .wp-block-video video { width: 100%; }
+.wp-block-embed iframe { max-width: 100%; }
+.carnet-liste > li + li { padding-top: 2.5rem; border-top: 1px solid #c3d0d6; }

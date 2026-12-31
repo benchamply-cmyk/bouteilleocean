@@ -1,0 +1,50 @@
+{
+  "$schema": "https://schemas.wp.org/trunk/theme.json",
+  "version": 3,
+  "settings": {
+    "appearanceTools": true,
+    "layout": { "contentSize": "42rem", "wideSize": "64rem" },
+    "color": {
+      "defaultPalette": false,
+      "palette": [
+        { "slug": "encre", "name": "Encre", "color": "#12313F" },
+        { "slug": "ocean", "name": "Océan", "color": "#12485F" },
+        { "slug": "jaune", "name": "Jaune", "color": "#ECC55C" },
+        { "slug": "blanc", "name": "Blanc", "color": "#FFFFFF" }
+      ]
+    },
+    "typography": {
+      "fluid": true,
+      "fontFamilies": [
+        {
+          "slug": "alegreya-sans", "name": "Alegreya Sans", "fontFamily": "\"Alegreya Sans\", sans-serif",
+          "fontFace": [
+            { "fontFamily": "Alegreya Sans", "fontWeight": "500", "fontStyle": "normal", "fontDisplay": "swap", "src": ["file:./polices/alegreya-sans-500.woff2"] },
+            { "fontFamily": "Alegreya Sans", "fontWeight": "500", "fontStyle": "italic", "fontDisplay": "swap", "src": ["file:./polices/alegreya-sans-500-italique.woff2"] },
+            { "fontFamily": "Alegreya Sans", "fontWeight": "700", "fontStyle": "normal", "fontDisplay": "swap", "src": ["file:./polices/alegreya-sans-700.woff2"] }
+          ]
+        }
+      ]
+    }
+  },
+  "styles": {
+    "color": { "background": "var:preset|color|blanc", "text": "var:preset|color|encre" },
+    "typography": { "fontFamily": "var:preset|font-family|alegreya-sans", "fontSize": "1.2rem", "fontWeight": "500", "lineHeight": "1.5" },
+    "spacing": { "blockGap": "1.25rem" },
+    "elements": {
+      "link": { "color": { "text": "var:preset|color|ocean" } },
+      "heading": { "typography": { "fontWeight": "700", "lineHeight": "1.15" }, "color": { "text": "var:preset|color|ocean" } },
+      "h1": { "typography": { "fontSize": "clamp(2rem, 6vw, 3rem)" } },
+      "h2": { "typography": { "fontSize": "clamp(1.6rem, 4.5vw, 2.1rem)" } },
+      "button": { "color": { "background": "var:preset|color|jaune", "text": "var:preset|color|encre" }, "border": { "radius": "10px" }, "typography": { "fontWeight": "700", "fontSize": "1.1rem" } }
+    },
+    "blocks": {
+      "core/site-title": { "typography": { "fontSize": "1.6rem", "fontWeight": "700" }, "elements": { "link": { "color": { "text": "var:preset|color|blanc" }, "typography": { "textDecoration": "none" } } } },
+      "core/post-title": { "elements": { "link": { "typography": { "textDecoration": "none" } } } }
+    }
+  },
+  "templateParts": [
+    { "name": "tete", "title": "En-tête", "area": "header" },
+    { "name": "pied", "title": "Pied de page", "area": "footer" }
+  ]
+}

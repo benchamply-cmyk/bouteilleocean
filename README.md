@@ -70,6 +70,7 @@ Ce qu'aucun de ces trois réglages ne montre ne quitte le serveur qu'à l'ouvert
 | `mobile/` | App iPhone (Expo), Android possible |
 | `server/` | API en PHP 8.4, base MySQL (SQLite dans les tests) |
 | `deploy/`, `.github/` | Vérifications et mise en ligne chez OVH |
+| `carnet/` | Carnet d'équipage : site WordPress à part, sans lien avec l'app ([guide](carnet/README.md)) |
 
 ## Développer
 
