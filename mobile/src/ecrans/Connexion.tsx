@@ -11,8 +11,8 @@ import { MotDePasse } from '../motdepasse';
 import type { Props } from '../nav';
 import { forget, load, save, session } from '../stock';
 import { claimFinds } from '../trouvailles';
-import { Titre } from '../affiche';
-import { Button, Field, Link, Page, Status, useSay, useLook } from '../ui';
+import { Bandeau, Titre } from '../affiche';
+import { Button, C, Field, Link, Page, Status, useSay, useLook } from '../ui';
 import { LANG, tr } from '../../../core/langue.ts';
 
 /** Demande de code en cours : si le téléphone ferme l'app pendant la lecture de l'e-mail, elle reprend au même endroit. */
@@ -57,7 +57,7 @@ export function Connexion({ navigation, route }: Props<'connexion'>) {
   const type = (v: string) => { const n = sixDigits(v); setCode(n || v); if (n && n !== sixDigits(code)) void verify(n); };
   const address = <Field key="email" testID="email" label={byCode ? tr('Ton adresse e-mail') : tr('E-mail ou numéro de téléphone')} value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="username" textContentType="username" onSubmitEditing={step === 'depart' ? open : undefined} />;
   const change = <Link label={tr('Changer d\'adresse ou de numéro')} onPress={() => { forget(ASKED); show(byCode ? 'adresse' : 'depart'); }} />;
-  const head = <Titre text={tr('Connexion')} />;
+  const head = <Bandeau photo="houle" height={150}><Titre text={tr('Connexion')} color={C.jaune} /></Bandeau>;
 
   if (step === 'accord') return <Page><Titre text={tr('Avant de commencer')} /><Accord done={next} /></Page>;
   if (step === 'choix') return <Page><Titre text={tr('Mot de passe')} /><MotDePasse email={id} done={() => navigation.goBack()} /><Link label={tr('Revenir à mon compte')} onPress={() => navigation.goBack()} /></Page>;

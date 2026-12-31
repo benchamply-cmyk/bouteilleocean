@@ -32,7 +32,7 @@ const inline = (path, type) => `data:${type};base64,${readFileSync(`web/public/$
 await page.setViewportSize({ width: 1200, height: 630 });
 for (const [file, size, title] of [['partage', 88, 'Écris ici.<br>On te lira<br>là-bas.'], ['partage-lettre', 104, 'Un message<br>t\'attend']]) {
   await page.setContent(`<style>@font-face{font-family:A;src:url(${inline('polices/archivo-large-900.woff2', 'font/woff2')})}
-  body{margin:0;width:1200px;height:630px;overflow:hidden;position:relative;background:url(${inline('images/soir.webp', 'image/webp')}) center/cover;font-family:A;color:#ECC55C;text-transform:uppercase}
+  body{margin:0;width:1200px;height:630px;overflow:hidden;position:relative;background:url(${inline('images/soir.webp', 'image/webp')}) center/cover;font-family:A;color:#FFD447;text-transform:uppercase}
   body::before{content:'';position:absolute;inset:0;background:linear-gradient(90deg,rgba(4,34,48,.72),rgba(4,34,48,.15))}
   h1{position:absolute;left:64px;top:60px;margin:0;font-size:${size}px;line-height:.92;letter-spacing:-5px;font-weight:900}
   p{position:absolute;left:68px;bottom:56px;margin:0;font-size:34px;letter-spacing:-1px;color:#fff;font-weight:900}

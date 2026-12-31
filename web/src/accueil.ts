@@ -5,8 +5,6 @@ import { ZONE_M } from '../../core/recap.ts';
 import { tr } from '../../core/langue.ts';
 import { h, said } from './dom.ts';
 import { CoastMap } from './map.ts';
-import { resetTips } from './bulles.ts';
-import { spin } from './terre.ts';
 
 /** Langue choisie à la main : le site la lit sur l'appareil, et Netlify dans ce cookie pour choisir la page d'accueil. */
 export function keepLang(lang: string): void {
@@ -36,10 +34,6 @@ function showMap(place: HTMLElement): void {
     list.hidden = !last.length;
   }).catch(() => { /* sans réseau, la carte vide et ses boutons suffisent */ });
 }
-// « Comment ça marche » mène ici : les bulles de guidage se remontrent ensuite sur les pages.
-if (new URLSearchParams(location.search).has('presentation')) resetTips();
-const sphere = document.querySelector<HTMLElement>('[data-globe]');
-if (sphere) void spin(sphere).catch(() => { /* sans image ou sans 3D, l'océan de la page suffit */ });
 const place = document.querySelector<HTMLElement>('[data-carte]');
 if (place) {
   showMap(place);

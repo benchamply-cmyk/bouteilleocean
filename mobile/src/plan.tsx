@@ -114,8 +114,8 @@ function Grappe({ at, n, size, onPress }: { at: Point; n: number; size: number; 
   return (
     <Marker coordinate={{ latitude: at.lat, longitude: at.lon }} anchor={{ x: 0.5, y: 0.5 }} tracksViewChanges={tracks} accessibilityLabel={tr`${n} bouteilles, zoomer pour les voir`} onPress={onPress}>
       <View collapsable={false} style={{ width: box, height: box, alignItems: 'center', justifyContent: 'center' }}>
-        <View style={{ width: size, height: size, borderRadius: size / 2, borderWidth: 2, borderColor: C.clair, backgroundColor: C.nuit, alignItems: 'center', justifyContent: 'center' }}>
-          <Text allowFontScaling={false} style={{ fontFamily: F.gras, fontSize: Math.round(size * (n > 999 ? 0.3 : 0.4)), color: C.clair }}>{n}</Text>
+        <View style={{ width: size, height: size, borderRadius: size / 2, borderWidth: 3, borderColor: C.blanc, backgroundColor: C.nuit, alignItems: 'center', justifyContent: 'center' }}>
+          <Text allowFontScaling={false} style={{ fontFamily: F.gras, fontSize: Math.round(size * (n > 999 ? 0.3 : 0.4)), color: C.jaune }}>{n}</Text>
         </View>
       </View>
     </Marker>
@@ -125,7 +125,7 @@ function Grappe({ at, n, size, onPress }: { at: Point; n: number; size: number; 
 /** Ce qu'un écran demande à la carte, dessinée ou en 3D. */
 export type Carte = { animateToRegion(r: Region, ms?: number): void };
 
-export const Plan = forwardRef<Carte, Omit<MapViewProps, 'style'> & { pins: Pin[]; onPin?: (id: string) => void; /** Bouteilles au même endroit : zoomer ne les sépare pas. */ onStack?: (ids: string[]) => void; /** Toutes les bouteilles depuis le début, en petits points. */ dots?: Dot[]; /** Trace du bateau. */ trace?: TraceLine[]; /** Itinéraire calculé par Google, dont les règles ne permettent de le montrer que sur sa carte. */ route?: Point[]; /** Itinéraire : le plan des rues de Google, sans 3D ni choix d'affichage. */ streets?: boolean; /** Position de la personne, pour le globe. */ me?: Point | null; /** Bouteille où descendre à l'ouverture, une seule fois, sur la carte dessinée. */ arrive?: Point | null; /** La carte s'est posée, ou la personne l'a prise en main. */ onLanded?: () => void; /** Affichage d'ouverture, choisi par un bouton de la page. */ start?: Vue; /** Commandes posées sur la carte, avec le choix de l'affichage. */ bar?: (views: ReactElement) => ReactNode; style?: StyleProp<ViewStyle> }>(function Plan({ pins, onPin, onStack, arrive, onLanded, dots, trace, route, streets, me, start, bar, style, ...more }, ref) {
+export const Plan = forwardRef<Carte, Omit<MapViewProps, 'style'> & { pins: Pin[]; onPin?: (id: string) => void; /** Bouteilles au même endroit : zoomer ne les sépare pas. */ onStack?: (ids: string[]) => void; /** Toutes les bouteilles depuis le début, en petits points. */ dots?: Dot[]; /** Trace du bateau. */ trace?: TraceLine[]; /** Itinéraire calculé par Google, dont les règles ne permettent de le montrer que sur sa carte. */ route?: Point[]; /** Itinéraire : le plan des rues de Google, sans 3D ni choix d'affichage. */ streets?: boolean; /** Position de la personne, pour le globe. */ me?: Point | null; /** Bouteille où descendre à l'ouverture, une seule fois, sur la carte dessinée. */ arrive?: Point | null; /** Affichage d'ouverture, choisi par un bouton de la page. */ start?: Vue; /** Commandes posées sur la carte, avec le choix de l'affichage. */ bar?: (views: ReactElement) => ReactNode; style?: StyleProp<ViewStyle> }>(function Plan({ pins, onPin, onStack, arrive, dots, trace, route, streets, me, start, bar, style, ...more }, ref) {
   const off = useOffline(), { sombre } = useLook(), [region, setRegion] = useState(more.initialRegion);
   // Null : le dessin de Bouteille Ocean, jusqu'au premier mouvement. Choisi dans le menu, il reste, et s'en souvient.
   const [pick, setPick] = useState<Vue | null>(() => start ?? (load<string>('carte-vue', '') === 'ocean' ? 'ocean' : null)), [up, setUp] = useState(false), [fly, setFly] = useState<GlobeState['fly']>(null), last = useRef(more.initialRegion), first = useRef<Region | null>(null);
@@ -134,9 +134,8 @@ export const Plan = forwardRef<Carte, Omit<MapViewProps, 'style'> & { pins: Pin[
   const [glide, setGlide] = useState<GlobeState['fly']>(null), [lost, setLost] = useState(false), plain = !!streets || lost;
   const slide = (p: Point, km: number, ms?: number) => setGlide((old) => ({ p, km, ms, n: (old?.n ?? 0) + 1 }));
   // Arrivée à l'ouverture : un geste, ou un endroit demandé entre-temps, passe avant elle.
-  const [seen, setSeen] = useState(false), taken = useRef(false), leaving = useRef(false), landed = useRef(onLanded);
-  landed.current = onLanded;
-  const take = () => { if (!taken.current) { taken.current = true; landed.current?.(); } };
+  const [seen, setSeen] = useState(false), taken = useRef(false), leaving = useRef(false);
+  const take = () => { taken.current = true; };
   useEffect(() => { if (plain) take(); }, [plain]);
   useEffect(() => {
     if (!arrive || !seen || taken.current || leaving.current) return;
@@ -192,7 +191,7 @@ export const Plan = forwardRef<Carte, Omit<MapViewProps, 'style'> & { pins: Pin[
         {broken.map((p) => <Cassee key={`${p.id} ouverte`} p={p} size={small} onPress={onPin && (() => onPin(p.id))} />)}
         {grouped(whole, scale).map(({ items: [p, ...others], lat, lon }) => others.length ? <Grappe key={`${p.id} ${others.length}`} at={{ lat, lon }} n={others.length + 1} size={size.group} onPress={() => enter({ lat, lon, items: [p, ...others] })} /> : (
           <Fragment key={p.id}>
-            {zone(p) ? <Circle center={{ latitude: p.lat, longitude: p.lon }} radius={zone(p)} fillColor="rgba(236,197,92,0.35)" strokeColor={C.nuit} strokeWidth={1.5} zIndex={3} /> : null}
+            {zone(p) ? <Circle center={{ latitude: p.lat, longitude: p.lon }} radius={zone(p)} fillColor="rgba(255,212,71,0.35)" strokeColor={C.nuit} strokeWidth={3} zIndex={3} /> : null}
             <Repere p={p} width={size.width} height={size.height} onPress={onPin && (() => onPin(p.id))} />
           </Fragment>
         ))}

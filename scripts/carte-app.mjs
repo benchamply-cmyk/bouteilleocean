@@ -1,4 +1,4 @@
-// Construit les deux pages dessinées par l'app, dans mobile/assets : « Notre Carte » (carte.html) et le globe de l'accueil (globe.html). À relancer après un changement de web/src/map.ts, web/src/atlas.ts, web/src/terre.ts ou core/atlas.ts : npm run carte-app.
+// Construit « Notre Carte » pour l'app, dans mobile/assets/carte.html. À relancer après un changement de web/src/map.ts, web/src/atlas.ts, core/affiche.ts ou core/atlas.ts : npm run carte-app.
 import { build } from 'esbuild';
 import { writeFileSync } from 'node:fs';
 
@@ -15,6 +15,4 @@ async function page(entry, style, body, first) {
 <body>${body}<script>window.BO_LANGUE='fr';${first}</script><script>${outputFiles[0].text.replaceAll('</script', '<\\/script').trim()}</script></body></html>\n`;
 }
 export const carteApp = () => page('carteapp', 'html,body{margin:0;height:100%;overflow:hidden;background:#0A3F5A;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}.carte{position:fixed;inset:0}.carte canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;outline:0}.zoom{display:none}', '', '');
-/** L'app remplace `{}` par l'image et les lettres, en base64. */
-export const globeApp = () => page('terreapp', 'html,body{margin:0;height:100%;overflow:hidden;background:transparent}#globe,canvas{display:block;width:100%;height:100%}canvas{opacity:0;transition:opacity .6s}canvas.pret{opacity:1}.pause{display:none}', '<div id="globe"></div>', 'window.BO_FICHIERS={}');
-if (import.meta.filename === process.argv[1]) { writeFileSync('mobile/assets/carte.html', await carteApp()); writeFileSync('mobile/assets/globe.html', await globeApp()); }
+if (import.meta.filename === process.argv[1]) { writeFileSync('mobile/assets/carte.html', await carteApp()); }

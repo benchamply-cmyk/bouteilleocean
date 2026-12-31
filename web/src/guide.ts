@@ -42,13 +42,13 @@ export function planView(plan: PlanData, name: string, zone: number): { el: HTML
     map.setAttribute('viewBox', `${view.x - w / 2} ${view.y - t / 2} ${w} ${t}`);
     const user = me && local(plan, me), line = { fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' };
     over.replaceChildren(
-      ...(zone ? [svg('circle', { r: zone, fill: 'rgb(236 197 92 / .35)', stroke: '#12485F', 'stroke-width': 3 * mpp })] : []),
-      ...trails.filter((q) => q.length > 1).flatMap((q) => [['#12485F', 8], ['#ECC55C', 4]].map(([stroke, n]) => svg('path', { ...line, d: trailPath(plan, q), stroke, 'stroke-width': Number(n) * mpp }))),
+      ...(zone ? [svg('circle', { r: zone, fill: 'rgb(255 212 71 / .35)', stroke: '#063A4F', 'stroke-width': 3 * mpp })] : []),
+      ...trails.filter((q) => q.length > 1).flatMap((q) => [['#063A4F', 8], ['#FFD447', 4]].map(([stroke, n]) => svg('path', { ...line, d: trailPath(plan, q), stroke, 'stroke-width': Number(n) * mpp }))),
       ...labels(plan, { ...view, half: w / 2 }, mpp, t / 2).map((n) => { const s = svg('text', { x: n.x, y: n.y, 'text-anchor': 'middle', 'font-size': n.size * mpp, 'font-weight': n.k === 4 ? 500 : 700, fill: k.nom, stroke: k.halo, 'stroke-width': 4 * mpp, 'paint-order': 'stroke', 'stroke-linejoin': 'round' }); s.textContent = n.t; return s; }),
       svg('image', { href: '/images/repere.png', x: -17 * mpp, y: -46 * mpp, width: 34 * mpp, height: 46 * mpp }),
-      ...(user ? [svg('circle', { cx: user.x, cy: user.y, r: 15 * mpp, fill: '#12485F', stroke: '#fff', 'stroke-width': 3 * mpp }),
+      ...(user ? [svg('circle', { cx: user.x, cy: user.y, r: 15 * mpp, fill: '#063A4F', stroke: '#fff', 'stroke-width': 3 * mpp }),
         // La flèche du point montre où marcher.
-        svg('path', { d: 'M0 -9L6 7L0 3.5L-6 7Z', fill: '#ECC55C', transform: `translate(${user.x} ${user.y}) scale(${mpp}) rotate(${bearing(me!, plan)})` })] : []));
+        svg('path', { d: 'M0 -9L6 7L0 3.5L-6 7Z', fill: '#FFD447', transform: `translate(${user.x} ${user.y}) scale(${mpp}) rotate(${bearing(me!, plan)})` })] : []));
   };
   const look = () => { view = fit(plan, [{ x: 0, y: 0 }, ...(me ? [local(plan, me)] : []), ...trails.flat().map(([lat, lon]) => local(plan, { lat, lon }))]); };
   const zoom = (f: number) => { mine = false; view = inside(plan, { ...view, half: view.half * f }); paint(); };

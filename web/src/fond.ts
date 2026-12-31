@@ -13,6 +13,8 @@ import { tr } from '../../core/langue.ts';
 const CONSENT = 'carte-google';
 const agreed = () => localStorage.getItem(CONSENT);
 
+const REFUS = tr('Google refuse le globe 3D à cette adresse. Notre Carte reste là.');
+
 export type Ground = MapView & { /** La personne cherche : le globe 3D prend le relais, comme après un mouvement. */ wake(): void; /** Montre un endroit, large de `km`, y compris si le globe ne s'ouvre qu'ensuite. */ goTo(p: Point, km: number): void; /** Descend vers un endroit sur la carte dessinée, si personne n'y a encore touché. Rien n'est demandé à Google. */ arrive(p: Point, km: number): void };
 
 /** Attentes entre deux essais quand il y a du réseau mais que Google ou le serveur ne répond pas. */
@@ -24,7 +26,7 @@ const connected = async (): Promise<boolean> => navigator.onLine && fetch('/api/
 export function chooseMap(ev: MapEvents, wanted: ReturnType<typeof read3d> = null): Ground {
   const el = h('div.fond');
   let key = '', stirred = false, busy = false, shown: Vue = 'ocean', asked = 0;
-  let relief: Promise<Globe> | null = null, dead = false;
+  let relief: Promise<Globe> | null = null, dead = false, refused = false;
   const state = { markers: [] as Marker[], selected: undefined as string | undefined, user: null as Point | null, trace: [] as TraceLine[], dots: [] as Dot[] };
   // Endroit demandé : la carte dessinée est trop grossière pour s'en approcher autant, le globe le fera.
   let aim: { p: Point; km: number } | null = null;
@@ -36,8 +38,8 @@ export function chooseMap(ev: MapEvents, wanted: ReturnType<typeof read3d> = nul
   const coast: CoastMap = new CoastMap({ ...ev, onPick: ev.onPick && ((p) => { ev.onPick!(p); aim = { p, km: Math.min(30, coast.sight().km) }; wake(); }), onMove: () => { aim = null; wake(); } });
   let view: MapView = coast;
   const note = h('p.avis', { role: 'status', hidden: true }), offer = h('div.choix-carte', { hidden: true });
-  const pills = VUES.map(([v, text]) => h('button', { type: 'button', 'aria-pressed': String(v === 'ocean'), onclick: () => choose(v) }, text));
-  const bar = h('div.choix-carte.fait', { hidden: true, role: 'group', 'aria-label': tr('Affichage de la carte') }, ...pills);
+  const select = h('select', { 'aria-label': tr('Affichage de la carte'), onchange: () => choose(select.value as Vue) }, ...VUES.map(([v, text]) => h('option', { value: v }, text)));
+  const bar = h('div.choix-carte.fait', { hidden: true }, select);
   /** Sans connexion, et seulement alors : une petite icône sur la carte. */
   const off = h('button.sans-reseau', { type: 'button', hidden: true, title: tr('Sans connexion. Appuie pour réessayer.'), 'aria-label': tr('Sans connexion. Appuie pour réessayer.') }, menuIcon('coupe'));
   let taken = false;
@@ -45,7 +47,7 @@ export function chooseMap(ev: MapEvents, wanted: ReturnType<typeof read3d> = nul
   el.append(view.el, bar, note, off, offer);
 
   const say = (text: string) => { note.textContent = text; note.hidden = !text; };
-  const mark = (v: Vue) => { shown = v; pills.forEach((b, i) => b.setAttribute('aria-pressed', String(VUES[i][0] === v))); };
+  const mark = (v: Vue) => { shown = v; select.value = v; };
   /** `follow` à faux : la carte quittée est en panne et ne sait plus où elle regardait. */
   const swap = (next: MapView, follow = true) => {
     if (next === view) return;
@@ -76,6 +78,7 @@ export function chooseMap(ev: MapEvents, wanted: ReturnType<typeof read3d> = nul
     if (v === 'ocean') { asked++; busy = false; retry = null; answer(false); say(''); mark(v); return swap(coast); }
     dead = false;
     if (agreed() === '1') return void show();
+    select.value = shown;
     propose();
   };
   /** Ce qui reste à relancer. Google ou le serveur en panne : la carte dessinée reste, sans rien afficher, et l'essai se refait seul, de plus en plus rarement. */
@@ -99,29 +102,22 @@ export function chooseMap(ev: MapEvents, wanted: ReturnType<typeof read3d> = nul
   const broken = (again: (() => void) | null) => { say(''); retry = again; void sense(); };
 
   const show = async (): Promise<void> => {
+    if (refused) { mark('ocean'); return say(REFUS); }
     const mine = ++asked;
     busy = true;
     offer.hidden = true;
     retry = null;
     say(relief ? '' : tr('Le globe 3D se charge…'));
-    // Google n'annonce une clé refusée qu'après avoir affiché la carte. Il garde son refus jusqu'au prochain chargement de la page.
-    (window as unknown as { gm_authFailure: () => void }).gm_authFailure = () => {
-      asked++; relief = null; busy = true;
-      swap(coast, false);
-      mark('ocean');
-      bar.hidden = true;
-      broken(null);
-    };
     let made: Globe | null = null;
     try {
       if (wanted) { view.look(wanted); wanted = null; }
-      made = await (relief ??= globe(key, ev, (view === coast && aim) || view.sight(), () => {
-        // L'appareil ou Google refuse la 3D : la carte dessinée reste, et le menu permet de réessayer.
+      made = await (relief ??= globe(key, ev, (view === coast && aim) || view.sight(), (no) => {
+        // L'appareil ou Google refuse la 3D : la carte dessinée reste, et le menu permet de réessayer. Google, lui, garde son refus jusqu'au prochain chargement de la page.
         void relief?.then((r) => r.el.remove());
-        relief = null; dead = true; busy = false; asked++;
-        swap(coast, shown === 'globe');
+        relief = null; dead = true; refused = !!no; busy = false; asked++;
+        swap(coast, shown === 'globe' && !no);
         mark('ocean');
-        say(tr('Le globe 3D n\'est pas disponible sur cet appareil.'));
+        say(no ? REFUS : tr('Le globe 3D n\'est pas disponible sur cet appareil.'));
       }));
       if (mine !== asked) return;
       // Le globe se dessine sous notre carte, qui reste en main jusqu'à la première image complète.
@@ -137,6 +133,9 @@ export function chooseMap(ev: MapEvents, wanted: ReturnType<typeof read3d> = nul
     } catch {
       if (mine !== asked) return;
       relief = null;
+      // Une panne pendant l'échange des cartes laisserait l'écran d'erreur de Google à la place de la nôtre.
+      if (made && view === made) swap(coast, false);
+      mark('ocean');
       // `busy` reste vrai : sans cela, chaque mouvement relancerait un chargement qui échoue.
       broken(() => void show());
     } finally { if (view === made || mine !== asked) made?.el.classList.remove('dessous'); if (made && view !== made) made.el.hidden = true; }
@@ -163,7 +162,6 @@ export function chooseMap(ev: MapEvents, wanted: ReturnType<typeof read3d> = nul
     goTo(p, km) { aim = { p, km }; if (view === coast) coast.center(p, 40); else view.look(aim); wake(); },
     arrive(p, km) { if (view === coast && !taken) coast.fly({ p, km }, ARRIVE_MS); },
     sight: () => view.sight(),
-    spot: () => view.spot?.() ?? null,
     look(s) { view.look(s); },
   };
 }
