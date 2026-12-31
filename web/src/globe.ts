@@ -1,6 +1,7 @@
 import { circlePoints, type Point } from '../../core/geo.ts';
 import { brokenSize, pinSize, TOUCH } from '../../core/affiche.ts';
 import { TEINTE, thin } from '../../core/depuis.ts';
+import { spotOf } from '../../core/globe.ts';
 import { h } from './dom.ts';
 import { at, load, type GPoint } from './google.ts';
 import { apart, grouper, step } from '../../core/grappes.ts';
@@ -34,14 +35,14 @@ const camera = ({ p, km }: Sight): Camera => ({ center: { ...at(p), altitude: 0 
 export async function globe(key: string, ev: MapEvents, start: Sight, failed: () => void): Promise<Globe> {
   const lib = (await (await load(key)).maps.importLibrary('maps3d')) as Maps3D;
   const map = new lib.Map3DElement({ ...camera(start), mode: 'HYBRID', language: LANG, description: tr('Globe 3D des bouteilles'), defaultUIHidden: true });
-  const move = (c: Partial<Camera>) => map.flyCameraTo({ endCamera: { center: { ...map.center }, range: map.range, tilt: map.tilt, heading: map.heading, ...c }, durationMillis: calm() ? 0 : 500 });
+  const move = (c: Partial<Camera>) => map.flyCameraTo({ endCamera: { center: spotOf(map.center), range: map.range, tilt: map.tilt, heading: map.heading, ...c }, durationMillis: calm() ? 0 : 500 });
   const el = h('div.carte', {}, map, controls([['+', tr('Zoomer'), () => move({ range: map.range / 1.8 })], ['−', tr('Dézoomer'), () => move({ range: Math.min(FAR, map.range * 1.8) })],
     ['◢', tr('Incliner, jusqu\'à l\'horizon, puis remettre à plat'), () => move({ tilt: TILTS.find((t) => t > map.tilt + 5) ?? 0 })], ['⟳', tr('Tourner autour de ce lieu, ou s\'arrêter'), () => orbit()], ['N', tr('Remettre le nord en haut'), () => move({ heading: 0 })]]));
   let turning = false;
   const orbit = () => {
     if (turning) { turning = false; return map.stopCameraAnimation(); }
     turning = true;
-    map.flyCameraAround({ camera: { center: { ...map.center }, range: map.range, tilt: Math.max(map.tilt, map.range < 500_000 ? 60 : 0), heading: map.heading }, durationMillis: 60_000, repeatCount: 1 });
+    map.flyCameraAround({ camera: { center: spotOf(map.center), range: map.range, tilt: Math.max(map.tilt, map.range < 500_000 ? 60 : 0), heading: map.heading }, durationMillis: 60_000, repeatCount: 1 });
   };
   map.addEventListener('gmp-animationend', () => { turning = false; });
   const ready = new Promise<void>((ok) => {
