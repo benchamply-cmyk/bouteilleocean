@@ -37,6 +37,34 @@ function big(text: string): HTMLElement {
   return el;
 }
 
+/** Photos du bateau, sans marque ni nom, de la plus parlante à la plus proche. */
+const PHOTOS: [string, string][] = [
+  ['trois-quarts-avant', 'Le catamaran sous voiles noires, vu de trois quarts avant'],
+  ['vue-du-ciel-arriere', 'Le catamaran en route, vu du ciel par l\'arrière'],
+  ['profil', 'Le catamaran de profil, au large des côtes'],
+  ['vue-du-dessus', 'Le catamaran vu du dessus, avec son pont en teck'],
+  ['sous-voiles', 'Le catamaran toutes voiles dehors, devant les nuages'],
+  ['etraves', 'Les deux étraves du catamaran, vues de l\'avant'],
+  ['plateforme', 'La plateforme en teck à l\'arrière, au ras de l\'eau'],
+];
+
+/** Bouton qui ouvre les photos en plein écran. On les fait défiler au doigt, aux flèches ou aux boutons. */
+function photosButton(): HTMLElement {
+  return h('button.creux', { type: 'button', onclick: (e: Event) => {
+    const strip = h('div.defile', { tabindex: '0', role: 'group', 'aria-label': tr('Photos du bateau') }, ...PHOTOS.map(([file, text], i) => h('img', { src: `/traversee/photos/${file}.webp`, alt: tr(text), width: 1800, height: 1200, loading: i > 1 ? 'lazy' : 'eager' })));
+    const at = () => Math.round(strip.scrollLeft / Math.max(1, strip.clientWidth)), count = h('output');
+    const step = (d: number) => strip.scrollTo({ left: Math.max(0, Math.min(PHOTOS.length - 1, at() + d)) * strip.clientWidth, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    const before = h('button', { type: 'button', 'aria-label': tr('Photo précédente'), onclick: () => step(-1) }, '←'), after = h('button', { type: 'button', 'aria-label': tr('Photo suivante'), onclick: () => step(1) }, '→');
+    const tell = () => { const i = at(); count.textContent = `${i + 1} / ${PHOTOS.length}`; before.disabled = !i; after.disabled = i === PHOTOS.length - 1; };
+    const box = h('dialog.photos', { 'aria-label': tr('Photos du bateau') }, strip, h('div.barre', {}, before, after, count, h('p', {}, tr('Photos du constructeur, retouchées.')), h('button.fermer', { type: 'button', onclick: () => box.close() }, tr('Fermer')))) as HTMLDialogElement;
+    strip.onscroll = tell;
+    box.onkeydown = (k) => { const d = k.key === 'ArrowRight' ? 1 : k.key === 'ArrowLeft' ? -1 : 0; if (d) { k.preventDefault(); step(d); } };
+    box.onclose = () => box.remove();
+    (e.currentTarget as HTMLElement).closest('.traversee')!.append(box);
+    box.showModal(); tell(); strip.focus();
+  } }, tr('Voir les photos'));
+}
+
 /** Entrée du menu : cachée tant qu'aucun voyage n'est publié. */
 export function tripLink(a: HTMLElement): HTMLElement {
   a.hidden = true;
@@ -54,7 +82,7 @@ export function tripPage(): HTMLElement {
   void api<{ voyage: Trip | null }>('GET', '/voyage').then(({ voyage }) => {
     if (!page.isConnected) return;
     if (voyage?.last) return play(voyage);
-    fill(over, h('div.nom-lieu', {}, big(tr('Bientôt'))), h('div.bas-voyage', {}, h('p', {}, voyage ? tr`Le voyage commence. Les premières images arrivent ${voyage.delay} jours après le départ.` : tr('Aucun voyage en cours pour l\'instant.')), h('div.agir', {}, h('a.plein', { href: '/carte' }, tr('Voir la carte des bouteilles')))));
+    fill(over, h('div.nom-lieu', {}, big(tr('Bientôt'))), h('div.bas-voyage', {}, h('p', {}, voyage ? tr`Le voyage commence. Les premières images arrivent ${voyage.delay} jours après le départ.` : tr('Aucun voyage en cours pour l\'instant.')), h('div.agir', {}, h('a.plein', { href: '/carte' }, tr('Voir la carte des bouteilles')), photosButton())));
     void openScene(null, course({ lines: [], from: null, to: null })).catch(noScene);
   }).catch((e: Error) => fill(over, h('div.nom-lieu', {}, big(tr('Voyage'))), h('div.bas-voyage', {}, h('p', { role: 'alert' }, e.message), h('div.agir', {}, h('a.plein', { href: '/carte' }, tr('Voir la carte des bouteilles'))))));
   const noScene = () => { page.classList.add('sans-3d'); };
@@ -70,7 +98,7 @@ export function tripPage(): HTMLElement {
   function play(t: Trip): void {
     const c = course(t), last = t.last!, here = stopAt(t, c, c.total), film = c.total >= FILM_NM;
     let scene: Scene | null = null, playing = false, paused = false, done = 0, clock = 0, turn = 0;
-    const credit = h('p.credit-image', {}, tr('Image créée par Bottle Earth, sur le vrai relief. Catamaran modélisé d\'après ses cotes.'));
+    const credit = h('p.credit-image', {}, tr('Image créée par Bottle Earth, sur le vrai relief. Catamaran modélisé d\'après photos.'));
     const start = h('button.plein', { type: 'button', hidden: true, onclick: () => void run() }, tr('Revivre le voyage'));
     const legend = h('div.recit', { 'aria-live': 'polite', hidden: true }), head = h('h2'), under = h('p');
     legend.append(head, under);
@@ -78,7 +106,7 @@ export function tripPage(): HTMLElement {
     const bar = h('div.barre', { hidden: true }, pause, slider, miles, h('button', { type: 'button', onclick: () => void finish() }, tr('Fin')));
     const rest = [h('div.nom-lieu', {}, big(nameOf(here.stop, here.sea)), h('p', {}, t.over ? tr`Arrivée, jour ${dayOf(t.start, last.at)}.` : tr`Jour ${dayOf(t.start, last.at)}. Position d'il y a ${t.delay} jours, ${marine(last)}.`)),
       h('div.bas-voyage', {}, h('div.compteurs', {}, figure(whole(c.total), tr('milles')), figure(whole(t.stops.length), t.stops.length > 1 ? tr('escales') : tr('escale')), t.bottles.length ? figure(whole(t.bottles.length), t.bottles.length > 1 ? tr('bouteilles') : tr('bouteille')) : null),
-        h('div.agir', {}, start, h('button.creux', { type: 'button', onclick: () => explore() }, tr('Explorer en 3D'))))];
+        h('div.agir', {}, start, h('button.creux', { type: 'button', onclick: () => explore() }, tr('Explorer en 3D')), photosButton()))];
     fill(over, ...rest, legend, bar, credit);
 
     const tags = t.stops.map((s) => { const e = h('div.escale', {}, h('span', {}, nameOf(s, false))); e.hidden = true; return { e, s, at: milesAt(c, s.from) }; });
@@ -128,7 +156,7 @@ export function tripPage(): HTMLElement {
         page.classList.remove('film');
         scene!.state.view = 'cote'; scene!.state.miles = c.total;
         rest.forEach((r) => { r.hidden = false; });
-        credit.textContent = tr('Image créée par Bottle Earth, sur le vrai relief. Catamaran modélisé d\'après ses cotes.');
+        credit.textContent = tr('Image créée par Bottle Earth, sur le vrai relief. Catamaran modélisé d\'après photos.');
         legend.hidden = bar.hidden = true;
       });
       start.focus();

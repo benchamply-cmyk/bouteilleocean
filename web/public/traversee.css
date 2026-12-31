@@ -36,7 +36,13 @@
 .traversee .barre { position: absolute; inset: auto 0 0; display: flex; align-items: center; gap: 14px; height: 62px; background: var(--nuit); }
 .traversee .barre button { flex: none; width: 62px; height: 62px; border: 0; background: var(--jaune); color: var(--nuit); font-weight: 700; }
 .traversee .barre input { flex: 1; min-width: 0; width: auto; min-height: 44px; padding: 0; border: 0; background: none; accent-color: var(--jaune); } .traversee .barre output { min-width: 92px; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+/* Les photos, en plein écran. */
+.traversee .photos { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden; background: var(--profond); color: #fff; }
+.traversee .defile { display: flex; height: calc(100% - 62px); overflow: auto hidden; scroll-snap-type: x mandatory; overscroll-behavior: contain; scrollbar-width: none; }
+.traversee .defile img { flex: 0 0 100%; width: 100%; height: 100%; object-fit: cover; scroll-snap-align: start; scroll-snap-stop: always; }
+.traversee .photos .barre button:disabled { opacity: .45; } .traversee .photos .barre p { flex: 1; font-size: 14px; line-height: 1.2; } .traversee .photos .barre output { min-width: 0; white-space: nowrap; } .traversee .photos .barre .fermer { width: auto; padding: 0 22px; }
+@media (max-aspect-ratio: 1) { .traversee .defile img { object-fit: contain; } }
 .traversee .retour { position: absolute; left: 0; top: 0; z-index: 4; }
 @media (max-width: 760px) {
-  .traversee .agir { width: 100%; } .traversee .agir > * { flex: 1 1 100%; } .traversee .bas-voyage { gap: 16px; padding-bottom: 44px; } .traversee .compteurs { gap: 22px; } .traversee .compteurs b { font-size: 27px; } .traversee .creux { min-height: 48px; }
+  .traversee .agir { width: 100%; } .traversee .agir > * { flex: 1 1 100%; } .traversee .agir > .creux { flex: 1 1 40%; padding: 0 8px; } .traversee .bas-voyage { gap: 16px; padding-bottom: 44px; } .traversee .compteurs { gap: 22px; } .traversee .compteurs b { font-size: 27px; } .traversee .creux { min-height: 48px; }
 }
