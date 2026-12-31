@@ -17,10 +17,11 @@ async function draw(svg, width, height, path, { margin = 0, opaque = false } = {
 await draw(full, 192, 192, 'web/public/icone-192.png', { opaque: true });
 await draw(full, 512, 512, 'web/public/icone-512.png', { opaque: true });
 await draw(full, 1024, 1024, 'mobile/assets/icone.png', { opaque: true });
-await draw(bare, 1024, 1024, 'mobile/assets/icone-android.png', { margin: 120 });
-await draw(symbol, 1024, 1024, 'mobile/assets/ouverture.png');
+await draw(bare, 1024, 1024, 'mobile/assets/icone-android.png', { margin: 210 });
+await draw(symbol, 1024, 1024, 'mobile/assets/ouverture.png', { margin: 100 });
+await draw(readFileSync('scripts/ouverture-nuit.svg', 'utf8'), 1024, 1024, 'mobile/assets/ouverture-nuit.png', { margin: 100 });
 
-// Repère de carte : une épingle bleu nuit, la bouteille en verre clair et sa lettre jaune. Déjà ouverte : une petite bouteille cassée, sans épingle. Proportions dans core/affiche.ts.
+// Repère de carte : une épingle bleu nuit, l'étui de laiton et sa rose des vents. Déjà ouverte : l'étui débouché et sa feuille, sans épingle. Proportions dans core/affiche.ts.
 for (const [name, width, height] of [['repere', 62, 78], ['repere-ouvert', 48, 48]]) {
   const svg = readFileSync(`scripts/${name}.svg`, 'utf8');
   await draw(svg, width * 3, height * 3, `web/public/images/${name}.png`);
