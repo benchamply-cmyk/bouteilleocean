@@ -30,9 +30,9 @@ const camera = ({ p, km }: Sight): Camera => ({ center: { ...at(p), altitude: 0 
 
 /**
  * Globe 3D de Google. Google le facture à chaque création (« Immersive Maps ») : une seule fois par page, après l'accord de la personne.
- * Aucune limite d'inclinaison, de zoom ni de zone. `failed` est appelé si l'appareil ou Google le refuse ; `ready` se tient dès la première image complète.
+ * Aucune limite d'inclinaison, de zoom ni de zone. `failed` est appelé si l'appareil ne sait pas le dessiner, ou avec `true` si Google refuse la clé ou l'adresse du site ; `ready` se tient dès la première image complète.
  */
-export async function globe(key: string, ev: MapEvents, start: Sight, failed: () => void): Promise<Globe> {
+export async function globe(key: string, ev: MapEvents, start: Sight, failed: (refused?: boolean) => void): Promise<Globe> {
   const lib = (await (await load(key)).maps.importLibrary('maps3d')) as Maps3D;
   const map = new lib.Map3DElement({ ...camera(start), mode: 'HYBRID', language: LANG, description: tr('Globe 3D des bouteilles'), defaultUIHidden: true });
   const move = (c: Partial<Camera>) => map.flyCameraTo({ endCamera: { center: spotOf(map.center), range: map.range, tilt: map.tilt, heading: map.heading, ...c }, durationMillis: calm() ? 0 : 500 });
@@ -45,12 +45,17 @@ export async function globe(key: string, ev: MapEvents, start: Sight, failed: ()
     map.flyCameraAround({ camera: { center: spotOf(map.center), range: map.range, tilt: Math.max(map.tilt, map.range < 500_000 ? 60 : 0), heading: map.heading }, durationMillis: 60_000, repeatCount: 1 });
   };
   map.addEventListener('gmp-animationend', () => { turning = false; });
-  const ready = new Promise<void>((ok) => {
-    map.addEventListener('gmp-steadychange', (e) => { if ((e as Event & { isSteady?: boolean }).isSteady) ok(); });
+  const ready = new Promise<void>((ok, no) => {
+    // Pour la 3D, Google écrit un refus dans la console sans appeler `gm_authFailure` ni aucun événement. Le seul signe : ses éléments ne se créent plus.
+    const refused = () => { try { new lib.MarkerElement({ position: { lat: 0, lng: 0 } }); return false; } catch { return true; } };
+    const watch = setInterval(() => { if (refused()) { clearInterval(watch); failed(true); no(new Error('refus de Google')); } }, 300);
+    setTimeout(() => clearInterval(watch), 60_000);
+    map.addEventListener('gmp-steadychange', (e) => { if ((e as Event & { isSteady?: boolean }).isSteady) { clearInterval(watch); ok(); } });
     // Réseau lent : mieux vaut un globe qui se précise sous les yeux qu'une carte figée.
     setTimeout(ok, 6000);
   });
-  map.addEventListener('gmp-error', failed);
+  ready.catch(() => {});
+  map.addEventListener('gmp-error', () => failed());
   map.addEventListener('gmp-click', (e) => {
     const p = (e as Event & { position?: GPoint | null }).position;
     if (p) ev.onPick?.({ lat: p.lat, lon: p.lng });
@@ -86,7 +91,7 @@ export async function globe(key: string, ev: MapEvents, start: Sight, failed: ()
       pin.append(h('img.repere', { src: PIN_URL, alt: m.label, width, height, style: `padding:${Math.max(0, TOUCH - height)}px ${Math.max(0, (TOUCH - width) / 2)}px 0` }));
       pin.addEventListener('gmp-click', (e) => { e.stopPropagation(); ev.onSelect?.(m.id); });
       if (!m.radius) return [pin];
-      return [new lib.Polygon3DElement({ path: circlePoints(m, m.radius).map(at), altitudeMode: 'CLAMP_TO_GROUND', fillColor: 'rgba(236, 197, 92, 0.3)', strokeColor: '#12485F', strokeWidth: 3 }), pin];
+      return [new lib.Polygon3DElement({ path: circlePoints(m, m.radius).map(at), altitudeMode: 'CLAMP_TO_GROUND', fillColor: 'rgba(255, 212, 71, 0.3)', strokeColor: '#063A4F', strokeWidth: 3 }), pin];
     })];
     map.append(...layers);
   };
@@ -115,7 +120,7 @@ export async function globe(key: string, ev: MapEvents, start: Sight, failed: ()
     },
     setTrace(lines) {
       trace.forEach((l) => l.remove());
-      trace = lines.filter((l) => l.points.length > 1).map((l) => new lib.Polyline3DElement({ path: l.points.map(([lat, lng]) => ({ lat, lng })), altitudeMode: 'CLAMP_TO_GROUND', strokeColor: '#ECC55C', strokeWidth: 9, outerColor: '#12485F', outerWidth: 0.4 }));
+      trace = lines.filter((l) => l.points.length > 1).map((l) => new lib.Polyline3DElement({ path: l.points.map(([lat, lng]) => ({ lat, lng })), altitudeMode: 'CLAMP_TO_GROUND', strokeColor: '#FFD447', strokeWidth: 9, outerColor: '#063A4F', outerWidth: 0.4 }));
       map.append(...trace);
     },
     center(p, zoom = 40) { fly({ p, km: zoom >= 1000 ? 1 : zoom >= 40 ? 30 : 1500 }); },

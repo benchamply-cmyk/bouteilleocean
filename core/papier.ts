@@ -17,12 +17,12 @@ export const MOTIONS: [Motion, string, string][] = [
   ['maree', tr('Marée'), tr('Les mots montent comme une vague.')]];
 /** Couleurs de chaque papier, les mêmes de jour et de nuit. « Feuille » suit le mode du téléphone. */
 export const PAPER_COLORS: Record<Exclude<Paper, 'feuille'>, { fond: string; encre: string; doux: string; trait: string }> = {
-  affiche: { fond: '#ECC55C', encre: '#12485F', doux: '#17485B', trait: '#C79A17' },
+  affiche: { fond: '#FFD447', encre: '#063A4F', doux: '#17485B', trait: '#C79A17' },
   main: { fond: '#F4FAFB', encre: '#0B5A86', doux: '#335E6E', trait: '#BFD8E2' },
   nuit: { fond: '#042230', encre: '#FFE9A6', doux: '#A9C6D1', trait: '#1F5A70' },
 };
 /** Lettre sortie d'une bouteille, quand son papier est « Feuille » : le jaune du sable, qui est aussi la dernière image du film d'ouverture. */
-export const SABLE = { fond: '#F2E0B4', encre: '#12485F', doux: '#54492A', trait: '#D9C48F' } as const;
+export const SABLE = { fond: '#F2E0B4', encre: '#063A4F', doux: '#54492A', trait: '#D9C48F' } as const;
 /** Mots d'un texte, avec les blancs qui les suivent, et le moment où chacun arrive, en ms. Un long message ne fait pas attendre plus de `most`. */
 export function arrivals(text: string, motion: Motion, most = 6000): { text: string; at: number }[] {
   const parts = text.match(/\s*\S+\s*/g) ?? [], step = Math.min(motion === 'mots' ? 170 : 60, most / Math.max(1, parts.length));

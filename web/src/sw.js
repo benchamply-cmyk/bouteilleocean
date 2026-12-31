@@ -1,8 +1,8 @@
 // Garde le site sur l'appareil pour écrire et jeter une bouteille sans réseau. VERSION est remplacée à chaque construction.
 const CACHE = 'bouteille-ocean-VERSION';
 const SHELL = ['/', '/en/', '/app.html', '/app.js', '/accueil.js', '/entree.js', '/style.css', '/cotes.txt', '/pays.txt', '/icone.svg', '/icone-192.png', '/manifest.webmanifest',
-  '/polices/alegreya-sans-500.woff2', '/polices/alegreya-sans-500-italique.woff2', '/polices/alegreya-sans-700.woff2', '/polices/archivo-large-900.woff2', '/polices/shantell-sans-500.woff2', '/polices/shantell-sans-700.woff2', '/polices/im-fell-400-italique.woff2', '/polices/im-fell-sc-400.woff2', '/monde/relief-loin.bin', '/monde/lacs.txt',
-  ...['atlantique.webp', 'pacifique.webp', 'houle.webp', 'soir.webp', 'plage.webp', 'droite.webp', 'pose.webp', 'vide.webp', 'ouverte.webp', 'bouchon.webp', 'rouleau.webp', 'repere.png', 'repere-ouvert.png'].map((f) => `/images/${f}`)];
+  '/polices/archivo-500.woff2', '/polices/archivo-700.woff2', '/polices/archivo-large-900.woff2', '/polices/newsreader-500.woff2', '/polices/newsreader-700.woff2', '/polices/shantell-sans-500.woff2', '/polices/shantell-sans-700.woff2', '/polices/im-fell-400-italique.woff2', '/polices/im-fell-sc-400.woff2', '/monde/relief-loin.bin', '/monde/lacs.txt',
+  ...['houle.webp', 'soir.webp', 'plage.webp', 'droite.webp', 'pose.webp', 'vide.webp', 'ouverte.webp', 'bouchon.webp', 'rouleau.webp', 'repere.png', 'repere-ouvert.png'].map((f) => `/images/${f}`)];
 
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())));

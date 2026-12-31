@@ -31,10 +31,10 @@ $mails = [];
 $mailUp = true;
 $dir = sys_get_temp_dir() . '/bo-essais-' . bin2hex(random_bytes(4));
 $media = new Media($dir);
-$make = function (array $beta = [], array $more = [], ?Closure $route = null, ?Closure $plan = null, ?Closure $push = null) use ($store, $media, &$mails, &$mailUp, &$now): Api {
+$make = function (array $beta = [], array $more = [], ?Closure $route = null, ?Closure $plan = null, ?Closure $push = null, array $also = []) use ($store, $media, &$mails, &$mailUp, &$now): Api {
     return new Api($store, str_repeat('k', 32),
         function (string $to, string $s, string $b, ?array $file = null) use (&$mails, &$mailUp): bool { $mails[] = [$to, $s, $b, $file]; return $mailUp; },
-        function () use (&$now): int { return $now; }, $media, $beta, 'contact@exemple.fr', adminEmails: ['modo@exemple.fr'], review: $more, itinerary: $route, plan: $plan, push: $push);
+        function () use (&$now): int { return $now; }, $media, $beta, 'contact@exemple.fr', ...['adminEmails' => ['modo@exemple.fr'], 'review' => $more, 'itinerary' => $route, 'plan' => $plan, 'push' => $push, ...$also]);
 };
 $api = $make();
 $call = function (string $m, string $p, ?string $token = null, ?array $in = null, string $ip = '1.1.1.1') use (&$api): array {
@@ -1202,6 +1202,39 @@ $call('POST', '/trace/points', $marin, $pas([1, 1, $now]) + ['start' => true]); 
 check((int)$store->one('SELECT COUNT(*) AS n FROM trace_points')['n'] === 0, 'compte supprimé : son trajet aussi');
 $marin = $login('marin@exemple.fr'); $call('PUT', '/trace', $marin, $trip + ['start' => true]); $call('DELETE', '/me', $marin);
 check((int)$store->one('SELECT COUNT(*) AS n FROM traces')['n'] === 0, 'compte supprimé : sa trace aussi');
+
+// ---------- Voyage public (positions inventées) ----------
+$asked = []; $keep = $api;
+$api = $make(also: ['places' => new Lieux(function (string $u) use (&$asked): array { $asked[] = $u; return ['{"features":[{"properties":{"name":"Port Essai","type":"city"},"geometry":{"coordinates":[-20.5,10.5]}}]}', []]; }),
+    'trip' => new Voyage(fn(string $u): string => str_ends_with($u, '/13/9999/1.png') ? 'non' : "\x89PNG$u")]);
+$modo = $login('modo@exemple.fr'); $passant = $login('passant@exemple.fr');
+$call('PATCH', '/me', $modo, ['name' => 'Camille']);
+check($call('GET', '/voyage')[1] === ['voyage' => null] && $call('GET', '/config')[1]['voyage'] === false, 'voyage : rien de public au départ');
+$d = $now - $now % 86400 - 20 * 86400; $iso = fn(int $t): string => gmdate('Y-m-d', $t);
+check($call('PUT', '/moderation/voyage', $passant, ['start' => $iso($d)])[0] === 404 && $call('PUT', '/moderation/voyage', null, ['start' => $iso($d)])[0] === 401, 'voyage : seul un compte de modération publie');
+foreach (['sans départ' => [], 'date illisible' => ['start' => '2027-02-31'], 'fin avant le départ' => ['start' => $iso($d), 'end' => $iso($d - 86400)]] as $what => $wrong) check($call('PUT', '/moderation/voyage', $modo, $wrong)[0] === 422, "voyage refusé : $what");
+$call('POST', '/trace/points', $modo, ['start' => true, 'points' => [[1.5, 1.5, $d - 3600], [10.5, -20.5, $d + 3600], [10.501, -20.5, $d + 30000], [11, -21, $d + 90000], [12, -22, $d + 200000], [12.001, -22.001, $d + 300000], [13.77, -23, $now - 86400]]]);
+check($call('GET', '/voyage')[1]['voyage'] === null, 'voyage : un trajet enregistré ne suffit pas à le rendre public');
+check($call('PUT', '/moderation/voyage', $modo, ['start' => $iso($d)])[1] === ['start' => $iso($d), 'end' => null] && $call('GET', '/moderation/voyage', $modo)[1]['start'] === $iso($d), 'voyage : publié, dates relues');
+$throw = function (string $id, array $more) use ($call, $modo): void { $call('PUT', "/bottles/$id", $modo, $more + ['title' => 'Essai', 'body' => 'Un mot', 'lat' => 11.2, 'lon' => -21.2, 'visibility' => 'publique', 'shown' => ['title']]); $call('POST', "/bottles/$id/throw", $modo); };
+$real = $now; $now = $d + 100000; $throw('voyage-ancienne', []); $throw('voyage-privee1', ['visibility' => 'privee', 'recipient' => 'Lou']); $now = $real; $throw('voyage-recente', []);
+$trip = $call('GET', '/voyage')[1]['voyage'];
+check($trip['name'] === 'Camille' && $trip['delay'] === 3 && $trip['last']['at'] === $d + 300000 && !str_contains(json_encode($trip), '13.77') && !str_contains(json_encode($trip), 'modo@'), 'voyage : trois jours cachés pour tout le monde');
+check(!str_contains(json_encode($trip), (string)($d - 3600)) && strtotime($trip['from']) === $d + 3600, 'voyage : rien d\'avant le départ');
+check(array_column($trip['stops'], 'from') === [$d + 3600, $d + 200000] && $trip['stops'][0]['name'] === 'Port Essai' && $trip['stops'][1]['name'] === '' && count($asked) === 1, 'voyage : escales trouvées, un seul nom demandé par visite');
+check($call('GET', '/voyage')[1]['voyage']['stops'][1]['name'] === 'Port Essai' && $call('GET', '/voyage')[0] === 200 && count($asked) === 2, 'voyage : noms gardés, jamais redemandés');
+check(array_column($trip['bottles'], 'id') === ['voyage-ancienne'], 'voyage : bouteilles publiques seulement, avec le même retard');
+$tx = (int)floor((-22.001 + 180) / 360 * 8192); $ty = (int)floor((1 - asinh(tan(deg2rad(12.001))) / M_PI) / 2 * 8192);
+$tile = $call('GET', "/voyage/relief/13/$tx/" . ($ty + 1));
+check($tile[0] === 200 && $tile[1]['__type'] === 'image/png' && $call('GET', "/voyage/relief/13/$tx/" . ($ty + 2))[0] === 404 && $call('GET', "/voyage/relief/12/$tx/$ty")[0] === 404, 'voyage : relief donné autour de la position montrée, nulle part ailleurs');
+$call('PUT', '/moderation/voyage', $modo, ['start' => $iso($d), 'end' => $iso($d)]);
+$trip = $call('GET', '/voyage')[1]['voyage'];
+check($trip['over'] === true && $trip['last']['at'] === $d + 30000 && $trip['bottles'] === [], 'voyage : rien d\'après l\'arrivée');
+$call('DELETE', '/moderation/voyage', $modo);
+check($call('GET', '/voyage')[1]['voyage'] === null && $call('GET', "/voyage/relief/13/$tx/$ty")[0] === 404 && $call('GET', '/trace', $modo)[1]['trace'] !== null, 'voyage retiré : plus rien de public, le trajet reste à son auteur');
+$call('PUT', '/moderation/voyage', $modo, ['start' => $iso($d)]); $call('DELETE', '/me', $modo);
+check($call('GET', '/config')[1]['voyage'] === false && $store->recall('voyage') === '', 'compte supprimé : son voyage aussi');
+$api = $keep;
 
 // ---------- Langue des e-mails ----------
 $call('POST', '/auth/code', null, ['email' => 'kim@exemple.fr', 'lang' => 'en']);

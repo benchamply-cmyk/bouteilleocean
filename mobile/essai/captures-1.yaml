@@ -6,9 +6,6 @@ appId: com.bouteilleocean.app
     permissions: { location: always, notifications: deny }
 - extendedWaitUntil: { visible: 'Explorer la carte', timeout: 60000 }
 - tapOn: 'Explorer la carte'
-# Les bulles de guidage ne se montrent qu'une fois.
-- extendedWaitUntil: { visible: 'Passer', timeout: 60000 }
-- tapOn: 'Passer'
 - extendedWaitUntil: { visible: 'Va les chercher', timeout: 60000 }
 - runScript: { file: pause.js, env: { SECONDES: '56' } }
 - takeScreenshot: vues/store-1-carte
