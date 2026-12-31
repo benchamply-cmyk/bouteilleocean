@@ -8,6 +8,7 @@ import { textPage } from './textes.ts';
 import { moderationPage } from './moderation.ts';
 import { passportPage } from './passeport.ts';
 import { tracePage } from './trace.ts';
+import { tripLink, tripPage } from './traversee.ts';
 import { trailPage } from './parcours.ts';
 import { writePage } from './ecrire.ts';
 import { markMenu } from './nouvelles.ts';
@@ -33,6 +34,7 @@ const pages: [RegExp, string, (arg?: string) => HTMLElement][] = [
   [/^\/invitation\/([A-Za-z0-9-]{4,40})[^/]*$/, tr('Une invitation'), (code) => (session.get() ? h('main.page', {}, h('h1', {}, tr('Bienvenue à bord')), h('p', {}, tr('Ton compte est déjà ouvert sur cet appareil.')), h('a.bouton', { href: '/carte' }, tr('Voir la carte'))) : loginPage('/carte', false, code))],
   [/^\/b\/([A-Za-z0-9_-]{12,120})$/, tr('Une bouteille pour toi'), letterPage],
   [/^\/trouvaille$/, tr('Ma trouvaille'), trophyPage],
+  [/^\/voyage$/, tr('Voyage'), () => tripPage()],
   [/^\/trace\/([A-Za-z0-9_-]{32})$/, tr('Un trajet en mer'), tracePage],
   [/^\/moderation$/, tr('Modération'), () => (session.get() ? moderationPage() : loginPage('/moderation'))],
   [/^\/confidentialite$/, tr('Confidentialité'), () => textPage('confidentialite')],
@@ -72,7 +74,7 @@ function render() {
   app.dataset.mer = /^\/(passeport|mes-bouteilles|parcours)/.test(path) ? 'pacifique' : 'atlantique';
   app.replaceChildren(
     h('header.haut', {}, h('a.marque', { href: LANG === 'fr' ? '/' : '/en/' }, h('img', { src: '/icone.svg', alt: '', width: 32, height: 32 }), tr('Bouteille Ocean')), signIn,
-      h('nav', {}, link('/carte', 'carte', tr('Carte')), logbook, link('/ecrire', 'miennes', [h('span.court', {}, tr('Jeter')), h('span.long', {}, tr('Jeter une bouteille'))], 'a.bouton'))),
+      h('nav', {}, link('/carte', 'carte', tr('Carte')), tripLink(link('/voyage', 'voyage', tr('Voyage'))), logbook, link('/ecrire', 'miennes', [h('span.court', {}, tr('Jeter')), h('span.long', {}, tr('Jeter une bouteille'))], 'a.bouton'))),
     hit ? hit.page(hit.m![1]) : h('main.page', {}, h('h1', {}, tr('Rien à cet endroit')), h('p', {}, h('a', { href: '/carte' }, tr('Revenir à la carte')))),
   );
   if (!path.startsWith('/carte')) {
