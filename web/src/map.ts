@@ -10,7 +10,7 @@ import { tr } from '../../core/langue.ts';
 /** Mode nuit de l'appareil. */
 const DARK = matchMedia('(prefers-color-scheme: dark)');
 
-export type Marker = Point & { id: string; label: string; /** Rayon en km d'une position approximative, 0 si elle est exacte. */ radius: number; /** Déjà ouverte : une petite bouteille cassée, sans épingle ni groupe. */ done?: boolean; };
+export type Marker = Point & { id: string; label: string; /** Rayon en km d'une position approximative, 0 si elle est exacte. */ radius: number; /** Déjà ouverte : un petit tas de sable et son bouchon, sans épingle ni groupe. */ done?: boolean; };
 /** Image du repère, à trois fois sa taille pour les écrans fins. */
 export const PIN_URL = '/images/repere.png', DONE_URL = '/images/repere-ouvert.png';
 /** Rond qui remplace des bouteilles trop proches : son texte, et la taille de son nombre. */

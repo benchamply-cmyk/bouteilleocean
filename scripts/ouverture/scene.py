@@ -1,7 +1,6 @@
 import bpy,math,sys,os
 from mathutils import Vector
-# Photo « clair » (CC0, Didier Baertschiger), qui éclaire le verre.
-ENV={'clair':os.path.join(os.path.dirname(os.path.abspath(__file__)),'clair.webp')}
+ENV={'soir':os.path.join(os.path.dirname(os.path.abspath(__file__)),'../../web/public/images/soir.webp')}   # la photo de l'accueil
 def mat(name,f):
   m=bpy.data.materials.new(name);m.use_nodes=True;n=m.node_tree;n.nodes.clear();o=n.nodes.new('ShaderNodeOutputMaterial');s=f(n);n.links.new(s.outputs[0],o.inputs[0]);return m
 def lathe(name,prof,m,seg=96,close=False):

@@ -63,7 +63,7 @@ export function Letter({ heading, found, o, report }: { heading: string; found?:
         {o.title ? <Text style={T_NUIT.label}>{heading}</Text> : null}
         <Titre ecrit={!!o.title} text={o.title || heading} max={50} color={C.jaune} />
       </Bandeau>
-      <Paper paper={o.paper} style={{ marginTop: -100, marginBottom: 18 }}>
+      <Paper paper={(o.paper ?? 'feuille') === 'feuille' ? 'sable' : o.paper} style={{ marginTop: -100, marginBottom: 18 }}>
         <Feuille o={o} />
         <Files files={o.files} />
         <Cachet from={o.from} text={tr`Bouteille n° ${o.num}, jetée le ${day(o.thrown_at)}${found ? tr`, trouvée le ${day(found)}` : ''}`} />

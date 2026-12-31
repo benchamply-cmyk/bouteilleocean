@@ -87,7 +87,7 @@ Le style commun au site et à l'app (couleurs, taille des titres, affichettes, a
 
 « Notre Carte » est dessinée sans service extérieur par `web/src/atlas.ts` et `web/src/map.ts`. L'app montre la même, dans une page embarquée : après un changement de ces fichiers ou de `core/affiche.ts`, `npm run carte-app` la refait (un test le vérifie).
 
-L'ouverture d'une bouteille est un film de 3,7 s, le même pour le site et l'app : `web/public/films/ouverture.mp4` (H.264, 720 × 1280, 30 images par seconde, sans son). Ses durées sont dans `core/ouverture.ts`, sa scène Blender dans `scripts/ouverture/` (`pip install bpy numpy scipy pillow`, puis `anim.py`, `post.py` et `film.sh`). Pour le remplacer, garder le format, les bords bleu nuit #063A4F et une dernière image jaune #FFD447 : elle se fond dans la page du message.
+L'ouverture d'une bouteille est un film de 5,9 s, le même pour le site et l'app : `web/public/films/ouverture.mp4` (H.264, 720 × 1280, 30 images par seconde, sans son). Ses durées sont dans `core/ouverture.ts`, sa scène Blender dans `scripts/ouverture/` (`pip install bpy numpy scipy pillow`, puis `sable.py`, `post.py` et `film.sh`). Pour le remplacer, garder le format, la photo `soir.webp` en fond (elle continue, floue, sur un écran large) et une dernière image jaune sable #F2E0B4 : elle se fond dans la lettre.
 
 Photos, toutes en CC0 : houle, Ryan McGilchrist (Magdeleine) ; plage au soir, Quino Al (Unsplash) ; bouteille sur le sable, Atlantios (Pixabay). Les bouteilles en verre clair et la feuille roulée sont des images de synthèse faites pour ce projet.
 
