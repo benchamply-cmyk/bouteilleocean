@@ -111,7 +111,7 @@ export async function open(o: Options): Promise<Scene> {
   draw.shadowMap.enabled = true;
   draw.shadowMap.type = T.PCFShadowMap;
   sun.shadow.mapSize.set(2048, 2048);
-  Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 22, bottom: -6, near: 1, far: 200 });
+  Object.assign(sun.shadow.camera, { left: -22, right: 22, top: 28, bottom: -10, near: 1, far: 220 });
   sun.shadow.bias = -.0006; sun.shadow.normalBias = .03;
   waves.wrapS = waves.wrapT = T.RepeatWrapping;
   // Cases fines près du bateau, larges au loin : sur deux triangles géants, la profondeur est trop imprécise et la mer passe par-dessus la coque.
@@ -129,8 +129,10 @@ export async function open(o: Options): Promise<Scene> {
   const foam = document.createElement('canvas');
   foam.width = 128; foam.height = 512;
   { const g = foam.getContext('2d')!; for (let i = 0; i < 2600; i++) { const y = Math.random() ** 1.6, l = 12 + y * 46, s = Math.random() < .5 ? -1 : 1, x = 64 + (Math.random() < .55 ? s * l * (.8 + Math.random() * .25) : (Math.random() - .5) * l * 1.2); g.fillStyle = `rgba(255,255,255,${(1 - y) ** 1.5 * .32})`; g.beginPath(); g.ellipse(x, y * 500 + 6, 1 + Math.random() * 3, 2 + Math.random() * 6, 0, 0, 7); g.fill(); } }
-  const wake = new T.Mesh(new T.PlaneGeometry(9, 46).rotateX(-Math.PI / 2).rotateY(-Math.PI / 2).translate(-21, .12, 0), new T.MeshBasicMaterial({ map: new T.CanvasTexture(foam), transparent: true, depthWrite: false, opacity: .8 }));
-  base.add(wake, deck);
+  const foamy = new T.MeshBasicMaterial({ map: new T.CanvasTexture(foam), transparent: true, depthWrite: false, opacity: .8 });
+  // Un sillage par coque.
+  const wakes = [-3.08, 3.08].map((side) => new T.Mesh(new T.PlaneGeometry(6, 46).rotateX(-Math.PI / 2).rotateY(-Math.PI / 2).translate(-27, .12, side), foamy));
+  base.add(...wakes, deck);
   // Le bateau passe de trois quarts devant la terre, éclairé de côté : image choisie, pas l'heure ni le cap réels.
   base.rotation.y = (90 - (look - 114)) * DEG;
   L.add(base);
@@ -144,7 +146,7 @@ export async function open(o: Options): Promise<Scene> {
 
   // ---------- La caméra ----------
   const state: Scene['state'] = { view: 'cote', miles: o.course.total, globe: { lat: 30, lon: -20, d: 3.2, tilt: 0, dx: 0, dy: 0 } };
-  const near = { az: look + 180, el: 3.2, r: 46 };
+  const near = { az: look + 180, el: 2.6, r: 58 };
   let before = performance.now(), flight: { t: number; ms: number; f: (k: number) => void; ok: (cut: boolean) => void } | null = null, held = 0, touched = false;
   const resize = () => {
     const r = o.canvas.parentElement!.getBoundingClientRect();
@@ -166,7 +168,7 @@ export async function open(o: Options): Promise<Scene> {
       cam.position.copy(c).multiplyScalar(1 + alt * Math.cos(g.tilt)).addScaledVector(north, -alt * Math.sin(g.tilt));
       cam.up.copy(north);
       cam.lookAt(g.d > 2 ? c.clone().multiplyScalar(clamp(3 - g.d, 0, 1)) : c);
-      const e = cam.position.distanceTo(p) * .0085 * (cam.fov / 35);
+      const e = cam.position.distanceTo(p) * .0066 * (cam.fov / 35);
       small.scale.setScalar(e); small.position.y = .4 * e;
       sunG.position.copy(c).add(north.clone().multiplyScalar(.5)).add(V(0, 1, 0).cross(n).multiplyScalar(-.75));
       lights.material.size = alt > 1.2 ? 7 : 15;
@@ -181,10 +183,10 @@ export async function open(o: Options): Promise<Scene> {
       const s = t / 1000, live = calm ? 0 : 1, cam = camL;
       cam.fov = cam.aspect < .8 ? 46 : 35;
       deck.position.y = Math.sin(s * .9) * .16 * live;
-      deck.rotation.set((9 + Math.sin(s * .7) * 2 * live) * DEG, 0, Math.sin(s * .9 + 1) * 1.3 * DEG * live);
+      deck.rotation.set((2.2 + Math.sin(s * .7) * .8 * live) * DEG, 0, Math.sin(s * .9 + 1) * 1.1 * DEG * live);
       water.material.uniforms.time.value = calm ? 3 : s * .55;
       // La caméra se balance lentement, sans jamais tourner le dos à la terre. Dès qu'on la prend en main, elle s'arrête.
-      const a = (near.az + (touched || calm ? 0 : Math.sin(s * .06) * 14)) * DEG, e = near.el * DEG, far = near.r * (cam.aspect < .8 ? 1.25 : 1), aim = V(0, 9, 0);
+      const a = (near.az + (touched || calm ? 0 : Math.sin(s * .06) * 14)) * DEG, e = near.el * DEG, far = near.r * (cam.aspect < .8 ? 1.25 : 1), aim = V(0, 11, 0);
       cam.position.set(Math.sin(a) * Math.cos(e) * far, Math.max(1.6, aim.y + Math.sin(e) * far), -Math.cos(a) * Math.cos(e) * far);
       const ground = land ? land.height(cam.position.x, cam.position.z) : 0;
       if (cam.position.y < ground + 4) cam.position.y = ground + 4;
