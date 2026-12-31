@@ -23,3 +23,6 @@ export function giveFile(name: string, base64: string, size = 400_000): string[]
   const n = Math.max(1, Math.ceil(base64.length / size));
   return Array.from({ length: n }, (_, i) => `window.boFichier?.(${JSON.stringify(name)},${JSON.stringify(base64.slice(i * size, (i + 1) * size))},${i === n - 1}); true;`);
 }
+
+/** Position lue chez Google : ses champs sont des accesseurs, que `{ ...c }` ne copie pas. Une copie vide fait ignorer tout le mouvement, sans erreur. */
+export const spotOf = (c: { lat: number; lng: number; altitude: number }) => ({ lat: c.lat, lng: c.lng, altitude: c.altitude });
