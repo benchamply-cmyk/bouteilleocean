@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Text, View } from 'react-native';
 import { formatPos } from '../../../core/geo.ts';
 import type { Letter as Data } from '../../../core/types.ts';
@@ -26,7 +26,7 @@ import { tr } from '../../../core/langue.ts';
 /** Bouteille reçue par lien : son départ, puis le message une fois la date passée. */
 export function LettrePrivee({ route, navigation }: Props<'lettre'>) {
   const { T } = useLook();
-  const { secret } = route.params;
+  const { secret } = route.params, end = useRef<ComponentRef<typeof View>>(null);
   const [b, setB] = useState<Data | null>(null), [say, setSay, run] = useSay(), [opened, setOpened] = useState(false), [film, setFilm] = useState(false);
   useEffect(() => { void run(async () => {
     // Une bouteille déjà lue s'affiche tout de suite, même sans réseau.
@@ -63,6 +63,7 @@ export function LettrePrivee({ route, navigation }: Props<'lettre'>) {
         {left ? <Text style={T.p}>{tr`Dedans, à découvrir : ${left}.`}</Text> : null}
         <FicheLieu b={card} before />
       </View> : null}
+      {open ? <View ref={end} collapsable={false} style={{ marginTop: -18 }} /> : null}
       {here && !open ? <Button big label={tr('Ouvrir la bouteille')} onPress={() => setFilm(true)} /> : null}
       {open && needsNetwork(b.files) ? <Text style={T.doux}>{tr('Un fichier de cette bouteille ne se lit qu\'avec du réseau.')}</Text> : null}
       {open ? <>
@@ -70,7 +71,7 @@ export function LettrePrivee({ route, navigation }: Props<'lettre'>) {
         <Trouvaille t={trophyOf(null, true, new Date().toISOString())} />
       </> : null}
       {open ? <FicheLieu b={b} /> : null}
-      {open ? <Garder what={{ secret }} ask={!film} /> : null}
+      {open ? <Garder what={{ secret }} ask={!film} end={end} /> : null}
       <View style={{ height: 240, overflow: 'hidden' }}><Plan pins={[{ id: secret, lat: b.lat, lon: b.lon, label: b.title || tr('Point de départ'), place: b.place }]} initialRegion={around(b, 300)} /></View>
       <Text style={T.doux}>{tr`Jetée le ${day(b.thrown_at)}, ${b.place === 'exacte' ? '' : tr('vers ')}${formatPos(b)}`}</Text>
     </Page>

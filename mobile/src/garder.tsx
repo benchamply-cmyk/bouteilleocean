@@ -1,7 +1,7 @@
 import { randomUUID } from 'expo-crypto';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Image, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState, type ComponentRef, type RefObject } from 'react';
+import { Dimensions, Image, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { askCopy, coverPreview, firstOffer, lastChoice, STYLES, styleName, type Format, type Style, type What } from '../../core/garder.ts';
 import { LANG, tr } from '../../core/langue.ts';
@@ -10,15 +10,23 @@ import { waiting } from './envoi';
 import { session, store } from './stock';
 import { Button, Field, Link, Options, S, Status, SurNuit, useLook, useSay } from './ui';
 
-/** « Garder une copie » : un bouton qui reste sur la page, et la question posée une fois après un jet ou une ouverture (`ask`). */
-export function Garder({ what, ask = false }: { what: What; ask?: boolean }) {
+/** Place que la question prend en bas de l'écran. */
+const ROOM = 300;
+/** « Garder une copie » : un bouton qui reste sur la page, et la question posée une fois après un jet ou une ouverture (`ask`). `end` : repère posé sous la lettre ; la question attend qu'elle soit lue, pour ne jamais la cacher. */
+export function Garder({ what, ask = false, end }: { what: What; ask?: boolean; end?: RefObject<ComponentRef<typeof View> | null> }) {
   const [step, setStep] = useState<'' | 'question' | 'adresse'>('');
   const asked = useRef(false);
   // Le message d'abord : la question vient un peu après.
   useEffect(() => {
     if (!ask || asked.current) return;
-    const t = setTimeout(() => { asked.current = true; if (firstOffer(store, what)) setStep((s) => s || 'question'); }, 1800);
-    return () => clearTimeout(t);
+    const go = () => { asked.current = true; if (firstOffer(store, what)) setStep((s) => s || 'question'); };
+    if (!end) { const t = setTimeout(go, 1800); return () => clearTimeout(t); }
+    let read = 0;
+    const timer = setInterval(() => end.current?.measureInWindow((_x, y) => {
+      read = y <= Dimensions.get('window').height - ROOM ? read + 1 : 0;
+      if (read >= 4 && !asked.current) { clearInterval(timer); go(); }
+    }), 450);
+    return () => clearInterval(timer);
   }, [ask]);
   return <>
     <Button kind="contour" label={what.book ? tr('Recevoir mon recueil') : tr('Garder une copie')} onPress={() => setStep('adresse')} />

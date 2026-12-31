@@ -54,8 +54,19 @@ export function keepButton(what: What): HTMLButtonElement {
   const b = h('button.contour', { type: 'button', onclick: () => show(what, true, b) }, tr('Garder une copie'));
   return b;
 }
-/** Question posée une seule fois par bouteille, après un jet ou une ouverture. */
-export function offerCopy(what: What): void { if (firstOffer(localStorage, what)) show(what, false); }
+/** Place que la question prend en bas de l'écran, avec la barre d'onglets, en pixels. */
+const ROOM = 250;
+/** Question posée une seule fois par bouteille, après un jet ou une ouverture. `letter` : elle attend que la fin de cette lettre soit lue, pour ne jamais la cacher. */
+export function offerCopy(what: What, letter?: HTMLElement | null): void {
+  const ask = () => { if (!sheet && firstOffer(localStorage, what)) show(what, false); };
+  if (!letter) return ask();
+  let read = 0;
+  const timer = setInterval(() => {
+    if (!letter.isConnected) return clearInterval(timer);
+    read = letter.getBoundingClientRect().bottom <= innerHeight - ROOM ? read + 1 : 0;
+    if (read >= 4) { clearInterval(timer); ask(); }
+  }, 450);
+}
 
 /** Le recueil de toutes ses bouteilles, sous le carnet de bord. Il demande un compte avec un mot de passe. */
 export function bookBox(): HTMLElement {

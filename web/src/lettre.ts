@@ -35,7 +35,7 @@ export function letterPage(secret?: string): HTMLElement {
       try { localStorage.setItem(READ, '1'); } catch { /* elle se rouvrira fermée */ }
       fill(page, opened(b.to ? tr`${b.to}, cette bouteille est pour toi` : tr('Cette bouteille est pour toi'), b, (r) => api('POST', `${base}/report`, r)), afterLetter(secret!, b.from), placeSheet(b), ...chart(), keepButton({ secret }));
       scrollTo(0, 0);
-      if (page.isConnected) offerCopy({ secret });
+      if (page.isConnected) offerCopy({ secret }, page.querySelector<HTMLElement>('.ouverte .papier'));
     };
     if (b.status === 'a_ouvrir' && card) {
       let me: Fix | null = null;
