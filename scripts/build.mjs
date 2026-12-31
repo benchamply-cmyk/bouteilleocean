@@ -11,6 +11,9 @@ cpSync('web/public', 'dist', { recursive: true });
 await build({ entryPoints: ['web/src/main.ts'], bundle: true, minify: true, format: 'esm', target: 'es2022', outfile: 'dist/app.js', logLevel: 'info' });
 await build({ entryPoints: ['web/src/accueil.ts'], bundle: true, minify: true, format: 'esm', target: 'es2022', outfile: 'dist/accueil.js' });
 
+// La scène du voyage et sa bibliothèque 3D : un fichier à part, demandé par cette page seulement.
+await build({ entryPoints: ['web/src/voyage/scene.ts'], bundle: true, minify: true, format: 'esm', target: 'es2022', outfile: 'dist/voyage.js', logLevel: 'info' });
+
 // Les grands titres de la page de présentation prennent leur mesure ici, comme dans l'app web.
 const insta = INSTAGRAM ? `<a href="${instagramUrl(INSTAGRAM)}" target="_blank" rel="noopener">Instagram</a>` : '';
 const home = readFileSync('dist/index.html', 'utf8').replace('<a href="mailto:', `${insta}<a href="mailto:`).replaceAll('&nbsp;', '\u00a0');
@@ -37,6 +40,7 @@ for (const [file, title, text, image, more] of [
   ['partage-lettre', 'Une bouteille pour toi', 'Quelqu\'un t\'a envoyé un message dans une bouteille. Ouvre-la.', 'partage-lettre', '\n  <meta name="robots" content="noindex">'],
   ['partage-invitation', 'Une invitation à bord', 'Quelqu\'un t\'invite sur Bouteille Ocean. Ouvre ce lien pour créer ton compte.', 'partage', '\n  <meta name="robots" content="noindex">'],
   ['partage-trace', 'Un trajet en mer', 'Quelqu\'un te montre la route de son bateau.', 'partage', '\n  <meta name="robots" content="noindex">'],
+  ['partage-voyage', 'Le voyage', 'La route du bateau, au ras de l\'eau, et les bouteilles jetées en chemin.', 'partage', ''],
   ['partage-carte', 'Une bouteille à trouver', 'Un message est caché quelque part. Va sur place pour le lire en entier.', 'partage', ''],
 ]) writeFileSync(`dist/${file}.html`, app.replace('</head>', `  ${card(title, text, image)}${more}\n</head>`));
 

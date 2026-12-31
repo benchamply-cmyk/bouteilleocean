@@ -59,7 +59,7 @@ export type Letter = Point & Spot & Look & {
 };
 /** Personne bloquée, avec le nom sous lequel on l'a connue. */
 export type Block = { id: string; label: string; created_at: string };
-export type Config = { contact: string; google_maps_key: string; beta: boolean; /** Itinéraire calculé par le serveur. Absent d'un serveur plus ancien. */ route?: boolean };
+export type Config = { contact: string; google_maps_key: string; beta: boolean; /** Itinéraire calculé par le serveur. Absent d'un serveur plus ancien. */ route?: boolean; /** Un voyage est publié : le menu le montre. */ voyage?: boolean };
 
 /** Invitation à partager pendant la bêta, donnée aux seuls comptes de modération. */
 export type Invite = { code: string; url: string; /** Comptes créés depuis ce code, et sa limite. */ accounts: number; max: number };

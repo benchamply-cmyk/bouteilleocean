@@ -9,6 +9,7 @@ declare(strict_types=1);
 final class Lieux
 {
     private const URL = 'https://photon.komoot.io/api/';
+    private const NEAR = 'https://photon.komoot.io/reverse';
     private const MAX = 6;
     /** Pays où le numéro s'écrit avant la rue. */
     private const NUMBER_FIRST = ['FR', 'BE', 'LU', 'MC', 'GB', 'IE', 'US', 'CA', 'AU', 'NZ', 'ZA', 'IN', 'MA', 'TN', 'DZ', 'SN', 'CI', 'RE', 'GP', 'MQ', 'GF', 'YT', 'NC', 'PF'];
@@ -30,6 +31,12 @@ final class Lieux
         $street = trim((string)preg_replace('/(?<![\p{L}\p{N}])\d{1,4}(?: ?bis| ?ter|[a-z])?(?![\p{L}\p{N}])/iu', ' ', $q));
         foreach (array_unique([$q, $street]) as $words) if (mb_strlen($words) > 2) $all = [...$look($words, '&layer=house&layer=street'), ...$all];
         return self::best($all, $asked);
+    }
+
+    /** Nom de la ville la plus proche, à 25 km au plus. Vide : aucune. */
+    public function near(float $lat, float $lon): string
+    {
+        return self::parse((string)$this->get(self::NEAR . '?' . http_build_query(['lat' => $lat, 'lon' => $lon, 'radius' => 25, 'layer' => 'city', 'limit' => 1, 'lang' => 'fr']))[0])[0]['label'] ?? '';
     }
 
     /** Nombre de mots tapés présents. Le dernier est peut-être en cours de frappe : son début suffit. */
