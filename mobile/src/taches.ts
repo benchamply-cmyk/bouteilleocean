@@ -44,7 +44,7 @@ async function tellNews(): Promise<void> {
   if (b && !pushed() && AppState.currentState !== 'active') await notify(more.length ? tr`Des nouvelles de ${more.length + 1} bouteilles` : tr('Des nouvelles de ta bouteille'), newsText(b), more.length ? { page: 'miennes' } : { page: 'mienne', id: b.id });
 }
 export async function allowNotifications(): Promise<void> {
-  if (!(await Notifications.requestPermissionsAsync()).granted) throw new Error(tr('Les notifications sont refusées. Autorise-les pour Bouteille Ocean dans les réglages du téléphone.'));
+  if (!(await Notifications.requestPermissionsAsync()).granted) throw new Error(tr('Les notifications sont refusées. Autorise-les pour Bottle Earth dans les réglages du téléphone.'));
 }
 
 /** Choisit de nouveau les zones à surveiller autour de la personne. Le calcul se fait sur le téléphone. */
@@ -104,7 +104,7 @@ export async function registerWake(): Promise<void> {
 /** Google Play exige cette explication dans l'app, juste avant la demande d'Android : position, usage, app fermée. */
 const explain = () => new Promise<boolean>((done) => Alert.alert(
   tr('Ta position, même app fermée'),
-  tr('Bouteille Ocean utilise ta position pour te prévenir quand tu passes près d\'une bouteille, même quand l\'app est fermée ou que tu ne t\'en sers pas. Le calcul se fait sur ton téléphone : ta position n\'est envoyée à personne pour ces alertes.'),
+  tr('Bottle Earth utilise ta position pour te prévenir quand tu passes près d\'une bouteille, même quand l\'app est fermée ou que tu ne t\'en sers pas. Le calcul se fait sur ton téléphone : ta position n\'est envoyée à personne pour ces alertes.'),
   [{ text: tr('Annuler'), style: 'cancel', onPress: () => done(false) }, { text: tr('Continuer'), onPress: () => done(true) }],
   { onDismiss: () => done(false) },
 ));

@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-/** Stockage de Bouteille Ocean. SQL compatible MySQL (production) et SQLite (tests, développement). */
+/** Stockage de Bottle Earth. SQL compatible MySQL (production) et SQLite (tests, développement). */
 final class Store
 {
     public function __construct(private PDO $db)

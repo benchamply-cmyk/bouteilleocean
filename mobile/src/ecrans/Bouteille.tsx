@@ -8,7 +8,7 @@ import { etapeOf } from '../../../core/etape.ts';
 import { bearing, distanceKm, googleDirectionsUrl, windOf } from '../../../core/geo.ts';
 import { isAnywhere, reachOf, restOf } from '../../../core/recap.ts';
 import type { Opened, PublicBottle } from '../../../core/types.ts';
-import { api, ApiError, SITE } from '../api';
+import { api, ApiError, LINKS } from '../api';
 import { block } from '../blocage';
 import { knownBottles, refreshMap } from '../carte';
 import { copyOf, dropCopy, needsNetwork } from '../copies';
@@ -97,7 +97,7 @@ function Fiche({ route, navigation, playing, breakOpen }: Props<'bouteille'> & {
   const end = useRef<ComponentRef<typeof View>>(null);
   const marche = useMarche(id, b, !!known || !!o);
   const light = useIsFocused() ? <StatusBar style="light" /> : null;
-  useLayoutEffect(() => { navigation.setOptions({ headerRight: () => <RondPartager thing={bottleThing(SITE, b ?? { id, lat: 0, lon: 0, place: '' }, prive ? linkOf(id) : undefined)} /> }); }, [navigation, id, b, prive]);
+  useLayoutEffect(() => { navigation.setOptions({ headerRight: () => <RondPartager thing={bottleThing(LINKS, b ?? { id, lat: 0, lon: 0, place: '' }, prive ? linkOf(id) : undefined)} /> }); }, [navigation, id, b, prive]);
 
   // Une clé à part : la page ouverte commence en haut, même si la fiche avait défilé.
   if (o) return (

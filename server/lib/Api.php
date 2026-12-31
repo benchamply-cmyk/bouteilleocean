@@ -149,7 +149,7 @@ final class Api
         private Media $media,
         private array $betaEmails = [],
         private string $contact = '',
-        private string $site = 'https://bouteilleocean.com',
+        private string $site = 'https://bottle-earth.com',
         private string $googleMapsKey = '',
         private array $adminEmails = [],
         private array $review = [],
@@ -449,8 +449,8 @@ final class Api
             // La personne attendrait un code qui ne viendra pas : l'e-mail lui dit pourquoi, à elle seule.
             if (!$this->store->allow('sans-invitation:' . $this->hash('email', $email), 2, 86400, $now)) return ['ok' => true];
             return $this->mailed('sans', $now, $en
-                ? ($this->mail)($email, 'Your invitation is missing', "You asked for a sign-in code, but there is no Bouteille Ocean account for this address yet.\n\nDuring the beta, an account is created with an invitation. Open the invitation link you were sent, then enter this same address. No link? Ask the person inviting you for it.\n\nYou can then sign in on the site and in the app. If you didn't ask for anything, ignore this message.\n")
-                : ($this->mail)($email, 'Il manque ton invitation', "Tu as demandé un code de connexion, mais aucun compte Bouteille Ocean n'existe encore à cette adresse.\n\nPendant la bêta, un compte se crée avec une invitation. Ouvre le lien d'invitation que tu as reçu, puis donne cette même adresse. Pas de lien ? Demande-le à la personne qui t'invite.\n\nTu pourras ensuite te connecter sur le site et dans l'app. Si tu n'as rien demandé, ignore ce message.\n"));
+                ? ($this->mail)($email, 'Your invitation is missing', "You asked for a sign-in code, but there is no Bottle Earth account for this address yet.\n\nDuring the beta, an account is created with an invitation. Open the invitation link you were sent, then enter this same address. No link? Ask the person inviting you for it.\n\nYou can then sign in on the site and in the app. If you didn't ask for anything, ignore this message.\n")
+                : ($this->mail)($email, 'Il manque ton invitation', "Tu as demandé un code de connexion, mais aucun compte Bottle Earth n'existe encore à cette adresse.\n\nPendant la bêta, un compte se crée avec une invitation. Ouvre le lien d'invitation que tu as reçu, puis donne cette même adresse. Pas de lien ? Demande-le à la personne qui t'invite.\n\nTu pourras ensuite te connecter sur le site et dans l'app. Si tu n'as rien demandé, ignore ce message.\n"));
         }
         // Redemandé, le même code repart : le premier e-mail, arrivé en retard, marche encore. Les essais faux restent comptés.
         $row = $this->store->one('SELECT code_hash FROM login_codes WHERE email = ? AND attempts < ? AND expires_at > ?', [$email, self::CODE_TRIES, self::iso($now)]);
@@ -464,8 +464,8 @@ final class Api
         $code = $this->codeFrom($email, $seed);
         // Le code est aussi dans l'objet : il se lit dans la notification, sans quitter la page.
         return $this->mailed('code', $now, $en
-            ? ($this->mail)($email, "$code is your Bouteille Ocean code", "Your sign-in code: $code\n\nIt is valid for 30 minutes. If you didn't ask for it, ignore this message.\n")
-            : ($this->mail)($email, "$code : ton code Bouteille Ocean", "Ton code de connexion : $code\n\nIl est valable 30 minutes. Si tu n'as rien demandé, ignore ce message.\n"));
+            ? ($this->mail)($email, "$code is your Bottle Earth code", "Your sign-in code: $code\n\nIt is valid for 30 minutes. If you didn't ask for it, ignore this message.\n")
+            : ($this->mail)($email, "$code : ton code Bottle Earth", "Ton code de connexion : $code\n\nIl est valable 30 minutes. Si tu n'as rien demandé, ignore ce message.\n"));
     }
 
     /** La base garde un tirage au hasard, pas le code : sans la clé du serveur, il ne se retrouve pas. */
@@ -622,7 +622,7 @@ final class Api
         if (count(array_unique(mb_str_split($new))) < 5 || (strlen($name) > 3 && str_contains(self::isPhone($user['email']) ? (string)preg_replace('/\D/', '', $new) : mb_strtolower($new), $name))) throw new ApiError(422, 'password', 'Ce mot de passe est trop facile à deviner.');
         $this->store->run('UPDATE users SET password = ? WHERE id = ?', [password_hash($this->pepper($new), PASSWORD_BCRYPT, ['cost' => 12]), $user['id']]);
         if ($user['password'] !== '') $this->store->run('DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?', [$user['id'], $user['session']]);
-        $this->tell($user['id'], ['Ton mot de passe Bouteille Ocean', 'Your Bouteille Ocean password'], [
+        $this->tell($user['id'], ['Ton mot de passe Bottle Earth', 'Your Bottle Earth password'], [
             "Un nouveau mot de passe vient d'être choisi pour ton compte.\n\nSi ce n'est pas toi : reçois un code sur {$this->site}/connexion, choisis un autre mot de passe, et tous les autres appareils seront déconnectés.",
             "A new password has just been set for your account.\n\nIf this wasn't you: get a code at {$this->site}/connexion, choose another password, and all other devices will be signed out."]);
         return ['ok' => true];
@@ -1432,7 +1432,7 @@ final class Api
     /** Publique que chacun peut ouvrir sans se déplacer, si l'auteur l'a choisi. */
     private static function anywhere(array $b): bool { return $b['visibility'] === 'publique' && !$b['once'] && (int)$b['reach'] === 0; }
     /** Où se lit la partie cachée, pour Google et Google Earth. */
-    public static function where(int $reach): string { return $reach === 0 ? 'Le reste du message se lit de partout, sur Bouteille Ocean.' : 'Le reste du message se lit sur place, à moins de ' . self::metres($reach) . '.'; }
+    public static function where(int $reach): string { return $reach === 0 ? 'Le reste du message se lit de partout, sur Bottle Earth.' : 'Le reste du message se lit sur place, à moins de ' . self::metres($reach) . '.'; }
 
     private function onMap(string $id, ?array $user): array
     {
@@ -1811,7 +1811,7 @@ final class Api
     {
         $b = $this->onMap($id, null);
         if ($b['after_id'] !== null) throw new ApiError(404, 'introuvable', "Cette bouteille n'est plus sur la carte.");
-        if (!$b['google']) throw new ApiError(404, 'introuvable', "Cette bouteille se lit seulement sur la carte de Bouteille Ocean.");
+        if (!$b['google']) throw new ApiError(404, 'introuvable', "Cette bouteille se lit seulement sur la carte de Bottle Earth.");
         return self::page(Page::bottle($this->card($b), $this->site));
     }
 
@@ -1826,7 +1826,7 @@ final class Api
         $now = self::iso(($this->clock)());
         $day = fn(string $iso): string => gmdate('d/m/Y', (int)strtotime($iso));
         $icon = fn(string $id, string $file): string => "<Style id=\"$id\"><IconStyle><scale>1.2</scale><Icon><href>{$this->site}/images/$file.png</href></Icon><hotSpot x=\"0.5\" y=\"0\" xunits=\"fraction\" yunits=\"fraction\"/></IconStyle></Style>";
-        $out = '<Document><name>Bouteille Ocean</name><open>1</open>' . $icon('bouteille', 'repere') . $icon('prise', 'repere-trouve')
+        $out = '<Document><name>Bottle Earth</name><open>1</open>' . $icon('bouteille', 'repere') . $icon('prise', 'repere-trouve')
             . '<Style id="zone"><LineStyle><color>ff4f3a06</color><width>3</width></LineStyle><PolyStyle><color>4d47d4ff</color></PolyStyle></Style>';
         $zones = '';
         foreach ($this->publicBottles(google: true) as $b) {
@@ -1869,7 +1869,7 @@ final class Api
     /** Fichier à ouvrir une seule fois dans Google Earth pour ordinateur, qui relit ensuite la carte toutes les 10 minutes. */
     private function networkLink(): string
     {
-        return '<NetworkLink><name>Bouteille Ocean</name><open>1</open><Link><href>' . self::xml($this->site . '/api/carte.kml')
+        return '<NetworkLink><name>Bottle Earth</name><open>1</open><Link><href>' . self::xml($this->site . '/api/carte.kml')
             . '</href><refreshMode>onInterval</refreshMode><refreshInterval>600</refreshInterval></Link></NetworkLink>';
     }
 
@@ -1981,9 +1981,9 @@ final class Api
             if ($in['blocked']) {
                 $this->store->run('DELETE FROM sessions WHERE user_id = ?', [$who['id']]);
                 $this->tell($who['id'], ['Ton compte est bloqué', 'Your account is blocked'], [
-                    "Ton compte Bouteille Ocean est bloqué par décision de la modération : tes bouteilles ne sont plus visibles et tu ne peux plus te connecter.\n\nMotif : " . self::MOTIFS[$this->motif($in)] . "\n\nPour faire effacer ce compte et ses données, écris à la même adresse.",
-                    "Your Bouteille Ocean account has been blocked by the moderators: your bottles are no longer visible and you can no longer sign in.\n\nReason: " . self::MOTIFS_EN[$this->motif($in)] . "\n\nTo have this account and its data erased, write to the same address."], true);
-            } elseif ($who['blocked']) $this->tell($who['id'], ['Ton compte est débloqué', 'Your account is unblocked'], ['Tu peux de nouveau te connecter à Bouteille Ocean, et tes bouteilles sont de retour.', 'You can sign in to Bouteille Ocean again, and your bottles are back.']);
+                    "Ton compte Bottle Earth est bloqué par décision de la modération : tes bouteilles ne sont plus visibles et tu ne peux plus te connecter.\n\nMotif : " . self::MOTIFS[$this->motif($in)] . "\n\nPour faire effacer ce compte et ses données, écris à la même adresse.",
+                    "Your Bottle Earth account has been blocked by the moderators: your bottles are no longer visible and you can no longer sign in.\n\nReason: " . self::MOTIFS_EN[$this->motif($in)] . "\n\nTo have this account and its data erased, write to the same address."], true);
+            } elseif ($who['blocked']) $this->tell($who['id'], ['Ton compte est débloqué', 'Your account is unblocked'], ['Tu peux de nouveau te connecter à Bottle Earth, et tes bouteilles sont de retour.', 'You can sign in to Bottle Earth again, and your bottles are back.']);
             return ['ok' => true];
         }
         throw new ApiError(404, 'introuvable', 'Adresse inconnue.');
@@ -2066,14 +2066,14 @@ final class Api
         foreach ($this->store->all("$idle AND warned_at < ? LIMIT 50", [$before(self::KEEP_IDLE), $before(self::WARN_BEFORE)]) as $u) $this->deleteAccount($u);
         foreach ($this->store->all("$idle AND warned_at IS NULL LIMIT 50", [$before(self::KEEP_IDLE - self::WARN_BEFORE)]) as $u) {
             // Un numéro ne reçoit rien : le même mois passe avant l'effacement.
-            if (self::isPhone($u['email']) || $this->tell($u['id'], ['Ton compte Bouteille Ocean va être effacé', 'Your Bouteille Ocean account is about to be erased'], [
-                "Tu n'as pas ouvert Bouteille Ocean depuis presque trois ans. Sans nouvelle de toi, ton compte et tes bouteilles seront effacés dans un mois.\n\nPour les garder, connecte-toi une fois : {$this->site}/connexion",
-                "You haven't opened Bouteille Ocean for almost three years. If we don't hear from you, your account and your bottles will be erased in one month.\n\nTo keep them, sign in once: {$this->site}/connexion"])) {
+            if (self::isPhone($u['email']) || $this->tell($u['id'], ['Ton compte Bottle Earth va être effacé', 'Your Bottle Earth account is about to be erased'], [
+                "Tu n'as pas ouvert Bottle Earth depuis presque trois ans. Sans nouvelle de toi, ton compte et tes bouteilles seront effacés dans un mois.\n\nPour les garder, connecte-toi une fois : {$this->site}/connexion",
+                "You haven't opened Bottle Earth for almost three years. If we don't hear from you, your account and your bottles will be erased in one month.\n\nTo keep them, sign in once: {$this->site}/connexion"])) {
                 $this->store->run('UPDATE users SET warned_at = ? WHERE id = ?', [self::iso($now), $u['id']]);
             }
         }
         if ($this->contact !== '' && $this->store->first('semaine', gmdate('o-W', $now))) {
-            ($this->mail)($this->contact, 'Bouteille Ocean, la semaine', implode("\n", array_map(fn(array $s): string => "{$s['label']} : {$s['week']}" . ($s['total'] === null ? '' : " (total {$s['total']})"), $this->stats())) . "\n\nChiffres des sept derniers jours, tirés de la base. Aucun traceur.\n");
+            ($this->mail)($this->contact, 'Bottle Earth, la semaine', implode("\n", array_map(fn(array $s): string => "{$s['label']} : {$s['week']}" . ($s['total'] === null ? '' : " (total {$s['total']})"), $this->stats())) . "\n\nChiffres des sept derniers jours, tirés de la base. Aucun traceur.\n");
         }
     }
 
@@ -2225,8 +2225,8 @@ final class Api
             $en = self::lang($in) === 'en';
             $file = $book !== null ? Carnet::make(array_map(fn(array $q): array => $this->copyOf($q[0], $q[1], $q[2], $en), $book), $who, substr($this->hash('carnet', $user['id']), 0, 32), $en ? 'en' : 'fr', $now, $style, $title) : Souvenir::make($format, $this->copyOf($b, $find, $mine, $en), ($en ? 'bottle-' : 'bouteille-') . $b['num'], $now);
             $sent = $en
-                ? ($this->mail)($to, $book !== null ? 'Your collection of bottles' : 'A copy of your bottle', ($book !== null ? 'Here is a collection of bottles, as' : 'Here is the copy of a bottle, as') . " requested on Bouteille Ocean. It is attached.\n\nYou didn't ask for it? Someone typed your address: we haven't kept it, and you have nothing to do.\n\n{$this->site}\n", $file)
-                : ($this->mail)($to, $book !== null ? 'Ton recueil de bouteilles' : 'La copie de ta bouteille', ($book !== null ? "Voici un recueil de bouteilles, demandé sur Bouteille Ocean. Il est en pièce jointe et s'ouvre dans une application de livres." : "Voici la copie d'une bouteille, demandée sur Bouteille Ocean. Elle est en pièce jointe.") . "\n\nTu n'as rien demandé ? Quelqu'un a écrit ton adresse : elle n'est pas gardée, et tu n'as rien à faire.\n\n{$this->site}\n", $file);
+                ? ($this->mail)($to, $book !== null ? 'Your collection of bottles' : 'A copy of your bottle', ($book !== null ? 'Here is a collection of bottles, as' : 'Here is the copy of a bottle, as') . " requested on Bottle Earth. It is attached.\n\nYou didn't ask for it? Someone typed your address: we haven't kept it, and you have nothing to do.\n\n{$this->site}\n", $file)
+                : ($this->mail)($to, $book !== null ? 'Ton recueil de bouteilles' : 'La copie de ta bouteille', ($book !== null ? "Voici un recueil de bouteilles, demandé sur Bottle Earth. Il est en pièce jointe et s'ouvre dans une application de livres." : "Voici la copie d'une bouteille, demandée sur Bottle Earth. Elle est en pièce jointe.") . "\n\nTu n'as rien demandé ? Quelqu'un a écrit ton adresse : elle n'est pas gardée, et tu n'as rien à faire.\n\n{$this->site}\n", $file);
             if (!$sent) throw new ApiError(502, 'envoi', "La copie n'est pas partie. Réessaie plus tard.");
         } catch (Throwable $e) {
             if ($ref !== '') $this->store->run('DELETE FROM hits WHERE k = ?', [$once]);
@@ -2321,7 +2321,7 @@ final class Api
         $date = $find !== null ? ($en ? 'Found on ' : 'Trouvée le ') . $day($find['found_at']) : ($en ? 'Thrown on ' : 'Jetée le ') . $day($b['thrown_at']);
         return ['num' => (int)$b['num'], 'date' => $date, 'lang' => $en ? 'en' : 'fr', 'title' => $b['title'] !== '' ? $b['title'] : ($en ? "Bottle no. {$b['num']}" : "Bouteille n° {$b['num']}"), 'body' => trim((self::phraseOf($b)['text'] ?? '') . "\n\n" . $b['body']), 'from' => $b['name'],
             'place' => implode(', ', array_filter([$spot['spot'], $spot['city']], static fn(string $t): bool => $t !== '')), ...array_intersect_key($at, ['lat' => 1, 'lon' => 1]), 'zone' => $zone, 'position' => $position, 'lines' => $lines, 'photos' => $photos,
-            'extra' => $more === [] ? '' : ($en ? 'Also in the bottle, on Bouteille Ocean: ' . implode(' and ', $more) . '.' : 'Aussi dans la bouteille, sur Bouteille Ocean : ' . implode(' et ', $more) . '.')];
+            'extra' => $more === [] ? '' : ($en ? 'Also in the bottle, on Bottle Earth: ' . implode(' and ', $more) . '.' : 'Aussi dans la bouteille, sur Bottle Earth : ' . implode(' et ', $more) . '.')];
     }
 
     private function letter(string $secret): ?array

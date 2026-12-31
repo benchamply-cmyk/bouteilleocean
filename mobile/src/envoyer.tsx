@@ -3,7 +3,7 @@ import { Text, View } from 'react-native';
 import { channelOf, NAMES } from '../../core/canaux.ts';
 import { codeOf, firstName, letterThing, letterUrl, mention, readContact } from '../../core/partage.ts';
 import type { MyBottle } from '../../core/types.ts';
-import { SITE } from './api';
+import { LINKS } from './api';
 import { COPIED, Partager, sendBy } from './partager';
 import { load, save } from './stock';
 import { Button, Field, Link, S, Status, useLook, useSay } from './ui';
@@ -39,7 +39,7 @@ export function Envoyer({ b }: { b: MyBottle }) {
   const { T } = useLook();
   const { text, contact, set } = useContact(b.id), name = firstName(b.recipient);
   const [words, setWords] = useState(() => known(b.id).words ?? (name ? tr`Pour ${name}` : tr('Une bouteille pour toi'))), [say, setSay, run] = useSay();
-  const url = letterUrl(SITE, b.secret!, words), thing = letterThing(b.recipient, url, contact), best = channelOf(contact);
+  const url = letterUrl(LINKS, b.secret!, words), thing = letterThing(b.recipient, url, contact), best = channelOf(contact);
   const send = () => run(async () => { await sendBy(best!, thing); if (best === 'instagram') setSay({ text: COPIED }); });
   return (
     <View style={S.bloc}>
@@ -50,7 +50,7 @@ export function Envoyer({ b }: { b: MyBottle }) {
       <Status say={say} />
       {codeOf(b.secret!) ? <Field label={tr('Le texte du lien')} maxLength={60} value={words} onChangeText={(v) => { setWords(v); keep(b.id, { words: v }); }} /> : null}
       <Text selectable style={T.doux}>{url}</Text>
-      <Text style={T.doux}>{tr('Le message part de ton téléphone, en ton nom. Son contact n\'est pas envoyé à Bouteille Ocean.')}</Text>
+      <Text style={T.doux}>{tr('Le message part de ton téléphone, en ton nom. Son contact n\'est pas envoyé à Bottle Earth.')}</Text>
     </View>
   );
 }

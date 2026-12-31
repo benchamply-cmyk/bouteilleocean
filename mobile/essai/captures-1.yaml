@@ -1,4 +1,4 @@
-appId: com.bouteilleocean.app
+appId: ${APP_ID}
 ---
 # Écrans des fiches App Store et Google Play, serveur en marche. Le fond de carte arrive après la liste.
 - launchApp:

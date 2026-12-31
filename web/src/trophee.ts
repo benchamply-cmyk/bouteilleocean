@@ -54,7 +54,7 @@ export async function drawTrophy(t: Trophy): Promise<HTMLCanvasElement> {
   return el;
 }
 
-const NAME = 'bouteille-ocean.png';
+const NAME = 'bottle-earth.png';
 /** Bouton qui prépare l'image, la montre, puis la partage ou l'enregistre. */
 export function trophyBox(make: () => Trophy): HTMLElement {
   const box = h('div.trophee'), error = h('p.erreur', { role: 'alert' });

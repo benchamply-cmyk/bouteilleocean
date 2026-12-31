@@ -7,6 +7,9 @@ $need = function (string $k): string {
     return $v;
 };
 $list = fn(string $v): array => array_values(array_filter(array_map(fn($e) => strtolower(trim($e)), preg_split('/[\s,;]+/', $v))));
+// Nouvelle boîte dès que son mot de passe est posé, l'ancienne sinon : les e-mails ne s'arrêtent pas entre les deux.
+$new = trim((string)getenv('BO_SMTP_PASSWORD_BOTTLE_EARTH'));
+$box = $new !== '' ? 'contact@bottle-earth.com' : 'contact@bouteilleocean.com';
 $emails = $list($need('BO_BETA_EMAILS'));
 // Le journal de mise en ligne dit ce qui manque aux notifications, jamais la clé.
 $push = array_filter(['BO_APNS_KEY_P8', 'BO_APNS_KEY_ID', 'BO_APPLE_TEAM'], fn(string $k): bool => trim((string)getenv($k)) === '');
@@ -19,11 +22,11 @@ echo "<?php\nreturn " . var_export([
     'dsn' => "mysql:host={$need('BO_DB_HOST')};dbname={$need('BO_DB_NAME')};charset=utf8mb4",
     'db_user' => trim((string)getenv('BO_DB_USER')) ?: $need('BO_DB_NAME'),
     'db_password' => $need('BO_DB_PASSWORD'),
-    'mail_from' => 'contact@bouteilleocean.com',
+    'mail_from' => $box,
     // Mot de passe de la boîte ci-dessus, facultatif : les e-mails partent alors par elle, signés.
-    'smtp_password' => trim((string)getenv('BO_SMTP_PASSWORD')),
-    'contact' => 'contact@bouteilleocean.com',
-    'site' => 'https://bouteilleocean.com',
+    'smtp_password' => $new !== '' ? $new : trim((string)getenv('BO_SMTP_PASSWORD')),
+    'contact' => $box,
+    'site' => 'https://bottle-earth.com',
     // Bêta fermée. Pour ouvrir au public, remplacer par une liste vide, une fois BO_ADMIN_EMAILS rempli : les bouteilles avec fichier attendent alors l'accord de la modération.
     'beta_emails' => $emails,
     'admin_emails' => $list((string)getenv('BO_ADMIN_EMAILS')),

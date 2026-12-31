@@ -6,7 +6,7 @@ import { motifLabel } from '../../../core/textes.ts';
 import { PLACES, toFind, upToDate } from '../../../core/recap.ts';
 import type { Attached, Draft, MyBottle, Place } from '../../../core/types.ts';
 import { Signaler } from '../accord';
-import { api, fileUrl, SITE } from '../api';
+import { api, fileUrl, LINKS } from '../api';
 import { block } from '../blocage';
 import { Garder } from '../garder';
 import { myKnown, refreshMine } from '../carte';
@@ -105,14 +105,14 @@ export function Mienne({ route, navigation }: Props<'mienne'>) {
   useEffect(() => { void run(reload); }, [id]);
   if (!b) return <Page><Status say={say ?? { text: tr('Chargement…') }} /></Page>;
   const pub = b.visibility === 'publique', open = Date.parse(b.arrives_at!) <= Date.now();
-  const url = `${SITE}/carte/${b.id}`;
+  const url = `${LINKS}/carte/${b.id}`;
   const again = () => run(async () => { const next = randomUUID(); await api('POST', `/bottles/${b.id}/again`, { id: next }); navigation.navigate('brouillon', { id: next }); });
   return (
     <Page>
       {just ? <Depart text={tr('Partie')} label={tr("Elle est partie.")} /> : <Depart ecrit={!!b.title} text={b.title || tr`Bouteille n° ${b.num}`} max={56} />}
       {b.suspended ? <Text style={T.erreur}>{tr`Cette bouteille a été signalée. Elle est retirée en attendant une vérification. Motif : ${motifLabel(b.motif ?? '')}.`}</Text> : null}
       <Text style={T.p}>{b.held ? tr('Elle est bien arrivée') : pub ? tr('Elle est sur la carte') : b.onsite ? tr('Elle s\'ouvre sur place, avec son lien') : tr('Elle se lit avec son lien')}. {b.held ? tr('Elle contient un fichier : elle paraîtra sur la carte après une vérification.') : open ? tr('Elle peut déjà être ouverte.') : tr`Elle s'ouvrira le ${day(b.arrives_at!)}.`}</Text>
-      {pub ? <><Partager big thing={bottleThing(SITE, { id: b.id, lat: b.lat!, lon: b.lon!, place: b.place ?? '' })} /><Text selectable numberOfLines={1} style={T.doux}>{url}</Text></>
+      {pub ? <><Partager big thing={bottleThing(LINKS, { id: b.id, lat: b.lat!, lon: b.lon!, place: b.place ?? '' })} /><Text selectable numberOfLines={1} style={T.doux}>{url}</Text></>
         : b.suspended || b.status === 'finie' ? null : <Envoyer b={b} />}
       {b.suspended || b.status === 'finie' ? null : <Prevenir />}
       {b.body || b.files?.length || (just && b.title) ? <Paper paper={b.paper}>{just && b.title ? <Nom said={b.title} or="" /> : null}<Feuille o={b} /><Files files={b.files} /></Paper> : null}

@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Bouteille Ocean",
+    "name": "Bottle Earth",
     "slug": "bouteille-ocean",
     "scheme": "bouteilleocean",
     "version": "1.0.0",
@@ -11,7 +11,7 @@
     "ios": {
       "bundleIdentifier": "com.bouteilleocean.app",
       "supportsTablet": false,
-      "associatedDomains": ["applinks:bouteilleocean.com", "webcredentials:bouteilleocean.com"],
+      "associatedDomains": ["applinks:bottle-earth.com", "webcredentials:bottle-earth.com", "applinks:bouteilleocean.com", "webcredentials:bouteilleocean.com"],
       "infoPlist": {
         "CFBundleDevelopmentRegion": "fr",
         "CFBundleLocalizations": ["fr", "en"],
@@ -22,14 +22,14 @@
       }
     },
     "android": {
-      "package": "com.bouteilleocean.app",
+      "package": "com.bottleearth.app",
       "adaptiveIcon": { "foregroundImage": "./assets/icone-android.png", "backgroundColor": "#FFD447" },
       "blockedPermissions": ["android.permission.SYSTEM_ALERT_WINDOW", "android.permission.FOREGROUND_SERVICE_LOCATION"],
       "intentFilters": [{
         "action": "VIEW",
         "autoVerify": true,
         "category": ["BROWSABLE", "DEFAULT"],
-        "data": [{ "scheme": "https", "host": "bouteilleocean.com", "pathPrefix": "/b/" }, { "scheme": "https", "host": "bouteilleocean.com", "pathPrefix": "/carte/" }]
+        "data": [{ "scheme": "https", "host": "bottle-earth.com", "pathPrefix": "/b/" }, { "scheme": "https", "host": "bottle-earth.com", "pathPrefix": "/carte/" }, { "scheme": "https", "host": "bouteilleocean.com", "pathPrefix": "/b/" }, { "scheme": "https", "host": "bouteilleocean.com", "pathPrefix": "/carte/" }]
       }]
     },
     "plugins": [

@@ -9,7 +9,7 @@ import { Accord } from '../accord';
 import { Appareils } from '../appareils';
 import { MonInvitation } from '../invitation';
 import { MonMotDePasse } from '../motdepasse';
-import { api, SITE } from '../api';
+import { api, LINKS } from '../api';
 import { refreshMap } from '../carte';
 import { shareText } from '../fichiers';
 import { forget, save, session } from '../stock';
@@ -23,8 +23,8 @@ import { tr } from '../../../core/langue.ts';
 
 /** Copie des données du compte, dans un fichier à garder ou à envoyer. Android ne partage pas un fichier ainsi : le site le donne. */
 async function copyData(): Promise<void> {
-  if (Platform.OS !== 'ios') { await Linking.openURL(`${SITE}/mes-bouteilles`); return; }
-  await shareText('bouteille-ocean-mes-donnees.json', JSON.stringify(await api<object>('GET', '/me/export'), null, 2));
+  if (Platform.OS !== 'ios') { await Linking.openURL(`${LINKS}/mes-bouteilles`); return; }
+  await shareText('bottle-earth-mes-donnees.json', JSON.stringify(await api<object>('GET', '/me/export'), null, 2));
 }
 
 export function Reglages() {
@@ -92,7 +92,7 @@ export function Reglages() {
         <Link label={tr("Conditions d'utilisation")} onPress={() => navigate('conditions')} />
         <Link label={tr("Confidentialité")} onPress={() => navigate('confidentialite')} />
         <Link label={tr("Mentions légales")} onPress={() => navigate('mentions')} />
-        <Link label={tr("Le site bouteilleocean.com")} onPress={() => Linking.openURL(SITE_URL)} />
+        <Link label={tr("Le site bottle-earth.com")} onPress={() => Linking.openURL(SITE_URL)} />
         <Link label={tr('Nous écrire')} onPress={() => Linking.openURL(`mailto:${MAIL}`).catch(() => {})} />
         {INSTAGRAM ? <Link label={tr('Instagram')} onPress={() => Linking.openURL(instagramUrl(INSTAGRAM))} /> : null}
       </View>

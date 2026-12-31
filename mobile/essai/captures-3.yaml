@@ -1,4 +1,4 @@
-appId: com.bouteilleocean.app
+appId: ${APP_ID}
 ---
 # Écrire, puis jeter sans serveur : la bouteille attend le réseau.
 - launchApp: { stopApp: true }

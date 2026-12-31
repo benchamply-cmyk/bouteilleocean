@@ -1,6 +1,6 @@
 # La question d'iOS peut arriver après plusieurs minutes. L'interrupteur passe à 1 dès le toucher,
 # mais reste bloqué tant que l'autorisation et les zones ne sont pas là : seul « 1 et débloqué » prouve que c'est fait.
-appId: com.bouteilleocean.app
+appId: ${APP_ID}
 ---
 - repeat:
     times: 12

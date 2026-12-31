@@ -1,4 +1,4 @@
-appId: com.bouteilleocean.app
+appId: ${APP_ID}
 ---
 - launchApp:
     clearState: true
@@ -10,7 +10,7 @@ appId: com.bouteilleocean.app
 # Les repères arrivent après la liste.
 - runScript: { file: pause.js, env: { SECONDES: '8' } }
 - takeScreenshot: vues/1-carte
-# La carte s'ouvre sur le dessin de Bouteille Ocean. Le globe 3D se choisit dans le menu ou au premier toucher, et les bouteilles restent.
+# La carte s'ouvre sur le dessin de Bottle Earth. Le globe 3D se choisit dans le menu ou au premier toucher, et les bouteilles restent.
 # Android lit aussi la vue choisie à la suite.
 - tapOn: 'Affichage de la carte.*'
 - extendedWaitUntil: { visible: 'Globe 3D.*', timeout: 20000 }

@@ -1,4 +1,4 @@
-appId: com.bouteilleocean.app
+appId: ${APP_ID}
 ---
 # Le passage gardé sans réseau a été validé par le serveur : la bouteille est dans le carnet de bord et se lit.
 - launchApp: { stopApp: true }

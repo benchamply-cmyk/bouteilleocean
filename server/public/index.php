@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-// Point d'entrée de l'API (api.bouteilleocean.com, relayé par bouteilleocean.com/api). Le code et la configuration sont hors du dossier public.
+// Point d'entrée de l'API (api.bouteilleocean.com, relayé par bottle-earth.com/api et bouteilleocean.com/api). Le code et la configuration sont hors du dossier public.
 $priv = getenv('BO_PRIVATE') ?: dirname(__DIR__) . '/bouteille-private';
 $config = require $priv . '/config.php';
 require_once $priv . '/lib/Api.php';
@@ -40,10 +40,10 @@ try {
     $smtp = ($config['smtp_password'] ?? '') === '' ? null : new Smtp($config['smtp_host'] ?? 'ssl://ssl0.ovh.net:465', $from, $config['smtp_password']);
     $box = isset($config['mail']) ? null : new Boite($store, $smtp, static function (string $to, string $subject, string $body, ?array $file) use ($from): bool {
         [$head, $content] = Smtp::content($body, $file);
-        return mail($to, mb_encode_mimeheader($subject, 'UTF-8'), $content, implode("\r\n", ["From: Bouteille Ocean <$from>", ...$head]), "-f$from");
+        return mail($to, mb_encode_mimeheader($subject, 'UTF-8'), $content, implode("\r\n", ["From: Bottle Earth <$from>", ...$head]), "-f$from");
     }, time(...));
     $mail = $config['mail'] ?? $box->send(...);
-    $api = new Api($store, $config['key'] ?? server_key($priv . '/cle'), $mail, time(...), new Media($config['media'] ?? $priv . '/fichiers'), $config['beta_emails'] ?? [], $config['contact'] ?? '', $config['site'] ?? 'https://bouteilleocean.com', $config['google_maps_key'] ?? '', $config['admin_emails'] ?? [], $config['review'] ?? [], $config['apple_team'] ?? '',
+    $api = new Api($store, $config['key'] ?? server_key($priv . '/cle'), $mail, time(...), new Media($config['media'] ?? $priv . '/fichiers'), $config['beta_emails'] ?? [], $config['contact'] ?? '', $config['site'] ?? 'https://bottle-earth.com', $config['google_maps_key'] ?? '', $config['admin_emails'] ?? [], $config['review'] ?? [], $config['apple_team'] ?? '',
         ($config['google_routes_key'] ?? '') === '' ? null : (new Trajet($config['google_routes_key']))->find(...),
         push: ($config['apns_key'] ?? '') === '' || ($config['apns_key_id'] ?? '') === '' || ($config['apple_team'] ?? '') === '' || !Push::possible() ? null : (new Push($store, $config['apns_key'], $config['apns_key_id'], $config['apple_team'], 'com.bouteilleocean.app', time(...)))->send(...),
         plan: (($config['plan'] ?? null) ? $config['plan']() : new Plan())->draw(...));
@@ -52,7 +52,7 @@ try {
     $ip = Relay::clientIp($config['proxy_key'] ?? '', $headers, $_SERVER['REMOTE_ADDR'] ?? '', time());
     // L'état du serveur reste lisible sans passer par le site : la mise en ligne s'en sert pour vérifier la base.
     [$code, $out] = $ip === null && $uri !== '/health'
-        ? [403, ['error' => 'relais', 'message' => 'Passe par bouteilleocean.com.']]
+        ? [403, ['error' => 'relais', 'message' => 'Passe par bottle-earth.com.']]
         : $api->handle($_SERVER['REQUEST_METHOD'], $uri, $headers, (string)file_get_contents('php://input'), (string)$ip);
 } catch (Throwable $e) {
     error_log('bouteille-ocean: ' . $e->getMessage());

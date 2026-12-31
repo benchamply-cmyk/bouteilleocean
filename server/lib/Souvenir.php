@@ -122,7 +122,7 @@ final class Souvenir
         return self::zip([
             'mimetype' => self::TYPES['epub'],
             'META-INF/container.xml' => '<?xml version="1.0" encoding="UTF-8"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/livre.opf" media-type="application/oebps-package+xml"/></rootfiles></container>',
-            'OEBPS/livre.opf' => "<?xml version=\"1.0\" encoding=\"UTF-8\"?><package xmlns=\"http://www.idpf.org/2007/opf\" version=\"3.0\" unique-identifier=\"id\" xml:lang=\"$lang\"><metadata xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><dc:identifier id=\"id\">$id</dc:identifier><dc:title>$title</dc:title><dc:language>$lang</dc:language><dc:creator>" . ($x($f['from']) ?: 'Bouteille Ocean') . '</dc:creator><meta property="dcterms:modified">' . gmdate('Y-m-d\TH:i:s\Z', $now) . "</meta></metadata><manifest><item id=\"nav\" href=\"nav.xhtml\" media-type=\"application/xhtml+xml\" properties=\"nav\"/><item id=\"page\" href=\"page.xhtml\" media-type=\"application/xhtml+xml\" properties=\"svg\"/><item id=\"style\" href=\"style.css\" media-type=\"text/css\"/>$items</manifest><spine><itemref idref=\"page\"/></spine></package>",
+            'OEBPS/livre.opf' => "<?xml version=\"1.0\" encoding=\"UTF-8\"?><package xmlns=\"http://www.idpf.org/2007/opf\" version=\"3.0\" unique-identifier=\"id\" xml:lang=\"$lang\"><metadata xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><dc:identifier id=\"id\">$id</dc:identifier><dc:title>$title</dc:title><dc:language>$lang</dc:language><dc:creator>" . ($x($f['from']) ?: 'Bottle Earth') . '</dc:creator><meta property="dcterms:modified">' . gmdate('Y-m-d\TH:i:s\Z', $now) . "</meta></metadata><manifest><item id=\"nav\" href=\"nav.xhtml\" media-type=\"application/xhtml+xml\" properties=\"nav\"/><item id=\"page\" href=\"page.xhtml\" media-type=\"application/xhtml+xml\" properties=\"svg\"/><item id=\"style\" href=\"style.css\" media-type=\"text/css\"/>$items</manifest><spine><itemref idref=\"page\"/></spine></package>",
             'OEBPS/nav.xhtml' => $page('', "<nav epub:type=\"toc\"><h1>$contents</h1><ol><li><a href=\"page.xhtml\">$title</a></li></ol></nav>"),
             'OEBPS/style.css' => 'body{margin:5%;line-height:1.5}h1{font-size:1.7em;line-height:1.15;margin:.8em 0 .5em}svg{display:block;width:100%;height:auto}.signature{font-weight:bold;margin-top:1.2em}.photo{margin:1.2em 0;text-align:center}img{max-width:100%;max-height:90vh}.pied{margin-top:1.6em;border-top:2px solid;padding-top:.6em;font-size:.85em}.pied p{margin:.2em 0}',
             'OEBPS/page.xhtml' => $page('<link rel="stylesheet" type="text/css" href="style.css"/>', "<div>$svg</div><h1>$title</h1>$body$from$pics<div class=\"pied\">$foot</div>"),
@@ -208,7 +208,7 @@ final class Souvenir
         // Objets : 1 catalogue, 2 liste des pages, 3 à 12 les deux polices, 13 les informations, puis images et pages.
         $o = [1 => '<< /Type /Catalog /Pages 2 0 R /Lang (' . $f['lang'] . ') /ViewerPreferences << /DisplayDocTitle true >> >>'];
         $o += $text->objects(3) + $big->objects(8);
-        $o[13] = '<< /Title <FEFF' . bin2hex(mb_convert_encoding($f['title'], 'UTF-16BE', 'UTF-8')) . '> /Producer (Bouteille Ocean) >>';
+        $o[13] = '<< /Title <FEFF' . bin2hex(mb_convert_encoding($f['title'], 'UTF-16BE', 'UTF-8')) . '> /Producer (Bottle Earth) >>';
         $n = 14;
         $on = [];
         foreach ($images as $i => [$jpeg, $w, $h, $page]) {

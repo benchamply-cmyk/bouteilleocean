@@ -8,8 +8,143 @@
 # L'adresse d'origine de Netlify mène au vrai domaine : la clé Google Maps n'est acceptée que là.
 [[redirects]]
   from = "https://bouteilleocean.netlify.app/*"
-  to = "https://bouteilleocean.com/:splat"
+  to = "https://bottle-earth.com/:splat"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "https://www.bottle-earth.com/*"
+  to = "https://bottle-earth.com/:splat"
   status = 301
+  force = true
+
+# Ancien domaine : seules les pages lues par une personne mènent à la nouvelle adresse, jamais tout le domaine.
+# L'app installée y appelle encore /api, /globe, /trouvaille et leurs fichiers, et iOS refuse toute redirection de /.well-known.
+# 302 et non 301 : un navigateur garde une 301 pour de bon, et un retour en arrière deviendrait impossible. À passer en 301 quand tout est stable.
+[[redirects]]
+  from = "https://bouteilleocean.com/"
+  to = "https://bottle-earth.com/"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "https://bouteilleocean.com/en/*"
+  to = "https://bottle-earth.com/en/:splat"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "https://bouteilleocean.com/carte"
+  to = "https://bottle-earth.com/carte"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "https://bouteilleocean.com/carte/*"
+  to = "https://bottle-earth.com/carte/:splat"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "https://bouteilleocean.com/ecrire"
+  to = "https://bottle-earth.com/ecrire"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "https://bouteilleocean.com/ecrire/*"
+  to = "https://bottle-earth.com/ecrire/:splat"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "https://bouteilleocean.com/parcours/*"
+  to = "https://bottle-earth.com/parcours/:splat"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "https://bouteilleocean.com/mes-bouteilles"
+  to = "https://bottle-earth.com/mes-bouteilles"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "https://bouteilleocean.com/passeport"
+  to = "https://bottle-earth.com/passeport"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "https://bouteilleocean.com/connexion"
+  to = "https://bottle-earth.com/connexion"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "https://bouteilleocean.com/invitation/*"
+  to = "https://bottle-earth.com/invitation/:splat"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "https://bouteilleocean.com/b/*"
+  to = "https://bottle-earth.com/b/:splat"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "https://bouteilleocean.com/voyage"
+  to = "https://bottle-earth.com/voyage"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "https://bouteilleocean.com/trace/*"
+  to = "https://bottle-earth.com/trace/:splat"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "https://bouteilleocean.com/moderation"
+  to = "https://bottle-earth.com/moderation"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "https://bouteilleocean.com/bouteille/*"
+  to = "https://bottle-earth.com/bouteille/:splat"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "https://bouteilleocean.com/confidentialite"
+  to = "https://bottle-earth.com/confidentialite"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "https://bouteilleocean.com/conditions"
+  to = "https://bottle-earth.com/conditions"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "https://bouteilleocean.com/mentions-legales"
+  to = "https://bottle-earth.com/mentions-legales"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "https://bouteilleocean.com/sitemap.xml"
+  to = "https://bottle-earth.com/sitemap.xml"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "https://bouteilleocean.com/robots.txt"
+  to = "https://bottle-earth.com/robots.txt"
+  status = 302
   force = true
 
 [[redirects]]

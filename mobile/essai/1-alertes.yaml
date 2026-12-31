@@ -1,4 +1,4 @@
-appId: com.bouteilleocean.app
+appId: ${APP_ID}
 ---
 # Le lien est au bas de la liste : le volet se lève d'abord.
 - tapOn: { text: 'Agrandir la liste', optional: true }

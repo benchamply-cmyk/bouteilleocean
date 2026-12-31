@@ -82,7 +82,7 @@ export function loginPage(back: string, byCode = false, invitation = localStorag
   const start = (value = '') => {
     localStorage.removeItem(ASKED);
     const id = idField(value);
-    fill(page, head(), waitingList(), h('p', {}, h('strong', {}, invitation ? tr('Quelqu\'un t\'invite sur Bouteille Ocean. Ton e-mail ou ton numéro suffit pour monter à bord.') : tr('Un compte pour jeter tes bouteilles et garder ton carnet. Pour chercher, pas besoin.'))),
+    fill(page, head(), waitingList(), h('p', {}, h('strong', {}, invitation ? tr('Quelqu\'un t\'invite sur Bottle Earth. Ton e-mail ou ton numéro suffit pour monter à bord.') : tr('Un compte pour jeter tes bouteilles et garder ton carnet. Pour chercher, pas besoin.'))),
       form(async () => {
         // Un lien d'invitation périmé ou mal copié : la case s'ouvre pour le corriger.
         try { await open(id.value, invitation); } catch (x) { if (!(invitation && x instanceof ApiError && x.status === 403)) throw x; askInvite(id.value); error.textContent = x.message; }
@@ -215,6 +215,6 @@ export function accountPage(): HTMLElement {
   void loadBlocked().catch(() => {});
   return h('main.page', {}, logbookHead('jetees'), accord, waitingList(), error, list, paths, earth, traceBox(), trip, guests, blocked, h('section.compte', {}, h('h2', {}, tr('Mon compte')), who, h('label.coche', {}, mail, tr('M\'écrire quand on trouve une de mes bouteilles, au plus une fois par jour et par bouteille')), manage, secret, devicesBox(),
     h('button.lien', { type: 'button', onclick: async () => { await api('POST', '/logout').catch(() => {}); session.set(null); localStorage.removeItem('mes-publiques'); forgetNews(); go('/carte'); } }, tr('Me déconnecter')),
-    h('button.lien', { type: 'button', onclick: () => void api<object>('GET', '/me/export').then((all) => download('bouteille-ocean-mes-donnees.json', 'application/json', JSON.stringify(all, null, 2))).catch(fail) }, tr('Télécharger mes données')),
+    h('button.lien', { type: 'button', onclick: () => void api<object>('GET', '/me/export').then((all) => download('bottle-earth-mes-donnees.json', 'application/json', JSON.stringify(all, null, 2))).catch(fail) }, tr('Télécharger mes données')),
     remove));
 }

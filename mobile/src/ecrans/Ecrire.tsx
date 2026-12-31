@@ -75,7 +75,7 @@ function Recorder({ done, say }: { done: (uri: string) => Promise<void>; say: (t
   // Page quittée : le micro ne reste jamais ouvert.
   useEffect(() => () => { if (on.current) { on.current = false; void setAudioModeAsync({ allowsRecording: false }).catch(() => {}); } }, []);
   const start = async () => {
-    if (!(await requestRecordingPermissionsAsync()).granted) return say(tr('Le micro est refusé. Autorise-le pour Bouteille Ocean dans les réglages du téléphone.'));
+    if (!(await requestRecordingPermissionsAsync()).granted) return say(tr('Le micro est refusé. Autorise-le pour Bottle Earth dans les réglages du téléphone.'));
     await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
     await rec.prepareToRecordAsync();
     rec.record();
@@ -92,7 +92,7 @@ function Picker({ bottle, media, setMedia, sent, setSent }: { bottle: string; me
   const add = useCallback((kind: Kind, uri: string) => run(async () => { setMedia([...latest.current, await keepFile(kind, uri)]); }), [run, setMedia]);
   const pick = (camera: boolean, kind: 'photo' | 'video') => run(async () => {
     const o: ImagePicker.ImagePickerOptions = { mediaTypes: [kind === 'photo' ? 'images' : 'videos'], videoMaxDuration: 60, videoExportPreset: ImagePicker.VideoExportPreset.H264_1280x720 };
-    if (camera && !(await ImagePicker.requestCameraPermissionsAsync()).granted) throw new Error(tr('L\'appareil photo est refusé. Autorise-le pour Bouteille Ocean dans les réglages du téléphone.'));
+    if (camera && !(await ImagePicker.requestCameraPermissionsAsync()).granted) throw new Error(tr('L\'appareil photo est refusé. Autorise-le pour Bottle Earth dans les réglages du téléphone.'));
     const a = (camera ? await ImagePicker.launchCameraAsync(o) : await ImagePicker.launchImageLibraryAsync(o)).assets?.[0];
     if (!a) return;
     setSay({ text: tr('Préparation…') });

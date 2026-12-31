@@ -57,7 +57,7 @@ export function Trouvaille({ t }: { t: Trophy }) {
   const { T } = useLook();
   const [on, setOn] = useState(false), [image, setImage] = useState(''), [say, setSay, run] = useSay();
   const uri = `${SITE}${trophyPath(t)}`, failed = () => { setOn(false); setSay({ text: tr('L\'image ne se prépare pas. Réessaie avec du réseau.'), bad: true }); };
-  const share = () => run(async () => { await shareImage('bouteille-ocean.png', image); });
+  const share = () => run(async () => { await shareImage('bottle-earth.png', image); });
   return (
     <View style={S.bloc}>
       <Text accessibilityRole="header" style={T.h2}>{t.letter ? tr('Dis-le au monde') : tr('Montre que tu l\'as trouvée')}</Text>

@@ -28,6 +28,7 @@ import { registerWake, watchAround } from './taches';
 import { C, F, Icone, useStock, useLook } from './ui';
 import { ICONS } from '../../core/affiche.ts';
 import { tr } from '../../core/langue.ts';
+import { OLD_SITE_URL, SITE_URL } from '../../core/liens.ts';
 
 const Tab = createBottomTabNavigator<Tabs>();
 const Stack = createNativeStackNavigator<Pages>();
@@ -57,7 +58,7 @@ function Onglets({ navigation }: Props<'onglets'>) {
 const Presentation = ({ navigation }: Props<'presentation'>) => <Accueil done={(screen) => navigation.popTo('onglets', { screen })} />;
 
 const linking: LinkingOptions<Pages> = {
-  prefixes: ['bouteilleocean://', 'https://bouteilleocean.com'],
+  prefixes: ['bouteilleocean://', SITE_URL, OLD_SITE_URL],
   config: { initialRouteName: 'onglets', screens: {
     onglets: { screens: { carte: 'carte', ecrire: 'ecrire', carnet: 'carnet/:part?' } },
     bouteille: 'carte/:id', brouillon: 'ecrire/:id', lettre: 'b/:secret', reglages: 'reglages', connexion: 'connexion', confidentialite: 'confidentialite', conditions: 'conditions', mentions: 'mentions-legales',

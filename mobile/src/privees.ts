@@ -1,6 +1,6 @@
 import type { PublicBottle } from '../../core/types.ts';
 import { codeOf } from '../../core/partage.ts';
-import { SITE } from './api';
+import { LINKS } from './api';
 import { load, save } from './stock';
 
 /** Bouteilles privées à ouvrir sur place, reçues par un lien : absentes de la carte, elles se retrouvent ici, même sans réseau. */
@@ -15,6 +15,6 @@ export const isPrivate = (id: string): boolean => id in all();
 export const pathOf = (id: string): string => { const p = all()[id]; return p ? `/b/${encodeURIComponent(p.secret)}` : `/carte/${id}`; };
 export const secretOf = (id: string): string | undefined => all()[id]?.secret;
 /** Lien à partager. */
-export const linkOf = (id: string): string => `${SITE}${pathOf(id)}`;
+export const linkOf = (id: string): string => `${LINKS}${pathOf(id)}`;
 /** Bouteille déjà vue par ce lien, pour la retrouver sans réseau. */
 export const privateOf = (secret: string): string | undefined => Object.entries(all()).find(([, p]) => (codeOf(p.secret) ?? p.secret) === (codeOf(secret) ?? secret) && p.card)?.[0];

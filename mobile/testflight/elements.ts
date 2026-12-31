@@ -1,9 +1,11 @@
-/** Texte « Éléments à tester » de TestFlight. Le lien d'invitation n'est jamais écrit dans le dépôt, public : il est repris d'une version précédente. */
-const LIEN = /https:\/\/bouteilleocean\.com\/invitation\/[A-Za-z0-9-]{4,40}/;
+import { SITE_URL } from '../../core/liens.ts';
 
-/** Lien le plus récent. `textes` : du plus récent au plus ancien. */
+/** Texte « Éléments à tester » de TestFlight. Le lien d'invitation n'est jamais écrit dans le dépôt, public : il est repris d'une version précédente. */
+const LIEN = /https:\/\/(?:bottle-earth\.com|bouteilleocean\.com)(\/invitation\/[A-Za-z0-9-]{4,40})/;
+
+/** Lien le plus récent, toujours donné à l'adresse d'aujourd'hui. `textes` : du plus récent au plus ancien. */
 export function lienInvitation(textes: (string | null | undefined)[]): string | null {
-  for (const t of textes) { const m = LIEN.exec(t ?? ''); if (m) return m[0]; }
+  for (const t of textes) { const m = LIEN.exec(t ?? ''); if (m) return SITE_URL + m[1]; }
   return null;
 }
 

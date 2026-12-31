@@ -14,7 +14,7 @@ final class Carnet
 {
     private const DIR = __DIR__ . '/carnet/';
     private const W = 900, H = 1200;
-    /** Un recueil doit passer dans une boîte aux lettres : au-delà, les photos suivantes restent sur Bouteille Ocean. */
+    /** Un recueil doit passer dans une boîte aux lettres : au-delà, les photos suivantes restent sur Bottle Earth. */
     private const PHOTOS = 30, WEIGHT = 9_000_000;
 
     /**
@@ -293,7 +293,7 @@ final class Carnet
             'mimetype' => 'application/epub+zip',
             'META-INF/container.xml' => '<?xml version="1.0" encoding="UTF-8"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/livre.opf" media-type="application/oebps-package+xml"/></rootfiles></container>',
             // Même personne, même style, même identifiant : le recueil reçu plus tard remplace le précédent dans la bibliothèque.
-            'OEBPS/livre.opf' => "<?xml version=\"1.0\" encoding=\"UTF-8\"?><package xmlns=\"http://www.idpf.org/2007/opf\" version=\"3.0\" unique-identifier=\"id\" xml:lang=\"$lang\" prefix=\"rendition: http://www.idpf.org/vocab/rendition/#\"><metadata xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><dc:identifier id=\"id\">urn:bouteille-ocean:carnet:$style:$id</dc:identifier><dc:title>$title</dc:title><dc:language>$lang</dc:language><dc:creator>" . ($x($who) ?: 'Bouteille Ocean') . '</dc:creator><meta property="dcterms:modified">' . gmdate('Y-m-d\TH:i:s\Z', $now) . '</meta><meta property="rendition:layout">pre-paginated</meta><meta property="rendition:spread">auto</meta></metadata>'
+            'OEBPS/livre.opf' => "<?xml version=\"1.0\" encoding=\"UTF-8\"?><package xmlns=\"http://www.idpf.org/2007/opf\" version=\"3.0\" unique-identifier=\"id\" xml:lang=\"$lang\" prefix=\"rendition: http://www.idpf.org/vocab/rendition/#\"><metadata xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><dc:identifier id=\"id\">urn:bouteille-ocean:carnet:$style:$id</dc:identifier><dc:title>$title</dc:title><dc:language>$lang</dc:language><dc:creator>" . ($x($who) ?: 'Bottle Earth') . '</dc:creator><meta property="dcterms:modified">' . gmdate('Y-m-d\TH:i:s\Z', $now) . '</meta><meta property="rendition:layout">pre-paginated</meta><meta property="rendition:spread">auto</meta></metadata>'
                 . "<manifest><item id=\"nav\" href=\"nav.xhtml\" media-type=\"application/xhtml+xml\" properties=\"nav\"/><item id=\"style\" href=\"style.css\" media-type=\"text/css\"/><item id=\"image\" href=\"couverture.jpg\" media-type=\"image/jpeg\" properties=\"cover-image\"/><item id=\"couverture\" href=\"couverture.xhtml\" media-type=\"application/xhtml+xml\"" . ($texts === '' ? '' : ' properties="svg"') . "/>$manifest</manifest><spine><itemref idref=\"couverture\"/>$spine</spine></package>",
             'OEBPS/nav.xhtml' => $page($name, '<nav epub:type="toc"><h1>' . ($en ? 'Contents' : 'Sommaire') . "</h1><ol><li><a href=\"couverture.xhtml\">$title</a></li>$list</ol></nav>", ''),
             'OEBPS/style.css' => $css,

@@ -23,7 +23,7 @@ export const motifLabel = (id: string): string => MOTIFS.find((m) => m.id === id
 
 const CONFIDENTIALITE: Doc = { title: tr('Confidentialité'), path: '/confidentialite', parts: [
   { title: tr('Qui est responsable'), items: [
-    tr('L\'éditeur de Bouteille Ocean, un particulier, décide de l\'usage des données. Tu peux lui écrire à l\'adresse en bas de cette page.'),
+    tr('L\'éditeur de Bottle Earth, un particulier, décide de l\'usage des données. Tu peux lui écrire à l\'adresse en bas de cette page.'),
   ] },
   { title: tr('Ce que le service garde'), items: [
     tr('Ton adresse e-mail ou ton numéro de téléphone, pour te connecter, et ta signature.'),
@@ -98,7 +98,7 @@ const CONFIDENTIALITE: Doc = { title: tr('Confidentialité'), path: '/confidenti
 
 const CONDITIONS: Doc = { title: tr('Conditions d\'utilisation'), path: '/conditions', parts: [
   { title: tr('Le service'), items: [
-    tr('Bouteille Ocean permet de cacher un message à un endroit et d\'aller chercher ceux des autres. Il est gratuit et sans publicité.'),
+    tr('Bottle Earth permet de cacher un message à un endroit et d\'aller chercher ceux des autres. Il est gratuit et sans publicité.'),
     tr`Il est réservé aux personnes de ${AGE} ans et plus.`,
     tr('Il peut changer, s\'interrompre ou s\'arrêter. En cas d\'arrêt prévu, tu es prévenu par e-mail pour garder une copie de tes bouteilles.'),
   ] },
@@ -129,7 +129,7 @@ const CONDITIONS: Doc = { title: tr('Conditions d\'utilisation'), path: '/condit
 
 const MENTIONS: Doc = { title: tr('Mentions légales'), path: '/mentions-legales', parts: [
   { title: tr('Éditeur'), items: [
-    tr('Bouteille Ocean est édité à titre non professionnel par un particulier. Comme le permet l\'article 1-1 de la loi du 21 juin 2004 pour la confiance dans l\'économie numérique, il reste anonyme : ses hébergeurs connaissent son identité.'),
+    tr('Bottle Earth est édité à titre non professionnel par un particulier. Comme le permet l\'article 1-1 de la loi du 21 juin 2004 pour la confiance dans l\'économie numérique, il reste anonyme : ses hébergeurs connaissent son identité.'),
   ] },
   { title: tr('Hébergeurs'), items: [
     tr('Serveur, base de données et e-mails : OVH SAS, 2 rue Kellermann, 59100 Roubaix, France. ovhcloud.com'),

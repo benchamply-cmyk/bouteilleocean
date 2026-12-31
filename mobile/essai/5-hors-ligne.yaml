@@ -1,4 +1,4 @@
-appId: com.bouteilleocean.app
+appId: ${APP_ID}
 ---
 - launchApp: { stopApp: true }
 - tapOn: 'Jeter(, .*)?'

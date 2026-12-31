@@ -6,7 +6,7 @@ import { exportable, KML_FILE, myKml } from '../../../core/kml.ts';
 import { motifLabel } from '../../../core/textes.ts';
 import { trails } from '../../../core/parcours.ts';
 import type { MyBottle } from '../../../core/types.ts';
-import { api, SITE } from '../api';
+import { api, LINKS } from '../api';
 import { myKnown, refreshMine } from '../carte';
 import { freshNews, startNews } from '../nouvelles';
 import { shareText } from '../fichiers';
@@ -26,7 +26,7 @@ const state = (b: MyBottle) => (b.suspended ? tr`Signalée, retirée pour vérif
 
 /** Fichier Google Earth, avec une liste relue à l'instant. Sur Android, le site le donne, comme la copie des données. */
 async function exportKml(): Promise<void> {
-  if (Platform.OS !== 'ios') { await Linking.openURL(`${SITE}/mes-bouteilles`); return; }
+  if (Platform.OS !== 'ios') { await Linking.openURL(`${LINKS}/mes-bouteilles`); return; }
   await shareText(KML_FILE, myKml(await refreshMine()));
 }
 
@@ -96,7 +96,7 @@ export function Miennes({ head }: { head: ReactNode }) {
       </View> : null}
       <View style={S.bloc}>
         <Text accessibilityRole="header" style={T.h2}>{tr('On t\'a envoyé un lien ?')}</Text>
-        <Field label={tr("Colle-le ici")} value={link} onChangeText={setLink} autoCapitalize="none" autoCorrect={false} placeholder="https://bouteilleocean.com/b/…" onSubmitEditing={read} />
+        <Field label={tr("Colle-le ici")} value={link} onChangeText={setLink} autoCapitalize="none" autoCorrect={false} placeholder="https://bottle-earth.com/b/…" onSubmitEditing={read} />
         <Status say={bad} />
         <Button kind="contour" label={tr("Ouvrir la bouteille")} disabled={!link.trim()} onPress={read} />
       </View>

@@ -1,6 +1,6 @@
 /** Envoi d'une bouteille privée, et image d'une trouvaille. Les messages partent du téléphone de la personne, jamais du serveur, qui ne reçoit aucun contact. */
 import type { Thing } from './canaux.ts';
-import { SITE_URL } from './liens.ts';
+import { OLD_SITE_URL, SITE_URL } from './liens.ts';
 import { tr } from './langue.ts';
 
 /** Longueur du code qui finit un lien privé (server/lib/Api.php). Les liens d'avant n'en ont pas. */
@@ -74,7 +74,8 @@ export function readTrophy(hash: string): Trophy | null {
   try {
     const t = JSON.parse(decodeURIComponent(hash.replace(/^#/, ''))) as Record<string, unknown>;
     const s = (k: string, max: number) => (typeof t[k] === 'string' ? (t[k] as string).slice(0, max) : '');
-    const url = s('url', 200);
+    // L'app d'avant la nouvelle marque envoie encore l'ancienne adresse.
+    const given = s('url', 200), url = given === OLD_SITE_URL || given.startsWith(`${OLD_SITE_URL}/`) ? SITE_URL + given.slice(OLD_SITE_URL.length) : given;
     if (typeof t.letter !== 'boolean' || Number.isNaN(Date.parse(s('date', 30)))) return null;
     return { letter: t.letter, title: s('title', 120), from: s('from', 60), city: s('city', 80), date: s('date', 30), url: url === SITE_URL || url.startsWith(`${SITE_URL}/`) ? url : SITE_URL };
   } catch { return null; }

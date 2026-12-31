@@ -58,5 +58,5 @@ export function sendBox(b: MyBottle): HTMLElement {
     h('label.champ', {}, tr('Son e-mail, téléphone ou @compte Instagram'), input), ways, note,
     codeOf(b.secret!) ? h('label.champ', {}, tr('Le texte du lien'), words) : null,
     h('div.partage', {}, shown, copy),
-    h('p.doux', {}, tr('Le message part de ton téléphone, en ton nom. Son contact n\'est pas envoyé à Bouteille Ocean.')));
+    h('p.doux', {}, tr('Le message part de ton téléphone, en ton nom. Son contact n\'est pas envoyé à Bottle Earth.')));
 }

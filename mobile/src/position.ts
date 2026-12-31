@@ -13,7 +13,7 @@ export const keepFix = (p: Fix): Fix => { last = { p, at: Date.now() }; return p
 /** Position précise, demandée seulement après un geste de la personne. Au large et sans réseau, le GPS peut être long. */
 export async function locate(seconds = 45): Promise<Fix> {
   const { granted } = await Location.requestForegroundPermissionsAsync();
-  if (!granted) throw new Error(tr('La position est refusée. Autorise-la pour Bouteille Ocean dans les réglages du téléphone.'));
+  if (!granted) throw new Error(tr('La position est refusée. Autorise-la pour Bottle Earth dans les réglages du téléphone.'));
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     return keepFix(toFix(await Promise.race([

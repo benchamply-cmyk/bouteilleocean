@@ -1,9 +1,12 @@
 import { changed, session } from './stock';
+import { OLD_SITE_URL, SITE_URL } from '../../core/liens.ts';
 import type { Config } from '../../core/types.ts';
 import { trServer, tr } from '../../core/langue.ts';
 
-/** Seul serveur de l'app. EXPO_PUBLIC_SITE sert aux essais avec un serveur local. */
-export const SITE = process.env.EXPO_PUBLIC_SITE ?? 'https://bouteilleocean.com';
+/** Seul serveur de l'app, avec le globe et l'image d'une trouvaille. Il garde l'adresse d'avant Bottle Earth : l'app marche donc avant, pendant et après le changement de domaine. EXPO_PUBLIC_SITE sert aux essais avec un serveur local. */
+export const SITE = process.env.EXPO_PUBLIC_SITE ?? OLD_SITE_URL;
+/** Adresse des liens montrés ou envoyés. */
+export const LINKS = process.env.EXPO_PUBLIC_SITE ?? SITE_URL;
 /** Les fichiers arrivent avec une adresse relative au site. */
 export const fileUrl = (url: string): string => (url.startsWith('/') ? SITE + url : url);
 

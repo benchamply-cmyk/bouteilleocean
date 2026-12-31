@@ -43,11 +43,11 @@ jobs:
         working-directory: mobile
         run: |
           set -o pipefail
-          xcodebuild -workspace ios/BouteilleOcean.xcworkspace -scheme BouteilleOcean -configuration Release -sdk iphonesimulator \
+          xcodebuild -workspace ios/BottleEarth.xcworkspace -scheme BottleEarth -configuration Release -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dd" ARCHS=arm64 CODE_SIGN_IDENTITY=- \
             | grep -E "error|warning: .*(core|mobile/src)|BUILD|\*\*" || (echo "::error::Compilation impossible"; exit 1)
       # En archive : les artefacts perdent les droits d'exécution.
-      - run: tar -czf app.tgz -C "$RUNNER_TEMP/dd/Build/Products/Release-iphonesimulator" BouteilleOcean.app
+      - run: tar -czf app.tgz -C "$RUNNER_TEMP/dd/Build/Products/Release-iphonesimulator" BottleEarth.app
       - uses: actions/upload-artifact@v7
         with: { name: app-simulateur, path: app.tgz, retention-days: 3 }
   simulateur:
@@ -69,7 +69,7 @@ jobs:
           curl -fsSL https://get.maestro.mobile.dev | bash
           echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
       - name: Essayer l'app
-        run: mobile/essai/simulateur.sh "$RUNNER_TEMP/BouteilleOcean.app"
+        run: mobile/essai/simulateur.sh "$RUNNER_TEMP/BottleEarth.app"
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: captures-iphone, path: mobile/essai/vues, if-no-files-found: ignore, retention-days: 7 }
@@ -93,7 +93,7 @@ jobs:
           curl -fsSL https://get.maestro.mobile.dev | bash
           echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
       - name: Essayer l'alerte à 300 m
-        run: mobile/essai/simulateur.sh "$RUNNER_TEMP/BouteilleOcean.app" alertes
+        run: mobile/essai/simulateur.sh "$RUNNER_TEMP/BottleEarth.app" alertes
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: captures-alertes, path: mobile/essai/vues, if-no-files-found: ignore, retention-days: 7 }

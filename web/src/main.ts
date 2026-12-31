@@ -62,14 +62,14 @@ function render() {
   const hit = pages.map(([re, title, page]) => ({ m: re.exec(path), title, page })).find((p) => p.m);
   if (path === '/globe') return app.replaceChildren(globePage());
   if (path === '/trouvaille' && 'ReactNativeWebView' in window) return app.replaceChildren(trophyPage());
-  document.title = hit ? tr`${hit.title} · Bouteille Ocean` : tr('Bouteille Ocean');
+  document.title = hit ? tr`${hit.title} · Bottle Earth` : tr('Bottle Earth');
   const link = (to: string, icon: Parameters<typeof menuIcon>[0], text: string, cls = 'a', also = to) => h(cls, { href: to, 'aria-current': path === to || path === also ? 'page' : undefined }, menuIcon(icon), text);
   const logbook = link('/passeport', 'passeport', tr('Carnet'), 'a', '/mes-bouteilles');
   // Sur téléphone, « Connexion » reste en haut : la barre du bas garde les trois pages de l'app.
   const signIn = session.get() || path === '/connexion' ? null : h('a.entrer', { href: '/connexion' }, tr('Connexion'));
   void markMenu(logbook, tr('Carnet')).catch(() => {});
   app.replaceChildren(
-    h('header.haut', {}, h('a.marque', { href: LANG === 'fr' ? '/' : '/en/' }, h('img', { src: '/icone.svg', alt: '', width: 32, height: 32 }), tr('Bouteille Ocean')), signIn,
+    h('header.haut', {}, h('a.marque', { href: LANG === 'fr' ? '/' : '/en/' }, h('img', { src: '/icone.svg', alt: '', width: 32, height: 32 }), tr('Bottle Earth')), signIn,
       h('nav', {}, link('/carte', 'carte', tr('Carte')), tripLink(link('/voyage', 'voyage', tr('Voyage'))), logbook, link('/ecrire', 'miennes', tr('Jeter'), 'a.bouton'))),
     hit ? hit.page(hit.m![1]) : h('main.page', {}, h('h1', {}, tr('Rien à cet endroit')), h('p', {}, h('a', { href: '/carte' }, tr('Revenir à la carte')))),
   );

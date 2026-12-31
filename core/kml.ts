@@ -1,7 +1,7 @@
 import type { MyBottle } from './types.ts';
 import { LOCALE, tr } from './langue.ts';
 
-export const KML_FILE = 'bouteille-ocean-mes-bouteilles.kml';
+export const KML_FILE = 'bottle-earth-mes-bouteilles.kml';
 export const KML_TYPE = 'application/vnd.google-earth.kml+xml';
 
 const xml = (t: string): string => t.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');

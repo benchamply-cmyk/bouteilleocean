@@ -1,7 +1,17 @@
-# Bouteille Ocean
+# Bottle Earth
 
 Écris ici. On te lira là-bas. Des messages en bouteille, partout dans le monde : leur aperçu est sur la carte, le reste se lit seulement sur place.
-Application indépendante, prévue pour [bouteilleocean.com](https://bouteilleocean.com). L'app iPhone (`mobile/`) utilise les mêmes comptes, la même API et la même base.
+Application indépendante, prévue pour [bottle-earth.com](https://bottle-earth.com). L'app iPhone (`mobile/`) utilise les mêmes comptes, la même API et la même base.
+
+## Marque et ancien nom
+
+L'app s'appelait « Bouteille Ocean ». Tout ce qu'une personne voit dit maintenant **Bottle Earth** (cette orthographe, `bottle-earth` dans les adresses) ; le mot « bouteille » reste. `test/marque.test.ts` le vérifie. Le site, l'adresse e-mail et Instagram s'écrivent dans `core/liens.ts`.
+
+Le reste garde l'ancien nom, exprès : code, base, `api.bouteilleocean.com`, identifiant iPhone `com.bouteilleocean.app`, secrets.
+
+`bouteilleocean.com` doit rester payé et branché à Netlify, comme domaine principal : l'app y appelle le serveur, et les liens déjà envoyés y mènent. Ses pages renvoient vers `bottle-earth.com` (`netlify.toml`), sauf `/api`, `/globe`, `/trouvaille`, leurs fichiers et `/.well-known`.
+
+Un aperçu Netlify d'une branche lit le vrai serveur mais n'y écrit rien (fin de `scripts/build.mjs`).
 
 ## Fonctionnement
 
@@ -115,7 +125,7 @@ Même code que l'iPhone. « App Android » la compile et l'essaie dans un émula
 - « Google Play » se lance à la main et construit le fichier signé (`.aab`) à déposer dans la Play Console. Il reste un jour dans les artefacts, visibles de toute personne connectée à GitHub. Le numéro de version suit celui du passage. Dans une PR, il se construit avec une clé jetable.
 - « Captures Google Play » prend les écrans de la fiche dans un émulateur. À la main, avec le vrai fond de carte.
 - `BO_ANDROID_CLE` : la clé d'envoi, mot de passe sur la première ligne, puis le fichier PKCS12 en base64 (nom de clé `bouteille-ocean`). Google signe l'app publiée avec une autre clé, qu'il garde : une clé d'envoi perdue se remplace dans la Play Console.
-- `BO_GOOGLE_MAPS_ANDROID_KEY` : clé limitée à « Maps SDK for Android » et à l'app `com.bouteilleocean.app`, avec deux empreintes SHA-1, celle de la clé d'envoi et celle de Google (Play Console, signature de l'app). Sans la seconde, la carte est vide une fois l'app installée depuis Google Play.
+- `BO_GOOGLE_MAPS_ANDROID_KEY` : clé limitée à « Maps SDK for Android » et à l'app `com.bottleearth.app`, avec deux empreintes SHA-1, celle de la clé d'envoi et celle de Google (Play Console, signature de l'app). Sans la seconde, la carte est vide une fois l'app installée depuis Google Play.
 - Les liens `/b/…` et `/carte/…` s'ouvrent dans l'app dès que `web/public/.well-known/assetlinks.json` contient l'empreinte SHA-256 de Google. D'ici là, ils s'ouvrent dans le navigateur.
 - La position en arrière-plan sert seulement à l'alerte de proximité. Google demande une explication dans l'app avant l'autorisation (`turnAlerts`), une déclaration et une courte vidéo.
 
@@ -186,7 +196,8 @@ Ajouter une étape à la fin de `Store::migrate()` et augmenter `Store::VERSION`
 | `BO_GOOGLE_MAPS_KEY` | facultatif, clé Google limitée au domaine et à l'API « Maps JavaScript » ; sans elle, le site garde sa carte simple |
 | `BO_GOOGLE_ROUTES_KEY` | facultatif, clé Google à part, limitée à « Routes API » et gardée sur le serveur ; sans elle, l'app montre la bouteille et ouvre Google Maps pour l'itinéraire |
 | `BO_ADMIN_EMAILS` | adresses qui ont accès à la page `/moderation` et au code d'invitation ; sans elles, personne n'y entre |
-| `BO_SMTP_PASSWORD` | mot de passe de la boîte contact@bouteilleocean.com ; les e-mails partent par elle, signés, et arrivent mieux. Absent ou refusé, l'envoi simple d'OVH prend le relais et la surveillance prévient |
+| `BO_SMTP_PASSWORD_BOTTLE_EARTH` | mot de passe de la boîte contact@bottle-earth.com ; les e-mails partent par elle, signés, et arrivent mieux. Refusé, l'envoi simple d'OVH prend le relais et la surveillance prévient |
+| `BO_SMTP_PASSWORD` | mot de passe de l'ancienne boîte contact@bouteilleocean.com, prise tant que le secret ci-dessus manque |
 | `BO_APNS_KEY_P8`, `BO_APNS_KEY_ID` | facultatif, clé « Apple Push Notifications service » du compte développeur (tout le fichier .p8, et son identifiant à 10 signes) ; demande aussi « Push Notifications » sur l'identifiant com.bouteilleocean.app, avant l'envoi TestFlight |
 | `BO_REVIEW_EMAIL`, `BO_REVIEW_CODE` | facultatif, compte d'essai à code fixe (6 chiffres) pour l'examen d'Apple ; à retirer après l'examen |
 
