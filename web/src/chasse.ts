@@ -2,6 +2,7 @@ import { SEA_ADVICE } from '../../core/textes.ts';
 import { atSea } from '../../core/passeport.ts';
 import { loadCountries } from './recherche.ts';
 import { distanceKm, frame, read3d } from '../../core/geo.ts';
+import { ARRIVE_KM, ARRIVE_MS, ARRIVE_WAIT, landing } from '../../core/vol.ts';
 import { etapeOf } from '../../core/etape.ts';
 import { isAnywhere, metres, restOf, ZONE_M } from '../../core/recap.ts';
 import { api, session, type FileView, type Hint, type Leg, type Look, type Opened, type Phrase, type Place, type PublicBottle } from './api.ts';
@@ -187,6 +188,9 @@ export function approach(b: PublicBottle, { panel, back, base, url, me, moved, o
     panel.scrollTo(0, 0);
 }
 
+/** L'arrivée sur une bouteille ne se joue qu'une fois par visite. */
+let arrived = false;
+
 export function mapPage(wanted?: string): HTMLElement {
   let bottles: PublicBottle[] = [];
   /** Celles que tout le monde voit : une étape de parcours n'en est pas. */
@@ -303,17 +307,26 @@ export function mapPage(wanted?: string): HTMLElement {
     approach(b, { panel, back, base: `/carte/${id}`, me: () => me, moved: (p) => { me = p; map.setUser(p); }, opened: () => { draw(); room.sheet('lecture'); }, next: (n) => { merge(); select(n); }, seen: publicOnes.has(id) });
   };
 
+  const idle = () => main.isConnected && location.pathname === '/carte';
+  const hint = (ms: number) => { if (!wanted) setTimeout(() => { if (idle()) tip('carte', [map.el], () => map.spot?.() ?? null); }, ms); };
+  /** La carte descend du monde vers une bouteille encore à ouvrir. La bulle de guidage attend qu'elle soit posée. */
+  const arrive = () => {
+    const closed = bottles.filter((b) => !isBroken(b, seen)), b = arrived || wanted || near || relief ? null : landing(closed.length ? closed : bottles, me);
+    arrived = true;
+    if (b) setTimeout(() => { if (idle() && !box.on()) map.arrive(b, ARRIVE_KM); }, ARRIVE_WAIT);
+    hint(b ? ARRIVE_WAIT + ARRIVE_MS + 300 : 600);
+  };
   panel.append(intro(), h('p.doux', {}, tr('Chargement des capsules…')));
   api<{ bottles: PublicBottle[]; partial?: boolean }>('GET', '/carte').then((r) => {
     bottles = r.bottles; publicOnes = new Set(bottles.map((q) => q.id)); partial = !!r.partial;
     merge();
     list();
+    arrive();
     void syncFound().then((more) => { if (more && results.isConnected) drawList(); });
     if (near) { const b = panel.querySelector<HTMLButtonElement>('[data-proches]'); if (b) void around(b); }
     if (!wanted) return;
     if (bottles.some((b) => b.id === wanted)) select(wanted);
     else panel.prepend(h('p.erreur', { role: 'alert' }, tr('Cette capsule n\'est plus sur la carte.')));
   }).catch((e: Error) => fill(panel, intro(), h('p.erreur', { role: 'alert' }, e.message), h('button.contour', { type: 'button', onclick: () => location.reload() }, tr('Réessayer'))));
-  if (!wanted) setTimeout(() => { if (main.isConnected && location.pathname === '/carte') tip('carte', [map.el], () => map.spot?.() ?? null); }, 900);
   return main;
 }

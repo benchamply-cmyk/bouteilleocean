@@ -139,6 +139,8 @@ Même code que l'iPhone. « App Android » la compile et l'essaie dans un émula
 | « Globe 3D », au premier toucher | 3D de Google, une fois l'accord donné | la même, par la page `/globe` du site affichée dans l'app (`core/globe.ts`) |
 | Itinéraire | s'ouvre dans Google Maps | plan des rues de Google, avec un bouton vers Google Maps |
 
+**Arrivée sur une bouteille** (`core/vol.ts`) : à l'ouverture, « Notre Carte » part du monde et descend vers une bouteille encore à ouvrir, la plus proche si la position est déjà connue, sinon la dernière jetée. Une fois par visite ou par lancement, sans demander la position ni rien à Google. Le premier geste l'arrête, et « Réduire les animations » la supprime. Le globe 3D s'ouvre ensuite sur l'endroit affiché.
+
 Google Earth ne s'intègre ni dans un site ni dans une app : le globe est la 3D de Google Maps, sans limite d'inclinaison, de zoom ni de zone. Il se prépare sous notre carte, qui reste en main jusqu'à la première image complète. Chaque globe créé compte pour un chargement « Immersive Maps » chez Google (5 000 gratuits par mois). Choisir « Notre Carte » dans le menu fait rester sur cette carte et, sur le site, retire l'accord donné à Google.
 
 L'itinéraire de l'app vient de la Routes API : le serveur la demande avec sa propre clé (`server/lib/Trajet.php`), au plus 300 fois par jour en tout, vers la position montrée et jamais vers le vrai point d'une zone.

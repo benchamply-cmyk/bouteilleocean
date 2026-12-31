@@ -42,7 +42,7 @@ w.boGlobe = (s) => {
   map.setApp(s.pad ?? { top: 0, bottom: 0 }, !!s.dark);
   if (first) map.look(s.sight);
   map.setMarkers(s.markers); map.setTrace(s.trace ?? []); map.setDots(s.dots ?? []); map.setUser(s.user ?? null);
-  if (s.fly && s.fly.n !== flown) { flown = s.fly.n; map.fly(s.fly); }
+  if (s.fly && s.fly.n !== flown) { flown = s.fly.n; if (!s.fly.ms || !map.held()) map.fly(s.fly, s.fly.ms); }
   // Montrée une fois le relief d'ensemble dessiné, ou au plus tard au bout d'une seconde et demie.
   if (first) { const t0 = performance.now(), wait = () => { if (shown) return; if (map!.ready() || performance.now() - t0 > 1500) { shown = true; tell({ t: 'affiche' }); } else setTimeout(wait, 50); }; wait(); }
 };

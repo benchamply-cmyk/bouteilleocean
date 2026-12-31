@@ -29,10 +29,10 @@ const loadPage = () => (html ??= fileOf(page).then((f) => f.text()).then((t) => 
 /** Sans carte au bout de ce temps, celle du téléphone prend sa place. */
 const PATIENCE = 12_000;
 
-type Props = Pick<GlobeState, 'markers' | 'trace' | 'dots' | 'user' | 'fly' | 'pad' | 'dark'> & { /** Endroit montré à l'ouverture. */ sight: GlobeState['sight']; onPin?: (id: string) => void; onStack?: (ids: string[]) => void; onPoint: (p: Point) => void; /** La personne a déplacé la carte. */ onSight: (s: GlobeState['sight']) => void; onFail: () => void };
+type Props = Pick<GlobeState, 'markers' | 'trace' | 'dots' | 'user' | 'fly' | 'pad' | 'dark'> & { /** Endroit montré à l'ouverture. */ sight: GlobeState['sight']; onPin?: (id: string) => void; onStack?: (ids: string[]) => void; onPoint: (p: Point) => void; /** La personne a déplacé la carte. */ onSight: (s: GlobeState['sight']) => void; onFail: () => void; /** La carte est affichée. */ onShown?: () => void };
 
 /** « Notre Carte » : relief, courants et noms, dessinés dans l'app par la même page que sur le site. Aucun réseau n'est nécessaire. */
-export function Atlas({ markers, trace, dots, user, fly, pad, dark, sight, onPin, onStack, onPoint, onSight, onFail }: Props) {
+export function Atlas({ markers, trace, dots, user, fly, pad, dark, sight, onPin, onStack, onPoint, onSight, onFail, onShown }: Props) {
   const web = useRef<WebView<object>>(null), [text, setText] = useState(''), [ready, setReady] = useState(false), [shown, setShown] = useState(false), [life, setLife] = useState(0);
   const start = useRef(sight), here = useRef(sight), sent = useRef(''), fail = useRef(onFail);
   fail.current = onFail;
@@ -59,7 +59,7 @@ export function Atlas({ markers, trace, dots, user, fly, pad, dark, sight, onPin
           const m = readGlobe(e.nativeEvent.data);
           if (m?.t === 'fichier') { if (m.name in FILES) give(m.name).catch(() => { if (!shown) fail.current(); }); }
           else if (m?.t === 'pret') setReady(true);
-          else if (m?.t === 'affiche') setShown(true);
+          else if (m?.t === 'affiche') { setShown(true); onShown?.(); }
           else if (m?.t === 'echec') fail.current();
           else if (m?.t === 'bouteille') onPin?.(m.id);
           else if (m?.t === 'groupe') onStack?.(m.ids);
