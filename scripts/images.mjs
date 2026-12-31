@@ -1,12 +1,10 @@
-// Refait les icônes à partir de web/public/icone.svg.
+// Refait les icônes à partir des dessins de scripts/ (icone-pleine.svg : le jaune déborde, iOS arrondit les coins). web/public/icone.svg est la même, déjà arrondie.
 // À lancer après un changement de dessin, avec Playwright installé sur la machine : node scripts/images.mjs
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
-const full = readFileSync('web/public/icone.svg', 'utf8').replace(' rx="224"', '');
-const symbol = full.replace(/<rect [^>]*fill="url\(#g\)"\/>/, '');
-const bare = symbol.replace(/<path d="M512 \d+V128"[^>]*\/>/g, '');
+const full = readFileSync('scripts/icone-pleine.svg', 'utf8');
 
 const browser = await chromium.launch(), page = await browser.newPage();
 async function draw(svg, width, height, path, { margin = 0, opaque = false } = {}) {
@@ -17,8 +15,9 @@ async function draw(svg, width, height, path, { margin = 0, opaque = false } = {
 await draw(full, 192, 192, 'web/public/icone-192.png', { opaque: true });
 await draw(full, 512, 512, 'web/public/icone-512.png', { opaque: true });
 await draw(full, 1024, 1024, 'mobile/assets/icone.png', { opaque: true });
-await draw(bare, 1024, 1024, 'mobile/assets/icone-android.png', { margin: 120 });
-await draw(symbol, 1024, 1024, 'mobile/assets/ouverture.png');
+// Android découpe l'icône à sa façon : le blanc est un disque, dans la zone toujours visible, et le jaune vient d'app.json.
+await draw(readFileSync('scripts/icone-android.svg', 'utf8'), 1024, 1024, 'mobile/assets/icone-android.png');
+for (const name of ['ouverture', 'ouverture-nuit']) await draw(readFileSync(`scripts/${name}.svg`, 'utf8'), 1024, 1024, `mobile/assets/${name}.png`);
 
 // Repère de carte : une épingle bleu nuit, l'étui de laiton et sa rose des vents. Déjà ouverte : l'étui débouché et sa feuille, sans épingle. Proportions dans core/affiche.ts.
 for (const [name, width, height] of [['repere', 62, 78], ['repere-ouvert', 48, 48]]) {

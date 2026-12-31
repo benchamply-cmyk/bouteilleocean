@@ -71,7 +71,7 @@ function render() {
   // Le Pacifique derrière le carnet, l'Atlantique ailleurs.
   app.dataset.mer = /^\/(passeport|mes-capsules|mes-bouteilles|parcours)/.test(path) ? 'pacifique' : 'atlantique';
   app.replaceChildren(
-    h('header.haut', {}, h('a.marque', { href: LANG === 'fr' ? '/' : '/en/' }, h('img', { src: '/icone.svg', alt: '', width: 32, height: 32 }), tr('SeaCapsule')), signIn,
+    h('header.haut', {}, h('a.marque', { href: LANG === 'fr' ? '/' : '/en/' }, h('img', { src: '/logo.svg', alt: 'SeaCapsule', width: 156, height: 38 })), signIn,
       h('nav', {}, link('/carte', 'carte', tr('Carte')), logbook, link('/ecrire', 'miennes', [h('span.court', {}, tr('Jeter')), h('span.long', {}, tr('Jeter une capsule'))], 'a.bouton'))),
     hit ? hit.page(hit.m![1]) : h('main.page', {}, h('h1', {}, tr('Rien à cet endroit')), h('p', {}, h('a', { href: '/carte' }, tr('Revenir à la carte')))),
   );

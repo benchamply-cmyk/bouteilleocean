@@ -55,7 +55,7 @@
       ["expo-font", { "fonts": ["./assets/polices/ArchivoExpanded-Black.ttf", "./assets/polices/AlegreyaSans-Medium.ttf", "./assets/polices/AlegreyaSans-MediumItalic.ttf", "./assets/polices/AlegreyaSans-Bold.ttf", "./assets/polices/ShantellSans-Medium.ttf", "./assets/polices/ShantellSans-Bold.ttf"] }],
       "expo-video",
       "@react-native-community/datetimepicker",
-      ["expo-splash-screen", { "image": "./assets/ouverture.png", "imageWidth": 160, "backgroundColor": "#ECC55C", "dark": { "image": "./assets/ouverture-nuit.png", "backgroundColor": "#0B3142" } }]
+      ["expo-splash-screen", { "image": "./assets/ouverture.png", "imageWidth": 160, "backgroundColor": "#FFFBF1", "dark": { "image": "./assets/ouverture-nuit.png", "backgroundColor": "#0B3142" } }]
     ]
   }
 }

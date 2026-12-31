@@ -54,7 +54,7 @@ p { margin: 0 0 .8em; } a { color: var(--accent); } strong { font-weight: 700; }
 .haut nav a.bouton { min-height: 48px; color: #12485F; }
 .haut :focus-visible { outline-color: var(--jaune); }
 .haut .entrer { display: flex; align-items: center; min-height: 44px; margin-left: auto; color: #fff; text-decoration: none; } .haut nav a[hidden] { display: none; }
-.marque { margin-right: auto; font: 700 1.55rem/1 var(--titre); color: var(--or); text-decoration: none; } .marque img { display: none; }
+.marque { margin-right: auto; text-decoration: none; } .marque img { display: block; width: auto; height: 38px; }
 
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; } button:disabled { cursor: default; }
@@ -280,7 +280,7 @@ h1.ecrit, h2.ecrit, h3.ecrit, strong.ecrit { font-style: normal; }
 
 /* Fenêtre étroite ou téléphone : l'océan passe en haut, et la feuille glisse par-dessus, avec ses deux coins ronds. */
 @media (max-width: 820px) {
-  :root { --marge: 22px; --mer: 0px; --bande: 20dvh; --haut: 72px; } .haut { gap: .8rem; } .haut nav { gap: .9rem; } .marque { font-size: 1.35rem; }
+  :root { --marge: 22px; --mer: 0px; --bande: 20dvh; --haut: 72px; } .haut { gap: .8rem; } .haut nav { gap: .9rem; } .marque img { height: min(34px, 9vw); }
   #app::before { position: absolute; inset: var(--haut) 0 auto; width: auto; height: calc(var(--bande) + var(--rond)); } #app { position: relative; }
   .page { margin: var(--bande) 0 0; border-radius: var(--rond) var(--rond) 0 0; padding-top: 1.8rem; }
   .chasse { flex-direction: column; height: auto; padding: 0; } .chasse::after { content: none; } .chasse > .fond { width: 100%; height: calc(var(--mer-haut, 46dvh) + var(--rond)); margin: 0 0 calc(-1 * var(--rond)); transition: height .45s cubic-bezier(.3, .7, .2, 1); }
