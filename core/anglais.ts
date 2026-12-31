@@ -1160,7 +1160,7 @@ export const EN: Record<string, string> = {
   'Bientôt': 'Soon',
   'Le voyage commence. Les premières images arrivent {0} jours après le départ.': 'The voyage is starting. The first images appear {0} days after departure.',
   'Aucun voyage en cours pour l\'instant.': 'No voyage under way for now.',
-  'Image créée par Bottle Earth, sur le vrai relief. Voilier d\'exemple.': 'Image made by Bottle Earth, on the real terrain. Sample sailboat.',
+  'Image créée par Bottle Earth, sur le vrai relief. Catamaran modélisé d\'après ses cotes.': 'Image made by Bottle Earth, on the real terrain. Catamaran modelled from its dimensions.',
   'Revivre le voyage': 'Relive the voyage',
   'Avancer dans le voyage': 'Move through the voyage',
   'Arrivée, jour {0}.': 'Arrived, day {0}.',

@@ -1,6 +1,6 @@
 import { useIsFocused } from '@react-navigation/native';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentRef } from 'react';
 import { Linking, Platform, ScrollView, Text, Vibration, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
@@ -94,6 +94,7 @@ function Fiche({ route, navigation, playing, breakOpen }: Props<'bouteille'> & {
     }
   });
 
+  const end = useRef<ComponentRef<typeof View>>(null);
   const marche = useMarche(id, b, !!known || !!o);
   const light = useIsFocused() ? <StatusBar style="light" /> : null;
   useLayoutEffect(() => { navigation.setOptions({ headerRight: () => <RondPartager thing={bottleThing(LINKS, b ?? { id, lat: 0, lon: 0, place: '' }, prive ? linkOf(id) : undefined)} /> }); }, [navigation, id, b, prive]);
@@ -103,6 +104,7 @@ function Fiche({ route, navigation, playing, breakOpen }: Props<'bouteille'> & {
     <Page key="ouverte">
       {light}
       <Letter heading={o.receipt ? tr('Tu l\'as trouvée.') : tr('Ta bouteille est bien là.')} found={o.receipt ? findOf(id)?.found_at : undefined} o={o} report={(r) => api('POST', `${pathOf(id)}/report`, { ...r, receipt: o.receipt })} />
+      <View ref={end} collapsable={false} style={{ marginTop: -18 }} />
       <Voyages legs={o.legs} />
       {prive ? <MonChemin o={o} /> : null}
       {o.receipt ? <>
@@ -114,7 +116,7 @@ function Fiche({ route, navigation, playing, breakOpen }: Props<'bouteille'> & {
       {needsNetwork(o.files) ? <Text style={T.doux}>{tr('Un fichier de cette bouteille ne se lit qu\'avec du réseau.')}</Text> : null}
       {o.next.length ? <View style={S.bloc}><Text accessibilityRole="header" style={T.h2}>{tr('Le parcours continue')}</Text><Text style={T.doux}>{tr('Cette étape n\'apparaît que pour toi, sur cet appareil et dans ton compte.')}</Text>
         {o.next.map((n) => <Button key={n.id} label={nameOf(n)} onPress={() => navigation.push('bouteille', { id: n.id })} />)}</View> : null}
-      <Garder what={prive ? { secret: secretOf(id), receipt: o.receipt || undefined } : { id, receipt: o.receipt || undefined }} ask={first && !!o.receipt && !playing} />
+      <Garder what={prive ? { secret: secretOf(id), receipt: o.receipt || undefined } : { id, receipt: o.receipt || undefined }} ask={first && !!o.receipt && !playing} end={end} />
       {o.receipt && !prive && session.get() ? <View style={S.bloc}>
         <Confirm label={tr("Bloquer cette personne")} sure={tr("Ne plus voir ses bouteilles, ni elle les tiennes ?")} act={() => run(async () => { await block({ bottle_id: id }); navigation.popToTop(); })} />
         <Status say={say} />

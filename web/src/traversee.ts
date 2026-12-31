@@ -70,7 +70,7 @@ export function tripPage(): HTMLElement {
   function play(t: Trip): void {
     const c = course(t), last = t.last!, here = stopAt(t, c, c.total), film = c.total >= FILM_NM;
     let scene: Scene | null = null, playing = false, paused = false, done = 0, clock = 0, turn = 0;
-    const credit = h('p.credit-image', {}, tr('Image créée par Bottle Earth, sur le vrai relief. Voilier d\'exemple.'));
+    const credit = h('p.credit-image', {}, tr('Image créée par Bottle Earth, sur le vrai relief. Catamaran modélisé d\'après ses cotes.'));
     const start = h('button.plein', { type: 'button', hidden: true, onclick: () => void run() }, tr('Revivre le voyage'));
     const legend = h('div.recit', { 'aria-live': 'polite', hidden: true }), head = h('h2'), under = h('p');
     legend.append(head, under);
@@ -128,7 +128,7 @@ export function tripPage(): HTMLElement {
         page.classList.remove('film');
         scene!.state.view = 'cote'; scene!.state.miles = c.total;
         rest.forEach((r) => { r.hidden = false; });
-        credit.textContent = tr('Image créée par Bottle Earth, sur le vrai relief. Voilier d\'exemple.');
+        credit.textContent = tr('Image créée par Bottle Earth, sur le vrai relief. Catamaran modélisé d\'après ses cotes.');
         legend.hidden = bar.hidden = true;
       });
       start.focus();

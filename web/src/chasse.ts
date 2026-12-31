@@ -146,7 +146,7 @@ export function approach(b: PublicBottle, { panel, back, base, url, me, moved, o
         };
         // Relire ne rejoue pas l'ouverture. Si la personne a changé de bouteille entre-temps, rien ne se joue.
         if (known || !status.isConnected) show(); else await breakOpen(show);
-        if (!known && o.receipt && page.isConnected) offerCopy(copy(o));
+        if (!known && o.receipt && page.isConnected) offerCopy(copy(o), page.querySelector<HTMLElement>('.papier'));
       } catch (e) {
         button.disabled = false; gesture(); status.className = 'etat erreur'; status.textContent = (e as Error).message;
         follow?.();
