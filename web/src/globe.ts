@@ -86,7 +86,7 @@ export async function globe(key: string, ev: MapEvents, start: Sight, failed: ()
       pin.append(h('img.repere', { src: PIN_URL, alt: m.label, width, height, style: `padding:${Math.max(0, TOUCH - height)}px ${Math.max(0, (TOUCH - width) / 2)}px 0` }));
       pin.addEventListener('gmp-click', (e) => { e.stopPropagation(); ev.onSelect?.(m.id); });
       if (!m.radius) return [pin];
-      return [new lib.Polygon3DElement({ path: circlePoints(m, m.radius).map(at), altitudeMode: 'CLAMP_TO_GROUND', fillColor: 'rgba(236, 197, 92, 0.3)', strokeColor: '#12485F', strokeWidth: 3 }), pin];
+      return [new lib.Polygon3DElement({ path: circlePoints(m, m.radius).map(at), altitudeMode: 'CLAMP_TO_GROUND', fillColor: 'rgba(255, 212, 71, 0.3)', strokeColor: '#063A4F', strokeWidth: 3 }), pin];
     })];
     map.append(...layers);
   };
@@ -115,7 +115,7 @@ export async function globe(key: string, ev: MapEvents, start: Sight, failed: ()
     },
     setTrace(lines) {
       trace.forEach((l) => l.remove());
-      trace = lines.filter((l) => l.points.length > 1).map((l) => new lib.Polyline3DElement({ path: l.points.map(([lat, lng]) => ({ lat, lng })), altitudeMode: 'CLAMP_TO_GROUND', strokeColor: '#ECC55C', strokeWidth: 9, outerColor: '#12485F', outerWidth: 0.4 }));
+      trace = lines.filter((l) => l.points.length > 1).map((l) => new lib.Polyline3DElement({ path: l.points.map(([lat, lng]) => ({ lat, lng })), altitudeMode: 'CLAMP_TO_GROUND', strokeColor: '#FFD447', strokeWidth: 9, outerColor: '#063A4F', outerWidth: 0.4 }));
       map.append(...trace);
     },
     center(p, zoom = 40) { fly({ p, km: zoom >= 1000 ? 1 : zoom >= 40 ? 30 : 1500 }); },

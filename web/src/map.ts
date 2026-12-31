@@ -29,8 +29,6 @@ export interface MapView {
   center(p: Point, zoom?: number): void;
   sight(): Sight;
   look(s: Sight): void;
-  /** Le repère le plus proche du centre, dans la fenêtre : la bulle de guidage l'entoure. */
-  spot?(): { x: number; y: number } | null;
   /** Un geste est en cours : changer de carte l'interromprait. */
   held?(): boolean;
 }
@@ -234,13 +232,6 @@ export class CoastMap implements MapView {
     });
   }
 
-  spot() {
-    const at = this.el.getBoundingClientRect(), far = (s: { x: number; y: number }) => Math.hypot(s.x - at.width * .42, s.y - at.height * .45);
-    const all = this.groups(), alone = all.filter((g) => g.items.length === 1);
-    const s = (alone.length ? alone : all).map((g) => this.toScreen(g)).sort((a, b) => far(a) - far(b))[0];
-    // La pointe du repère est sur le lieu : on entoure sa tête.
-    return s ? { x: at.left + s.x, y: at.top + s.y - (alone.length ? 20 : 0) } : null;
-  }
   private groups() { return this.grouped(this.markers, this.scale, this.selected); }
 
   private tap(x: number, y: number) {
@@ -342,7 +333,7 @@ export class CoastMap implements MapView {
       if (s.x < -200 || s.x > w + 200 || s.y < -200 || s.y > hgt + 200) { if (!m.radius) continue; }
       if (items.length > 1) {
         g.beginPath(); g.arc(s.x, s.y, size.group / 2, 0, 7); g.fillStyle = NUIT; g.fill(); g.strokeStyle = ink.halo; g.lineWidth = 2.6; g.stroke();
-        g.fillStyle = JAUNE; g.font = `700 ${groupFont(items.length, size.group)}px "Alegreya Sans", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(items.length), s.x, s.y + 1);
+        g.fillStyle = JAUNE; g.font = `700 ${groupFont(items.length, size.group)}px Archivo, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(items.length), s.x, s.y + 1);
         continue;
       }
       if (m.radius) {

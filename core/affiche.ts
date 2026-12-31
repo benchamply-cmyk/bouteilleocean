@@ -1,19 +1,20 @@
-/** Le style commun au site et à l'app : couleurs, taille des grands titres, affichettes des bouteilles et lancer. */
+/** Le style « Affiche », commun au site et à l'app : couleurs, taille des grands titres, affichettes des bouteilles et lancer. */
 
-export const JAUNE = '#ECC55C', NUIT = '#12485F', BLANC = '#FFFFFF';
+export const JAUNE = '#FFD447', NUIT = '#063A4F', BLANC = '#FFFFFF';
 
 // ---------- Grands titres ----------
 
-/** Largeur des lettres d'Alegreya Sans grasse, en centièmes du corps. Un caractère absent compte pour une lettre large. */
-const WIDE: Record<string, number> = { a: 49, b: 53, c: 39, d: 53, e: 48, f: 33, g: 50, h: 54, i: 27, j: 29, k: 50, l: 27, m: 81, n: 53, o: 50, p: 52, q: 52, r: 35, s: 39, t: 34, u: 53, v: 45, w: 70, x: 47, y: 45, z: 43,
-  A: 60, B: 58, C: 52, D: 66, E: 51, F: 46, G: 60, H: 70, I: 30, J: 34, K: 59, L: 44, M: 80, N: 70, O: 65, P: 56, Q: 65, R: 59, S: 50, T: 51, U: 64, V: 59, W: 91, X: 63, Y: 56, Z: 55,
-  0: 53, 1: 36, 2: 48, 3: 44, 4: 51, 5: 44, 6: 49, 7: 44, 8: 50, 9: 49, ' ': 16, '\'': 21, '’': 21, '.': 23, ',': 23, '-': 31, '°': 30, '«': 43, '»': 43, '!': 27, '?': 34, ':': 23, œ: 77, Œ: 87, æ: 70, Æ: 87 };
-const width = (text: string) => [...text].reduce((n, c) => n + (WIDE[c] ?? WIDE[c.normalize('NFD')[0]] ?? 70) / 100, 0);
+/** Largeur des capitales d'Archivo Expanded Black, en centièmes du corps. Un caractère absent compte pour une capitale moyenne. */
+const WIDE: Record<string, number> = { A: 95, B: 93, C: 94, D: 93, E: 86, F: 81, G: 101, H: 101, I: 40, J: 76, K: 99, L: 79, M: 118, N: 101, O: 101, P: 86, Q: 101, R: 94, S: 88, T: 88, U: 99, V: 94, W: 123, X: 96, Y: 97, Z: 88,
+  0: 81, 1: 73, 2: 81, 3: 81, 4: 82, 5: 81, 6: 81, 7: 76, 8: 83, 9: 81, ' ': 29, '\'': 32, '’': 32, '.': 38, ',': 38, '-': 42, '°': 40, '«': 64, '»': 64, '!': 39, Œ: 149, Æ: 149 };
+/** Les lettres sont resserrées d'autant, en fraction du corps. */
+export const TIGHT = 0.045;
+const width = (text: string) => [...text.toUpperCase()].reduce((n, c) => n + (WIDE[c] ?? WIDE[c.normalize('NFD')[0]] ?? 101) / 100 - TIGHT, 0);
 
-/** Mesure d'un titre, pour un corps de 1 : son mot le plus long (l'espace insécable ne coupe pas), et la réduction due à sa longueur. */
+/** Mesure d'un titre en capitales, pour un corps de 1 : son mot le plus long (l'espace insécable ne coupe pas), et la réduction due à sa longueur. */
 export function measure(text: string): { word: number; shrink: number } {
   const words = text.trim().split(/[ \n]+/);
-  return { word: Math.max(1, ...words.map(width)), shrink: Math.max(0.5, Math.min(1, Math.sqrt(14 / Math.max(1, width(text.trim()))))) };
+  return { word: Math.max(1, ...words.map(width)), shrink: Math.max(0.36, Math.min(1, Math.sqrt(9 / Math.max(1, width(text.trim()))))) };
 }
 /** Corps d'un titre qui tient dans `room` sans couper un mot, au plus `max`. Sous `min`, un mot trop long passe à la ligne. */
 export function titleSize(text: string, room: number, max: number, min = 22): number {
