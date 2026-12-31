@@ -17,7 +17,7 @@ export const MOTIONS: [Motion, string, string][] = [
   ['maree', tr('Marée'), tr('Les mots montent comme une vague.')]];
 /** Couleurs de chaque papier, les mêmes de jour et de nuit. « Feuille » suit le mode du téléphone. */
 export const PAPER_COLORS: Record<Exclude<Paper, 'feuille'>, { fond: string; encre: string; doux: string; trait: string }> = {
-  affiche: { fond: '#FFD447', encre: '#063A4F', doux: '#17485B', trait: '#C79A17' },
+  affiche: { fond: '#ECC55C', encre: '#12485F', doux: '#17485B', trait: '#C79A17' },
   main: { fond: '#F4FAFB', encre: '#0B5A86', doux: '#335E6E', trait: '#BFD8E2' },
   nuit: { fond: '#042230', encre: '#FFE9A6', doux: '#A9C6D1', trait: '#1F5A70' },
 };

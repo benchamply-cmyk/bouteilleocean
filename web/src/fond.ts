@@ -35,14 +35,14 @@ export function chooseMap(ev: MapEvents, wanted: ReturnType<typeof read3d> = nul
   const coast: CoastMap = new CoastMap({ ...ev, onPick: ev.onPick && ((p) => { ev.onPick!(p); aim = { p, km: Math.min(30, coast.sight().km) }; wake(); }), onMove: () => { aim = null; wake(); } });
   let view: MapView = coast;
   const note = h('p.avis', { role: 'status', hidden: true }), offer = h('div.choix-carte', { hidden: true });
-  const select = h('select', { 'aria-label': tr('Affichage de la carte'), onchange: () => choose(select.value as Vue) }, ...VUES.map(([v, text]) => h('option', { value: v }, text)));
-  const bar = h('div.choix-carte.fait', { hidden: true }, select);
+  const pills = VUES.map(([v, text]) => h('button', { type: 'button', 'aria-pressed': String(v === 'ocean'), onclick: () => choose(v) }, text));
+  const bar = h('div.choix-carte.fait', { hidden: true, role: 'group', 'aria-label': tr('Affichage de la carte') }, ...pills);
   /** Sans connexion, et seulement alors : une petite icône sur la carte. */
   const off = h('button.sans-reseau', { type: 'button', hidden: true, title: tr('Sans connexion. Appuie pour réessayer.'), 'aria-label': tr('Sans connexion. Appuie pour réessayer.') }, menuIcon('coupe'));
   el.append(view.el, bar, note, off, offer);
 
   const say = (text: string) => { note.textContent = text; note.hidden = !text; };
-  const mark = (v: Vue) => { shown = v; select.value = v; };
+  const mark = (v: Vue) => { shown = v; pills.forEach((b, i) => b.setAttribute('aria-pressed', String(VUES[i][0] === v))); };
   /** `follow` à faux : la carte quittée est en panne et ne sait plus où elle regardait. */
   const swap = (next: MapView, follow = true) => {
     if (next === view) return;
@@ -73,7 +73,6 @@ export function chooseMap(ev: MapEvents, wanted: ReturnType<typeof read3d> = nul
     if (v === 'ocean') { asked++; busy = false; retry = null; answer(false); say(''); mark(v); return swap(coast); }
     dead = false;
     if (agreed() === '1') return void show();
-    select.value = shown;
     propose();
   };
   /** Ce qui reste à relancer. Google ou le serveur en panne : la carte dessinée reste, sans rien afficher, et l'essai se refait seul, de plus en plus rarement. */
@@ -135,7 +134,6 @@ export function chooseMap(ev: MapEvents, wanted: ReturnType<typeof read3d> = nul
     } catch {
       if (mine !== asked) return;
       relief = null;
-      select.value = shown;
       // `busy` reste vrai : sans cela, chaque mouvement relancerait un chargement qui échoue.
       broken(() => void show());
     } finally { if (view === made || mine !== asked) made?.el.classList.remove('dessous'); if (made && view !== made) made.el.hidden = true; }
@@ -161,6 +159,7 @@ export function chooseMap(ev: MapEvents, wanted: ReturnType<typeof read3d> = nul
     center(p, z) { view.center(p, z); wake(); },
     goTo(p, km) { aim = { p, km }; if (view === coast) coast.center(p, 40); else view.look(aim); wake(); },
     sight: () => view.sight(),
+    spot: () => view.spot?.() ?? null,
     look(s) { view.look(s); },
   };
 }

@@ -52,7 +52,7 @@ final class Page
     private static function frame(string $title, string $about, string $head, string $main): string
     {
         return '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>' . self::e($title) . ' · Bouteille Ocean</title>'
-            . '<meta name="description" content="' . self::e($about) . '"><meta name="theme-color" content="#063A4F"><link rel="icon" href="/icone.svg" type="image/svg+xml"><link rel="stylesheet" href="/style.css">' . $head . '</head>'
+            . '<meta name="description" content="' . self::e($about) . '"><meta name="theme-color" content="#12485F"><link rel="icon" href="/icone.svg" type="image/svg+xml"><link rel="stylesheet" href="/style.css">' . $head . '</head>'
             . '<body class="vitrine"><header class="haut"><a class="marque" href="/"><img src="/icone.svg" alt="" width="32" height="32">Bouteille Ocean</a><nav><a href="/carte">La carte</a><a href="/ecrire">Écrire</a></nav></header>'
             . '<main class="page">' . $main . '</main><footer class="bas"><a href="/conditions">Conditions</a><a href="/confidentialite">Confidentialité</a><a href="/mentions-legales">Mentions légales</a><a href="mailto:' . self::MAIL . '">Nous écrire</a></footer></body></html>';
     }

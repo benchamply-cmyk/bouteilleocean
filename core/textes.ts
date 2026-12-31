@@ -140,7 +140,7 @@ const MENTIONS: Doc = { title: tr('Mentions légales'), path: '/mentions-legales
     tr('Pour un contenu illicite, le plus rapide est le lien « Signaler ce message », sous chaque bouteille ouverte. Sinon, écris-nous avec l\'adresse de la page et le motif.'),
   ] },
   { title: tr('Crédits'), items: [
-    tr('Côtes et pays : Natural Earth, domaine public. Recherche d\'adresse : données © les contributeurs d\'OpenStreetMap, licence ODbL. Photos : Ryan McGilchrist, Quino Al et Atlantios, sous licence CC0. Police Archivo, sous licence OFL.'),
+    tr('Côtes et pays : Natural Earth, domaine public. Relief et fonds marins : tuiles Terrain Tiles de Mapzen, données NOAA et USGS. Recherche d\'adresse : données © les contributeurs d\'OpenStreetMap, licence ODbL. Photos : Ryan McGilchrist, Quino Al et Atlantios, sous licence CC0. Polices Alegreya Sans, IM Fell et Archivo, sous licence OFL.'),
   ] },
 ] };
 

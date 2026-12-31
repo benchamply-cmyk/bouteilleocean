@@ -12,6 +12,7 @@ import type { Place } from '../../core/types.ts';
 import { brokenSize, pinSize, TOUCH } from '../../core/affiche.ts';
 import { useOffline } from './reseau';
 import { C, F, useLook } from './ui';
+import { Atlas } from './atlas';
 import { ChoixVue } from './vues';
 import { Globe } from './globe';
 import type { GlobeState } from '../../core/globe.ts';
@@ -124,13 +125,17 @@ function Grappe({ at, n, size, onPress }: { at: Point; n: number; size: number; 
 export type Carte = { animateToRegion(r: Region, ms?: number): void };
 
 export const Plan = forwardRef<Carte, Omit<MapViewProps, 'style'> & { pins: Pin[]; onPin?: (id: string) => void; /** Bouteilles au même endroit : zoomer ne les sépare pas. */ onStack?: (ids: string[]) => void; /** Toutes les bouteilles depuis le début, en petits points. */ dots?: Dot[]; /** Trace du bateau. */ trace?: TraceLine[]; /** Itinéraire calculé par Google, dont les règles ne permettent de le montrer que sur sa carte. */ route?: Point[]; /** Itinéraire : le plan des rues de Google, sans 3D ni choix d'affichage. */ streets?: boolean; /** Position de la personne, pour le globe. */ me?: Point | null; /** Affichage d'ouverture, choisi par un bouton de la page. */ start?: Vue; /** Commandes posées sur la carte, avec le choix de l'affichage. */ bar?: (views: ReactElement) => ReactNode; style?: StyleProp<ViewStyle> }>(function Plan({ pins, onPin, onStack, dots, trace, route, streets, me, start, bar, style, ...more }, ref) {
-  const off = useOffline(), [region, setRegion] = useState(more.initialRegion);
+  const off = useOffline(), { sombre } = useLook(), [region, setRegion] = useState(more.initialRegion);
   // Null : le dessin de Bouteille Ocean, jusqu'au premier mouvement. Choisi dans le menu, il reste, et s'en souvient.
   const [pick, setPick] = useState<Vue | null>(() => start ?? (load<string>('carte-vue', '') === 'ocean' ? 'ocean' : null)), [up, setUp] = useState(false), [fly, setFly] = useState<GlobeState['fly']>(null), last = useRef(more.initialRegion), first = useRef<Region | null>(null);
   const map = useRef<MapView>(null), { width, height } = useWindowDimensions();
+  // Notre carte se dessine dans l'app. Celle du téléphone sert aux rues, et de secours si l'autre ne s'ouvre pas.
+  const [glide, setGlide] = useState<GlobeState['fly']>(null), [lost, setLost] = useState(false), plain = !!streets || lost;
+  const slide = (p: Point, km: number) => setGlide((old) => ({ p, km, n: (old?.n ?? 0) + 1 }));
   // Le globe suit les mêmes demandes que la carte dessinée, cachée dessous.
   const go = (r: Region, ms?: number) => {
     map.current?.animateToRegion(r, ms);
+    if (!plain) { last.current = r; slide({ lat: r.latitude, lon: r.longitude }, r.latitudeDelta * 111); }
     setFly((old) => ({ p: { lat: r.latitude, lon: r.longitude }, km: r.latitudeDelta * 111, n: (old?.n ?? 0) + 1 }));
   };
   useImperativeHandle(ref, () => ({ animateToRegion: go }), []);
@@ -147,9 +152,10 @@ export const Plan = forwardRef<Carte, Omit<MapViewProps, 'style'> & { pins: Pin[
   const asked = useRef(false);
   useEffect(() => { if (!globe) { setUp(false); setFly(null); } }, [globe]);
   const sight = useRef<{ p: Point; km: number } | null>(null);
-  const flat = () => { const s = sight.current; sight.current = null; if (s) map.current?.animateToRegion(around(s.p, Math.min(s.km, 9000)), 0); };
+  const flat = () => { const s = sight.current; sight.current = null; if (!s) return; map.current?.animateToRegion(around(s.p, Math.min(s.km, 9000)), 0); if (!plain) { last.current = around(s.p, s.km); slide(s.p, s.km); } };
   const choose = (v: Vue) => { save('carte-vue', v === 'ocean' ? v : ''); if (globe && v === 'ocean') flat(); asked.current = v === 'globe'; setPick(v); };
-  const globePins = useMemo(() => (globe ? pins.map((p) => ({ id: p.id, label: p.label, lat: p.lat, lon: p.lon, radius: zone(p) / 1000, done: p.done })) : []), [globe, pins]);
+  const globePins = useMemo(() => (globe || !plain ? pins.map((p) => ({ id: p.id, label: p.label, lat: p.lat, lon: p.lon, radius: zone(p) / 1000, done: p.done })) : []), [globe, plain, pins]);
+  const touched = (p: Point) => { more.onPress?.({ nativeEvent: { coordinate: { latitude: p.lat, longitude: p.lon } } } as MapPressEvent); };
   const settle = (next: Region, gesture?: boolean) => {
     last.current = next; setScale(world(next)); setRegion((old) => (!old || moved(old, next) ? next : old));
     // La première position annoncée est celle de l'ouverture, pas un mouvement.
@@ -158,7 +164,10 @@ export const Plan = forwardRef<Carte, Omit<MapViewProps, 'style'> & { pins: Pin[
   };
   return (
     <View style={[{ flex: 1 }, style]}>
-      <MapView ref={map} provider={GOOGLE ? PROVIDER_GOOGLE : undefined} style={{ flex: 1 }} rotateEnabled={false} pitchEnabled={false} onRegionChangeComplete={(next, how) => settle(next, how?.isGesture)} {...more} onPress={more.onPress && ((e) => { more.onPress!(e); if (pick === null) setPick('globe'); })}>
+      {plain ? null : <Atlas markers={globePins} trace={trace} dots={up ? undefined : dots} user={me && { lat: me.lat, lon: me.lon }} fly={glide} pad={{ top: more.mapPadding?.top ?? 0, bottom: more.mapPadding?.bottom ?? 0 }} dark={sombre}
+        sight={{ p: { lat: more.initialRegion!.latitude, lon: more.initialRegion!.longitude }, km: more.initialRegion!.latitudeDelta * 111 }} onPin={onPin} onStack={onStack} onFail={() => setLost(true)}
+        onPoint={(p) => { if (!more.onPress) return; touched(p); if (pick === null) setPick('globe'); }} onSight={(s) => { last.current = around(s.p, s.km); if (pick === null) setPick('globe'); }} />}
+      {plain ? <MapView ref={map} provider={GOOGLE ? PROVIDER_GOOGLE : undefined} style={{ flex: 1 }} rotateEnabled={false} pitchEnabled={false} onRegionChangeComplete={(next, how) => settle(next, how?.isGesture)} {...more} initialRegion={last.current} onPress={more.onPress && ((e) => { more.onPress!(e); if (pick === null) setPick('globe'); })}>
         {drawn && region ? <Coasts region={region} /> : null}
         {trace ? <Trajet lines={trace} /> : null}
         {dots && !up ? thin(dots, 400).map((d) => <Petit key={`${d.key} ${d.opened}`} d={d} />) : null}
@@ -170,10 +179,10 @@ export const Plan = forwardRef<Carte, Omit<MapViewProps, 'style'> & { pins: Pin[
             <Repere p={p} width={size.width} height={size.height} onPress={onPin && (() => onPin(p.id))} />
           </Fragment>
         ))}
-      </MapView>
+      </MapView> : null}
       {globe ? <Globe trace={trace} dots={dots} markers={globePins} user={me && { lat: me.lat, lon: me.lon }} fly={up ? fly : null} low={(more.mapPadding?.bottom ?? 0) + 14} onShown={() => { setFly(null); setUp(true); }}
         sight={() => { const r = last.current ?? more.initialRegion!; return { p: { lat: r.latitude, lon: r.longitude }, km: r.latitudeDelta * 111 }; }} onPin={onPin} onStack={onStack} onSight={(s) => { sight.current = s; }}
-        onPoint={more.onPress && ((p) => more.onPress!({ nativeEvent: { coordinate: { latitude: p.lat, longitude: p.lon } } } as MapPressEvent))}
+        onPoint={more.onPress && touched}
         onFail={() => { flat(); setPick('ocean'); if (asked.current) Alert.alert(tr('Le globe 3D ne se charge pas. Réessaie plus tard.')); }} /> : null}
       {streets ? null : bar ? bar(<ChoixVue vue={vue} onPick={choose} />) : <View style={{ position: 'absolute', top: 10, right: 10 }}><ChoixVue vue={vue} onPick={choose} /></View>}
     </View>

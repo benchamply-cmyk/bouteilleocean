@@ -24,7 +24,7 @@ export function steps(first: number, last: number, max = 60): number[] {
 }
 
 /** Couleurs des points, les mêmes partout : jetée, puis ouverte. */
-export const TEINTE = { jetee: '#FFD447', ouverte: '#5FE3D0' } as const;
+export const TEINTE = { jetee: '#ECC55C', ouverte: '#FF9270' } as const;
 /** Au-delà de `max`, les points voisins se confondent : le globe ne saurait pas en porter des milliers. Une case où l'une est ouverte prend sa couleur. */
 export function thin(dots: Dot[], max: number): Dot[] {
   for (let cell = 0.05, out = dots; ; cell *= 2) {

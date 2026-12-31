@@ -10,6 +10,7 @@
     "test": "node --test test/*.test.ts",
     "test:server": "php server/tests/run.php",
     "build": "node scripts/build.mjs",
+    "carte-app": "node scripts/carte-app.mjs",
     "check": "npm run typecheck && npm test && npm run test:server && npm run build"
   },
   "devDependencies": {

@@ -43,12 +43,12 @@ const JOUR = {
   /** Fond des pages. */ fond: C.jaune as string, /** Fond de ce qui se lit longtemps. */ feuille: C.blanc as string, /** Champs et cartes posés dessus. */ carte: C.blanc as string, /** Bas de la fiche. */ panneau: C.jaune as string, /** Barres du haut et du bas. */ barre: C.nuit as string,
   encre: C.nuit as string, titre: C.nuit as string, bord: C.nuit as string, trait: C.trait as string, efface: '#4C6B77',
   /** Boutons et choix pleins, et ce qui s'écrit dessus. */ plein: C.nuit as string, surPlein: C.jaune as string, surPleinTexte: C.blanc as string,
-  /** Carte dessinée par l'app. */ mer: '#1C5468', terre: C.jaune as string, cote: C.nuit as string,
+  /** Carte dessinée par l'app. */ mer: '#0F4861', terre: '#357E88', cote: '#F4D06F',
 };
 export type Palette = typeof JOUR;
 const SOMBRE: Palette = {
   fond: '#042230', feuille: '#07303F', carte: '#0F4154', panneau: '#0F4154', barre: '#042230', encre: '#DDEBF0', titre: C.jaune, bord: '#6FA3B5', trait: '#1F5A70', efface: '#9DBAC5',
-  plein: C.jaune, surPlein: C.nuit, surPleinTexte: C.nuit, mer: '#042230', terre: '#0F4154', cote: '#3F7F96',
+  plein: C.jaune, surPlein: C.nuit, surPleinTexte: C.nuit, mer: '#08283B', terre: '#194050', cote: '#D2AE50',
 };
 const PHOTO: Palette = { ...JOUR, encre: C.blanc, titre: C.jaune, bord: C.blanc, plein: C.jaune, surPlein: C.nuit, surPleinTexte: C.nuit };
 /** Styles qui dépendent des couleurs : préparés une fois par palette. */
