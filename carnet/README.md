@@ -10,13 +10,13 @@ Un blog de voyage écrit à plusieurs, sur WordPress. Indépendant de l'app Bout
 
 ## Installer chez OVH
 
-1. Espace client OVH › Hébergement › Multisite : ajouter le sous-domaine choisi, avec un dossier à lui (`carnet`), et le SSL. **Ne pas utiliser `www`** : l'API de Bouteille Océan y est.
-2. Modules en 1 clic : installer WordPress sur ce sous-domaine, en français, de préférence dans une base séparée.
+1. Acheter le domaine du carnet, à part de bouteilleocean.com. Espace client OVH › Hébergement › Multisite : l'ajouter avec un dossier à lui (`carnet`) et le SSL. **Ne pas utiliser `www`** : l'API de Bouteille Océan y est. Un hébergement séparé convient aussi, et isole mieux les deux sites.
+2. Modules en 1 clic : installer WordPress sur ce domaine, en français, de préférence dans une base séparée.
 3. `./carnet/construire.sh` crée `dist-carnet/carnet.zip` et `dist-carnet/carnet-equipage.zip`.
 4. Dans WordPress : Apparence › Thèmes › Ajouter › Téléverser `carnet.zip`, activer. Puis Extensions › Ajouter › Téléverser `carnet-equipage.zip`, activer.
 5. Réglages › Général : titre, fuseau horaire. Supprimer le texte et la page d'exemple.
 6. Menu **Équipage** : la ligne « Protection des fichiers internes vérifiée » doit paraître. Sinon, ne rien envoyer de confidentiel.
-7. Inviter une première personne et vérifier que son e-mail arrive : la connexion par code en dépend. S'il tombe dans les indésirables, installer une extension SMTP reliée à une vraie boîte.
+7. Inviter une première personne et vérifier que son e-mail arrive : la connexion par code en dépend. S'il tombe dans les indésirables, installer une extension SMTP reliée à une vraie boîte, de préférence à l'adresse du nouveau domaine.
 
 ## Sauvegarder
 
@@ -71,4 +71,4 @@ GPL 2.0 ou ultérieure pour ce dossier, comme WordPress l'exige d'une extension 
 
 ## Historique
 
-- **v0.1** : première version, non mise en ligne.
+- **v0.1** : première version, non mise en ligne. Adresse décidée : un domaine à part.
