@@ -4,7 +4,7 @@ import { api } from './api';
 import { changed, load, save, session } from './stock';
 
 /** Bouteilles trouvées avec cet appareil. Le reçu prouve la découverte et permet de relire la bouteille de n'importe où. */
-export type Found = { bottle_id: string; receipt: string; lat: number; lon: number; found_at: string; num: number | null; title: string; signed: boolean; /** Lien d'une bouteille privée, donné par le compte. */ secret?: string | null };
+export type Found = { bottle_id: string; receipt: string; lat: number; lon: number; found_at: string; num: number | null; title: string; signed: boolean; /** Ouverte sans être sur place. */ far?: boolean; /** Lien d'une bouteille privée, donné par le compte. */ secret?: string | null };
 type Step = PublicBottle & { previous: string };
 
 const FINDS = 'trouvailles', PENDING = 'recus-en-cours', STEPS = 'etapes';
@@ -41,7 +41,7 @@ export function remember(o: Opened, at?: string): void {
   save(STEPS, [...steps().filter((s) => s.previous !== o.id), ...o.next.map((b) => ({ ...b, previous: o.id }))]);
   if (o.receipt) {
     const old = findOf(o.id);
-    const f: Found = { bottle_id: o.id, receipt: o.receipt, lat: o.lat, lon: o.lon, num: o.num, title: o.title, found_at: old?.found_at ?? at ?? new Date().toISOString(), signed: o.signed || (old?.signed ?? false) };
+    const f: Found = { bottle_id: o.id, receipt: o.receipt, lat: o.lat, lon: o.lon, num: o.num, title: o.title, found_at: old?.found_at ?? at ?? new Date().toISOString(), far: o.far, signed: o.signed || (old?.signed ?? false) };
     save(FINDS, [...localFinds().filter((q) => q.bottle_id !== o.id), f]);
   }
   changed();

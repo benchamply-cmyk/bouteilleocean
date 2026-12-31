@@ -53,8 +53,7 @@ export function LettrePrivee({ route, navigation }: Props<'lettre'>) {
   const id = `lettre-${codeOf(secret) ?? secret}`;
   const here = b.status === 'ouverte', open = here && (opened || !b.card), card = b.card, text = card ? closedText(card) : [], left = card ? contents(hiddenFiles(card)) : '';
   return (<>
-    <Page>
-      {open ? null : <Depart text={tr`${(card ?? b).from || tr('Quelqu\'un')} t'a envoyé une bouteille`} max={70} />}
+    <Page head={open ? undefined : <Depart text={tr`${(card ?? b).from || tr('Quelqu\'un')} t'a envoyé une bouteille`} />}>
       {open ? <Letter heading={b.to ? tr`${b.to}, cette bouteille est pour toi` : tr('Cette bouteille est pour toi')} o={b} report={(r) => api('POST', `/b/${encodeURIComponent(secret)}/report`, r)} /> : here ? null : <Text style={T.p}>{tr`Elle est encore en mer. Reviens l'ouvrir le ${day(b.arrives_at)}.`}</Text>}
       {!open && card ? <View style={S.bloc}>
         {card.title ? <Nom said={card.title} or="" /> : null}
@@ -71,7 +70,7 @@ export function LettrePrivee({ route, navigation }: Props<'lettre'>) {
       </> : null}
       {open ? <FicheLieu b={b} /> : null}
       {open ? <Garder what={{ secret }} ask={!film} /> : null}
-      <View style={{ height: 240, overflow: 'hidden' }}><Plan pins={[{ id: secret, lat: b.lat, lon: b.lon, label: b.title || tr('Point de départ'), place: b.place }]} initialRegion={around(b, 300)} /></View>
+      <View style={{ height: 240, borderRadius: 14, overflow: 'hidden' }}><Plan pins={[{ id: secret, lat: b.lat, lon: b.lon, label: b.title || tr('Point de départ'), place: b.place }]} initialRegion={around(b, 300)} /></View>
       <Text style={T.doux}>{tr`Jetée le ${day(b.thrown_at)}, ${b.place === 'exacte' ? '' : tr('vers ')}${formatPos(b)}`}</Text>
     </Page>
     {film ? <Ouverture onFull={() => setOpened(true)} onDone={() => setFilm(false)} /> : null}

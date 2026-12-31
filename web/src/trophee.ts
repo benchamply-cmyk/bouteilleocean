@@ -22,7 +22,7 @@ function lines(c: CanvasRenderingContext2D, text: string, width: number, max: nu
 
 /** Dessine l'image sur l'appareil : rien n'est envoyé. */
 export async function drawTrophy(t: Trophy): Promise<HTMLCanvasElement> {
-  const [sea, bottle] = await Promise.all([picture('/images/soir.webp'), picture('/images/pose.webp'), document.fonts.load('900 100px "Archivo Large"'), document.fonts.load('700 40px Archivo')]);
+  const [sea, bottle] = await Promise.all([picture('/images/soir.webp'), picture('/images/pose.webp'), document.fonts.load('700 100px "Alegreya Sans"'), document.fonts.load('500 40px "Alegreya Sans"')]);
   const el = h('canvas', { width: W, height: H }), c = el.getContext('2d')!;
   const k = Math.max(W / sea.width, H / sea.height);
   c.drawImage(sea, (W - sea.width * k) * 0.32, (H - sea.height * k) / 2, sea.width * k, sea.height * k);
@@ -32,25 +32,24 @@ export async function drawTrophy(t: Trophy): Promise<HTMLCanvasElement> {
   c.textBaseline = 'alphabetic';
   // Titre d'affiche, en trois lignes au plus.
   let size = 128;
-  const title = trophyHead(t).toUpperCase(), titled = () => { c.font = `900 ${size}px "Archivo Large", sans-serif`; (c as { letterSpacing?: string }).letterSpacing = `${-size * 0.045}px`; };
+  const title = trophyHead(t), titled = () => { c.font = `700 ${size}px "Alegreya Sans", sans-serif`; };
   titled();
   while (size > 60 && (lines(c, title, W - 2 * PAD, 9).length > 4 || title.split(' ').some((w) => c.measureText(w).width > W - 2 * PAD))) { size -= 4; titled(); }
-  c.fillStyle = '#FFD447';
+  c.fillStyle = '#ECC55C';
   let y = PAD + size * 0.8;
   for (const line of lines(c, title, W - 2 * PAD, 4)) { c.fillText(line, PAD, y); y += size * 0.92; }
   // La bouteille, posée sur l'eau.
   const bh = Math.min(700, H - 200 - (y - size * 0.72)), bw = bh * bottle.width / bottle.height;
   c.drawImage(bottle, W - bw - 60, H - 170 - bh, bw, bh);
   // Ce que la carte montre déjà.
-  (c as { letterSpacing?: string }).letterSpacing = '0px';
   c.fillStyle = '#fff'; y = Math.max(y + 10, 640);
   const room = W - bw - 60 - PAD + 60;
-  if (t.title) { c.font = '700 50px Archivo, sans-serif'; for (const line of lines(c, tr`« ${t.title} »`, room, 3)) { c.fillText(line, PAD, y); y += 60; } y += 12; }
-  c.font = '700 38px Archivo, sans-serif';
+  if (t.title) { c.font = '700 50px "Alegreya Sans", sans-serif'; for (const line of lines(c, tr`« ${t.title} »`, room, 3)) { c.fillText(line, PAD, y); y += 60; } y += 12; }
+  c.font = '700 38px "Alegreya Sans", sans-serif';
   for (const text of [t.from && tr`de ${t.from}`, t.city, day(t.date)]) if (text) for (const line of lines(c, text, room, 2)) { c.fillText(line, PAD, y); y += 50; }
-  c.fillStyle = '#063A4F'; c.fillRect(0, H - 170, W, 170);
-  c.fillStyle = '#fff'; c.font = '700 36px Archivo, sans-serif'; c.fillText(t.letter ? tr('Et si tu jetais la tienne ?') : tr('À toi de chercher la tienne'), PAD, H - 102);
-  c.fillStyle = '#FFD447'; c.font = '900 50px "Archivo Large", sans-serif'; (c as { letterSpacing?: string }).letterSpacing = '-2px'; c.fillText(SITE_NAME, PAD, H - 44);
+  c.fillStyle = '#12485F'; c.fillRect(0, H - 170, W, 170);
+  c.fillStyle = '#fff'; c.font = '700 36px "Alegreya Sans", sans-serif'; c.fillText(t.letter ? tr('Et si tu jetais la tienne ?') : tr('À toi de chercher la tienne'), PAD, H - 102);
+  c.fillStyle = '#ECC55C'; c.font = '700 50px "Alegreya Sans", sans-serif'; c.fillText(SITE_NAME, PAD, H - 44);
   return el;
 }
 

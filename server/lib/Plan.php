@@ -11,11 +11,12 @@ final class Plan
     private const INDEX = 'https://tiles.openfreemap.org/planet';
     /** Tuiles lues au plus pour une carte, et temps total laissé à la lecture, en secondes. */
     private const TILES = 16;
-    private const PATIENCE = 18;
+    private const PATIENCE = 24;
     private const ROADS = ['motorway' => 1, 'trunk' => 1, 'primary' => 1, 'secondary' => 1, 'tertiary' => 1, 'minor' => 2, 'service' => 2, 'busway' => 2, 'raceway' => 2, 'track' => 3, 'path' => 3, 'pier' => 3, 'rail' => 4, 'transit' => 4, 'ferry' => 5];
     private const GREEN = ['wood', 'grass', 'wetland', 'farmland'];
-    /** Au-delà, en octets, les bâtiments ne sont pas gardés : la carte doit rester légère à télécharger. */
+    /** Poids visé, en octets, et part toujours laissée aux maisons : en ville, seules les plus proches de la bouteille sont gardées. */
     private const HEAVY = 700_000;
+    private const HOUSES = 200_000;
 
     /** @param ?Closure(string $url): string $get lecture d'une adresse (remplacée dans les tests) ; '' : rien à cette adresse */
     public function __construct(private ?Closure $get = null) {}
@@ -39,14 +40,18 @@ final class Plan
             if (($x1 - $x0 + 1) * ($y1 - $y0 + 1) <= self::TILES || $z === 0) break;
         }
         $out = ['water' => [], 'sand' => [], 'green' => [], 'streams' => [], 'roads' => [], 'buildings' => [], 'names' => []];
-        $said = [];
+        $said = $houses = [];
+        $only = ['water', 'landcover', 'waterway'];
+        foreach (['chemins' => ['transportation'], 'batiments' => ['building'], 'noms' => ['place', 'mountain_peak', 'water_name', 'transportation_name']] as $k => $names) if (in_array($k, $show, true)) array_push($only, ...$names);
+        // Détail utile : plus la carte est large, moins elle en a besoin.
+        $step = $z >= 13 ? max(1.5, $r / 600) : 12;
         for ($x = $x0; $x <= $x1; $x++) for ($y = max(0, $y0); $y <= min($n - 1, $y1); $y++) {
             if (time() > $end) throw new RuntimeException('Carte : trop long');
             $data = $this->read(str_replace(['{z}', '{x}', '{y}'], [(string)$z, (string)((($x % $n) + $n) % $n), (string)$y], $url));
             if (str_starts_with($data, "\x1f\x8b")) $data = (string)gzdecode($data);
             // Du coin de la tuile vers les mètres. x peut dépasser le bord du monde : la carte reste d'un seul tenant.
             $at = fn(float $px, float $py): array => [(int)round((($x + $px) / $n * 360 - 180 - $lon) * $kx), (int)round(($lat - rad2deg(atan(sinh(M_PI * (1 - 2 * ($y + $py) / $n))))) * $ky)];
-            foreach (self::layers($data) as $name => $features) foreach ($features as [$type, $p, $lines]) {
+            foreach (self::layers($data, $only) as $name => $features) foreach ($features as [$type, $p, $lines]) {
                 $class = $p['class'] ?? '';
                 $kind = match (true) {
                     $name === 'water' && $type === 3 => 'water',
@@ -61,8 +66,10 @@ final class Plan
                 if ($kind === null) continue;
                 $shape = [];
                 foreach ($lines as $line) {
-                    $pts = self::thin(array_map(fn(array $q): array => $at(...$q), $line), $z >= 13 ? 1.5 : 12);
-                    if (self::near($pts, $r) && ($type === 1 || count($pts) > ($type === 3 ? 2 : 1))) $shape[] = $pts;
+                    $pts = array_map(fn(array $q): array => $at(...$q), $line);
+                    if (!self::near($pts, $r) || $type === 3 && self::tiny($pts, $r / 200)) continue;
+                    $pts = self::thin($pts, $step);
+                    if ($type === 1 || count($pts) > ($type === 3 ? 2 : 1)) $shape[] = $pts;
                 }
                 if (!$shape) continue;
                 if ($kind === 'names') {
@@ -75,12 +82,18 @@ final class Plan
                     $said[$text] = true;
                     $out['names'][] = ['t' => mb_substr($text, 0, 60), 'x' => $px, 'y' => $py, 'k' => ['place' => 1, 'mountain_peak' => 2, 'water_name' => 3, 'transportation_name' => 4][$name]];
                 } elseif ($kind === 'roads') $out['roads'][] = ['c' => self::ROADS[$class], 'd' => array_map(self::flat(...), $shape)];
+                elseif ($kind === 'buildings') foreach ($shape as $pts) $houses[] = [min(array_map(fn(array $q): float => hypot(...$q), $pts)), self::flat($pts)];
                 else $out[$kind][] = array_map(self::flat(...), $shape);
             }
         }
         usort($out['names'], fn(array $a, array $b): int => $a['k'] <=> $b['k']);
         $out['names'] = array_slice($out['names'], 0, 150);
-        if (strlen((string)json_encode($out)) > self::HEAVY) $out['buildings'] = [];
+        usort($houses, fn(array $a, array $b): int => $a[0] <=> $b[0]);
+        $left = max(self::HOUSES, self::HEAVY - strlen((string)json_encode($out)));
+        foreach ($houses as [, $flat]) {
+            if (($left -= strlen((string)json_encode($flat)) + 3) < 0) break;
+            $out['buildings'][] = [$flat];
+        }
         return ['lat' => $lat, 'lon' => $lon, 'r' => (int)round($r)] + $out;
     }
 
@@ -110,6 +123,14 @@ final class Plan
         return $pts && min($x) <= $r && max($x) >= -$r && min($y) <= $r && max($y) >= -$r;
     }
 
+    /** Surface trop petite pour se voir sur cette carte. */
+    private static function tiny(array $pts, float $size): bool
+    {
+        $x = array_column($pts, 0);
+        $y = array_column($pts, 1);
+        return max($x) - min($x) < $size && max($y) - min($y) < $size;
+    }
+
     /** Retire les points trop proches du précédent : invisibles, ils pèseraient pour rien. */
     private static function thin(array $pts, float $step): array
     {
@@ -130,9 +151,10 @@ final class Plan
 
     /**
      * Lit une tuile « Mapbox Vector Tile » : https://github.com/mapbox/vector-tile-spec.
+     * @param ?string[] $only couches utiles, toutes si null : les numéros et les commerces d'une grande ville font l'essentiel du travail
      * @return array<string, list<array{int, array<string, mixed>, list<list<array{float, float}>>}>> par couche : type, propriétés, tracés en fraction de tuile
      */
-    public static function layers(string $data): array
+    public static function layers(string $data, ?array $only = null): array
     {
         $out = [];
         foreach (self::fields($data) as [$k, $layer]) {
@@ -140,9 +162,10 @@ final class Plan
             $name = '';
             $extent = 4096;
             $keys = $values = $features = [];
-            foreach (self::fields($layer) as [$k, $v]) match ($k) {
-                1 => $name = $v, 2 => $features[] = $v, 3 => $keys[] = $v, 4 => $values[] = self::value($v), 5 => $extent = $v, default => null,
-            };
+            foreach (self::fields($layer) as [$k, $v]) {
+                match ($k) { 1 => $name = $v, 2 => $features[] = $v, 3 => $keys[] = $v, 4 => $values[] = self::value($v), 5 => $extent = $v, default => null };
+                if ($only !== null && $name !== '' && !in_array($name, $only, true)) continue 2;
+            }
             foreach ($features as $f) {
                 $type = 0;
                 $tags = $geo = [];

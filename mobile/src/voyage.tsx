@@ -10,7 +10,8 @@ import { tr } from '../../core/langue.ts';
 
 export type Box = { x: number; y: number; width: number; height: number };
 type Size = { width: number; height: number };
-export const SMALL_BOTTLE = { width: 48, height: (48 * BOTTLE.height) / BOTTLE.width };
+/** Dans la ligne « Ton message », une fois la feuille roulée. */
+export const SMALL_BOTTLE = { width: 18, height: (18 * BOTTLE.height) / BOTTLE.width };
 
 /** Vrai si la personne a demandé moins de mouvement : les animations sont alors sautées. */
 export function useCalm() {
@@ -116,7 +117,7 @@ function Throwing({ width: w, height: h, onDone }: Size & { onDone: () => void }
   return (
     <>
       <Fond photo="soir" width={w} height={h} />
-      <View style={{ position: 'absolute', left: 16, top: h * 0.09 }}><Titre text={tr('Partie')} max={h * 0.12} room={w - 32} color={C.jaune} /></View>
+      <View style={{ position: 'absolute', left: 16, top: h * 0.09 }}><Titre text={tr('Partie')} max={52} room={w - 32} color={C.clair} /></View>
       <Piece source={PICTURES.eau} {...size} style={{ opacity: move.wet, transform: move.transform }} />
       <Piece source={PICTURES.pose} {...size} style={{ opacity: move.dry, transform: move.transform }} />
     </>
@@ -125,6 +126,6 @@ function Throwing({ width: w, height: h, onDone }: Size & { onDone: () => void }
 
 /** Écriture sur la feuille, la même dans les champs et dans l'animation. */
 export const useSheet = themed((P, T) => StyleSheet.create({
-  titre: { ...T.titreEcrit, fontSize: 28, lineHeight: 33, color: P.encre, padding: 0 },
-  corps: { ...T.lettre, minHeight: 300, padding: 0, textAlignVertical: 'top' },
+  titre: { ...T.titreEcrit, fontSize: 26, lineHeight: 31, color: P.encre, padding: 0 },
+  corps: { ...T.lettre, minHeight: 170, padding: 0, textAlignVertical: 'top' },
 }));

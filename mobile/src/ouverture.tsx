@@ -7,9 +7,10 @@ import { AccessibilityInfo, Animated, Modal, Pressable, StyleSheet, Text } from 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { OPENING } from '../../core/ouverture.ts';
 import FILM from '../../web/public/films/ouverture.mp4';
-import { C, T_NUIT } from './ui';
+import { T_NUIT } from './ui';
 import { tr } from '../../core/langue.ts';
 
+// Les couleurs du bord et de la dernière image du film, pas celles de l'app : le passage de l'un à l'autre ne se voit pas.
 const Blur = Animated.createAnimatedComponent(BlurView);
 
 /** `onFull` : la feuille couvre l'écran, le message peut se mettre en place dessous. Toujours appelé, une fois, avant `onDone`, même si le film manque ou si on le passe. */
@@ -55,10 +56,10 @@ export function Ouverture({ onFull, onDone }: { onFull: () => void; onDone: () =
     <Modal transparent visible statusBarTranslucent navigationBarTranslucent animationType="none" onRequestClose={finish}>
       <Animated.View style={{ flex: 1, opacity: all }}>
         <Blur intensity={blur} tint="dark" style={StyleSheet.absoluteFill} />
-        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: C.nuit, opacity: film }]}>
+        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: '#063A4F', opacity: film }]}>
           <VideoView player={player} nativeControls={false} surfaceType="textureView" contentFit="cover" allowsPictureInPicture={false} style={StyleSheet.absoluteFill} />
         </Animated.View>
-        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: C.jaune, opacity: sheet }]} />
+        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: '#FFD447', opacity: sheet }]} />
         <Pressable accessibilityRole="button" accessibilityLabel={tr('Passer')} onPress={finish} style={[StyleSheet.absoluteFill, { justifyContent: 'flex-end', alignItems: 'center', paddingBottom: inset.bottom + 18 }]}>
           <Text style={T_NUIT.doux}>{tr('Passer')}</Text>
         </Pressable>

@@ -1,23 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, Text, View } from 'react-native';
-import type MapView from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { distanceKm, frame, googleMapsUrl, OUT } from '../../../core/geo.ts';
 import { decodeLine, duration, guidanceUrl, onFoot, type Route } from '../../../core/itineraire.ts';
 import { api, getConfig } from '../api';
 import { knownBottles } from '../carte';
 import type { Props } from '../nav';
-import { around, Plan, span } from '../plan';
+import { around, Plan, span, type Carte as PlanCarte } from '../plan';
 import { locate, type Fix } from '../position';
 import { proof } from '../trouvailles';
-import { away, Button, Link, S, Status, useSay, useLook, Nom } from '../ui';
+import { away, Button, Link, S, Status, useSay, useLook, Nom, COINS } from '../ui';
 import { nameOf } from './Carte';
 import { tr } from '../../../core/langue.ts';
 
 /** Chemin jusqu'à une bouteille, tracé sur la carte de l'app. Sans itinéraire (réseau, mer, service absent), la carte montre quand même la bouteille et la personne. */
 export function Itineraire({ route }: Props<'itineraire'>) {
   const { P, T } = useLook();
-  const { id } = route.params, inset = useSafeAreaInsets(), map = useRef<MapView>(null);
+  const { id } = route.params, inset = useSafeAreaInsets(), map = useRef<PlanCarte>(null);
   const [b] = useState(() => knownBottles().find((q) => q.id === id)), [me, setMe] = useState<Fix | null>(null);
   const [walk, setWalk] = useState(true), [way, setWay] = useState<Route | null>(null), [say, setSay, run] = useSay();
   const last = useRef(0);
@@ -48,8 +47,8 @@ export function Itineraire({ route }: Props<'itineraire'>) {
   if (!b) return <View style={S.page}><Text style={T.p}>{tr('Cette bouteille n\'est plus sur la carte.')}</Text></View>;
   return (
     <View style={{ flex: 1, backgroundColor: P.fond }}>
-      <Plan ref={map} pins={[{ id, lat: b.lat, lon: b.lon, label: nameOf(b), place: b.place }]} route={line} initialRegion={around(b, span(b.place))} showsUserLocation={me !== null} />
-      <View style={[S.page, { gap: 12, paddingBottom: inset.bottom + 20 }]}>
+      <Plan ref={map} pins={[{ id, lat: b.lat, lon: b.lon, label: nameOf(b), place: b.place }]} streets route={line} initialRegion={around(b, span(b.place))} showsUserLocation={me !== null} />
+      <View style={[S.page, COINS, { marginTop: -24, backgroundColor: P.fond, gap: 12, paddingBottom: inset.bottom + 20 }]}>
         <Nom accessibilityRole="header" numberOfLines={2} said={b.title} or={nameOf(b)} />
         {way ? <Text style={T.chiffre}>{away(way.m / 1000)}, {duration(way.s)}</Text>
           : me ? <Text style={T.p}>{tr`À ${away(distanceKm(me, b))} à vol d'oiseau.`}</Text> : null}

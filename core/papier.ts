@@ -1,7 +1,7 @@
 /** Personnaliser sa bouteille : la phrase qui se dévoile en approchant, le papier de la lettre et le mouvement de son texte. Les mêmes sur le site et dans l'app. */
 import { distanceKm, type Point } from './geo.ts';
 import { tr } from './langue.ts';
-import { HINT_M, metres, reachOf, ZONE_M } from './recap.ts';
+import { HINT_M, isAnywhere, metres, reachOf, ZONE_M } from './recap.ts';
 import type { By, Motion, Paper, Phrase, PublicBottle } from './types.ts';
 
 // ---------- Papiers et mouvements ----------
@@ -17,7 +17,7 @@ export const MOTIONS: [Motion, string, string][] = [
   ['maree', tr('Marée'), tr('Les mots montent comme une vague.')]];
 /** Couleurs de chaque papier, les mêmes de jour et de nuit. « Feuille » suit le mode du téléphone. */
 export const PAPER_COLORS: Record<Exclude<Paper, 'feuille'>, { fond: string; encre: string; doux: string; trait: string }> = {
-  affiche: { fond: '#FFD447', encre: '#063A4F', doux: '#17485B', trait: '#C79A17' },
+  affiche: { fond: '#ECC55C', encre: '#12485F', doux: '#17485B', trait: '#C79A17' },
   main: { fond: '#F4FAFB', encre: '#0B5A86', doux: '#335E6E', trait: '#BFD8E2' },
   nuit: { fond: '#042230', encre: '#FFE9A6', doux: '#A9C6D1', trait: '#1F5A70' },
 };
@@ -85,7 +85,8 @@ export const aloud = (bits: Bit[]): string => bits.map((b) => (b.shown ? b.text 
 // ---------- Listes ----------
 
 /** Ce qu'une bouteille laisse lire dans une liste. `said` : écrit par son auteur, et non par l'app. */
-export function teaser(b: Pick<PublicBottle, 'body' | 'preview' | 'hints' | 'phrase'>): { text: string; said: boolean } {
+export function teaser(b: Pick<PublicBottle, 'body' | 'preview' | 'hints' | 'phrase'> & { reach?: number }): { text: string; said: boolean } {
   const text = b.body || b.preview;
+  if (!text && isAnywhere(b)) return { said: false, text: tr('S\'ouvre de partout') };
   return text ? { text, said: true } : { said: false, text: b.phrase ? tr('Une phrase à découvrir en approchant') : b.hints ? tr`${b.hints} indice${b.hints > 1 ? 's' : ''} à découvrir en approchant` : tr('Aucun indice') };
 }

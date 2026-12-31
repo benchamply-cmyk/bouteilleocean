@@ -20,7 +20,7 @@ export type PublicBottle = Point & Spot & {
   /** Message en passages visibles ou cachés, et fichiers visibles avant l'ouverture. Absents d'une bouteille ou d'une copie plus ancienne : voir closedText. */
   parts?: Part[] | null; files?: FileView[]; phrase?: Phrase | null;
 };
-export type Opened = Point & Spot & Look & { phrase?: Phrase | null; id: string; signed: boolean; next: PublicBottle[]; files: FileView[]; num: number; /** Absents d'un serveur ou d'une copie plus anciens. */ relay?: boolean; legs?: Leg[]; title: string; body: string; from: string; thrown_at: string; receipt: string };
+export type Opened = Point & Spot & Look & { phrase?: Phrase | null; id: string; signed: boolean; next: PublicBottle[]; files: FileView[]; num: number; /** Absents d'un serveur ou d'une copie plus anciens. */ relay?: boolean; legs?: Leg[]; /** Ouverte sans être sur place. */ far?: boolean; title: string; body: string; from: string; thrown_at: string; receipt: string };
 /** Message d'avant, dans une bouteille qui a voyagé. */
 export type Leg = { num: number; title: string; body: string; from: string; thrown_at: string; files: FileView[] };
 export type Hint = { m: number; text: string };

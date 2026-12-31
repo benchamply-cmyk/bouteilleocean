@@ -13,12 +13,12 @@ Application indépendante, prévue pour [bouteilleocean.com](https://bouteilleoc
 - **Chercher** : une carte de toutes les bouteilles publiques. La page de chacune donne l'itinéraire : dans Google Maps sur le site, tracé sur la carte dans l'app, avec un bouton vers Google Maps pour le guidage vocal.
 - **Recherche Google** : `/bouteille/…` et `/sitemap.xml`, écrits par l'API (`server/lib/Page.php`), donnent à lire ce que la carte montre à tous, sans la signature. L'auteur peut l'éteindre, bouteille par bouteille (« Visible aussi sur Google ») : elle quitte alors aussi `/api/carte.kml`, lu par Google Earth. Le lien partagé reste `/carte/…`, dont l'aperçu ne dit rien de la bouteille.
 - **Filtrer** : par mot, pays, bouteilles trouvées ou non, parcours, bouteilles uniques. Les bouteilles trop proches se groupent.
-- **Ouvrir** : le serveur ne donne la partie cachée qu'à la distance choisie par l'auteur : 100 m, 1 km ou 10 km du vrai point (jusqu'à 50 m de plus si le GPS est imprécis). Les bouteilles jetées avant ce choix gardent 50 m.
+- **Ouvrir** : le serveur ne donne la partie cachée qu'à la distance choisie par l'auteur : 100 m, 1 km ou 10 km du vrai point (jusqu'à 50 m de plus si le GPS est imprécis). Les bouteilles jetées avant ce choix gardent 50 m. « De partout » (`reach` à 0) ouvre une bouteille publique et intemporelle sans se déplacer ; lue ainsi, elle ne compte ni dans les pays ni dans les kilomètres du carnet de bord (`finds.far`).
 - **Avant de jeter** : l'essentiel d'abord, le reste dans « Plus d'options », puis un récapitulatif qui signale les réglages contradictoires (`core/recap.ts`, commun au site et à l'app). Aucune précision n'est choisie d'avance.
 - **Phrase à découvrir** : courte phrase floue, plus nette en approchant (`core/papier.ts`), lettre par lettre ou mot par mot. Elle part en entier avec la carte, pour marcher sans réseau : c'est un jeu, pas un secret. La distance se compte depuis le bord de la zone montrée. Jamais donnée à Google.
 - **Papier et mouvement** : quatre papiers (Feuille, Affiche, À la main, Nuit) et trois mouvements du texte à l'ouverture (Posé, Mot à mot, Marée), éteints si la personne a demandé moins de mouvement.
 - **Guidez-moi** (bouteille privée à ouvrir sur place) : carte des environs gardée avec la bouteille (`server/lib/Plan.php`, `core/plan.ts`), 500 m, 1 km ou 2 km autour du point montré, téléchargée dès que le lien est ouvert ; flèche et mètres par-dessus, sans réseau. Le chemin s'enregistre sur l'appareil, page ouverte ; l'auteur ne le voit que si la personne le lui montre après l'ouverture, et seulement aux environs de la bouteille. L'auteur sait aussi quel jour le lien, puis la bouteille, ont été ouverts.
-- **Deux écritures** : l'app parle en Archivo ; tout ce qu'un membre écrit est en Newsreader, ou dans l'écriture de son papier. `.ecrit` et `said()` sur le site, `ECRIT`, `Nom` et `ecrit` dans l'app.
+- **Deux écritures** : tout est en Alegreya Sans, titres en gras ; le message d'un membre est en italique, ou dans l'écriture de son papier. `.ecrit` et `said()` sur le site, `ECRIT`, `Nom` et `ecrit` dans l'app.
 - **Corriger** : après le jet, l'auteur change ce qui est visible ou caché, la position montrée, la fiche du lieu, les indices, la phrase à découvrir, la date de fin et la présence sur Google. Jamais le message ni le vrai point. Une nouvelle photo du lieu repasse par la vérification.
 - **Fin** : « Intemporelle » (elle ne disparaît jamais) ou « Unique » (seule la première personne sur place l'ouvre, et la carte la montre ensuite « Déjà trouvée »).
 - **Photo, voix, vidéo** : cinq fichiers au plus par bouteille. Le lieu de prise de vue est effacé par le serveur.
@@ -28,6 +28,8 @@ Application indépendante, prévue pour [bouteilleocean.com](https://bouteilleoc
 - **Mots laissés** : qui trouve une bouteille peut laisser un mot, lu par son auteur seulement.
 - **Carnet de bord** (`/passeport`) : bouteilles trouvées, pays, distance et badges.
 - **Nouvelles** : une bouteille trouvée ou un nouveau mot sont signalés sur « Carnet ». L'auteur peut demander un e-mail, au plus un par jour et par bouteille, et une notification dans l'app, proposée juste après le jet. Sur iPhone, le serveur l'envoie aussitôt par Apple (`server/lib/Push.php`) si `BO_APNS_KEY_P8` et `BO_APNS_KEY_ID` existent ; sinon, et sur Android, l'app cherche les nouvelles à ses réveils, parfois des heures après.
+- **Depuis le début** : toutes les bouteilles jetées, en petits points, avec leur nombre et la carte qui se remplit jour après jour (`GET /carte/depuis`, `core/depuis.ts`). Les privées sont comptées, jamais placées ; une bouteille terminée garde un point, à une dizaine de kilomètres près.
+- **Trajet du bateau** : dans l'app, sur demande, un point à chaque ouverture ou avec « Ajouter ma position », gardé sans réseau puis envoyé (`core/trajet.ts`, `POST /trace/points`). Jamais en arrière-plan. `GET /trace/<secret>` rend l'heure de chaque point (`times`) et la dernière position montrée (`last`), retard compris.
 - **Mes bouteilles dans Google Earth** : l'auteur connecté enregistre un fichier KML de ses bouteilles jetées, privées comprises (titre, date, position exacte, jamais le message). Il est composé sur l'appareil (`core/kml.ts`) : aucune adresse ne le donne. Sur Android, l'app ouvre le site pour cela.
 - **Bouteille privée** : absente de la carte, elle a un lien secret et les mêmes réglages qu'une publique. L'auteur choisit : lisible de partout avec le lien, ou seulement sur place (`onsite`), avec indices, distance et « Unique ». Sur place, le destinataire n'a pas besoin de compte. Ni parcours ni présence sur Google. Son lien est fait de mots lisibles et d'un code (`/b/pour-lea-…`) : seul le code compte, donc les mots se changent sans couper un lien déjà envoyé. Les liens d'avant marchent toujours.
 - **Partager** : une feuille en bas de l'écran, avec WhatsApp, Instagram, Facebook, Telegram, SMS, Gmail et e-mail (`core/canaux.ts`), puis le menu du téléphone. L'app ne montre que les apps installées. Un lien privé ne se propose pas sur Facebook. « Voir l'endroit » ouvre Google Maps ou Plans si l'auteur montre le point exact.
@@ -77,11 +79,15 @@ npm run check
 npm run build && PHP_CLI_SERVER_WORKERS=4 php -S localhost:8080 scripts/serveur.php
 ```
 
-Les codes de connexion s'affichent dans la console. `BO_LOCAL_GOOGLE=<clé>` active la vue Google Maps, `BO_LOCAL_ROUTES=<clé>` l'itinéraire. `BO_LOCAL_BETA=1` ferme l'inscription, comme en ligne : `moderation@essai.test` a alors le code d'invitation.
+Les codes de connexion s'affichent dans la console. `BO_LOCAL_GOOGLE=<clé>` active le globe 3D, `BO_LOCAL_ROUTES=<clé>` l'itinéraire. `BO_LOCAL_BETA=1` ferme l'inscription, comme en ligne : `moderation@essai.test` a alors le code d'invitation.
 
 `node scripts/images.mjs` refait aussi `images/partage.jpg`, montrée quand un lien est partagé. Son texte vient de `scripts/build.mjs`, le même pour toutes les bouteilles.
 
-Le style commun au site et à l'app (couleurs, taille des titres, affichettes, animations) est dans `core/affiche.ts`, le logo dans `web/public/icone.svg`. Après un changement du logo, `node scripts/images.mjs` refait les icônes (demande Playwright). Polices Archivo, et celles du recueil (`server/lib/carnet/`) : IM Fell English, Jim Nightshade, La Belle Aurore et Reenie Beanie sous licence OFL, Homemade Apple et Special Elite sous licence Apache 2.0.
+Le style commun au site et à l'app (couleurs, taille des titres, affichettes, animations) est dans `core/affiche.ts`, le logo dans `web/public/icone.svg`. Après un changement du logo, `node scripts/images.mjs` refait les icônes (demande Playwright). Polices Alegreya Sans, IM Fell English (noms sur la carte), Shantell Sans et Archivo (papiers « À la main » et « Affiche »), et celles du recueil (`server/lib/carnet/`) : IM Fell English, Jim Nightshade, La Belle Aurore et Reenie Beanie sous licence OFL, Homemade Apple et Special Elite sous licence Apache 2.0.
+
+L'identité tient en cinq règles, les mêmes sur le site et dans l'app : l'océan toujours présent (la carte ou le globe) ; une feuille blanche à coins ronds posée dessus pour tout ce qui se lit et s'écrit ; le bleu #12485F pour l'en-tête et les lettres ; le jaune #ECC55C pour agir et pour la page ouverte ; le liseré jaune et bleu des cartes marines. Le jaune vif #FFE500 ne sert qu'aux bulles de guidage (`core/bulles.ts`), montrées une fois chacune et remontrées par « Comment ça marche ».
+
+« Notre Carte » est dessinée sans service extérieur par `web/src/atlas.ts` et `web/src/map.ts` ; le globe de l'accueil par `web/src/terre.ts`. L'app montre les mêmes, dans deux pages embarquées : après un changement, `npm run carte-app` les refait (un test le vérifie). `node scripts/fonds.mjs` refait les images des océans et du globe (demande Playwright).
 
 L'ouverture d'une bouteille est un film de 3,7 s, le même pour le site et l'app : `web/public/films/ouverture.mp4` (H.264, 720 × 1280, 30 images par seconde, sans son). Ses durées sont dans `core/ouverture.ts`, sa scène Blender dans `scripts/ouverture/` (`pip install bpy numpy scipy pillow`, puis `anim.py`, `post.py` et `film.sh`). Pour le remplacer, garder le format, les bords bleu nuit #063A4F et une dernière image jaune #FFD447 : elle se fond dans la page du message.
 
@@ -119,12 +125,11 @@ Même code que l'iPhone. « App Android » la compile et l'essaie dans un émula
 
 | | Site | App |
 |---|---|---|
-| « Bouteille Ocean », au départ et sans réseau | contour des côtes | contour des côtes ; Google Maps à moins de 30 km de large |
-| « Google Maps », dès le premier mouvement | Google Maps, une fois l'accord donné | Google Maps (Apple Plans sans clé) |
-| « Google Earth » | Google Maps 3D, dans la page | la même, par la page `/globe` du site affichée dans l'app (`core/globe.ts`) |
-| Projet Google Earth partagé | lien, quand « Google Earth » est affiché | lien, dans le menu, quand « Google Earth » est affiché |
+| « Notre Carte », à l'arrivée et sans réseau | contour des côtes | contour des côtes ; sans réseau, le fond gardé par Google à moins de 30 km de large |
+| « Globe 3D », au premier toucher | 3D de Google, une fois l'accord donné | la même, par la page `/globe` du site affichée dans l'app (`core/globe.ts`) |
+| Itinéraire | s'ouvre dans Google Maps | plan des rues de Google, avec un bouton vers Google Maps |
 
-Google Earth ne s'intègre ni dans un site ni dans une app : l'entrée « Google Earth » montre la vue 3D de Google Maps. Choisir « Notre Carte » dans le menu fait rester sur cette carte et, sur le site, retire l'accord donné à Google.
+Google Earth ne s'intègre ni dans un site ni dans une app : le globe est la 3D de Google Maps, sans limite d'inclinaison, de zoom ni de zone. Il se prépare sous notre carte, qui reste en main jusqu'à la première image complète. Chaque globe créé compte pour un chargement « Immersive Maps » chez Google (5 000 gratuits par mois). Choisir « Notre Carte » dans le menu fait rester sur cette carte et, sur le site, retire l'accord donné à Google.
 
 L'itinéraire de l'app vient de la Routes API : le serveur la demande avec sa propre clé (`server/lib/Trajet.php`), au plus 300 fois par jour en tout, vers la position montrée et jamais vers le vrai point d'une zone.
 

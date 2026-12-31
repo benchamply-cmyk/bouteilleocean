@@ -41,7 +41,7 @@ export function Reponse(o: To) {
     }
   });
   return (
-    <View style={[S.bloc, { gap: 14, paddingTop: 18, borderTopWidth: 3, borderTopColor: P.bord }]}>
+    <View style={[S.bloc, { gap: 14, paddingTop: 18, borderTopWidth: 1, borderTopColor: P.trait }]}>
       <View><Text accessibilityRole="header" style={T.h2}>{o.from ? tr`Réponds à ${o.from}` : tr('Réponds à l\'auteur')}</Text><Text style={T.doux}>{tr('Seule la personne qui a écrit la bouteille le lira.')}</Text></View>
       <Field ecrit label={tr("Ton mot")} multiline maxLength={280} value={note} onChangeText={setNote} />
       <Field ecrit label={tr("Ton prénom")} maxLength={60} textContentType="givenName" value={who} onChangeText={setWho} />

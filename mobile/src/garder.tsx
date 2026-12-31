@@ -8,7 +8,7 @@ import { LANG, tr } from '../../core/langue.ts';
 import { api } from './api';
 import { waiting } from './envoi';
 import { session, store } from './stock';
-import { Button, Field, Link, Options, S, Status, SurNuit, useLook, useSay } from './ui';
+import { Button, Field, Link, Options, S, Status, SurNuit, useLook, useSay, COINS } from './ui';
 
 /** « Garder une copie » : un bouton qui reste sur la page, et la question posée une fois après un jet ou une ouverture (`ask`). */
 export function Garder({ what, ask = false }: { what: What; ask?: boolean }) {
@@ -62,8 +62,8 @@ function Feuille({ what, step, yes, close }: { what: What; step: 'question' | 'a
   });
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <Pressable accessible={false} style={{ flex: 1, backgroundColor: 'rgba(6,58,79,0.35)' }} onPress={close} />
-      <ScrollView keyboardShouldPersistTaps="handled" style={{ flexGrow: 0, maxHeight: '85%', backgroundColor: P.fond }} contentContainerStyle={[S.page, { paddingBottom: inset.bottom + 20 }]}>
+      <Pressable accessible={false} style={{ flex: 1, backgroundColor: 'rgba(18,72,95,0.35)' }} onPress={close} />
+      <ScrollView keyboardShouldPersistTaps="handled" style={{ flexGrow: 0, maxHeight: '85%', backgroundColor: P.fond, ...COINS }} contentContainerStyle={[S.page, { paddingBottom: inset.bottom + 20 }]}>
         {done ? <><Text accessibilityLiveRegion="polite" style={T.p}>{done}</Text><Button label={tr('Fermer')} onPress={close} /></>
           : step === 'question' ? <>
             <Text accessibilityRole="header" style={T.h2}>{tr('Garder une copie de cette bouteille ?')}</Text>
@@ -78,8 +78,8 @@ function Feuille({ what, step, yes, close }: { what: What; step: 'question' | 'a
               <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', gap: 8 }}>
                 {STYLES.map((v) => (
                   <Pressable key={v} accessibilityRole="radio" accessibilityLabel={styleName(v)} accessibilityState={{ checked: v === style }} onPress={() => { Keyboard.dismiss(); setStyle(v); }}
-                    style={{ flex: 1, gap: 6, padding: 4, borderWidth: 4, borderColor: v === style ? P.plein : P.carte, backgroundColor: P.carte }}>
-                    <Image source={covers ? { uri: covers[v] } : PAGES[v]} accessible={false} style={{ width: '100%', aspectRatio: 3 / 4 }} />
+                    style={{ flex: 1, gap: 6, padding: 5, borderWidth: 2, borderRadius: 14, borderColor: v === style ? P.choisi : P.carte, backgroundColor: P.carte }}>
+                    <Image source={covers ? { uri: covers[v] } : PAGES[v]} accessible={false} style={{ width: '100%', aspectRatio: 3 / 4, borderRadius: 8 }} />
                     <Text style={[T.label, { textAlign: 'center' }]}>{styleName(v)}</Text>
                   </Pressable>
                 ))}

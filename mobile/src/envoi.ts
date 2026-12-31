@@ -6,6 +6,7 @@ import type { Draft } from '../../core/types.ts';
 import { api } from './api';
 import { dropFile, upload } from './fichiers';
 import { sendPassages } from './passages';
+import { sendTrajet } from './trajet';
 import { changed, session, store } from './stock';
 import { tr } from '../../core/langue.ts';
 
@@ -56,7 +57,7 @@ export async function sendCopies(): Promise<void> {
 
 /** Réessaie dès que le réseau revient, à l'ouverture de l'app, puis chaque minute tant qu'elle est affichée. `back` suit chaque retour du réseau. */
 export function startSending(back: () => void): () => void {
-  const all = () => { void sendWaiting().catch(() => {}).then(sendCopies).catch(() => {}); void sendPassages().catch(() => {}); };
+  const all = () => { void sendWaiting().catch(() => {}).then(sendCopies).catch(() => {}); void sendPassages().catch(() => {}); void sendTrajet(); };
   const retry = () => { if (AppState.currentState === 'active') all(); };
   let cut = false;
   const net = NetInfo.addEventListener((s) => {

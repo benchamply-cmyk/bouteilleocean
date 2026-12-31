@@ -53,7 +53,8 @@ final class Api
     /** Papiers de la lettre et mouvements de son texte, les mêmes que core/papier.ts. Le premier est celui de départ. */
     private const PAPERS = ['feuille', 'affiche', 'main', 'nuit'], MOTIONS = ['pose', 'mots', 'maree'];
     /** Distances d'ouverture en mètres, les mêmes que dans core/reglages.ts. 50 : bouteilles d'avant ce choix, et apps qui ne l'envoient pas. */
-    private const REACH = [50, 100, 1000, 10_000];
+    /** 0 : de partout, pour une publique que chacun peut ouvrir. */
+    private const REACH = [50, 100, 1000, 10_000, 0];
     /** Part de l'imprécision du GPS acceptée en plus. */
     private const MAX_ACCURACY = 50;
     /** Version des conditions d'utilisation, la même que dans core/textes.ts. */
@@ -77,9 +78,15 @@ final class Api
     private const FAR_KM = 100;
     private const MAX_KMH = 1000;
     /** Trace d'un bateau : taille de l'envoi, points gardés, et jours récents qu'un lien peut cacher. */
+    /** Points de « toutes les bouteilles depuis le début », les plus récents. */
+    private const SINCE_MAX = 50_000;
     private const TRACE_BYTES = 500_000;
     private const TRACE_POINTS = 10_000;
     private const TRACE_DELAYS = [0, 3];
+    /** Points notés par l'app : par envoi, puis en tout. Au-delà de TRACE_GAP secondes entre deux, le chemin est estimé. */
+    private const PAS = 500;
+    private const PAS_MAX = 20_000;
+    private const TRACE_GAP = 7200;
     /** Carte des environs d'une bouteille privée à trouver, la même que dans core/plan.ts : rayons en mètres, et ce qu'elle montre en plus de l'eau. */
     private const GUIDE_R = [500, 1000, 2000];
     private const GUIDE_SHOW = ['chemins', 'batiments', 'noms'];
@@ -184,6 +191,7 @@ final class Api
             $in = json_decode($body, true);
             if (!is_array($in)) throw new ApiError(400, 'illisible', 'Requête illisible.');
         }
+        if ($method === 'GET' && $path === '/carte/depuis') return $this->sinceStart();
         if ($method === 'GET' && $path === '/carte') return $this->map($this->userOrNull($headers));
         if (preg_match('#^/carte/([A-Za-z0-9-]{8,64})/(open|hints|note|media|report|route|relay)$#', $path, $m) && $method === 'POST') {
             return match ($m[2]) {
@@ -239,10 +247,12 @@ final class Api
             if ($method === 'GET') return ['trace' => $this->myTrace($user)];
             if ($method === 'PUT') return $this->saveTrace($user, $in);
             if ($method === 'DELETE') {
+                $this->store->run('DELETE FROM trace_points WHERE user_id = ?', [$user['id']]);
                 $this->store->run('DELETE FROM traces WHERE user_id = ?', [$user['id']]);
                 return ['ok' => true];
             }
         }
+        if ($method === 'POST' && $path === '/trace/points') return $this->addPoints($user, $in);
         if ($path === '/trace/partage') {
             if ($method === 'POST') return $this->shareTrace($user, $in);
             if ($method === 'DELETE') {
@@ -737,7 +747,7 @@ final class Api
             foreach ($this->store->all('SELECT id FROM bottles WHERE user_id = ?', [$user['id']]) as $b) $this->unlink($b['id']);
             $this->store->run('UPDATE finds SET trail = NULL WHERE bottle_id IN (SELECT id FROM bottles WHERE user_id = ?)', [$user['id']]);
             $this->store->run('DELETE FROM plans WHERE bottle_id IN (SELECT id FROM bottles WHERE user_id = ?)', [$user['id']]);
-            foreach (['bottles', 'sessions', 'traces', 'phones'] as $t) $this->store->run("DELETE FROM $t WHERE user_id = ?", [$user['id']]);
+            foreach (['bottles', 'sessions', 'trace_points', 'traces', 'phones'] as $t) $this->store->run("DELETE FROM $t WHERE user_id = ?", [$user['id']]);
             $this->store->run('DELETE FROM login_codes WHERE email = ?', [$user['email']]);
             $this->store->run('DELETE FROM users WHERE id = ?', [$user['id']]);
         });
@@ -830,6 +840,8 @@ final class Api
             // Lisible de partout avec le lien : rien à chercher. veil NULL : une app plus ancienne, qui n'a pas proposé d'aperçu.
             if ($b['visibility'] === 'privee' && !$b['onsite']) $b = ['hints' => '[]', 'once' => 0, 'phrase' => null] + ($b['veil'] === null ? ['preview' => ''] : []) + $b;
             if (in_array('body', self::shown($b), true)) $b['preview'] = '';
+            // « De partout » vaut pour une publique que chacun peut ouvrir : ailleurs, elle s'ouvre sur place.
+            if (!self::anywhere($b) && (int)$b['reach'] === 0) $b['reach'] = 100;
             if ($b['visibility'] === 'publique') {
                 self::refuse($b['title'], $b['body'], $b['preview'], $b['spot'], $b['city'], $user['name'], self::phraseText($b), ...array_column(json_decode($b['hints'], true), 'text'));
                 // Pendant la bêta, les auteurs sont connus. Une fois l'inscription ouverte, photos, voix et vidéos sont vues avant d'aller sur la carte.
@@ -838,8 +850,8 @@ final class Api
             $new = true;
             if (!$this->store->allow('jet:' . $user['id'], self::THROWS_A_DAY, 86400, $now)) throw new ApiError(429, 'trop_de_bouteilles', self::THROWS_A_DAY . ' bouteilles par jour au plus. Celle-ci pourra partir demain.');
             $num = (int)$this->store->one('SELECT next_num FROM users WHERE id = ?', [$user['id']])['next_num'] - 1;
-            $this->store->run('UPDATE bottles SET hints = ?, once = ?, phrase = ?, preview = ?, after_id = ?, relay = ?, held = ?, contents = ?, num = ?, secret = ?, thrown_at = ?, arrives_at = ?, expires_at = ?, updated_at = ? WHERE id = ?',
-                [$b['hints'], (int)$b['once'], $b['phrase'], $b['preview'], $b['after_id'], (int)$b['relay'], (int)$held, json_encode((object)array_count_values(array_column($inside, 'kind'))), $num, self::linkCode(), self::iso($dropped), self::iso($opens), $expires === null ? null : self::iso($expires), self::iso($now), $id]);
+            $this->store->run('UPDATE bottles SET reach = ?, hints = ?, once = ?, phrase = ?, preview = ?, after_id = ?, relay = ?, held = ?, contents = ?, num = ?, secret = ?, thrown_at = ?, arrives_at = ?, expires_at = ?, updated_at = ? WHERE id = ?',
+                [(int)$b['reach'], $b['hints'], (int)$b['once'], $b['phrase'], $b['preview'], $b['after_id'], (int)$b['relay'], (int)$held, json_encode((object)array_count_values(array_column($inside, 'kind'))), $num, self::linkCode(), self::iso($dropped), self::iso($opens), $expires === null ? null : self::iso($expires), self::iso($now), $id]);
         });
         $before = $new && !$held ? $this->store->one('SELECT b.* FROM bottles b JOIN bottles n ON n.origin_id = b.id WHERE n.id = ? AND b.user_id <> n.user_id', [$id]) : null;
         if ($before !== null) $this->ring($before, ['Ta bouteille voyage', 'Your bottle is travelling'], ['a été rejetée ailleurs, avec un mot de plus.', 'was thrown somewhere else, with one more note.']);
@@ -977,7 +989,7 @@ final class Api
         }
         $bottles = array_map(fn(array $b): array => $this->mine($b) + ['spot' => $b['spot'], 'city' => $b['city'], 'files' => $files[$b['id']] ?? []], $this->store->all('SELECT * FROM bottles WHERE user_id = ? ORDER BY created_at, id', [$user['id']]));
         $finds = array_map(fn(array $f): array => ['files' => $files[$f['id']] ?? [], 'trail' => $f['trail'] === null ? null : json_decode($f['trail'], true)] + array_diff_key($f, ['id' => 1]),
-            $this->store->all('SELECT id, bottle_id, name, note, lat, lon, found_at, trail FROM finds WHERE user_id = ? ORDER BY found_at, id', [$user['id']]));
+            $this->store->all('SELECT id, bottle_id, name, note, lat, lon, far, found_at, trail FROM finds WHERE user_id = ? ORDER BY found_at, id', [$user['id']]));
         return ['made_at' => self::iso(($this->clock)()),
             'account' => ['email' => $user['email'], 'name' => $user['name'], 'terms' => $user['terms'], 'mail_news' => (bool)$user['mail_news'], 'lang' => $user['lang'], 'last_seen' => $user['seen_at']],
             'devices' => $this->store->all('SELECT device, created_at, seen_at FROM sessions WHERE user_id = ? ORDER BY created_at, token_hash', [$user['id']]),
@@ -1032,7 +1044,7 @@ final class Api
     {
         $t = $this->store->one('SELECT * FROM traces WHERE user_id = ?', [$user['id']]);
         if ($t === null) return null;
-        return self::traceView(json_decode($t['lines_json'], true)) + ['updated_at' => $t['updated_at'], 'secret' => $t['secret'], 'delay' => (int)$t['delay_days']];
+        return self::traceView($this->traceLines($t)) + ['updated_at' => $t['updated_at'], 'secret' => $t['secret'], 'delay' => (int)$t['delay_days']];
     }
 
     /**
@@ -1073,6 +1085,56 @@ final class Api
         return ['ok' => true, 'updated_at' => $now];
     }
 
+    /**
+     * Points notés par l'app, [lat, lon, heure Unix], souvent longtemps après, au retour du réseau. Un point déjà reçu est ignoré.
+     * Comme pour la trace, rien ne commence sans `start` : un trajet retiré ne revient pas tout seul.
+     */
+    private function addPoints(array $user, array $in): array
+    {
+        $points = $in['points'] ?? null;
+        $now = ($this->clock)();
+        if (!is_array($points) || !array_is_list($points) || count($points) > self::PAS) throw new ApiError(422, 'trace', 'Trace illisible.');
+        foreach ($points as $p) {
+            if (!is_array($p) || !array_is_list($p) || count($p) !== 3 || !(is_int($p[0]) || is_float($p[0])) || !(is_int($p[1]) || is_float($p[1])) || abs($p[0]) > 90 || abs($p[1]) > 180
+                || !is_int($p[2]) || $p[2] < $now - 400 * 86400 || $p[2] > $now + 600) throw new ApiError(422, 'trace', 'Trace illisible.');
+        }
+        if ($this->store->one('SELECT user_id FROM traces WHERE user_id = ?', [$user['id']]) === null) {
+            if (($in['start'] ?? false) !== true) throw new ApiError(404, 'trace', 'Cette trace a été retirée.');
+            // Deux envois en même temps : la trace existe déjà, c'est ce qu'on voulait.
+            try { $this->store->run('INSERT INTO traces (user_id, lines_json, updated_at) VALUES (?, ?, ?)', [$user['id'], '[]', self::iso($now)]); } catch (PDOException) {}
+        }
+        if (!$points) return ['ok' => true];
+        $had = (int)$this->store->one('SELECT COUNT(*) AS n FROM trace_points WHERE user_id = ?', [$user['id']])['n'];
+        if ($had + count($points) > self::PAS_MAX) throw new ApiError(413, 'trace', 'Trace trop longue.');
+        foreach ($points as [$lat, $lon, $at]) {
+            if ($this->store->one('SELECT at FROM trace_points WHERE user_id = ? AND at = ?', [$user['id'], $at]) !== null) continue;
+            try { $this->store->run('INSERT INTO trace_points (user_id, at, lat, lon) VALUES (?, ?, ?, ?)', [$user['id'], $at, round((float)$lat, 5), round((float)$lon, 5)]); } catch (PDOException) {}
+        }
+        $this->store->run('UPDATE traces SET updated_at = ? WHERE user_id = ?', [self::iso($now), $user['id']]);
+        return ['ok' => true];
+    }
+
+    /** Tronçons envoyés par une autre app, puis points notés par celle-ci. Ceux d'une période déjà mesurée par l'autre app feraient un second trait : ils sont laissés de côté. */
+    private function traceLines(array $t): array
+    {
+        $lines = json_decode($t['lines_json'], true);
+        $spans = array_map(fn(array $l): array => [$l[1][0][2], $l[1][count($l[1]) - 1][2]], $lines);
+        $run = [];
+        foreach ($this->store->all('SELECT lat, lon, at FROM trace_points WHERE user_id = ? ORDER BY at', [$t['user_id']]) as $p) {
+            $at = (int)$p['at'];
+            foreach ($spans as [$a, $b]) if ($at >= $a && $at <= $b) continue 2;
+            $run[] = [(float)$p['lat'], (float)$p['lon'], $at];
+        }
+        if (count($run) === 1) $lines[] = [false, $run];
+        for ($i = 1, $line = null; $i < count($run); $i++) {
+            $guess = $run[$i][2] - $run[$i - 1][2] > self::TRACE_GAP;
+            if ($line === null || $line[0] !== $guess) { if ($line !== null) $lines[] = $line; $line = [$guess, [$run[$i - 1]]]; }
+            $line[1][] = $run[$i];
+            if ($i === count($run) - 1) $lines[] = $line;
+        }
+        return $lines;
+    }
+
     /** Crée le lien de partage. Un nouveau lien remplace l'ancien, qui ne montre plus rien. */
     private function shareTrace(array $user, array $in): array
     {
@@ -1090,21 +1152,22 @@ final class Api
         $t = $this->store->one('SELECT t.*, u.name FROM traces t JOIN users u ON u.id = t.user_id WHERE t.secret = ? AND u.blocked = 0', [$secret])
             ?? throw new ApiError(404, 'introuvable', "Ce lien n'existe pas, ou la trace n'est plus partagée.");
         $delay = (int)$t['delay_days'];
-        return ['name' => $t['name'], 'delay' => $delay] + self::traceView(json_decode($t['lines_json'], true), $delay ? ($this->clock)() - $delay * 86400 : PHP_INT_MAX);
+        return ['name' => $t['name'], 'delay' => $delay] + self::traceView($this->traceLines($t), $delay ? ($this->clock)() - $delay * 86400 : PHP_INT_MAX);
     }
 
-    /** Ce qui se dessine : tronçons sans l'heure de chaque point, avec les dates de début et de fin. */
+    /** Ce qui se dessine : tronçons, avec l'heure Unix de chaque point à côté, dates de début et de fin, et dernière position montrée. Un point seul n'a pas de tronçon. */
     private static function traceView(array $lines, int $until = PHP_INT_MAX): array
     {
         $out = [];
-        $times = [];
+        $all = [];
         foreach ($lines as [$estimated, $pts]) {
             $kept = array_values(array_filter($pts, fn(array $p): bool => $p[2] <= $until));
-            if (count($kept) < 2) continue;
-            $out[] = ['estimated' => $estimated, 'points' => array_map(fn(array $p): array => [$p[0], $p[1]], $kept)];
-            array_push($times, $kept[0][2], $kept[count($kept) - 1][2]);
+            array_push($all, ...$kept);
+            if (count($kept) > 1) $out[] = ['estimated' => $estimated, 'points' => array_map(fn(array $p): array => [$p[0], $p[1]], $kept), 'times' => array_column($kept, 2)];
         }
-        return ['lines' => $out, 'from' => $times ? self::iso(min($times)) : null, 'to' => $times ? self::iso(max($times)) : null];
+        $times = array_column($all, 2);
+        $last = $all ? $all[array_search(max($times), $times, true)] : null;
+        return ['lines' => $out, 'from' => $times ? self::iso(min($times)) : null, 'to' => $times ? self::iso(max($times)) : null, 'last' => $last ? ['lat' => $last[0], 'lon' => $last[1], 'at' => $last[2]] : null];
     }
 
     // ---------- Destinataire : lien secret, sans compte ----------
@@ -1280,6 +1343,11 @@ final class Api
             [self::iso(($this->clock)()), $who, $who, ...$args]);
     }
 
+    /** Publique que chacun peut ouvrir sans se déplacer, si l'auteur l'a choisi. */
+    private static function anywhere(array $b): bool { return $b['visibility'] === 'publique' && !$b['once'] && (int)$b['reach'] === 0; }
+    /** Où se lit la partie cachée, pour Google et Google Earth. */
+    public static function where(int $reach): string { return $reach === 0 ? 'Le reste du message se lit de partout, sur Bouteille Ocean.' : 'Le reste du message se lit sur place, à moins de ' . self::metres($reach) . '.'; }
+
     private function onMap(string $id, ?array $user): array
     {
         return $this->seen($user, 'AND b.id = ?', [$id])[0] ?? throw new ApiError(404, 'introuvable', "Cette bouteille n'est plus sur la carte.");
@@ -1300,29 +1368,32 @@ final class Api
         $lat = self::coord($in, 'lat', 90);
         $lon = self::coord($in, 'lon', 180);
         $acc = $in['accuracy'] ?? 0;
-        if ($lat === null || $lon === null || (!is_int($acc) && !is_float($acc)) || $acc < 0) throw new ApiError(422, 'position', 'Position illisible.');
+        $any = self::anywhere($b);
+        if ((!$any && ($lat === null || $lon === null)) || (!is_int($acc) && !is_float($acc)) || $acc < 0) throw new ApiError(422, 'position', 'Position illisible.');
         if (!$this->store->allow('open:' . $this->hash('ip', $ip), 40, 3600, $now)) throw new ApiError(429, 'trop_de_demandes', 'Trop d\'essais. Réessaie dans une heure.');
         $this->checkStep($b, $in, $user);
         if ($b['arrives_at'] > self::iso($now)) throw new ApiError(409, 'pas_encore', "Cette bouteille n'est pas encore ouvrable.");
-        $d = self::distance($lat, $lon, (float)$b['lat'], (float)$b['lon']);
-        if ($d > (int)$b['reach'] + min((float)$acc, self::MAX_ACCURACY)) {
+        $d = $lat === null || $lon === null ? INF : self::distance($lat, $lon, (float)$b['lat'], (float)$b['lon']);
+        // Ouverte sans être sur place : elle ne compte ni dans les pays ni dans les kilomètres du carnet de bord.
+        $far = $any && $d > 100 + min((float)$acc, self::MAX_ACCURACY);
+        if (!$any && $d > (int)$b['reach'] + min((float)$acc, self::MAX_ACCURACY)) {
             throw new ApiError(403, 'trop_loin', $b['place'] === 'exacte'
                 ? 'Tu es encore à ' . ($d < 1000 ? round($d) . ' m' : number_format($d / 1000, 1, ',', ' ') . ' km') . ' de la bouteille.'
                 : "La bouteille n'est pas à cet endroit. Cherche encore dans la zone.");
         }
         if ($user !== null && $user['id'] === $b['user_id']) return $this->opened($b, '', null, $user);
         $at = $this->passedAt($in, $now);
-        if ($user !== null) $this->checkSpeed($user, $b, $at);
+        if ($user !== null && !$far) $this->checkSpeed($user, $b, $at);
         // Une seule requête compte et réserve : pour une bouteille unique, un seul arrivant peut passer.
         if ($this->store->run('UPDATE bottles SET found = found + 1, opened_at = COALESCE(opened_at, ?), news = COALESCE(news, ?) WHERE id = ? AND (once = 0 OR found = 0)', [self::iso($now), self::iso($now), $id]) !== 1) {
             throw new ApiError(410, 'deja_prise', "Quelqu'un l'a ouverte avant toi. Cette bouteille était unique.");
         }
         // L'appareil propose son reçu : s'il ne reçoit pas la réponse, il rouvre la même découverte en réessayant.
         if (!preg_match('/^[A-Za-z0-9_-]{32,64}$/', $receipt)) $receipt = self::secret();
-        $this->store->run('INSERT INTO finds (id, token_hash, bottle_id, user_id, name, note, lat, lon, found_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-            [bin2hex(random_bytes(16)), $this->hash('find', $receipt), $id, $user['id'] ?? null, '', '', $b['lat'], $b['lon'], self::iso($at)]);
+        $this->store->run('INSERT INTO finds (id, token_hash, bottle_id, user_id, name, note, lat, lon, far, found_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            [bin2hex(random_bytes(16)), $this->hash('find', $receipt), $id, $user['id'] ?? null, '', '', $b['lat'], $b['lon'], (int)$far, self::iso($at)]);
         $this->ring($b, ['Ta bouteille est trouvée', 'Your bottle was found'], ['vient d\'être ouverte sur place.', 'was just opened on the spot.']);
-        return $this->opened($b, $receipt, null, $user);
+        return $this->opened($b, $receipt, null, $user, $far);
     }
 
     /** Heure du passage : l'app la joint quand la bouteille a été ouverte sans réseau, puis validée plus tard. */
@@ -1335,7 +1406,7 @@ final class Api
     /** Refuse une découverte qui demanderait d'aller plus vite qu'un avion depuis une autre du même compte. N'arrête pas quelqu'un de décidé, seulement les applications qui changent la position. */
     private function checkSpeed(array $user, array $b, int $at): void
     {
-        foreach ($this->store->all('SELECT lat, lon, found_at FROM finds WHERE user_id = ? AND found_at > ? AND found_at < ?', [$user['id'], self::iso($at - 86400), self::iso($at + 86400)]) as $f) {
+        foreach ($this->store->all('SELECT lat, lon, found_at FROM finds WHERE user_id = ? AND far = 0 AND found_at > ? AND found_at < ?', [$user['id'], self::iso($at - 86400), self::iso($at + 86400)]) as $f) {
             $km = self::distance((float)$f['lat'], (float)$f['lon'], (float)$b['lat'], (float)$b['lon']) / 1000;
             if ($km > self::FAR_KM && $km > self::MAX_KMH * abs($at - strtotime($f['found_at'])) / 3600) throw new ApiError(409, 'trop_vite', 'Tu viens d\'ouvrir une bouteille très loin d\'ici. Réessaie plus tard.');
         }
@@ -1483,13 +1554,13 @@ final class Api
         return $out;
     }
 
-    private function opened(array $b, string $receipt, ?array $find, ?array $user): array
+    private function opened(array $b, string $receipt, ?array $find, ?array $user, bool $far = false): array
     {
         return ['id' => $b['id'], 'num' => (int)$b['num'], 'title' => $b['title'], 'body' => $b['body'], 'phrase' => self::phraseOf($b), 'paper' => $b['paper'], 'motion' => $b['motion'], 'from' => $b['name'], 'thrown_at' => $b['thrown_at'],
             'lat' => (float)$b['lat'], 'lon' => (float)$b['lon'], 'receipt' => $receipt, 'files' => $this->files($b['id']),
             ...$this->wholePlace($b), 'relay' => (bool)$b['relay'], 'legs' => $this->legs($b, $user),
             'next' => array_map($this->card(...), $this->seen($user, 'AND b.after_id = ? ORDER BY b.thrown_at, b.id LIMIT 10', [$b['id']])),
-            'signed' => $find !== null && $find['note'] . $find['name'] !== ''];
+            'far' => (bool)($find['far'] ?? $far), 'signed' => $find !== null && $find['note'] . $find['name'] !== ''];
     }
 
     private function findOf(string $bottleId, string $receipt, ?array $user = null): ?array
@@ -1563,8 +1634,8 @@ final class Api
     /** Passeport : les bouteilles trouvées par ce compte. Le titre disparaît si l'auteur a supprimé sa bouteille. */
     private function myFinds(array $user): array
     {
-        $rows = $this->store->all('SELECT f.bottle_id, f.lat, f.lon, f.found_at, b.num, b.title, b.suspended, b.secret, b.recipient, b.visibility FROM finds f LEFT JOIN bottles b ON b.id = f.bottle_id WHERE f.user_id = ? ORDER BY f.found_at, f.id', [$user['id']]);
-        return array_map(fn(array $f): array => ['bottle_id' => $f['bottle_id'], 'lat' => (float)$f['lat'], 'lon' => (float)$f['lon'], 'found_at' => $f['found_at'],
+        $rows = $this->store->all('SELECT f.bottle_id, f.lat, f.lon, f.far, f.found_at, b.num, b.title, b.suspended, b.secret, b.recipient, b.visibility FROM finds f LEFT JOIN bottles b ON b.id = f.bottle_id WHERE f.user_id = ? ORDER BY f.found_at, f.id', [$user['id']]);
+        return array_map(fn(array $f): array => ['bottle_id' => $f['bottle_id'], 'lat' => (float)$f['lat'], 'lon' => (float)$f['lon'], 'far' => (bool)$f['far'], 'found_at' => $f['found_at'],
             'num' => $f['num'] === null ? null : (int)$f['num'], 'title' => $f['suspended'] ? '' : (string)$f['title'],
             // Bouteille privée : elle n'est pas sur la carte, son lien permet de la relire à qui l'a déjà ouverte.
             'secret' => $f['visibility'] === 'privee' && !$f['suspended'] ? self::linkOf($f) : null], $rows);
@@ -1609,6 +1680,33 @@ final class Api
         return ['bottles' => array_map(fn(array $b): array => ['parcours' => isset($starts[$b['id']])] + $b, $list), 'partial' => count($list) === self::MAP_MAX];
     }
 
+    /**
+     * Toutes les bouteilles depuis le début, la même réponse pour tout le monde. Les privées ne sont que comptées ; une étape de parcours aussi : sa place est à découvrir.
+     * Une bouteille terminée n'est plus sur la carte : son point reste, sans titre ni auteur, et à une dizaine de kilomètres près.
+     */
+    private function sinceStart(): array
+    {
+        $now = self::iso(($this->clock)());
+        $day = fn(?string $iso): int => $iso === null ? 0 : intdiv((int)strtotime($iso), 86400);
+        $days = [];
+        foreach ([['thrown_at', 0], ['opened_at', 1]] as [$col, $i]) {
+            foreach ($this->store->all("SELECT SUBSTR($col, 1, 10) AS d, COUNT(*) AS n FROM bottles WHERE thrown_at IS NOT NULL AND suspended = 0 AND $col IS NOT NULL GROUP BY SUBSTR($col, 1, 10)") as $r) {
+                $d = $day($r['d'] . 'T00:00:00Z');
+                $days[$d] ??= [$d, 0, 0];
+                $days[$d][$i + 1] = (int)$r['n'];
+            }
+        }
+        ksort($days);
+        $rows = $this->store->all("SELECT b.lat, b.lon, b.place, b.thrown_at, b.opened_at, b.expires_at FROM bottles b JOIN users u ON u.id = b.user_id
+            WHERE b.visibility = 'publique' AND b.thrown_at IS NOT NULL AND b.suspended = 0 AND b.held = 0 AND b.after_id IS NULL AND u.blocked = 0 ORDER BY b.thrown_at DESC, b.id LIMIT " . self::SINCE_MAX);
+        $points = array_map(function (array $b) use ($now, $day): array {
+            $p = self::shownPosition($b);
+            $over = $b['expires_at'] !== null && $b['expires_at'] <= $now;
+            return [$over ? round($p['lat'], 1) : $p['lat'], $over ? round($p['lon'], 1) : $p['lon'], $day($b['thrown_at']), $day($b['opened_at'])];
+        }, array_reverse($rows));
+        return ['points' => $points, 'days' => array_values($days)];
+    }
+
     /** Ce qu'une personne voit d'une bouteille avant de l'ouvrir. */
     private function card(array $b): array
     {
@@ -1651,7 +1749,7 @@ final class Api
             $state = $gone ? 'Bouteille unique, déjà ouverte.' : ($b['arrives_at'] > $now ? "S'ouvre à partir du " . $day($b['arrives_at']) . '.' : ($b['once'] ? 'Bouteille unique : seule la première personne sur place pourra l\'ouvrir.' : ''));
             // Google Earth lit cette bulle comme du HTML : chaque texte d'auteur y est échappé une fois de plus.
             $lines = array_filter([$b['body'] !== '' ? $b['body'] : $b['preview'], implode(', ', array_filter([$b['spot'], $b['city']], fn(string $t): bool => $t !== '')), $state,
-                $b['body'] !== '' || $gone ? '' : 'Le reste du message se lit sur place, à moins de ' . self::metres($b['reach']) . '.',
+                $b['body'] !== '' || $gone ? '' : self::where($b['reach']),
                 $b['expires_at'] === null ? '' : 'Elle disparaît le ' . $day($b['expires_at']) . '.',
                 ($b['from'] !== '' ? "Jetée par {$b['from']}" : 'Jetée') . ' le ' . $day($b['thrown_at']) . ($b['place'] === 'exacte' ? '' : '. Position approximative : la bouteille est quelque part dans le cercle') . '.'], fn(string $t): bool => $t !== '');
             $about = ($b['cover'] === null ? '' : "<p><img src=\"{$this->site}{$b['cover']}\" alt=\"\" width=\"320\"></p>")

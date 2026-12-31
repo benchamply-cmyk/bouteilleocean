@@ -1,11 +1,11 @@
-import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { createBottomTabNavigator, type BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { DefaultTheme, getStateFromPath, NavigationContainer, type LinkingOptions } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import * as Notifications from 'expo-notifications';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo, useState } from 'react';
-import { Text } from 'react-native';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { Pressable, Text, View } from 'react-native';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { refreshMap, refreshMine } from './carte';
 import { Accueil, welcomed } from './ecrans/Accueil';
 import { Bouteille } from './ecrans/Bouteille';
@@ -25,30 +25,44 @@ import { passages, words } from './passages';
 import { freshNews, joinPush } from './nouvelles';
 import { onChange, session } from './stock';
 import { registerWake, watchAround } from './taches';
-import { C, F, Icone, useStock, useLook } from './ui';
-import { ICONS } from '../../core/affiche.ts';
+import { C, F, Icone, Lisere, useStock, useLook } from './ui';
 import { tr } from '../../core/langue.ts';
 
 const Tab = createBottomTabNavigator<Tabs>();
 const Stack = createNativeStackNavigator<Pages>();
 
-/** Icône et nom d'un onglet. Leurs couleurs sont données ici : la barre applique à tous les onglets les teintes de celui qui est ouvert. */
-const onglet = (name: keyof typeof ICONS, on: string, off: string) => ({
-  tabBarIcon: ({ focused, size }: { focused: boolean; size: number }) => <Icone name={name} color={focused ? on : off} size={size} />,
-  tabBarLabel: ({ focused, position, children }: { focused: boolean; position: string; children: string }) => <Text numberOfLines={1} style={{ marginStart: position === 'beside-icon' ? 8 : 0, fontFamily: F.gras, fontSize: 12, color: focused ? on : off }}>{children}</Text>,
-});
+const ICONES = { carte: 'carte', ecrire: 'miennes', carnet: 'passeport' } as const;
+/** Barre d'onglets : papier, pastille jaune derrière l'icône de la page ouverte, liseré au-dessus. */
+function Barre({ state, descriptors, navigation }: BottomTabBarProps) {
+  const { P } = useLook(), inset = useSafeAreaInsets();
+  return (
+    <View style={{ backgroundColor: P.fond }}>
+      <Lisere />
+      <View accessibilityRole="tablist" style={{ flexDirection: 'row', paddingTop: 6, paddingBottom: Math.max(6, inset.bottom - 8) }}>
+        {state.routes.map((r, i) => {
+          const on = state.index === i, { title, tabBarBadge: news } = descriptors[r.key].options;
+          const go = () => { const e = navigation.emit({ type: 'tabPress', target: r.key, canPreventDefault: true }); if (!on && !e.defaultPrevented) navigation.navigate(r.name, r.params); };
+          return <Pressable key={r.key} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={news ? `${title}, ${news}` : title} onPress={go} style={{ flex: 1, minHeight: 50, alignItems: 'center', gap: 1 }}>
+            <View style={{ width: 56, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? P.plein : 'transparent' }}><Icone name={ICONES[r.name as keyof Tabs]} color={on ? P.surPlein : P.encre} size={22} />
+              {news ? <View style={{ position: 'absolute', top: -2, right: 6, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: P.choisi }}><Text allowFontScaling={false} style={{ fontFamily: F.gras, fontSize: 12, lineHeight: 15, color: P.fond }}>{news}</Text></View> : null}</View>
+            <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={{ fontFamily: on ? F.gras : F.texte, fontSize: 14, color: P.encre }}>{title}</Text>
+          </Pressable>;
+        })}
+      </View>
+    </View>
+  );
+}
 
 function Onglets({ navigation }: Props<'onglets'>) {
-  const { P } = useLook();
   useStock();
   const [seen, setSeen] = useState(welcomed);
   const left = waiting().length + passages().length + words().length + Object.keys(freshNews()).length;
   if (!seen) return <Accueil done={(screen) => { navigation.navigate('onglets', { screen }); setSeen(true); }} />;
   return (
-    <Tab.Navigator screenOptions={{ headerShown: false, tabBarStyle: { backgroundColor: P.barre, borderTopWidth: 0 } }}>
-      <Tab.Screen name="carte" component={Carte} options={{ title: tr('Carte'), ...onglet('carte', C.jaune, C.blanc) }} />
-      <Tab.Screen name="ecrire" component={Ecrire} options={{ title: tr('Jeter'), ...onglet('miennes', C.nuit, C.nuit), tabBarItemStyle: { backgroundColor: C.jaune } }} />
-      <Tab.Screen name="carnet" component={Carnet} options={{ title: tr('Carnet'), ...onglet('passeport', C.jaune, C.blanc), tabBarBadge: left || undefined, tabBarBadgeStyle: { backgroundColor: C.jaune, color: C.nuit } }} />
+    <Tab.Navigator screenOptions={{ headerShown: false }} tabBar={(p) => <Barre {...p} />}>
+      <Tab.Screen name="carte" component={Carte} options={{ title: tr('Carte') }} />
+      <Tab.Screen name="ecrire" component={Ecrire} options={{ title: tr('Jeter') }} />
+      <Tab.Screen name="carnet" component={Carnet} options={{ title: tr('Carnet'), tabBarBadge: left || undefined }} />
     </Tab.Navigator>
   );
 }
@@ -90,14 +104,15 @@ export function App() {
     const joined = onChange(() => { const now = session.get(); if (now !== known) { known = now; void joinPush(); } });
     return () => { stop(); tap.remove(); got.remove(); joined(); };
   }, []);
-  const theme = useMemo(() => ({ ...DefaultTheme, dark: sombre, colors: { ...DefaultTheme.colors, primary: P.titre, background: P.fond, card: P.fond, text: P.encre, border: P.trait } }), [P, sombre]);
+  const theme = useMemo(() => ({ ...DefaultTheme, dark: sombre, colors: { ...DefaultTheme.colors, primary: P.titre, background: P.fond, card: P.barre, text: P.encre, border: P.trait } }), [P, sombre]);
   return (
     <SafeAreaProvider>
-      <StatusBar style={sombre ? 'light' : 'dark'} />
+      {/* L'heure et la batterie sont toujours sur l'océan ou sur le bleu. */}
+      <StatusBar style="light" />
       <NavigationContainer ref={nav} theme={theme} linking={linking} onReady={() => follow(Notifications.getLastNotificationResponse())}>
-        <Stack.Navigator screenOptions={{ headerTintColor: P.encre, headerStyle: { backgroundColor: P.fond }, headerShadowVisible: false, headerTitleStyle: { fontFamily: F.gras, fontSize: 17, color: P.encre }, headerBackButtonDisplayMode: 'minimal' }}>
+        <Stack.Navigator screenOptions={{ headerTintColor: C.blanc, headerStyle: { backgroundColor: P.barre }, headerShadowVisible: false, headerTitleStyle: { fontFamily: F.gras, fontSize: 19, color: C.clair }, headerBackButtonDisplayMode: 'minimal' }}>
           <Stack.Screen name="onglets" component={Onglets} options={{ headerShown: false, title: tr('Accueil') }} />
-          <Stack.Screen name="bouteille" component={Bouteille} options={{ title: tr('Bouteille'), headerTitle: '', headerStyle: { backgroundColor: P.barre }, headerTintColor: C.blanc }} />
+          <Stack.Screen name="bouteille" component={Bouteille} options={{ title: tr('Bouteille'), headerTitle: '' }} />
           <Stack.Screen name="itineraire" component={Itineraire} options={{ title: tr('Itinéraire') }} />
           <Stack.Screen name="lettre" component={LettrePrivee} options={{ title: tr('Une bouteille pour toi') }} />
           <Stack.Screen name="mienne" component={Mienne} options={{ title: tr('Ma bouteille') }} />

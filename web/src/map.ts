@@ -1,6 +1,8 @@
+import { TEINTE, type Dot } from '../../core/depuis.ts';
 import { brokenSize, JAUNE, NUIT, pinSize, TOUCH } from '../../core/affiche.ts';
 import { apart, grouper, opening, stacked, type Group } from '../../core/grappes.ts';
-import { parseCoasts, wrapLon, type Point, type Ring } from '../../core/geo.ts';
+import { wrapLon, type Point } from '../../core/geo.ts';
+import { drawGround, drawShade, groundReady, INK, mercX, mercY as merc, rimmed, type Sheet } from './atlas.ts';
 import { unrolled, type TraceLine } from '../../core/trace.ts';
 import { tr } from '../../core/langue.ts';
 
@@ -21,9 +23,13 @@ export interface MapView {
   setUser(p: Point | null): void;
   /** Trace d'un bateau. Absente de la vue 3D. */
   setTrace?(lines: TraceLine[]): void;
+  /** Petits points de toutes les bouteilles depuis le début. */
+  setDots?(dots: Dot[]): void;
   center(p: Point, zoom?: number): void;
   sight(): Sight;
   look(s: Sight): void;
+  /** Le repère le plus proche du centre, dans la fenêtre : la bulle de guidage l'entoure. */
+  spot?(): { x: number; y: number } | null;
   /** Un geste est en cours : changer de carte l'interromprait. */
   held?(): boolean;
 }
@@ -35,14 +41,13 @@ export function openGroup(g: Group<Marker>, view: Pick<MapView, 'sight' | 'look'
   view.look({ p: g, km: opening(g, view.sight().km) });
 }
 
-let coasts: Promise<Ring[]> | null = null;
-const loadCoasts = (): Promise<Ring[]> => (coasts ??= fetch('/cotes.txt').then((r) => r.text()).then(parseCoasts));
-
 /** Petit côté d'une carte, dont dépend la taille de ses repères. */
 export const sideOf = (el: HTMLElement): number => Math.min(el.clientWidth, el.clientHeight) || 400;
 
 /** Images de la carte, chargées une seule fois. */
 const pictures = new Map<string, HTMLImageElement>();
+/** Image donnée par l'app, qui n'a pas de réseau pour la chercher. */
+export const givePicture = (src: string, img: HTMLImageElement): void => { pictures.set(src, img); };
 function picture(src: string, ready: () => void): HTMLImageElement | null {
   let img = pictures.get(src);
   if (!img) { img = new Image(); img.src = src; pictures.set(src, img); }
@@ -51,9 +56,8 @@ function picture(src: string, ready: () => void): HTMLImageElement | null {
 }
 
 const clampLat = (lat: number) => Math.max(-83, Math.min(83, lat));
-const mercY = (lat: number) => 0.5 - Math.log(Math.tan(Math.PI / 4 + (clampLat(lat) * Math.PI) / 360)) / (2 * Math.PI);
+const mercY = (lat: number) => merc(clampLat(lat));
 const TOP = mercY(80), BOTTOM = mercY(-58);
-const mercX = (lon: number) => (lon + 180) / 360;
 const unmerc = (x: number, y: number): Point => ({ lon: wrapLon(x * 360 - 180), lat: (360 / Math.PI) * Math.atan(Math.exp((0.5 - y) * 2 * Math.PI)) - 90 });
 
 /** Boutons posés sur une carte, les mêmes dans tous les affichages : signe, nom lu à voix haute, action. */
@@ -73,10 +77,21 @@ export function controls(list: [string, string, () => void][]): HTMLElement {
 export class CoastMap implements MapView {
   el = document.createElement('div');
   private canvas = document.createElement('canvas');
-  private shapes: { x: number; y: number; w: number; h: number; path: Path2D }[] = [];
+  /** Fond déjà dessiné, plus large que l'écran : un geste le fait glisser, et il n'est refait qu'à l'arrêt ou quand il ne couvre plus la carte. */
+  private ground: { canvas: HTMLCanvasElement; sheet: Sheet; stale: boolean } | null = null;
+  private pause = 0;
+  /** Dernier mouvement, et dernier fond dessiné. */
+  private moving = 0;
+  private late = 0;
+  private still: boolean;
+  /** Bords cachés par des commandes, en pixels : un endroit demandé se place au milieu de ce qui reste. */
+  private pad = { top: 0, bottom: 0 };
+  private dark: boolean | null = null;
+  private flight = 0;
   private markers: Marker[] = [];
   private broken: Marker[] = [];
   private selected?: string;
+  private dots: Dot[] = [];
   private user: Point | null = null;
   private trace: { path: Path2D; dash: boolean; x0: number; x1: number }[] = [];
   private cx = mercX(10);
@@ -85,12 +100,14 @@ export class CoastMap implements MapView {
   private queued = false;
   private fingers = new Map<number, { x: number; y: number }>();
   private moved = 0;
+  /** Dernier changement de taille. */
+  private sized = 0;
   private ev: MapEvents;
   private grouped = grouper<Marker>();
 
   /** `still` : image de la page d'accueil. Elle ne bouge pas, pour laisser défiler la page, et chaque appui mène quelque part. */
   constructor(ev: MapEvents = {}, still = false) {
-    this.ev = ev;
+    this.ev = ev; this.still = still;
     this.el.className = 'carte';
     this.canvas.setAttribute('role', 'img');
     this.canvas.setAttribute('aria-label', still ? tr('Carte du monde et ses bouteilles.') : tr('Carte du monde. Flèches pour se déplacer, + et - pour zoomer.'));
@@ -101,21 +118,14 @@ export class CoastMap implements MapView {
       this.el.append(controls([['+', tr('Zoomer'), () => { this.zoom(1.8); this.ev.onMove?.(); }], ['−', tr('Dézoomer'), () => { this.zoom(1 / 1.8); this.ev.onMove?.(); }]]));
       this.listen();
     }
-    new ResizeObserver(() => this.draw()).observe(this.el);
+    new ResizeObserver(() => { this.sized = performance.now(); this.draw(); }).observe(this.el);
     DARK.addEventListener('change', () => { if (this.el.isConnected) this.draw(); });
-    void loadCoasts().then((rings) => {
-      this.shapes = rings.map((r) => {
-        const path = new Path2D();
-        r.pts.forEach(([lon, lat], i) => (i ? path.lineTo(mercX(lon), mercY(lat)) : path.moveTo(mercX(lon), mercY(lat))));
-        path.closePath();
-        const x = mercX(r.minLon), y = mercY(r.maxLat);
-        return { x, y, w: mercX(r.maxLon) - x, h: mercY(r.minLat) - y, path };
-      });
-      this.draw();
-    });
   }
 
   setMarkers(markers: Marker[], selected?: string) { ({ whole: this.markers, broken: this.broken } = apart(markers)); this.selected = selected; this.draw(); }
+  setDots(dots: Dot[]) { this.dots = dots; this.draw(); }
+  /** Dans l'app : bords couverts, et mode nuit de l'app. */
+  setApp(pad: { top: number; bottom: number }, dark: boolean) { this.pad = pad; this.dark = dark; this.draw(); }
   setUser(p: Point | null) { this.user = p; this.draw(); }
   setTrace(lines: TraceLine[]) {
     this.trace = lines.filter((l) => l.points.length > 1).map((l) => {
@@ -132,15 +142,31 @@ export class CoastMap implements MapView {
   }
 
   sight(): Sight {
-    const p = unmerc(this.cx, this.cy);
-    return { p, km: ((this.el.clientHeight || 1) / Math.max(this.scale, this.min())) * 40075 * Math.cos((p.lat * Math.PI) / 180) };
+    const k = Math.max(this.scale, this.min()), p = unmerc(this.cx, this.cy + (this.pad.top - this.pad.bottom) / 2 / k);
+    return { p, km: (this.room() / k) * 40075 * Math.cos((p.lat * Math.PI) / 180) };
   }
   look({ p, km }: Sight) {
-    this.cx = mercX(p.lon); this.cy = mercY(p.lat);
-    this.scale = Math.max(this.min(), Math.min(this.min() * 4000, (this.el.clientHeight * 40075 * Math.cos((p.lat * Math.PI) / 180)) / km));
+    cancelAnimationFrame(this.flight);
+    this.scale = Math.max(this.min(), Math.min(this.min() * 4000, (this.room() * 40075 * Math.cos((p.lat * Math.PI) / 180)) / km));
+    this.cx = mercX(p.lon); this.cy = mercY(p.lat) - (this.pad.top - this.pad.bottom) / 2 / this.scale;
     this.draw();
   }
+  /** Y aller en glissant. */
+  fly(to: Sight) {
+    const from = this.sight(), t0 = performance.now(), dLon = wrapLon(to.p.lon - from.p.lon), y0 = mercY(from.p.lat), y1 = mercY(to.p.lat);
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return this.look(to);
+    const step = () => {
+      const t = Math.min(1, (performance.now() - t0) / 700), e = t * t * (3 - 2 * t);
+      this.look(t === 1 ? to : { p: { lon: wrapLon(from.p.lon + dLon * e), lat: unmerc(0, y0 + (y1 - y0) * e).lat }, km: from.km * (to.km / from.km) ** e });
+      this.moving = performance.now();
+      if (t < 1) this.flight = requestAnimationFrame(step);
+    };
+    step();
+  }
+  private room() { return Math.max(80, (this.el.clientHeight || 1) - this.pad.top - this.pad.bottom); }
 
+  /** Le relief d'ensemble et les côtes sont dessinés. */
+  ready() { return !!this.ground && !this.ground.stale && groundReady(); }
   held() { return this.fingers.size > 0; }
 
   /** Au plus loin, le monde habité remplit la carte : l'Antarctique et les pôles restent hors cadre. */
@@ -165,6 +191,7 @@ export class CoastMap implements MapView {
     const pos = (e: MouseEvent) => { const b = c.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top }; };
     c.addEventListener('pointerdown', (e) => {
       c.setPointerCapture(e.pointerId);
+      cancelAnimationFrame(this.flight);
       if (!this.fingers.size) this.moved = 0;
       this.fingers.set(e.pointerId, pos(e));
     });
@@ -180,7 +207,7 @@ export class CoastMap implements MapView {
       } else {
         this.cx -= (now.x - old.x) / this.scale; this.cy -= (now.y - old.y) / this.scale;
       }
-      this.fingers.set(e.pointerId, now);
+      this.fingers.set(e.pointerId, now); this.moving = performance.now();
       this.draw();
       if (this.moved >= 6) this.ev.onMove?.();
     });
@@ -191,7 +218,7 @@ export class CoastMap implements MapView {
     };
     c.addEventListener('pointerup', up);
     c.addEventListener('pointercancel', up);
-    c.addEventListener('wheel', (e) => { e.preventDefault(); const p = pos(e); this.zoom(Math.exp(-e.deltaY / 400), p.x, p.y); this.ev.onMove?.(); }, { passive: false });
+    c.addEventListener('wheel', (e) => { e.preventDefault(); const p = pos(e); this.moving = performance.now(); this.zoom(Math.exp(-e.deltaY / 400), p.x, p.y); this.ev.onMove?.(); }, { passive: false });
     c.addEventListener('keydown', (e) => {
       const d = 60 / this.scale;
       const moves: Record<string, () => void> = {
@@ -199,10 +226,17 @@ export class CoastMap implements MapView {
         '+': () => this.zoom(1.5), '-': () => this.zoom(1 / 1.5),
       };
       if (!moves[e.key]) return;
-      e.preventDefault(); moves[e.key](); this.draw(); this.ev.onMove?.();
+      e.preventDefault(); this.moving = performance.now(); moves[e.key](); this.draw(); this.ev.onMove?.();
     });
   }
 
+  spot() {
+    const at = this.el.getBoundingClientRect(), far = (s: { x: number; y: number }) => Math.hypot(s.x - at.width * .42, s.y - at.height * .45);
+    const all = this.groups(), alone = all.filter((g) => g.items.length === 1);
+    const s = (alone.length ? alone : all).map((g) => this.toScreen(g)).sort((a, b) => far(a) - far(b))[0];
+    // La pointe du repère est sur le lieu : on entoure sa tête.
+    return s ? { x: at.left + s.x, y: at.top + s.y - (alone.length ? 20 : 0) } : null;
+  }
   private groups() { return this.grouped(this.markers, this.scale, this.selected); }
 
   private tap(x: number, y: number) {
@@ -226,6 +260,34 @@ export class CoastMap implements MapView {
     requestAnimationFrame(() => { this.queued = false; this.render(); });
   }
 
+  /** Fond à poser sous les bouteilles, refait s'il le faut. */
+  private under(w: number, h: number, dpr: number, night: boolean) {
+    const old = this.ground, b = old?.sheet, k = b ? this.scale / b.scale : 0, dx = b ? b.cx - this.cx : 0;
+    const covers = !!b && Math.abs(dx - Math.round(dx)) * this.scale <= (b.w * k - w) / 2 + 1 && Math.abs(b.cy - this.cy) * this.scale <= (b.h * k - h) / 2 + 1;
+    const same = !!old && !old.stale && k === 1 && b!.night === night && b!.light === this.still;
+    if (old && same && covers) return old;
+    // Pendant un geste, l'ancien fond suffit tant qu'il couvre la carte sans trop s'étirer. Sinon il est refait, mais pas à chaque image.
+    const now = performance.now(), fits = covers && k < 2.2 && b!.night === night;
+    if (old && (fits || now - this.late < 160) && (this.fingers.size || now - this.moving < 160)) {
+      clearTimeout(this.pause);
+      this.pause = window.setTimeout(() => this.draw(), 170);
+      return old;
+    }
+    // La carte change de largeur à côté de la feuille : l'ancien fond reste jusqu'à la fin du mouvement.
+    if (old && b!.night === night && now - this.sized < 160) {
+      clearTimeout(this.pause);
+      this.pause = window.setTimeout(() => this.draw(), 170);
+      return old;
+    }
+    // Marge autour de l'écran, et netteté réduite pour un très grand écran : un canevas trop grand reste vide sur iPhone.
+    const m = this.still ? 1 : 1.36, sharp = Math.min(dpr, Math.sqrt(12e6 / (w * h * m * m)));
+    const next = { canvas: old?.canvas ?? document.createElement('canvas'), stale: false, sheet: { w: w + 2 * Math.ceil((w * (m - 1)) / 2), h: h + 2 * Math.ceil((h * (m - 1)) / 2), dpr: sharp, cx: this.cx, cy: this.cy, scale: this.scale, night, side: Math.min(w, h), light: this.still } };
+    this.ground = next;
+    drawGround(next.canvas, next.sheet, () => { if (this.ground) this.ground.stale = true; this.draw(); });
+    this.late = performance.now();
+    return next;
+  }
+
   private render() {
     const w = this.el.clientWidth, hgt = this.el.clientHeight, dpr = window.devicePixelRatio || 1;
     if (!w || !hgt) return;
@@ -234,24 +296,15 @@ export class CoastMap implements MapView {
     this.cx = ((this.cx % 1) + 1) % 1;
     const half = hgt / 2 / this.scale;
     this.cy = Math.max(TOP + half, Math.min(BOTTOM - half, this.cy));
-    const g = this.canvas.getContext('2d')!;
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    // La mer est une vraie photo, immobile : la terre glisse dessus. La nuit, un aplat, aux couleurs de la carte de l'app.
-    g.fillStyle = DARK.matches ? '#042230' : '#0E3B4C';
-    g.fillRect(0, 0, this.canvas.width, this.canvas.height);
-    const sea = DARK.matches ? null : picture('/images/mer.webp', () => this.draw());
-    if (sea) { const k = Math.max(this.canvas.width / sea.naturalWidth, this.canvas.height / sea.naturalHeight); g.drawImage(sea, (this.canvas.width - sea.naturalWidth * k) / 2, (this.canvas.height - sea.naturalHeight * k) / 2, sea.naturalWidth * k, sea.naturalHeight * k); }
-    const x0 = this.cx - w / 2 / this.scale, x1 = this.cx + w / 2 / this.scale, y0 = this.cy - half, y1 = this.cy + half;
-    g.fillStyle = DARK.matches ? '#0F4154' : JAUNE; g.strokeStyle = DARK.matches ? '#3F7F96' : NUIT; g.lineJoin = 'round';
-    for (const world of [-1, 0, 1]) {
-      const k = this.scale * dpr;
-      g.setTransform(k, 0, 0, k, (world - x0) * k, -y0 * k);
-      g.lineWidth = 2.4 / this.scale;
-      for (const s of this.shapes) {
-        if (s.x + world > x1 || s.x + s.w + world < x0 || s.y > y1 || s.y + s.h < y0) continue;
-        g.fill(s.path); g.stroke(s.path);
-      }
-    }
+    const g = this.canvas.getContext('2d')!, night = this.dark ?? DARK.matches, ink = INK[night ? 'nuit' : 'jour'];
+    const x0 = this.cx - w / 2 / this.scale, x1 = this.cx + w / 2 / this.scale, y0 = this.cy - half;
+    const { canvas, sheet: b } = this.under(w, hgt, dpr, night), k = this.scale / b.scale, dx = b.cx - this.cx;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.fillStyle = ink.sea; g.fillRect(0, 0, w, hgt);
+    // Au pixel près : les noms restent nets.
+    const snap = (v: number) => Math.round(v * dpr) / dpr;
+    g.drawImage(canvas, snap(w / 2 + (dx - Math.round(dx)) * this.scale - (b.w * k) / 2), snap(hgt / 2 + (b.cy - this.cy) * this.scale - (b.h * k) / 2), b.w * k, b.h * k);
+    if (Math.min(w, hgt) > 260) drawShade(g, w, hgt, night);
     // Trait blanc bordé de nuit : lisible sur la mer comme sur la terre.
     for (const [color, width] of [[NUIT, 6], ['#fff', 3]] as const) {
       g.strokeStyle = color; g.lineWidth = width / this.scale;
@@ -265,6 +318,12 @@ export class CoastMap implements MapView {
     }
     g.setLineDash([]);
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    // Les ouvertes par-dessus : elles sont plus rares.
+    for (const open of [false, true]) {
+      g.beginPath();
+      for (const p of this.dots) if (p.opened === open) { const s = this.toScreen(p); if (s.x > -6 && s.x < w + 6 && s.y > -6 && s.y < hgt + 6) { g.moveTo(s.x + 4.5, s.y); g.arc(s.x, s.y, 4.5, 0, 7); } }
+      g.fillStyle = open ? TEINTE.ouverte : TEINTE.jetee; g.strokeStyle = NUIT; g.lineWidth = 2; g.stroke(); g.fill();
+    }
     if (this.user) {
       const s = this.toScreen(this.user);
       g.beginPath(); g.arc(s.x, s.y, 7, 0, 7); g.fillStyle = NUIT; g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 3; g.stroke();
@@ -272,23 +331,28 @@ export class CoastMap implements MapView {
     const size = pinSize(this.scale, sideOf(this.el)), side = brokenSize(this.scale, sideOf(this.el)), glass = this.broken.length ? picture(DONE_URL, () => this.draw()) : null;
     for (const m of glass ? this.broken : []) {
       const s = this.toScreen(m), d = m.id === this.selected ? Math.max(28, side * 1.4) : side;
-      if (s.x > -d && s.x < w + d && s.y > -d && s.y < hgt + d) g.drawImage(glass!, s.x - d / 2, s.y - d / 2, d, d);
+      if (s.x > -d && s.x < w + d && s.y > -d && s.y < hgt + d) this.stamp(g, glass!, s.x, s.y - d / 2, d, d, night);
     }
     for (const { items, ...p } of [...this.groups()].sort((a, b) => Number(a.items[0].id === this.selected) - Number(b.items[0].id === this.selected))) {
       const s = this.toScreen(p), m = items[0], on = m.id === this.selected;
       if (s.x < -200 || s.x > w + 200 || s.y < -200 || s.y > hgt + 200) { if (!m.radius) continue; }
       if (items.length > 1) {
-        g.beginPath(); g.arc(s.x, s.y, size.group / 2, 0, 7); g.fillStyle = NUIT; g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 3; g.stroke();
-        g.fillStyle = JAUNE; g.font = `700 ${groupFont(items.length, size.group)}px Archivo, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(items.length), s.x, s.y + 1);
+        g.beginPath(); g.arc(s.x, s.y, size.group / 2, 0, 7); g.fillStyle = NUIT; g.fill(); g.strokeStyle = ink.halo; g.lineWidth = 2.6; g.stroke();
+        g.fillStyle = JAUNE; g.font = `700 ${groupFont(items.length, size.group)}px "Alegreya Sans", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(items.length), s.x, s.y + 1);
         continue;
       }
       if (m.radius) {
         const r = (m.radius / (40075 * Math.cos((m.lat * Math.PI) / 180))) * this.scale;
-        g.beginPath(); g.arc(s.x, s.y, r, 0, 7); g.fillStyle = 'rgba(6,58,79,.3)'; g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 3; g.stroke();
+        g.beginPath(); g.arc(s.x, s.y, r, 0, 7); g.fillStyle = 'rgba(255,229,154,.28)'; g.fill(); g.strokeStyle = ink.halo; g.lineWidth = 2.2; g.setLineDash([6, 5]); g.stroke(); g.setLineDash([]);
       }
       const k = on ? 1.4 : 1, { width, height } = size, img = picture(PIN_URL, () => this.draw());
-      if (img) g.drawImage(img, s.x - (width * k) / 2, s.y - height * k, width * k, height * k);
+      if (img) this.stamp(g, img, s.x, s.y - height * k, width * k, height * k, night);
     }
+  }
+  /** Repère et son liseré clair, centré sur `x`. */
+  private stamp(g: CanvasRenderingContext2D, img: HTMLImageElement, x: number, y: number, w: number, h: number, night: boolean) {
+    const { canvas, pad } = rimmed(img, night, Math.round(w)), m = pad * w;
+    g.drawImage(canvas, x - w / 2 - m, y - m, w + 2 * m, h + 2 * m);
   }
 
 }

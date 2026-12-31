@@ -42,6 +42,6 @@ for (const [file, title, text, image, more] of [
 
 // La version du cache hors ligne change dès qu'un fichier du site change.
 const hash = createHash('sha256');
-for (const f of ['app.js', 'accueil.js', 'entree.js', 'en/index.html', 'style.css', 'cotes.txt', 'pays.txt', 'index.html', 'app.html', 'manifest.webmanifest', 'icone.svg', ...['polices', 'images'].flatMap((d) => readdirSync(`dist/${d}`).map((f) => `${d}/${f}`))]) hash.update(readFileSync(`dist/${f}`));
+for (const f of ['app.js', 'accueil.js', 'entree.js', 'en/index.html', 'style.css', 'cotes.txt', 'pays.txt', 'index.html', 'app.html', 'manifest.webmanifest', 'icone.svg', ...['polices', 'images', 'monde'].flatMap((d) => readdirSync(`dist/${d}`).map((f) => `${d}/${f}`))]) hash.update(readFileSync(`dist/${f}`));
 const sw = readFileSync('web/src/sw.js', 'utf8');
 writeFileSync('dist/sw.js', sw.replace('ocean-VERSION', `ocean-${hash.update(sw).digest('hex').slice(0, 12)}`));
