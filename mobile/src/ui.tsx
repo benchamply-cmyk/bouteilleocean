@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { ICONS } from '../../core/affiche.ts';
 import { LOCALE } from '../../core/langue.ts';
-import { PAPER_COLORS } from '../../core/papier.ts';
+import { PAPER_COLORS, SABLE } from '../../core/papier.ts';
 import type { Paper as PaperKind } from '../../core/types.ts';
 import { onChange } from './stock';
 
@@ -67,15 +67,15 @@ const LOOKS = {
   photo: { sombre: false, P: PHOTO, T: T_NUIT, L: cadres(PHOTO) },
 };
 /** Papiers de la lettre : leurs couleurs et leur écriture ne changent pas la nuit. « Feuille » suit le mode du téléphone. */
-const papier = (k: keyof typeof PAPER_COLORS, main: typeof ECRIT) => {
-  const { fond, encre, doux, trait } = PAPER_COLORS[k], sombre = k === 'nuit';
+const papier = (k: keyof typeof PAPER_COLORS | 'sable', main: typeof ECRIT) => {
+  const { fond, encre, doux, trait } = k === 'sable' ? SABLE : PAPER_COLORS[k], sombre = k === 'nuit';
   const P: Palette = { ...(sombre ? SOMBRE : JOUR), fond, feuille: fond, encre, titre: encre, trait, ...(sombre ? {} : { bord: encre }) }, T = styles(encre, doux, encre, sombre ? '#FFB4A5' : C.alerte, main), L = cadres(P);
   // L'affiche s'écrit en grandes capitales, plus serrées.
   const caps = { fontFamily: F.titre, textTransform: 'uppercase', letterSpacing: -0.6 } as const;
   return { sombre, P, L: { ...L, papier: { ...L.papier, backgroundColor: fond, ...(k === 'affiche' ? { borderWidth: 3, borderBottomWidth: 0, borderColor: encre } : {}) } }, T: k !== 'affiche' ? T : { ...T, titreEcrit: { ...T.titreEcrit, ...caps, fontSize: 23, lineHeight: 24 }, lettre: { ...T.lettre, ...caps, fontSize: 18, lineHeight: 23 }, signature: { ...T.signature, ...caps, fontSize: 16, lineHeight: 20 }, phrase: { ...T.phrase, ...caps, fontSize: 24, lineHeight: 27 } } };
 };
-const PAPIERS = { affiche: papier('affiche', ECRIT), main: papier('main', STYLO), nuit: papier('nuit', ECRIT) };
-const SurPapier = createContext<PaperKind>('feuille');
+const PAPIERS = { affiche: papier('affiche', ECRIT), main: papier('main', STYLO), nuit: papier('nuit', ECRIT), sable: papier('sable', ECRIT) };
+const SurPapier = createContext<PaperKind | 'sable'>('feuille');
 /** Apparence du moment : couleurs P, textes T et cadres L. */
 export function useLook() {
   const night = useColorScheme() === 'dark';
@@ -216,8 +216,8 @@ export function Status({ say }: { say: Say | null }) {
   return say?.text ? <Text accessibilityLiveRegion="polite" accessibilityRole={say.bad ? 'alert' : undefined} style={say.bad ? T.erreur : T.doux}>{say.text}</Text> : null;
 }
 
-/** Feuille d'une lettre, sur son papier, un peu enroulée en bas. `flat` : sans ce bord. */
-export function Paper({ paper = 'feuille', ...p }: { children: ReactNode; style?: StyleProp<ViewStyle>; flat?: boolean; paper?: PaperKind }) { return <SurNuit.Provider value={false}><SurPapier.Provider value={paper}><Sheet {...p} /></SurPapier.Provider></SurNuit.Provider>; }
+/** Feuille d'une lettre, sur son papier, un peu enroulée en bas. `flat` : sans ce bord. « sable » : la feuille simple, une fois sortie de sa bouteille. */
+export function Paper({ paper = 'feuille', ...p }: { children: ReactNode; style?: StyleProp<ViewStyle>; flat?: boolean; paper?: PaperKind | 'sable' }) { return <SurNuit.Provider value={false}><SurPapier.Provider value={paper}><Sheet {...p} /></SurPapier.Provider></SurNuit.Provider>; }
 function Sheet({ children, style, flat = false }: { children: ReactNode; style?: StyleProp<ViewStyle>; flat?: boolean }) {
   const { L } = useLook();
   return <View style={[L.papier, !flat && { marginBottom: 8 }, style]}>{children}{flat ? null : <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: -8 }}><Curl width="100%" height={17} /></View>}</View>;
@@ -225,7 +225,7 @@ function Sheet({ children, style, flat = false }: { children: ReactNode; style?:
 /** Bord de la feuille qui commence à se rouler. */
 export function Curl({ width, height, back = false }: { width: number | `${number}%`; height: number; /** Dos de la lettre, jaune comme la feuille roulée dans la bouteille. */ back?: boolean }) {
   const { sombre, L } = useLook(), paper = useContext(SurPapier), own = L.papier.backgroundColor;
-  const [light, mid, low, dark] = back ? ['#FFD76A', '#FFC93C', '#DB9A17', '#9C6B10'] : paper === 'affiche' ? ['#FFD76A', '#FFC93C', '#DB9A17', '#9C6B10'] : paper !== 'feuille' ? [own, sombre ? '#0B384A' : '#E3EEF1', sombre ? '#0F4154' : '#B9C4C6', sombre ? '#1F5A70' : '#8B999D'] : sombre ? ['#0F4154', '#0D3A4B', '#082B39', '#042230'] : ['#fff', '#EDEFEE', '#B9C4C6', '#8B999D'], id = back ? 'dos' : 'pli';
+  const [light, mid, low, dark] = back ? ['#FFD76A', '#FFC93C', '#DB9A17', '#9C6B10'] : paper === 'affiche' ? ['#FFD76A', '#FFC93C', '#DB9A17', '#9C6B10'] : paper === 'sable' ? ['#F6E6C0', '#E9D09A', '#BF9C5E', '#8F7040'] : paper !== 'feuille' ? [own, sombre ? '#0B384A' : '#E3EEF1', sombre ? '#0F4154' : '#B9C4C6', sombre ? '#1F5A70' : '#8B999D'] : sombre ? ['#0F4154', '#0D3A4B', '#082B39', '#042230'] : ['#fff', '#EDEFEE', '#B9C4C6', '#8B999D'], id = back ? 'dos' : 'pli';
   return <Svg width={width} height={height}><Defs><LinearGradient id={id} x1="0" y1="0" x2="0" y2="1"><Stop offset="0.3" stopColor={light} /><Stop offset="0.55" stopColor={mid} /><Stop offset="0.88" stopColor={low} /><Stop offset="1" stopColor={dark} /></LinearGradient></Defs><Rect width="100%" height="100%" fill={`url(#${id})`} /></Svg>;
 }
 

@@ -1,4 +1,4 @@
-// La bouteille qui se casse, jouée une seule fois, quand on la trouve : l'écran se trouble, le film passe, le message apparaît dessous. Le film est dans l'app : il marche sans réseau.
+// La bouteille qui redevient sable, jouée une seule fois, quand on la trouve : l'écran se trouble, le film passe, le message apparaît dessous. Le film est dans l'app : il marche sans réseau.
 import { BlurView } from 'expo-blur';
 import { useEventListener } from 'expo';
 import { useVideoPlayer, VideoView } from 'expo-video';
@@ -6,8 +6,9 @@ import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Modal, Pressable, StyleSheet, Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { OPENING } from '../../core/ouverture.ts';
+import { SABLE } from '../../core/papier.ts';
 import FILM from '../../web/public/films/ouverture.mp4';
-import { C, T_NUIT } from './ui';
+import { T_NUIT } from './ui';
 import { tr } from '../../core/langue.ts';
 
 const Blur = Animated.createAnimatedComponent(BlurView);
@@ -55,10 +56,10 @@ export function Ouverture({ onFull, onDone }: { onFull: () => void; onDone: () =
     <Modal transparent visible statusBarTranslucent navigationBarTranslucent animationType="none" onRequestClose={finish}>
       <Animated.View style={{ flex: 1, opacity: all }}>
         <Blur intensity={blur} tint="dark" style={StyleSheet.absoluteFill} />
-        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: C.nuit, opacity: film }]}>
+        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: '#8E7C70', opacity: film }]}>
           <VideoView player={player} nativeControls={false} surfaceType="textureView" contentFit="cover" allowsPictureInPicture={false} style={StyleSheet.absoluteFill} />
         </Animated.View>
-        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: C.jaune, opacity: sheet }]} />
+        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: SABLE.fond, opacity: sheet }]} />
         <Pressable accessibilityRole="button" accessibilityLabel={tr('Passer')} onPress={finish} style={[StyleSheet.absoluteFill, { justifyContent: 'flex-end', alignItems: 'center', paddingBottom: inset.bottom + 18 }]}>
           <Text style={T_NUIT.doux}>{tr('Passer')}</Text>
         </Pressable>
