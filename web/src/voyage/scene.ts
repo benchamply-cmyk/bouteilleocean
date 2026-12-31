@@ -143,6 +143,8 @@ export async function open(o: Options): Promise<Scene> {
   sun.position.copy(toSun).multiplyScalar(90);
   L.fog = new T.FogExp2('#c9b8a6', .000062);
   { const room = new T.Scene(), s = new Sky(), pm = new T.PMREMGenerator(draw); s.scale.setScalar(900); paint(s); room.add(s); L.environment = pm.fromScene(room, 0, 1, 1000).texture; L.environmentIntensity = .35; pm.dispose(); }
+  // La coque blanche est à contre-jour : elle reçoit plus de lumière du ciel que la terre, sinon elle paraît grise.
+  ship.traverse((m) => { const x = (m as T.Mesh).material as T.MeshStandardMaterial | undefined; if (x) { x.envMap = L.environment; x.envMapIntensity = .85; x.needsUpdate = true; } });
 
   // ---------- La caméra ----------
   const state: Scene['state'] = { view: 'cote', miles: o.course.total, globe: { lat: 30, lon: -20, d: 3.2, tilt: 0, dx: 0, dy: 0 } };
@@ -186,7 +188,7 @@ export async function open(o: Options): Promise<Scene> {
       deck.rotation.set((2.2 + Math.sin(s * .7) * .8 * live) * DEG, 0, Math.sin(s * .9 + 1) * 1.1 * DEG * live);
       water.material.uniforms.time.value = calm ? 3 : s * .55;
       // La caméra se balance lentement, sans jamais tourner le dos à la terre. Dès qu'on la prend en main, elle s'arrête.
-      const a = (near.az + (touched || calm ? 0 : Math.sin(s * .06) * 14)) * DEG, e = near.el * DEG, far = near.r * (cam.aspect < .8 ? 1.25 : 1), aim = V(0, 11, 0);
+      const a = (near.az + (touched || calm ? 0 : Math.sin(s * .06) * 14)) * DEG, e = near.el * DEG, far = near.r * (cam.aspect < .8 ? 1.25 : 1), aim = V(0, 3 + 8 * clamp((near.r - 16) / 42, 0, 1), 0); // De près, on regarde le pont ; de loin, tout le mât.
       cam.position.set(Math.sin(a) * Math.cos(e) * far, Math.max(1.6, aim.y + Math.sin(e) * far), -Math.cos(a) * Math.cos(e) * far);
       const ground = land ? land.height(cam.position.x, cam.position.z) : 0;
       if (cam.position.y < ground + 4) cam.position.y = ground + 4;
@@ -229,7 +231,7 @@ export async function open(o: Options): Promise<Scene> {
       end.lon = from.lon + ((((end.lon - from.lon + 180) % 360) + 360) % 360) - 180;
       return new Promise((ok) => { flight = { t: performance.now(), ms: calm ? 1 : ms, ok, f: (k) => { for (const c of Object.keys(end) as (keyof GlobeView)[]) state.globe[c] = from[c] + (end[c] - from[c]) * k; } }; });
     },
-    zoom(k) { if (flight) return; if (state.view === 'globe') state.globe.d = clamp(1 + (state.globe.d - 1) * k, 1.12, 5); else near.r = clamp(near.r * k, 18, 900); },
+    zoom(k) { if (flight) return; if (state.view === 'globe') state.globe.d = clamp(1 + (state.globe.d - 1) * k, 1.12, 5); else near.r = clamp(near.r * k, 14, 900); },
     screen(p) {
       if (state.view !== 'globe') return null;
       const q = onGlobe(p.lat, p.lon, 1.002);
