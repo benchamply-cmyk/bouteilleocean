@@ -47,7 +47,7 @@ const CONFIDENTIALITE: Doc = { title: tr('Confidentialité'), path: '/confidenti
     tr('Une bouteille reste jusqu\'à ce que tu la supprimes. Si tu lui as donné une date de fin, elle quitte la carte ce jour-là et elle est effacée un an après.'),
     tr('Une connexion inutilisée pendant 6 mois est effacée. Tu peux aussi déconnecter chaque appareil dans « Mon compte ».'),
     tr('Un compte inutilisé pendant 3 ans est effacé, avec ses bouteilles. Un e-mail prévient un mois avant, si ton compte a une adresse.'),
-    tr('Un signalement traité est effacé au plus tard un an après la décision.'),
+    tr('Un signalement traité et la trace de la décision sont effacés au plus tard un an après.'),
     tr('Les sauvegardes de l\'hébergeur gardent une copie pendant un mois au plus après un effacement.'),
   ] },
   { title: tr('Ce que les autres voient'), items: [
@@ -63,7 +63,7 @@ const CONFIDENTIALITE: Doc = { title: tr('Confidentialité'), path: '/confidenti
     tr('Si tu coches « Elle peut voyager », qui trouve ta bouteille peut en jeter une autre ailleurs, où ton message et ses fichiers se lisent aussi. Si tu décoches ou supprimes la tienne, ils n\'y sont plus donnés.'),
     tr('La trace de ton bateau n\'est vue que de toi. Si tu crées un lien, toute personne qui l\'a peut la voir avec ta signature, jusqu\'à ce que tu arrêtes le partage.'),
     tr('Le mot, le prénom et la photo laissés dans une bouteille trouvée ou reçue sont lus par la personne qui l\'a écrite. Elle peut les retirer.'),
-    tr('Une personne chargée de la modération peut lire une bouteille ou un mot signalé, et une bouteille publique qui contient un fichier.'),
+    tr('Une personne chargée de la modération peut lire et supprimer toute bouteille publique, même sans signalement. Elle ne lit une bouteille privée ou un mot que s\'ils sont signalés.'),
     tr('Ton adresse e-mail et ton numéro ne sont jamais montrés. Une personne bloquée n\'est pas prévenue.'),
   ] },
   { title: tr('Ta position'), items: [

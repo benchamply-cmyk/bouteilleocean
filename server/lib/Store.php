@@ -13,7 +13,7 @@ final class Store
     }
 
     /** Version de la base attendue par ce code. Chaque évolution ajoute une étape à la fin de migrate(), sans toucher aux précédentes. */
-    public const VERSION = 17;
+    public const VERSION = 18;
 
     /**
      * Amène la base à la version du code, sans perdre de ligne. Appelé à chaque demande : une seule lecture quand il n'y a rien à faire.
@@ -45,6 +45,7 @@ final class Store
             if ($from < 15) $this->telephones();
             if ($from < 16) $this->column('finds', 'far', 'INT NOT NULL DEFAULT 0'); // Ouverte sans être sur place.
             if ($from < 17) $this->trajet();
+            if ($from < 18) $this->decisions();
             if ($from < self::VERSION) $this->remember('version', (string)self::VERSION);
         } finally {
             if ($mysql) $this->one("SELECT RELEASE_LOCK(CONCAT(DATABASE(), '-evolution')) AS n");
@@ -192,6 +193,21 @@ final class Store
             updated_at VARCHAR(20) NOT NULL,
             secret VARCHAR(64) NULL UNIQUE,
             delay_days INT NOT NULL DEFAULT 3
+        )');
+    }
+
+    /** Étape 18 : trace des décisions de la modération. by_id : qui a décidé. author_id et label s'effacent avec le compte de l'auteur. */
+    private function decisions(): void
+    {
+        $this->db->exec('CREATE TABLE IF NOT EXISTS decisions (
+            id VARCHAR(32) PRIMARY KEY,
+            at VARCHAR(20) NOT NULL,
+            by_id VARCHAR(32) NOT NULL,
+            action VARCHAR(12) NOT NULL,
+            item VARCHAR(12) NOT NULL,
+            label VARCHAR(140) NOT NULL,
+            author_id VARCHAR(32) NULL,
+            motif VARCHAR(10) NOT NULL
         )');
     }
 

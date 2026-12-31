@@ -25,6 +25,7 @@ import { bottleThing } from '../../core/partage.ts';
 import { shareButton } from './partager.ts';
 import { isBroken } from '../../core/ouverture.ts';
 import { breakOpen, loadFilm } from './ouverture.ts';
+import { moderatorBox } from './moderation.ts';
 import { reportZone } from './textes.ts';
 import { searchBox } from './recherche.ts';
 import { onBack, visit } from './nav.ts';
@@ -301,6 +302,7 @@ export function mapPage(wanted?: string): HTMLElement {
     map.center(b, b.place === 'exacte' ? 1000 : 40);
     const back = h('button.lien', { type: 'button', onclick: () => { visit('/carte'); toList(); } }, tr('← Toutes les bouteilles'));
     approach(b, { panel, back, base: `/carte/${id}`, me: () => me, moved: (p) => { me = p; map.setUser(p); }, opened: draw, next: (n) => { merge(); select(n); }, seen: publicOnes.has(id) });
+    panel.append(moderatorBox(id, () => location.assign('/carte')));
   };
 
   const idle = () => main.isConnected && location.pathname === '/carte';

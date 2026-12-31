@@ -154,6 +154,7 @@ La vue 3D du site compte à part chez Google (« Immersive Maps »). Elle ne se 
 - Un texte visible des autres est refusé s'il contient un lien ou un mot de `server/lib/mots-refuses.txt`. Une bouteille privée n'est pas filtrée.
 - Quand l'inscription est ouverte à tous, une bouteille publique avec un fichier attend un accord avant de paraître. Pendant la bêta, elle paraît tout de suite.
 - `/moderation` montre ce qui est signalé ou en attente : garder, supprimer, bloquer un compte. Un e-mail prévient à chaque fois.
+- Un compte de modération (`BO_ADMIN_EMAILS`) voit aussi toutes les bouteilles publiques, et peut supprimer n'importe laquelle depuis `/moderation` ou sa fiche sur la carte. Jamais une bouteille privée que personne n'a signalée, ni un brouillon. Chaque décision est notée un an (table `decisions`).
 - Un signalement a un motif. Une bouteille est retirée en attendant la décision si une personne l'a ouverte et donne un motif grave (trois fois par jour au plus par connexion), ou si trois personnes l'ont ouverte et signalée. Une bouteille reçue par lien secret l'est dès le premier signalement. Gardée par la modération, elle n'est plus retirée sans décision.
 - L'auteur reçoit par e-mail la mesure, son motif et comment la contester. Une personne connectée qui signale reçoit la décision.
 - Chacun peut bloquer une personne : les deux ne voient plus leurs bouteilles sur la carte une fois connectées. Un visiteur sans compte voit toujours la carte publique.
