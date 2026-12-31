@@ -12,7 +12,7 @@ import { tr } from '../../core/langue.ts';
 
 /** Page du destinataire d'une bouteille privée : fermée d'abord, puis ouverte ici ou sur place, selon ce que l'auteur a choisi. */
 export function letterPage(secret?: string): HTMLElement {
-  const page = h('main.page.lettre', {}, h('p.doux', {}, tr('La capsule approche…'))), base = `/b/${secret}`, READ = `lue:${secret}`;
+  const page = h('main.page.lettre', {}, h('p.doux', {}, tr('La bouteille approche…'))), base = `/b/${secret}`, READ = `lue:${secret}`;
   // Fiche déjà reçue : elle revient sans réseau, avec la carte des environs et la flèche.
   const KEPT = `fiche:${secret}`, sheet = () => api<Letter>('GET', `${base}/fiche`).then((b) => {
     try { if (b.status === 'a_ouvrir') localStorage.setItem(KEPT, JSON.stringify(b)); } catch { /* pas gardée */ }
@@ -30,10 +30,10 @@ export function letterPage(secret?: string): HTMLElement {
       map.center(b, 12);
       return [h('div.carte-lettre', {}, map.el), h('p.doux', {}, tr`Jetée le ${day(b.thrown_at)}, ${b.place === 'exacte' ? '' : tr('vers ')}${formatPos(b)}`)];
     };
-    const head = () => h('header.affiche.depart.soir.nuit', {}, h('h1', {}, tr`${from} t'a envoyé une capsule`), bottle('pose', '.devant.pied-noye'));
+    const head = () => h('header.affiche.depart.soir.nuit', {}, h('h1', {}, tr`${from} t'a envoyé une bouteille`), bottle('pose', '.devant.pied-noye'));
     const read = () => {
       try { localStorage.setItem(READ, '1'); } catch { /* elle se rouvrira fermée */ }
-      fill(page, opened(b.to ? tr`${b.to}, cette capsule est pour toi` : tr('Cette capsule est pour toi'), b, (r) => api('POST', `${base}/report`, r)), afterLetter(secret!, b.from), placeSheet(b), ...chart(), keepButton({ secret }));
+      fill(page, opened(b.to ? tr`${b.to}, cette bouteille est pour toi` : tr('Cette bouteille est pour toi'), b, (r) => api('POST', `${base}/report`, r)), afterLetter(secret!, b.from), placeSheet(b), ...chart(), keepButton({ secret }));
       scrollTo(0, 0);
       if (page.isConnected) offerCopy({ secret });
     };
@@ -46,9 +46,9 @@ export function letterPage(secret?: string): HTMLElement {
     }
     if (b.status === 'ouverte' && (!card || localStorage.getItem(READ))) return read();
     if (b.status === 'ouverte') void loadFilm();
-    const closed = card ? h('section.fermee', {}, card.title ? said('h2', card.title) : null, ...closedView(card, tr('La suite est dans la capsule.')), placeSheet(card, true)) : null;
+    const closed = card ? h('section.fermee', {}, card.title ? said('h2', card.title) : null, ...closedView(card, tr('La suite est dans la bouteille.')), placeSheet(card, true)) : null;
     fill(page, head(), b.status === 'ouverte' ? null : h('p.grand-texte', {}, tr`Elle est encore en mer. Reviens l'ouvrir ici le ${day(b.arrives_at)}.`), closed,
-      b.status === 'ouverte' ? h('div.actions', {}, h('button.bouton.grand', { type: 'button', onclick: () => void breakOpen(read) }, tr('Ouvrir la capsule'))) : null, ...chart());
-  }).catch((e: Error) => fill(page, h('h1', {}, tr('Capsule introuvable')), h('p', { role: 'alert' }, e.message), h('a', { href: '/carte' }, tr('Voir la carte des capsules'))));
+      b.status === 'ouverte' ? h('div.actions', {}, h('button.bouton.grand', { type: 'button', onclick: () => void breakOpen(read) }, tr('Ouvrir la bouteille'))) : null, ...chart());
+  }).catch((e: Error) => fill(page, h('h1', {}, tr('Bouteille introuvable')), h('p', { role: 'alert' }, e.message), h('a', { href: '/carte' }, tr('Voir la carte des bouteilles'))));
   return page;
 }

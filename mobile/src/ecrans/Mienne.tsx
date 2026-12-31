@@ -41,7 +41,7 @@ function LogBook({ id, letter }: { id: string; letter: boolean }) {
       <Text accessibilityRole="header" style={T.h2}>{letter ? tr('Réponses') : tr('Qui l\'a trouvée')}</Text><Status say={say} />
       {log.map((e) => <View key={e.id} style={L.rangee}>
         <Nom said={e.name} or={tr('Quelqu\'un')} />{e.note ? <Text style={T.lettre}>{e.note}</Text> : null}
-        {e.photo ? <Image source={{ uri: fileUrl(e.photo) }} accessibilityLabel={tr("Photo laissée dans la capsule")} resizeMode="cover" style={{ width: 220, height: 165, borderRadius: 14, backgroundColor: P.trait }} /> : null}
+        {e.photo ? <Image source={{ uri: fileUrl(e.photo) }} accessibilityLabel={tr("Photo laissée dans la bouteille")} resizeMode="cover" style={{ width: 220, height: 165, borderRadius: 14, backgroundColor: P.trait }} /> : null}
         <Text style={T.doux}>{tr`Le ${day(e.found_at)}`}</Text>
         {e.name || e.note || e.photo ? <View style={[S.ligne, { flexWrap: 'wrap' }]}>
           <Link label={tr("Retirer ce mot")} onPress={() => run(async () => { await api('DELETE', `/bottles/${id}/log/${e.id}`); await load(); })} />
@@ -56,7 +56,7 @@ function LogBook({ id, letter }: { id: string; letter: boolean }) {
 /** Ce qui se corrige encore après le jet : tout ce qui entoure la bouteille, jamais son message ni son vrai point. */
 function Corriger({ b, done }: { b: MyBottle; done: () => Promise<void> }) {
   const [on, setOn] = useState(false);
-  return on ? <Correction b={b} done={done} close={() => setOn(false)} /> : <Link label={tr("Corriger cette capsule")} onPress={() => setOn(true)} />;
+  return on ? <Correction b={b} done={done} close={() => setOn(false)} /> : <Link label={tr("Corriger cette bouteille")} onPress={() => setOn(true)} />;
 }
 
 function Correction({ b, done, close }: { b: MyBottle; done: () => Promise<void>; close: () => void }) {
@@ -76,7 +76,7 @@ function Correction({ b, done, close }: { b: MyBottle; done: () => Promise<void>
   });
   return (
     <View style={S.bloc}>
-      <Text accessibilityRole="header" style={T.h2}>{tr('Corriger cette capsule')}</Text>
+      <Text accessibilityRole="header" style={T.h2}>{tr('Corriger cette bouteille')}</Text>
       <Text style={T.doux}>{tr('Son message et son vrai point ne changent plus.')}</Text>
       <Text style={T.label}>{tr('Visible ou caché')}</Text>
       <Voiles d={d} put={put} name={load(SIGN, '')} cover={!!cover || media.some((a) => a.cover)} files={b.files ?? []} />
@@ -109,8 +109,8 @@ export function Mienne({ route, navigation }: Props<'mienne'>) {
   const again = () => run(async () => { const next = randomUUID(); await api('POST', `/bottles/${b.id}/again`, { id: next }); navigation.navigate('brouillon', { id: next }); });
   return (
     <Page head={just ? <Depart text={tr('Partie')} label={tr("Elle est partie.")} /> : undefined}>
-      {just ? null : <Text accessibilityRole="header" style={T.h1}>{b.title || tr`Capsule n° ${b.num}`}</Text>}
-      {b.suspended ? <Text style={T.erreur}>{tr`Cette capsule a été signalée. Elle est retirée en attendant une vérification. Motif : ${motifLabel(b.motif ?? '')}.`}</Text> : null}
+      {just ? null : <Text accessibilityRole="header" style={T.h1}>{b.title || tr`Bouteille n° ${b.num}`}</Text>}
+      {b.suspended ? <Text style={T.erreur}>{tr`Cette bouteille a été signalée. Elle est retirée en attendant une vérification. Motif : ${motifLabel(b.motif ?? '')}.`}</Text> : null}
       <Text style={T.p}>{b.held ? tr('Elle est bien arrivée') : pub ? tr('Elle est sur la carte') : b.onsite ? tr('Elle s\'ouvre sur place, avec son lien') : tr('Elle se lit avec son lien')}. {b.held ? tr('Elle contient un fichier : elle paraîtra sur la carte après une vérification.') : open ? tr('Elle peut déjà être ouverte.') : tr`Elle s'ouvrira le ${day(b.arrives_at!)}.`}</Text>
       {pub ? <><Partager big thing={bottleThing(LINKS, { id: b.id, lat: b.lat!, lon: b.lon!, place: b.place ?? '' })} /><Text selectable numberOfLines={1} style={T.doux}>{url}</Text></>
         : b.suspended || b.status === 'finie' ? null : <Envoyer b={b} />}

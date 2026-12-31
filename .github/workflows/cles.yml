@@ -12,11 +12,11 @@ jobs:
         env:
           CLE: ${{ secrets.BO_GOOGLE_MAPS_IOS_KEY }}
           SMTP: ${{ secrets.BO_SMTP_PASSWORD != '' }}
-          SMTP_NOUVEAU: ${{ secrets.BO_SMTP_PASSWORD_SEACAPSULE != '' }}
+          SMTP_NOUVEAU: ${{ secrets.BO_SMTP_PASSWORD_BOTTLE_EARTH != '' }}
           REVUE_ADRESSE: ${{ secrets.BO_REVIEW_EMAIL != '' }}
           REVUE_CODE: ${{ secrets.BO_REVIEW_CODE != '' }}
         run: |
-          echo "BO_SMTP_PASSWORD posé : $SMTP | BO_SMTP_PASSWORD_SEACAPSULE posé : $SMTP_NOUVEAU | BO_REVIEW_EMAIL posé : $REVUE_ADRESSE | BO_REVIEW_CODE posé : $REVUE_CODE"
+          echo "BO_SMTP_PASSWORD posé : $SMTP | BO_SMTP_PASSWORD_BOTTLE_EARTH posé : $SMTP_NOUVEAU | BO_REVIEW_EMAIL posé : $REVUE_ADRESSE | BO_REVIEW_CODE posé : $REVUE_CODE"
           # La clé est limitée à Maps SDK for iOS : ce service la refuse toujours, mais pas avec le même message si elle n'existe plus.
           node -e '
             const u = (k) => fetch("https://maps.googleapis.com/maps/api/geocode/json?address=Brest&key=" + encodeURIComponent(k), { headers: { "X-Ios-Bundle-Identifier": "com.bouteilleocean.app" } }).then((r) => r.json());
@@ -27,7 +27,7 @@ jobs:
         # Se connecte à la boîte sans rien envoyer. Dit seulement oui ou non.
         env:
           MDP: ${{ secrets.BO_SMTP_PASSWORD }}
-          MDP_NOUVEAU: ${{ secrets.BO_SMTP_PASSWORD_SEACAPSULE }}
+          MDP_NOUVEAU: ${{ secrets.BO_SMTP_PASSWORD_BOTTLE_EARTH }}
           ADRESSE: ${{ secrets.BO_REVIEW_EMAIL }}
           CODE: ${{ secrets.BO_REVIEW_CODE }}
           ADMINS: ${{ secrets.BO_ADMIN_EMAILS }}
@@ -38,7 +38,7 @@ jobs:
           print("adresse de l'examinateur valable :", bool(re.fullmatch(r'[^@\s]+@[^@\s]+\.[a-z]+', v('ADRESSE').lower())))
           print("adresse différente des administrateurs :", v('ADRESSE').lower() not in re.split(r'[\s,;]+', v('ADMINS').lower()))
           print("code à 6 chiffres :", bool(re.fullmatch(r'\d{6}', v('CODE'))))
-          for boite, mdp in (('contact@seacapsule.app', v('MDP_NOUVEAU')), ('contact@bouteilleocean.com', v('MDP'))):
+          for boite, mdp in (('contact@bottle-earth.com', v('MDP_NOUVEAU')), ('contact@bouteilleocean.com', v('MDP'))):
               if not mdp: print(boite, ': pas de mot de passe posé'); continue
               try:
                   with smtplib.SMTP_SSL('ssl0.ovh.net', 465, timeout=30) as s:

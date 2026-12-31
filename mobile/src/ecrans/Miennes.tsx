@@ -26,7 +26,7 @@ const state = (b: MyBottle) => (b.suspended ? tr`Signalée, retirée pour vérif
 
 /** Fichier Google Earth, avec une liste relue à l'instant. Sur Android, le site le donne, comme la copie des données. */
 async function exportKml(): Promise<void> {
-  if (Platform.OS !== 'ios') { await Linking.openURL(`${LINKS}/mes-capsules`); return; }
+  if (Platform.OS !== 'ios') { await Linking.openURL(`${LINKS}/mes-bouteilles`); return; }
   await shareText(KML_FILE, myKml(await refreshMine()));
 }
 
@@ -44,7 +44,7 @@ export function Miennes({ head, plus }: { head: ReactNode; /** Océan ajouté pe
   const send = () => run(async () => { await Promise.all([sendWaiting(), sendPassages()]); setSay([...waiting(), ...passages(), ...words()].some((w) => !w.error) ? { text: tr('Pas encore de réseau suffisant. L\'envoi reprendra tout seul.') } : null); });
   const read = () => runLink(async () => {
     const secret = /(?:\/b\/|^)([A-Za-z0-9_-]{12,120})\/?$/.exec(link.trim())?.[1];
-    if (!secret) throw new Error(tr('Ce lien ne ressemble pas à celui d\'une capsule.'));
+    if (!secret) throw new Error(tr('Ce lien ne ressemble pas à celui d\'une bouteille.'));
     setLink('');
     navigate('lettre', { secret });
   });
@@ -59,46 +59,46 @@ export function Miennes({ head, plus }: { head: ReactNode; /** Océan ajouté pe
             : <Link label={tr("Reprendre")} onPress={() => { save('brouillon', takeBack(w.draft.id)); navigate('onglets', { screen: 'ecrire' }); }} />}
         </View>)}
         {stops.map((p) => <View key={`p${p.id}`} style={L.rangee}>
-          <Nom said={p.title} or={tr('Une capsule trouvée')} />
+          <Nom said={p.title} or={tr('Une bouteille trouvée')} />
           <Text style={p.error ? T.erreur : T.doux}>{p.error ? tr`Pas ouverte : ${p.error}` : tr`Trouvée sur place le ${moment(p.spots.at(-1)!.at)}, à ouvrir`}</Text>
           <Confirm label={tr("Oublier ce passage")} sure={tr("Oublier pour de bon ?")} act={() => forgetPassage(p.id)} />
         </View>)}
         {notes.map((w) => <View key={`m${w.id}`} style={L.rangee}>
-          <Text style={T.nom}>{w.title ? tr`Ton mot pour « ${w.title} »` : tr('Ton mot pour une capsule')}</Text>
+          <Text style={T.nom}>{w.title ? tr`Ton mot pour « ${w.title} »` : tr('Ton mot pour une bouteille')}</Text>
           <Text style={w.error ? T.erreur : T.extrait}>{w.error ? tr`Refusé : ${w.error}` : w.note || w.name}</Text>
           <Confirm label={tr("Retirer ce mot")} sure={tr("Retirer pour de bon ?")} act={() => forgetWord(w)} />
         </View>)}
-        {queue.length && !token ? <Text style={T.erreur}>{tr('Connecte-toi pour que tes capsules partent.')}</Text> : null}
+        {queue.length && !token ? <Text style={T.erreur}>{tr('Connecte-toi pour que tes bouteilles partent.')}</Text> : null}
         {token || stops.length + notes.length ? <Button kind="contour" label={tr("Envoyer maintenant")} onPress={send} /> : null}
       </View> : null}
       <Status say={say} />
-      {!token ? <Text style={T.p}>{tr('Connecte-toi pour jeter des capsules et les retrouver ici, comme sur le site.')}</Text>
+      {!token ? <Text style={T.p}>{tr('Connecte-toi pour jeter des bouteilles et les retrouver ici, comme sur le site.')}</Text>
         : bottles.length ? <View>{bottles.map((b) => (
             <View key={b.id} style={L.rangee}>
               <Pressable accessibilityRole="button" onPress={() => navigate(b.status === 'brouillon' ? 'brouillon' : 'mienne', { id: b.id })} style={S.ligne}>
                 <Affichette id={b.id} width={58} />
-                <View style={{ flex: 1 }}><Nom said={b.title} or={b.num ? tr`Capsule n° ${b.num}` : tr('Sans titre')} /><Text style={T.doux}>{state(b)}</Text>{fresh[b.id] ? <Text style={[T.label, { alignSelf: 'flex-start', paddingHorizontal: 8, borderRadius: 11, overflow: 'hidden', backgroundColor: P.plein, color: P.surPlein, fontSize: 14 }]}>{tr('Nouveau')}</Text> : null}</View>
+                <View style={{ flex: 1 }}><Nom said={b.title} or={b.num ? tr`Bouteille n° ${b.num}` : tr('Sans titre')} /><Text style={T.doux}>{state(b)}</Text>{fresh[b.id] ? <Text style={[T.label, { alignSelf: 'flex-start', paddingHorizontal: 8, borderRadius: 11, overflow: 'hidden', backgroundColor: P.plein, color: P.surPlein, fontSize: 14 }]}>{tr('Nouveau')}</Text> : null}</View>
               </Pressable>
               {b.suspended ? null : <Confirm label={tr("Supprimer")} sure={tr("Supprimer pour toujours ?")} act={() => run(async () => { await api('DELETE', `/bottles/${b.id}`); setBottles(await refreshMine()); })} />}
             </View>))}</View>
-        : <View style={[S.bloc, { alignItems: 'flex-start' }]}><Text style={T.p}>{tr('Aucune capsule pour l\'instant.')}</Text><Button label={tr("Jeter la première")} onPress={() => navigate('onglets', { screen: 'ecrire' })} /></View>}
+        : <View style={[S.bloc, { alignItems: 'flex-start' }]}><Text style={T.p}>{tr('Aucune bouteille pour l\'instant.')}</Text><Button label={tr("Jeter la première")} onPress={() => navigate('onglets', { screen: 'ecrire' })} /></View>}
       {paths.length ? <View>
         <Text accessibilityRole="header" style={T.h2}>{tr('Mes parcours')}</Text>
         {paths.map((t) => <Pressable key={t[0].b.id} accessibilityRole="button" onPress={() => navigate('parcours', { id: t[0].b.id })} style={L.rangee}>
-          <Nom said={t[0].b.title} or={tr`Capsule n° ${t[0].b.num}`} /><Text style={T.doux}>{t.length}{tr` étapes, ${t[0].b.found} départ${t[0].b.found > 1 ? 's' : ''}`}</Text>
+          <Nom said={t[0].b.title} or={tr`Bouteille n° ${t[0].b.num}`} /><Text style={T.doux}>{t.length}{tr` étapes, ${t[0].b.found} départ${t[0].b.found > 1 ? 's' : ''}`}</Text>
         </Pressable>)}
       </View> : null}
       {token && exportable(bottles).length ? <View style={S.bloc}>
-        <Text accessibilityRole="header" style={T.h2}>{tr('Mes capsules dans Google Earth')}</Text>
-        <Text style={T.doux}>{tr('Un fichier avec le titre, la date et la position exacte de tes capsules jetées, privées comprises : garde-le pour toi. Dans Google Earth, retire l\'import précédent avant d\'importer ce fichier.')}</Text>
+        <Text accessibilityRole="header" style={T.h2}>{tr('Mes bouteilles dans Google Earth')}</Text>
+        <Text style={T.doux}>{tr('Un fichier avec le titre, la date et la position exacte de tes bouteilles jetées, privées comprises : garde-le pour toi. Dans Google Earth, retire l\'import précédent avant d\'importer ce fichier.')}</Text>
         <Status say={told} />
-        <Button kind="contour" label={tr("Exporter mes capsules")} onPress={() => runEarth(exportKml)} />
+        <Button kind="contour" label={tr("Exporter mes bouteilles")} onPress={() => runEarth(exportKml)} />
       </View> : null}
       <View style={S.bloc}>
         <Text accessibilityRole="header" style={T.h2}>{tr('On t\'a envoyé un lien ?')}</Text>
-        <Field label={tr("Colle-le ici")} value={link} onChangeText={setLink} autoCapitalize="none" autoCorrect={false} placeholder="https://seacapsule.app/b/…" onSubmitEditing={read} />
+        <Field label={tr("Colle-le ici")} value={link} onChangeText={setLink} autoCapitalize="none" autoCorrect={false} placeholder="https://bottle-earth.com/b/…" onSubmitEditing={read} />
         <Status say={bad} />
-        <Button kind="contour" label={tr("Ouvrir la capsule")} disabled={!link.trim()} onPress={read} />
+        <Button kind="contour" label={tr("Ouvrir la bouteille")} disabled={!link.trim()} onPress={read} />
       </View>
     </Page>
   );

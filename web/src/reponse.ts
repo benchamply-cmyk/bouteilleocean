@@ -13,7 +13,7 @@ type To = { path: string; from: string; receipt: string; signed: boolean; done: 
 
 /** Réponse à l'auteur, après l'ouverture. Une seule par bouteille, lue par lui seul. */
 function replyForm(o: To): HTMLElement {
-  if (o.signed) return h('p.doux', {}, tr('Tu as répondu. Ton mot est dans la capsule.'));
+  if (o.signed) return h('p.doux', {}, tr('Tu as répondu. Ton mot est dans la bouteille.'));
   const box = h('section.carnet.reponse');
   const note = h('textarea', { maxLength: 280, rows: 3 }), who = h('input.ecrit', { maxLength: 60, autocomplete: 'given-name' });
   const error = h('p.erreur', { role: 'alert' });
@@ -30,7 +30,7 @@ function replyForm(o: To): HTMLElement {
       box.replaceChildren(h('p', { role: 'status' }, o.from ? tr`C'est parti. ${o.from} lira ton mot dans son carnet.` : tr('C\'est parti. L\'auteur lira ton mot dans son carnet.')));
     } catch (e) { send.disabled = false; error.textContent = (e as Error).message; }
   } }, tr('Envoyer ma réponse'));
-  box.append(h('h2', {}, o.from ? tr`Réponds à ${o.from}` : tr('Réponds à l\'auteur')), h('p.doux', {}, tr('Seule la personne qui a écrit la capsule le lira.')),
+  box.append(h('h2', {}, o.from ? tr`Réponds à ${o.from}` : tr('Réponds à l\'auteur')), h('p.doux', {}, tr('Seule la personne qui a écrit la bouteille le lira.')),
     h('label.champ', {}, tr('Ton mot'), note), h('label.champ', {}, tr('Ton prénom'), who), h('label.champ', {}, tr('Une photo (facultatif)'), pick), error, send);
   return box;
 }
@@ -38,7 +38,7 @@ function replyForm(o: To): HTMLElement {
 /** Ce qu'on fait d'une bouteille ouverte : répondre, montrer sa trouvaille, puis jeter la sienne. */
 const after = (to: To, trophy: () => Trophy, more: HTMLElement | null = null): HTMLElement => h('div.ensuite', {}, replyForm(to), more,
   h('section.jeu', {}, h('h2', {}, to.path.startsWith('/b/') ? tr('Dis-le au monde') : tr('Montre que tu l\'as trouvée')), h('p', {}, tr('Une image à publier ou à envoyer, sans rien dévoiler du message.')), trophyBox(trophy)),
-  h('section.a-ton-tour', {}, h('h2', {}, tr('À ton tour')), h('p', {}, tr('Laisse un message quelque part, pour quelqu\'un ou pour le premier qui passe.')), h('p.actions', {}, h('a.bouton', { href: '/ecrire' }, tr('Jeter une capsule'))),
+  h('section.a-ton-tour', {}, h('h2', {}, tr('À ton tour')), h('p', {}, tr('Laisse un message quelque part, pour quelqu\'un ou pour le premier qui passe.')), h('p.actions', {}, h('a.bouton', { href: '/ecrire' }, tr('Jeter une bouteille'))),
     session.get() ? null : inviteNote(tr('Pendant la bêta, il faut une invitation pour créer un compte.'))));
 
 /** `seen` : la bouteille telle que la carte la montre. Rien d'autre n'entre dans l'image. */

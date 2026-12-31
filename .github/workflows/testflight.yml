@@ -34,8 +34,8 @@ jobs:
         run: |
           set -o pipefail
           # Écrit avant de compiler : Apple compare le numéro de l'app à celui de l'archive et refuse l'envoi s'ils diffèrent.
-          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${{ github.run_number }}" ios/SeaCapsule/Info.plist
-          xcodebuild archive -workspace ios/SeaCapsule.xcworkspace -scheme SeaCapsule -configuration Release \
+          /usr/libexec/PlistBuddy -c "Set :CFBundleVersion ${{ github.run_number }}" ios/BottleEarth/Info.plist
+          xcodebuild archive -workspace ios/BottleEarth.xcworkspace -scheme BottleEarth -configuration Release \
             -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/app.xcarchive" \
             CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION=${{ github.run_number }} | grep -E "error|\*\*"
           test "$(/usr/libexec/PlistBuddy -c "Print :ApplicationProperties:CFBundleVersion" "$RUNNER_TEMP/app.xcarchive/Info.plist")" = ${{ github.run_number }}
@@ -44,7 +44,7 @@ jobs:
       - name: Préparer les droits
         run: |
           droits() { printf '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict>%s</dict></plist>' "$2" > "$RUNNER_TEMP/$1.plist"; }
-          liens='<key>com.apple.developer.associated-domains</key><array><string>applinks:seacapsule.app</string><string>webcredentials:seacapsule.app</string><string>applinks:bouteilleocean.com</string><string>webcredentials:bouteilleocean.com</string></array>'
+          liens='<key>com.apple.developer.associated-domains</key><array><string>applinks:bottle-earth.com</string><string>webcredentials:bottle-earth.com</string><string>applinks:bouteilleocean.com</string><string>webcredentials:bouteilleocean.com</string></array>'
           droits liens "$liens"
           droits tout "$liens<key>aps-environment</key><string>production</string>"
       - name: Signer et envoyer
@@ -83,7 +83,7 @@ jobs:
           fi
           unzip -q "$RUNNER_TEMP"/essai/*.ipa -d "$RUNNER_TEMP/ipa"
           codesign -d --entitlements - --xml "$RUNNER_TEMP"/ipa/Payload/*.app 2>/dev/null | grep -q "$TEAM.com.bouteilleocean.app" || { echo "::error::App signée sans son identifiant"; exit 1; }
-          codesign -d --entitlements - --xml "$RUNNER_TEMP"/ipa/Payload/*.app 2>/dev/null | grep -q "webcredentials:seacapsule.app" || echo "::warning::Les liens du site ne s'ouvriront pas dans l'app, et iOS n'y proposera pas d'enregistrer le mot de passe"
+          codesign -d --entitlements - --xml "$RUNNER_TEMP"/ipa/Payload/*.app 2>/dev/null | grep -q "webcredentials:bottle-earth.com" || echo "::warning::Les liens du site ne s'ouvriront pas dans l'app, et iOS n'y proposera pas d'enregistrer le mot de passe"
           codesign -d --entitlements - --xml "$RUNNER_TEMP"/ipa/Payload/*.app 2>/dev/null | grep -q "aps-environment" || echo "::warning::Pas de notification immédiate dans cette version : l'app cherchera les nouvelles elle-même"
           /usr/libexec/PlistBuddy -c "Set :destination upload" "$RUNNER_TEMP/export.plist"
           exporter envoi

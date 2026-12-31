@@ -33,7 +33,7 @@ export function moderationPage(): HTMLElement {
     x.account && !x.blocked ? act('Bloquer le compte', 'Bloquer ce compte ?', `/moderation/comptes/${x.account}`, () => ({ blocked: true, motif: why.value })) : null,
     x.blocked ? h('span.doux', {}, 'Compte bloqué') : null));
   };
-  const bottle = (b: Bottle) => h('li', {}, h('h3', {}, b.title || `Capsule n° ${b.num}`),
+  const bottle = (b: Bottle) => h('li', {}, h('h3', {}, b.title || `Bouteille n° ${b.num}`),
     h('p.doux', {}, `${b.held ? 'Attend ton accord avant de paraître' : b.suspended ? 'Signalée et retirée' : 'Signalée, toujours visible'}. ${b.visibility === 'publique' ? 'Publique' : 'Privée'}, par ${b.from || 'personne sans signature'}, le ${day(b.thrown_at)}.`),
     reasons(b.reports), b.body ? h('p.mot', {}, b.body) : null, b.preview ? h('p', {}, `Aperçu : ${b.preview}`) : null, b.phrase ? h('p', {}, `Phrase à découvrir : ${b.phrase}`) : null, b.hints.length ? h('p', {}, `Indices : ${b.hints.join(' / ')}`) : null,
     b.spot || b.city ? h('p', {}, `Lieu : ${[b.spot, b.city].filter(Boolean).join(', ')}`) : null, b.cover ? h('img.souvenir', { src: b.cover, alt: 'Photo du lieu' }) : null,
@@ -45,7 +45,7 @@ export function moderationPage(): HTMLElement {
     h('tbody', {}, ...stats.map((s) => h('tr', {}, h('th', { scope: 'row' }, s.label), h('td', {}, String(s.week)), h('td', {}, s.total === null ? '' : String(s.total)))))));
   const load = () => api<Queue>('GET', '/moderation').then((q) => fill(page, h('h1', {}, 'Modération'), error,
     q.bottles.length + q.notes.length ? null : h('p', {}, 'Rien à vérifier.'),
-    q.bottles.length ? h('section', {}, h('h2', {}, 'Capsules'), h('ul.file', {}, ...q.bottles.map(bottle))) : null,
+    q.bottles.length ? h('section', {}, h('h2', {}, 'Bouteilles'), h('ul.file', {}, ...q.bottles.map(bottle))) : null,
     q.notes.length ? h('section', {}, h('h2', {}, 'Mots laissés'), h('ul.file', {}, ...q.notes.map(note))) : null,
     q.blocked.length ? h('section', {}, h('h2', {}, 'Comptes bloqués'), h('ul.file', {}, ...q.blocked.map((u) => h('li', {}, h('p', {}, `${u.name || 'Sans signature'}, ${u.email}`), act('Débloquer', null, `/moderation/comptes/${u.id}`, () => ({ blocked: false })))))) : null,
     week(q.stats)));

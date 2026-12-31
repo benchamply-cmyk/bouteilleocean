@@ -8,13 +8,13 @@
 # L'adresse d'origine de Netlify mène au vrai domaine : la clé Google Maps n'est acceptée que là.
 [[redirects]]
   from = "https://bouteilleocean.netlify.app/*"
-  to = "https://seacapsule.app/:splat"
+  to = "https://bottle-earth.com/:splat"
   status = 302
   force = true
 
 [[redirects]]
-  from = "https://www.seacapsule.app/*"
-  to = "https://seacapsule.app/:splat"
+  from = "https://www.bottle-earth.com/*"
+  to = "https://bottle-earth.com/:splat"
   status = 301
   force = true
 
@@ -23,133 +23,121 @@
 # 302 et non 301 : un navigateur garde une 301 pour de bon, et un retour en arrière deviendrait impossible. À passer en 301 quand tout est stable.
 [[redirects]]
   from = "https://bouteilleocean.com/"
-  to = "https://seacapsule.app/"
+  to = "https://bottle-earth.com/"
   status = 302
   force = true
 
 [[redirects]]
   from = "https://bouteilleocean.com/en/*"
-  to = "https://seacapsule.app/en/:splat"
+  to = "https://bottle-earth.com/en/:splat"
   status = 302
   force = true
 
 [[redirects]]
   from = "https://bouteilleocean.com/carte"
-  to = "https://seacapsule.app/carte"
+  to = "https://bottle-earth.com/carte"
   status = 302
   force = true
 
 [[redirects]]
   from = "https://bouteilleocean.com/carte/*"
-  to = "https://seacapsule.app/carte/:splat"
+  to = "https://bottle-earth.com/carte/:splat"
   status = 302
   force = true
 
 [[redirects]]
   from = "https://bouteilleocean.com/ecrire"
-  to = "https://seacapsule.app/ecrire"
+  to = "https://bottle-earth.com/ecrire"
   status = 302
   force = true
 
 [[redirects]]
   from = "https://bouteilleocean.com/ecrire/*"
-  to = "https://seacapsule.app/ecrire/:splat"
+  to = "https://bottle-earth.com/ecrire/:splat"
   status = 302
   force = true
 
 [[redirects]]
   from = "https://bouteilleocean.com/parcours/*"
-  to = "https://seacapsule.app/parcours/:splat"
+  to = "https://bottle-earth.com/parcours/:splat"
   status = 302
   force = true
 
 [[redirects]]
   from = "https://bouteilleocean.com/mes-bouteilles"
-  to = "https://seacapsule.app/mes-capsules"
-  status = 302
-  force = true
-
-[[redirects]]
-  from = "https://bouteilleocean.com/mes-capsules"
-  to = "https://seacapsule.app/mes-capsules"
+  to = "https://bottle-earth.com/mes-bouteilles"
   status = 302
   force = true
 
 [[redirects]]
   from = "https://bouteilleocean.com/passeport"
-  to = "https://seacapsule.app/passeport"
+  to = "https://bottle-earth.com/passeport"
   status = 302
   force = true
 
 [[redirects]]
   from = "https://bouteilleocean.com/connexion"
-  to = "https://seacapsule.app/connexion"
+  to = "https://bottle-earth.com/connexion"
   status = 302
   force = true
 
 [[redirects]]
   from = "https://bouteilleocean.com/invitation/*"
-  to = "https://seacapsule.app/invitation/:splat"
+  to = "https://bottle-earth.com/invitation/:splat"
   status = 302
   force = true
 
 [[redirects]]
   from = "https://bouteilleocean.com/b/*"
-  to = "https://seacapsule.app/b/:splat"
+  to = "https://bottle-earth.com/b/:splat"
   status = 302
   force = true
 
 [[redirects]]
   from = "https://bouteilleocean.com/trace/*"
-  to = "https://seacapsule.app/trace/:splat"
+  to = "https://bottle-earth.com/trace/:splat"
   status = 302
   force = true
 
 [[redirects]]
   from = "https://bouteilleocean.com/moderation"
-  to = "https://seacapsule.app/moderation"
+  to = "https://bottle-earth.com/moderation"
   status = 302
   force = true
 
 [[redirects]]
   from = "https://bouteilleocean.com/bouteille/*"
-  to = "https://seacapsule.app/capsule/:splat"
-  status = 302
-  force = true
-
-[[redirects]]
-  from = "https://bouteilleocean.com/capsule/*"
-  to = "https://seacapsule.app/capsule/:splat"
+  to = "https://bottle-earth.com/bouteille/:splat"
   status = 302
   force = true
 
 [[redirects]]
   from = "https://bouteilleocean.com/confidentialite"
-  to = "https://seacapsule.app/confidentialite"
+  to = "https://bottle-earth.com/confidentialite"
   status = 302
   force = true
 
 [[redirects]]
   from = "https://bouteilleocean.com/conditions"
-  to = "https://seacapsule.app/conditions"
+  to = "https://bottle-earth.com/conditions"
   status = 302
   force = true
 
 [[redirects]]
   from = "https://bouteilleocean.com/mentions-legales"
-  to = "https://seacapsule.app/mentions-legales"
+  to = "https://bottle-earth.com/mentions-legales"
   status = 302
   force = true
 
 [[redirects]]
   from = "https://bouteilleocean.com/sitemap.xml"
-  to = "https://seacapsule.app/sitemap.xml"
+  to = "https://bottle-earth.com/sitemap.xml"
   status = 302
   force = true
 
 [[redirects]]
   from = "https://bouteilleocean.com/robots.txt"
-  to = "https://seacapsule.app/robots.txt"
+  to = "https://bottle-earth.com/robots.txt"
   status = 302
   force = true
 
@@ -161,23 +149,10 @@
   # Signature vérifiée par l'API : seul ce site peut lui parler.
   signed = "BO_PROXY_KEY"
 
-# Adresses d'avant la marque SeaCapsule, toujours acceptées.
+# Pages publiques des bouteilles et plan du site, écrits par l'API pour les moteurs de recherche.
 [[redirects]]
   from = "/bouteille/*"
-  to = "/capsule/:splat"
-  status = 302
-  force = true
-
-[[redirects]]
-  from = "/mes-bouteilles"
-  to = "/mes-capsules"
-  status = 302
-  force = true
-
-# Pages publiques des capsules et plan du site, écrits par l'API pour les moteurs de recherche.
-[[redirects]]
-  from = "/capsule/*"
-  to = "https://api.bouteilleocean.com/capsule/:splat"
+  to = "https://api.bouteilleocean.com/bouteille/:splat"
   status = 200
   force = true
   signed = "BO_PROXY_KEY"

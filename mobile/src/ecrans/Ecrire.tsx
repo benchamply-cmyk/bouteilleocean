@@ -76,7 +76,7 @@ function Recorder({ done, say }: { done: (uri: string) => Promise<void>; say: (t
   // Page quittée : le micro ne reste jamais ouvert.
   useEffect(() => () => { if (on.current) { on.current = false; void setAudioModeAsync({ allowsRecording: false }).catch(() => {}); } }, []);
   const start = async () => {
-    if (!(await requestRecordingPermissionsAsync()).granted) return say(tr('Le micro est refusé. Autorise-le pour SeaCapsule dans les réglages du téléphone.'));
+    if (!(await requestRecordingPermissionsAsync()).granted) return say(tr('Le micro est refusé. Autorise-le pour Bottle Earth dans les réglages du téléphone.'));
     await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
     await rec.prepareToRecordAsync();
     rec.record();
@@ -93,7 +93,7 @@ function Picker({ bottle, media, setMedia, sent, setSent }: { bottle: string; me
   const add = useCallback((kind: Kind, uri: string) => run(async () => { setMedia([...latest.current, await keepFile(kind, uri)]); }), [run, setMedia]);
   const pick = (camera: boolean, kind: 'photo' | 'video') => run(async () => {
     const o: ImagePicker.ImagePickerOptions = { mediaTypes: [kind === 'photo' ? 'images' : 'videos'], videoMaxDuration: 60, videoExportPreset: ImagePicker.VideoExportPreset.H264_1280x720 };
-    if (camera && !(await ImagePicker.requestCameraPermissionsAsync()).granted) throw new Error(tr('L\'appareil photo est refusé. Autorise-le pour SeaCapsule dans les réglages du téléphone.'));
+    if (camera && !(await ImagePicker.requestCameraPermissionsAsync()).granted) throw new Error(tr('L\'appareil photo est refusé. Autorise-le pour Bottle Earth dans les réglages du téléphone.'));
     const a = (camera ? await ImagePicker.launchCameraAsync(o) : await ImagePicker.launchImageLibraryAsync(o)).assets?.[0];
     if (!a) return;
     setSay({ text: tr('Préparation…') });
@@ -225,7 +225,7 @@ function Editor({ start, fresh, base, reset }: { start: Draft & { files?: FileVi
 
   /** Étapes possibles avant celle-ci : mes bouteilles publiques, même encore en attente de réseau. */
   const before: [string, string, boolean][] = [
-    ...myKnown().filter((b) => b.visibility === 'publique' && b.thrown_at && b.status !== 'finie').map((b): [string, string, boolean] => [b.id, b.title || tr`Capsule n° ${b.num}`, b.once]),
+    ...myKnown().filter((b) => b.visibility === 'publique' && b.thrown_at && b.status !== 'finie').map((b): [string, string, boolean] => [b.id, b.title || tr`Bouteille n° ${b.num}`, b.once]),
     ...waiting().filter((w) => w.draft.visibility === 'publique').map((w): [string, string, boolean] => [w.draft.id, w.draft.title || tr('Sans titre'), w.draft.once])].filter(([id]) => id !== d.id);
 
   const inside = [...sent, ...d.media.filter((m) => !m.cover)], filled = inside.length > 0, hasCover = !!cover || d.media.some((m) => m.cover);
@@ -269,7 +269,7 @@ function Editor({ start, fresh, base, reset }: { start: Draft & { files?: FileVi
     const w: Waiting<Draft> = { draft: d, opens_at: d.opens_at, expires_at: d.expires_at, name, dropped_at: new Date().toISOString() };
     try {
       if (!session.get()) throw new ApiError(0, '');
-      setSay({ text: tr('La capsule part…') });
+      setSay({ text: tr('La bouteille part…') });
       const b = await publish(api, w, () => sendFiles(d, (text) => setSay({ text }))) as MyBottle;
       finish();
       dropFiles(d);
@@ -308,7 +308,7 @@ function Editor({ start, fresh, base, reset }: { start: Draft & { files?: FileVi
     </>,
     vu: () => <Voiles d={d} put={put} name={name} cover={hasCover} files={inside} />,
     ouverture: () => <>
-      {pub ? null : <Options value={d.onsite ? 'la' : 'partout'} onPick={(v) => put({ onsite: v === 'la' })} list={[['partout', tr('De partout, avec le lien'), tr('Pour quelqu\'un qui est loin.')], ['la', tr('Seulement sur place'), tr('Le lien montre la capsule fermée : il faut aller la chercher.')]]} />}
+      {pub ? null : <Options value={d.onsite ? 'la' : 'partout'} onPick={(v) => put({ onsite: v === 'la' })} list={[['partout', tr('De partout, avec le lien'), tr('Pour quelqu\'un qui est loin.')], ['la', tr('Seulement sur place'), tr('Le lien montre la bouteille fermée : il faut aller la chercher.')]]} />}
       {find ? <Options value={String(reachFor(d))} onPick={(m) => put({ reach: Number(m) })} list={reaches(d).map((m): [string, string] => [String(m), reachLabel(m)])} /> : null}
       <Options value={opens ? 'date' : 'maintenant'} list={[['maintenant', tr('S\'ouvre tout de suite')], ['date', tr('S\'ouvre à une date')]]}
         onPick={(v) => put({ opens_at: v === 'maintenant' ? null : d.opens_at ?? new Date(Date.now() + 86_400_000).toISOString() })} />
@@ -338,13 +338,13 @@ function Editor({ start, fresh, base, reset }: { start: Draft & { files?: FileVi
   if (kept) return (
     <Page top={fresh} head={<Depart text={session.get() ? tr('Jetée') : tr('Elle attend ta connexion')} />}>
       {light}
-      <Text style={T.p}>{tr`Ta capsule est gardée sur ce téléphone, avec l'endroit et l'heure où tu l'as jetée. ${session.get() ? tr('Elle partira au retour du réseau.') : tr('Elle partira dès que tu seras connecté à ton compte.')}`}</Text>
+      <Text style={T.p}>{tr`Ta bouteille est gardée sur ce téléphone, avec l'endroit et l'heure où tu l'as jetée. ${session.get() ? tr('Elle partira au retour du réseau.') : tr('Elle partira dès que tu seras connecté à ton compte.')}`}</Text>
       <Text style={T.doux}>{tr`${formatPos({ lat: kept.draft.lat!, lon: kept.draft.lon! })}. App fermée, c'est le téléphone qui choisit le moment de l'envoi. Ouvre l'app pour l'envoyer tout de suite.`}</Text>
       {session.get() ? null : <Button label={tr("Me connecter")} onPress={() => navigate('connexion')} />}
       <Prevenir />
       <Garder what={{ id: kept.draft.id }} ask />
       <Button kind="contour" label={tr("En écrire une autre")} onPress={reset} />
-      <Button kind="contour" label={tr("Voir mes capsules jetées")} onPress={() => { reset(); navigate('onglets', { screen: 'carnet', params: { part: 'jetees' } }); }} />
+      <Button kind="contour" label={tr("Voir mes bouteilles jetées")} onPress={() => { reset(); navigate('onglets', { screen: 'carnet', params: { part: 'jetees' } }); }} />
     </Page>
   );
 
@@ -363,7 +363,7 @@ function Editor({ start, fresh, base, reset }: { start: Draft & { files?: FileVi
     <View ref={root} collapsable={false} style={{ flex: 1, backgroundColor: P.fond }}>
       {light}
       <View ref={sea} collapsable={false} style={{ height: room }}>
-        <Plan ref={map} pins={point ? [{ id: d.id, ...point, label: d.title || tr('Ta capsule'), place: d.place }] : []} bar={part === 2 && !typing ? (views) => <View style={{ position: 'absolute', top: under + 10, left: 14 }}>{views}</View> : () => null}
+        <Plan ref={map} pins={point ? [{ id: d.id, ...point, label: d.title || tr('Ta bouteille'), place: d.place }] : []} bar={part === 2 && !typing ? (views) => <View style={{ position: 'absolute', top: under + 10, left: 14 }}>{views}</View> : () => null}
           mapPadding={{ top: under, left: 0, right: 0, bottom: 24 }} onPress={part === 2 ? (e) => { const c = e.nativeEvent.coordinate; setWhere(null); setAsked(''); setPoint({ lat: c.latitude, lon: c.longitude }); } : undefined}
           initialRegion={point ? around(point, span(d.place)) : { latitude: 34, longitude: -30, latitudeDelta: 70, longitudeDelta: 70 }} />
         {part === 2 || point ? null : <Mer from={under} to={room - 24} />}
@@ -374,11 +374,11 @@ function Editor({ start, fresh, base, reset }: { start: Draft & { files?: FileVi
           {head(1, tr('Ton message'), d.title.trim() || d.body.trim().split('\n')[0] || (filled ? tr('Avec un fichier') : tr('Pas encore écrit')), !!d.body.trim() || filled, () => turn(1))}
           {part === 1 ? <View style={E.dedans}>
             {start.follows ? <Text style={T.p}>{FOLLOWS}</Text> : null}
-            <Invitation text={tr('Pendant la bêta, jeter une capsule est réservé aux invités. Sans compte, ton texte reste sur cet appareil.')} />
+            <Invitation text={tr('Pendant la bêta, jeter une bouteille est réservé aux invités. Sans compte, ton texte reste sur cet appareil.')} />
       <View ref={sheet} collapsable={false} style={{ marginTop: 4 }}><Paper paper={d.paper}><Champs>{({ P, T, SHEET }) => <>
         {titled ? <TextInput testID="titre" accessibilityLabel={tr("Titre")} autoFocus={!d.title} placeholder={tr("Ton titre")} placeholderTextColor={P.efface} maxLength={120} multiline scrollEnabled={false} submitBehavior="blurAndSubmit" value={d.title} onChangeText={(title) => put({ title: title.replace(/\n+/g, ' ') })} style={SHEET.titre} /> : null}
         <TextInput testID="message" accessibilityLabel={tr("Message")} placeholder={tr("Écris ce que tu veux…")} placeholderTextColor={P.efface} multiline scrollEnabled={false} maxLength={5000} value={d.body} onChangeText={(body) => setD((x) => ({ ...x, ...rewrite(x, body) }))} style={SHEET.corps} />
-        {signed ? <TextInput accessibilityLabel={tr("Signature, la même pour toutes tes capsules")} autoFocus={!name} placeholder={tr("Ta signature")} placeholderTextColor={P.efface} maxLength={60} value={name} onChangeText={setName} style={[T.signature, { padding: 0 }]} /> : null}
+        {signed ? <TextInput accessibilityLabel={tr("Signature, la même pour toutes tes bouteilles")} autoFocus={!name} placeholder={tr("Ta signature")} placeholderTextColor={P.efface} maxLength={60} value={name} onChangeText={setName} style={[T.signature, { padding: 0 }]} /> : null}
       </>}</Champs></Paper></View>
       {titled && signed ? null : <View style={[S.ligne, { flexWrap: 'wrap', gap: 22 }]}>
         {titled ? null : <Link label={tr("Ajouter un titre")} onPress={() => setTitled(true)} />}
@@ -424,7 +424,7 @@ function Editor({ start, fresh, base, reset }: { start: Draft & { files?: FileVi
             </View>
             {alerts.map((t) => <Text key={t} style={[T.p, E.alerte]}>{t}</Text>)}
             <Status say={say} />
-            <Button big label={opens ? tr`Jeter, ouverture le ${day(opens.toISOString())}` : tr('Jeter la capsule')} onPress={cast} />
+            <Button big label={opens ? tr`Jeter, ouverture le ${day(opens.toISOString())}` : tr('Jeter la bouteille')} onPress={cast} />
           </View> : null}
         </View>
         <View style={{ marginTop: 18 }}><Button kind="contour" label={tr("Garder en brouillon")} onPress={later} /></View>
@@ -459,7 +459,7 @@ export function Ecrire() {
 
 export function Brouillon({ route, navigation }: Props<'brouillon'>) {
   const [b, setB] = useState<MyBottle | null>(null), [say, , run] = useSay();
-  useEffect(() => { void run(async () => { const f = (await refreshMine()).find((q) => q.id === route.params.id); if (!f) throw new Error(tr('Capsule introuvable.'));
+  useEffect(() => { void run(async () => { const f = (await refreshMine()).find((q) => q.id === route.params.id); if (!f) throw new Error(tr('Bouteille introuvable.'));
     // Ouverte par un lien, elle a pu être jetée depuis.
     if (f.status !== 'brouillon') return navigation.replace('mienne', { id: f.id });
     setB(f); }); }, [route.params.id]);

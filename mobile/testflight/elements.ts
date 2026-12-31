@@ -1,7 +1,7 @@
 import { SITE_URL } from '../../core/liens.ts';
 
 /** Texte « Éléments à tester » de TestFlight. Le lien d'invitation n'est jamais écrit dans le dépôt, public : il est repris d'une version précédente. */
-const LIEN = /https:\/\/(?:seacapsule\.app|bouteilleocean\.com)(\/invitation\/[A-Za-z0-9-]{4,40})/;
+const LIEN = /https:\/\/(?:bottle-earth\.com|bouteilleocean\.com)(\/invitation\/[A-Za-z0-9-]{4,40})/;
 
 /** Lien le plus récent, toujours donné à l'adresse d'aujourd'hui. `textes` : du plus récent au plus ancien. */
 export function lienInvitation(textes: (string | null | undefined)[]): string | null {

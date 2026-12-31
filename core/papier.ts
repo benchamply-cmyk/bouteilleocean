@@ -76,7 +76,7 @@ export const unveilFor = (b: PublicBottle, p: Phrase, me: Point | null) => unvei
 /** Où en est la phrase, en une ligne. */
 export function progress({ m, by }: Phrase, { seen, all }: { seen: number; all: number }): string {
   if (seen >= all) return tr('Tu lis toute la phrase.');
-  if (!seen) return by === 'lettres' ? tr`Ses lettres apparaissent à moins de ${metres(m)}. En ouvrant la capsule, tu la liras en entier.` : tr`Ses mots apparaissent à moins de ${metres(m)}. En ouvrant la capsule, tu la liras en entier.`;
+  if (!seen) return by === 'lettres' ? tr`Ses lettres apparaissent à moins de ${metres(m)}. En ouvrant la bouteille, tu la liras en entier.` : tr`Ses mots apparaissent à moins de ${metres(m)}. En ouvrant la bouteille, tu la liras en entier.`;
   return by === 'lettres' ? tr`${seen} lettres sur ${all}. Approche encore.` : tr`${seen} mots sur ${all}. Approche encore.`;
 }
 /** Phrase lue à voix haute : une lettre cachée y est dite cachée, jamais remplacée par une fausse. */

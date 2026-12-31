@@ -20,7 +20,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      TITRE: 'Panne : seacapsule.app'
+      TITRE: 'Panne : bottle-earth.com'
     steps:
       - uses: actions/checkout@v7
       - id: outil

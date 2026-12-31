@@ -78,7 +78,7 @@ const linking: LinkingOptions<Pages> = {
     bouteille: 'carte/:id', brouillon: 'ecrire/:id', lettre: 'b/:secret', reglages: 'reglages', connexion: 'connexion', confidentialite: 'confidentialite', conditions: 'conditions', mentions: 'mentions-legales',
   } },
   // Les adresses du site restent les mêmes : ses deux pages sont les deux parties du carnet.
-  getStateFromPath: (path, options) => getStateFromPath(path.replace(/^\/?mes-(?:capsules|bouteilles)(?=$|[/?#])/, '/carnet/jetees').replace(/^\/?passeport(?=$|[/?#])/, '/carnet/trouvees'), options),
+  getStateFromPath: (path, options) => getStateFromPath(path.replace(/^\/?mes-bouteilles(?=$|[/?#])/, '/carnet/jetees').replace(/^\/?passeport(?=$|[/?#])/, '/carnet/trouvees'), options),
 };
 
 /** Ouvre la page annoncée par une notification touchée. */
@@ -113,10 +113,10 @@ export function App() {
       <NavigationContainer ref={nav} theme={theme} linking={linking} onReady={() => follow(Notifications.getLastNotificationResponse())}>
         <Stack.Navigator screenOptions={{ headerTintColor: C.blanc, headerStyle: { backgroundColor: P.barre }, headerShadowVisible: false, headerTitleStyle: { fontFamily: F.gras, fontSize: 19, color: C.clair }, headerBackButtonDisplayMode: 'minimal' }}>
           <Stack.Screen name="onglets" component={Onglets} options={{ headerShown: false, title: tr('Accueil') }} />
-          <Stack.Screen name="bouteille" component={Bouteille} options={{ title: tr('Capsule'), headerTitle: '' }} />
+          <Stack.Screen name="bouteille" component={Bouteille} options={{ title: tr('Bouteille'), headerTitle: '' }} />
           <Stack.Screen name="itineraire" component={Itineraire} options={{ title: tr('Itinéraire') }} />
-          <Stack.Screen name="lettre" component={LettrePrivee} options={{ title: tr('Une capsule pour toi') }} />
-          <Stack.Screen name="mienne" component={Mienne} options={{ title: tr('Ma capsule') }} />
+          <Stack.Screen name="lettre" component={LettrePrivee} options={{ title: tr('Une bouteille pour toi') }} />
+          <Stack.Screen name="mienne" component={Mienne} options={{ title: tr('Ma bouteille') }} />
           <Stack.Screen name="brouillon" component={Brouillon} options={{ title: tr('Brouillon') }} />
           <Stack.Screen name="parcours" component={Parcours} options={{ title: tr('Mon parcours') }} />
           <Stack.Screen name="connexion" component={Connexion} options={{ title: tr('Connexion'), presentation: 'modal' }} />

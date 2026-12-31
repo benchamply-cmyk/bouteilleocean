@@ -29,7 +29,7 @@ export function ContactField({ id, recipient, onRecipient }: { id: string; recip
     <View style={{ gap: 6 }}>
       <Field label={tr('Son e-mail, téléphone ou compte Instagram (facultatif)')} value={text} onChangeText={set} {...input} />
       <Text style={T.doux}>{tr('Pour l\'envoyer en un geste, juste après le jet. Gardé sur cet appareil seulement.')}</Text>
-      {contact?.kind === 'instagram' && !recipient.includes('@') ? <Link label={tr`Écrire aussi @${contact.value} dans la capsule`} onPress={() => onRecipient(mention(recipient, contact.value))} /> : null}
+      {contact?.kind === 'instagram' && !recipient.includes('@') ? <Link label={tr`Écrire aussi @${contact.value} dans la bouteille`} onPress={() => onRecipient(mention(recipient, contact.value))} /> : null}
     </View>
   );
 }
@@ -38,7 +38,7 @@ export function ContactField({ id, recipient, onRecipient }: { id: string; recip
 export function Envoyer({ b }: { b: MyBottle }) {
   const { T } = useLook();
   const { text, contact, set } = useContact(b.id), name = firstName(b.recipient);
-  const [words, setWords] = useState(() => known(b.id).words ?? (name ? tr`Pour ${name}` : tr('Une capsule pour toi'))), [say, setSay, run] = useSay();
+  const [words, setWords] = useState(() => known(b.id).words ?? (name ? tr`Pour ${name}` : tr('Une bouteille pour toi'))), [say, setSay, run] = useSay();
   const url = letterUrl(LINKS, b.secret!, words), thing = letterThing(b.recipient, url, contact), best = channelOf(contact);
   const send = () => run(async () => { await sendBy(best!, thing); if (best === 'instagram') setSay({ text: COPIED }); });
   return (
@@ -50,7 +50,7 @@ export function Envoyer({ b }: { b: MyBottle }) {
       <Status say={say} />
       {codeOf(b.secret!) ? <Field label={tr('Le texte du lien')} maxLength={60} value={words} onChangeText={(v) => { setWords(v); keep(b.id, { words: v }); }} /> : null}
       <Text selectable style={T.doux}>{url}</Text>
-      <Text style={T.doux}>{tr('Le message part de ton téléphone, en ton nom. Son contact n\'est pas envoyé à SeaCapsule.')}</Text>
+      <Text style={T.doux}>{tr('Le message part de ton téléphone, en ton nom. Son contact n\'est pas envoyé à Bottle Earth.')}</Text>
     </View>
   );
 }

@@ -60,7 +60,7 @@ if [ "${2:-}" = captures ]; then
   for c in KeyboardCheckSpelling KeyboardAutocorrection; do xcrun simctl spawn "$UDID" defaults write com.apple.Preferences $c -bool NO || true; done
   DUREE=1200 flux captures-1.yaml
   echo "== Ce que dit Google de la clé"
-  limite 180 xcrun simctl spawn "$UDID" log show --last 15m --info --style compact --predicate 'process == "SeaCapsule" AND (eventMessage CONTAINS[c] "google" OR eventMessage CONTAINS[c] "authoriz" OR eventMessage CONTAINS[c] "gmscore")' 2>/dev/null | sed -E 's/AIza[A-Za-z0-9_-]+/(clé)/g' | cut -c1-300 | sort -u -k3 | tail -30 || true
+  limite 180 xcrun simctl spawn "$UDID" log show --last 15m --info --style compact --predicate 'process == "BottleEarth" AND (eventMessage CONTAINS[c] "google" OR eventMessage CONTAINS[c] "authoriz" OR eventMessage CONTAINS[c] "gmscore")' 2>/dev/null | sed -E 's/AIza[A-Za-z0-9_-]+/(clé)/g' | cut -c1-300 | sort -u -k3 | tail -30 || true
   xcrun simctl location "$UDID" set 47.3102,-3.2316
   flux captures-2.yaml -e CODE="$(node preparer.mjs "$LOG" code)"
   arret

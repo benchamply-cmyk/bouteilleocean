@@ -1,10 +1,12 @@
-// Refait les icônes à partir des dessins de scripts/ (icone-pleine.svg : le jaune déborde, iOS arrondit les coins). web/public/icone.svg est la même, déjà arrondie.
+// Refait les icônes à partir de web/public/icone.svg.
 // À lancer après un changement de dessin, avec Playwright installé sur la machine : node scripts/images.mjs
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
-const full = readFileSync('scripts/icone-pleine.svg', 'utf8');
+const full = readFileSync('web/public/icone.svg', 'utf8').replace(' rx="224"', '');
+const symbol = full.replace(/<rect [^>]*fill="url\(#g\)"\/>/, '');
+const bare = symbol.replace(/<path d="M512 \d+V128"[^>]*\/>/g, '');
 
 const browser = await chromium.launch(), page = await browser.newPage();
 async function draw(svg, width, height, path, { margin = 0, opaque = false } = {}) {
@@ -15,11 +17,10 @@ async function draw(svg, width, height, path, { margin = 0, opaque = false } = {
 await draw(full, 192, 192, 'web/public/icone-192.png', { opaque: true });
 await draw(full, 512, 512, 'web/public/icone-512.png', { opaque: true });
 await draw(full, 1024, 1024, 'mobile/assets/icone.png', { opaque: true });
-// Android découpe l'icône à sa façon : le blanc est un disque, dans la zone toujours visible, et le jaune vient d'app.json.
-await draw(readFileSync('scripts/icone-android.svg', 'utf8'), 1024, 1024, 'mobile/assets/icone-android.png');
-for (const name of ['ouverture', 'ouverture-nuit']) await draw(readFileSync(`scripts/${name}.svg`, 'utf8'), 1024, 1024, `mobile/assets/${name}.png`);
+await draw(bare, 1024, 1024, 'mobile/assets/icone-android.png', { margin: 120 });
+await draw(symbol, 1024, 1024, 'mobile/assets/ouverture.png');
 
-// Repère de carte : une épingle bleu nuit, l'étui de laiton et sa rose des vents. Déjà ouverte : l'étui débouché et sa feuille, sans épingle. Proportions dans core/affiche.ts.
+// Repère de carte : une épingle bleu nuit, la bouteille en verre clair et sa lettre jaune. Déjà ouverte : une petite bouteille cassée, sans épingle. Proportions dans core/affiche.ts.
 for (const [name, width, height] of [['repere', 62, 78], ['repere-ouvert', 48, 48]]) {
   const svg = readFileSync(`scripts/${name}.svg`, 'utf8');
   await draw(svg, width * 3, height * 3, `web/public/images/${name}.png`);
@@ -34,8 +35,8 @@ for (const [file, size, title] of [['partage', 88, 'Écris ici.<br>On te lira<br
   body{margin:0;width:1200px;height:630px;overflow:hidden;position:relative;background:url(${inline('images/soir.webp', 'image/webp')}) center/cover;font-family:A;color:#ECC55C;text-transform:uppercase}
   body::before{content:'';position:absolute;inset:0;background:linear-gradient(90deg,rgba(4,34,48,.72),rgba(4,34,48,.15))}
   h1{position:absolute;left:64px;top:60px;margin:0;font-size:${size}px;line-height:.92;letter-spacing:-5px;font-weight:900}
-  p{position:absolute;left:68px;bottom:56px;margin:0;font-size:34px;letter-spacing:-1px;color:#fff;font-weight:900;text-transform:none}
-  img{position:absolute;right:70px;bottom:40px;height:540px}</style><h1>${title}</h1><p>SeaCapsule</p><img src="${inline('images/droite.webp', 'image/webp')}">`);
+  p{position:absolute;left:68px;bottom:56px;margin:0;font-size:34px;letter-spacing:-1px;color:#fff;font-weight:900}
+  img{position:absolute;right:70px;bottom:40px;height:540px}</style><h1>${title}</h1><p>Bottle Earth</p><img src="${inline('images/droite.webp', 'image/webp')}">`);
   await page.evaluate(() => document.fonts.ready);
   await page.screenshot({ path: `web/public/images/${file}.jpg`, type: 'jpeg', quality: 82 });
 }

@@ -30,7 +30,7 @@ jobs:
         working-directory: mobile
         run: |
           set -o pipefail
-          xcodebuild -workspace ios/SeaCapsule.xcworkspace -scheme SeaCapsule -configuration Release -sdk iphonesimulator \
+          xcodebuild -workspace ios/BottleEarth.xcworkspace -scheme BottleEarth -configuration Release -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dd" ARCHS=arm64 CODE_SIGN_IDENTITY=- \
             | grep -E "error|BUILD|\*\*" || (echo "::error::Compilation impossible"; exit 1)
       - name: Outils d'essai
@@ -39,4 +39,4 @@ jobs:
           curl -fsSL https://get.maestro.mobile.dev | bash
           echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
       - name: Prendre les captures
-        run: mobile/essai/simulateur.sh "$RUNNER_TEMP/dd/Build/Products/Release-iphonesimulator/SeaCapsule.app" captures
+        run: mobile/essai/simulateur.sh "$RUNNER_TEMP/dd/Build/Products/Release-iphonesimulator/BottleEarth.app" captures

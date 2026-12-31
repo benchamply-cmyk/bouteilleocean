@@ -21,13 +21,13 @@ export const welcomed = (): boolean => load(SEEN, false);
 
 /** Les mêmes textes que la page d'accueil du site. */
 const cherche = () => [
-  [tr('Choisis'), tr('Chaque repère de la carte est une capsule. Lis son aperçu.')],
+  [tr('Choisis'), tr('Chaque repère de la carte est une bouteille. Lis son aperçu.')],
   [tr('Vas-y'), tr('Suis l\'itinéraire. Parfois, des indices se dévoilent en approchant.')],
   [tr('Ouvre'), tr('Assez près, le message s\'ouvre sur ton téléphone. Laisse un mot à son auteur.')]];
 const laisse = () => [
   [tr('Écris'), tr('Un mot, une photo, ta voix. Tu choisis ce qui se voit et ce qui reste caché.')],
   [tr('Jette'), tr('Ici, ou à l\'autre bout du monde. Montre l\'endroit exact, ou une zone à fouiller.')],
-  [tr('Attends'), tr('Quelqu\'un passe, et la capsule s\'ouvre. Tu sais combien de personnes l\'ont trouvée.')]];
+  [tr('Attends'), tr('Quelqu\'un passe, et la bouteille s\'ouvre. Tu sais combien de personnes l\'ont trouvée.')]];
 const dedans = () => [
   [tr('Un mot'), tr('Quelques lignes, sur le papier de ton choix.')],
   [tr('Une photo ou une vidéo'), tr('Visible sur la carte, ou cachée jusqu\'à l\'ouverture.')],
@@ -35,10 +35,10 @@ const dedans = () => [
   [tr('Des indices'), tr('Ils se dévoilent un par un, quand on approche.')],
   [tr('Une date'), tr('Elle peut s\'ouvrir plus tard, ou une seule fois.')]];
 const aussi = () => [
-  [tr('Envoyer à une personne'), tr('Ta capsule reste hors de la carte. Seul ton lien l\'ouvre.')],
-  [tr('Créer un parcours'), tr('Une capsule en dévoile une autre, comme une chasse au trésor.')],
-  [tr('Tenir ton carnet'), tr('Tes trouvailles, tes capsules jetées, les pays et les distances.')],
-  [tr('Écrire sans réseau'), tr('Ta capsule garde le lieu et l\'heure, et part à ton retour en ligne.')]];
+  [tr('Envoyer à une personne'), tr('Ta bouteille reste hors de la carte. Seul ton lien l\'ouvre.')],
+  [tr('Créer un parcours'), tr('Une bouteille en dévoile une autre, comme une chasse au trésor.')],
+  [tr('Tenir ton carnet'), tr('Tes trouvailles, tes bouteilles jetées, les pays et les distances.')],
+  [tr('Écrire sans réseau'), tr('Ta bouteille garde le lieu et l\'heure, et part à ton retour en ligne.')]];
 
 const read = async (asset: number) => new File((await Asset.fromModule(asset).downloadAsync()).localUri!);
 let html: Promise<string> | null = null;
@@ -78,13 +78,13 @@ export function Accueil({ done }: { done: (tab: keyof Tabs) => void }) {
       <ScrollView style={{ marginTop: inset.top }} contentContainerStyle={{ flexGrow: 1 }}>
         <SurNuit.Provider value><View style={{ padding: 20, paddingBottom: 44, gap: 14, backgroundColor: C.nuit, minHeight: height - inset.top - 90 }}>
           <Titre text={tr('Écris\u00a0ici. On\u00a0te\u00a0lira là-bas.')} max={46} />
-          <Text style={T_NUIT.fort}>{tr('Une chasse au trésor, avec de vrais messages.')}</Text>
+          <Text style={T_NUIT.fort}>{tr('La version moderne des messages en bouteille.')}</Text>
           <View style={{ flexGrow: 1, minHeight: globe, alignItems: 'center', justifyContent: 'center' }}>
             {focused ? <Globe size={globe} /> : null}
             <Image accessible={false} source={PICTURES.pose} fadeDuration={0} style={{ position: 'absolute', right: 6, bottom: 0, width: bottle * POSE_RATIO, height: bottle }} />
           </View>
           <Button big label={tr('Explorer la carte')} onPress={() => leave('carte')} />
-          <Button big kind="contour" label={tr('Jeter une capsule')} onPress={() => leave('ecrire')} />
+          <Button big kind="contour" label={tr('Jeter une bouteille')} onPress={() => leave('ecrire')} />
           {session.get() ? null : <Link label={tr('J\'ai déjà un compte')} onPress={() => { leave('carnet'); nav.navigate('connexion'); }} />}
         </View></SurNuit.Provider>
         <View style={[COINS, { marginTop: -24, padding: 20, paddingTop: 26, paddingBottom: inset.bottom + 30, gap: 30, backgroundColor: P.fond }]}>

@@ -31,7 +31,7 @@ export function LettrePrivee({ route, navigation }: Props<'lettre'>) {
   useEffect(() => { void run(async () => {
     // Une bouteille déjà lue s'affiche tout de suite, même sans réseau.
     const copy = copyOf<Data>(secret);
-    if (copy) { setB(copy); setOpened(true); } else setSay({ text: tr('La capsule approche…') });
+    if (copy) { setB(copy); setOpened(true); } else setSay({ text: tr('La bouteille approche…') });
     try {
       const r = await api<Data>('GET', `/b/${encodeURIComponent(secret)}/fiche`);
       // À ouvrir sur place : la même fiche que les bouteilles de la carte, avec la flèche, les indices et le passage sans réseau.
@@ -53,8 +53,8 @@ export function LettrePrivee({ route, navigation }: Props<'lettre'>) {
   const id = `lettre-${codeOf(secret) ?? secret}`;
   const here = b.status === 'ouverte', open = here && (opened || !b.card), card = b.card, text = card ? closedText(card) : [], left = card ? contents(hiddenFiles(card)) : '';
   return (<>
-    <Page head={open ? undefined : <Depart text={tr`${(card ?? b).from || tr('Quelqu\'un')} t'a envoyé une capsule`} />}>
-      {open ? <Letter heading={b.to ? tr`${b.to}, cette capsule est pour toi` : tr('Cette capsule est pour toi')} o={b} report={(r) => api('POST', `/b/${encodeURIComponent(secret)}/report`, r)} /> : here ? null : <Text style={T.p}>{tr`Elle est encore en mer. Reviens l'ouvrir le ${day(b.arrives_at)}.`}</Text>}
+    <Page head={open ? undefined : <Depart text={tr`${(card ?? b).from || tr('Quelqu\'un')} t'a envoyé une bouteille`} />}>
+      {open ? <Letter heading={b.to ? tr`${b.to}, cette bouteille est pour toi` : tr('Cette bouteille est pour toi')} o={b} report={(r) => api('POST', `/b/${encodeURIComponent(secret)}/report`, r)} /> : here ? null : <Text style={T.p}>{tr`Elle est encore en mer. Reviens l'ouvrir le ${day(b.arrives_at)}.`}</Text>}
       {!open && card ? <View style={S.bloc}>
         {card.title ? <Nom said={card.title} or="" /> : null}
         {text.length ? <TexteFerme parts={text} /> : null}
@@ -62,8 +62,8 @@ export function LettrePrivee({ route, navigation }: Props<'lettre'>) {
         {left ? <Text style={T.p}>{tr`Dedans, à découvrir : ${left}.`}</Text> : null}
         <FicheLieu b={card} before />
       </View> : null}
-      {here && !open ? <Button big label={tr('Ouvrir la capsule')} onPress={() => setFilm(true)} /> : null}
-      {open && needsNetwork(b.files) ? <Text style={T.doux}>{tr('Un fichier de cette capsule ne se lit qu\'avec du réseau.')}</Text> : null}
+      {here && !open ? <Button big label={tr('Ouvrir la bouteille')} onPress={() => setFilm(true)} /> : null}
+      {open && needsNetwork(b.files) ? <Text style={T.doux}>{tr('Un fichier de cette bouteille ne se lit qu\'avec du réseau.')}</Text> : null}
       {open ? <>
         <Reponse id={id} title={b.title ?? ''} from={b.from} receipt={receiptFor(id)} signed={answered(id)} path={`/b/${encodeURIComponent(secret)}`} />
         <Trouvaille t={trophyOf(null, true, new Date().toISOString())} />

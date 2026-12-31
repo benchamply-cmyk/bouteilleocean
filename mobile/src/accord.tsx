@@ -34,7 +34,7 @@ export function Signaler({ label, what, send, sent }: { label: string; what: 'me
       <Status say={say} />
       <Button disabled={!kind} label={tr("Envoyer le signalement")} onPress={() => run(async () => {
         const { removed } = await send({ kind: kind!, reason: why });
-        setThanks(what === 'mot' ? tr('Merci. Le mot est retiré de ta capsule et sera vérifié.') : removed ? tr('Merci. La capsule est retirée en attendant une vérification.') : tr('Merci. Une personne va vérifier la capsule. Elle reste visible en attendant.'));
+        setThanks(what === 'mot' ? tr('Merci. Le mot est retiré de ta bouteille et sera vérifié.') : removed ? tr('Merci. La bouteille est retirée en attendant une vérification.') : tr('Merci. Une personne va vérifier la bouteille. Elle reste visible en attendant.'));
         await sent?.();
       })} />
     </View>

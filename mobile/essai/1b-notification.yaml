@@ -2,17 +2,17 @@ appId: com.apple.Preferences
 ---
 - repeat:
     times: 4
-    while: { notVisible: '.*Une capsule à moins de 300 m.*' }
+    while: { notVisible: '.*Une bouteille à moins de 300 m.*' }
     commands:
       - swipe: { start: '30%,0%', end: '30%,90%', duration: 900 }
       - runScript: { file: pause.js, env: { SECONDES: '8' } }
 # Sinon, l'écran verrouillé montre aussi la notification.
 - runFlow:
-    when: { notVisible: '.*Une capsule à moins de 300 m.*' }
+    when: { notVisible: '.*Une bouteille à moins de 300 m.*' }
     commands:
       - pressKey: Lock
       - runScript: { file: pause.js, env: { SECONDES: '8' } }
       - pressKey: Lock
 - takeScreenshot: vues/3-notification
-- extendedWaitUntil: { visible: '.*Une capsule à moins de 300 m.*', timeout: 90000 }
+- extendedWaitUntil: { visible: '.*Une bouteille à moins de 300 m.*', timeout: 90000 }
 - pressKey: Home

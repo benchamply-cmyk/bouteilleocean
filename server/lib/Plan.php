@@ -100,7 +100,7 @@ final class Plan
     private function read(string $url): string
     {
         if ($this->get) return ($this->get)($url);
-        $r = @file_get_contents($url, false, stream_context_create(['http' => ['timeout' => 8, 'ignore_errors' => true, 'header' => 'User-Agent: BouteilleOcean/1.0 (+https://bouteilleocean.com)']]));
+        $r = @file_get_contents($url, false, stream_context_create(['http' => ['timeout' => 8, 'ignore_errors' => true, 'header' => 'User-Agent: BouteilleOcean/1.0 (+https://bottle-earth.com)']]));
         $code = (int)(explode(' ', $http_response_header[0] ?? '')[1] ?? 0);
         // Au large, une tuile vide peut manquer.
         if ($code === 204 || $code === 404) return '';

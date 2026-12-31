@@ -35,8 +35,8 @@ appId: ${APP_ID}
 - tapOn: 'Continuer'
 - extendedWaitUntil: { visible: 'Pour qui.*', timeout: 60000 }
 - tapOn: "Pour quelqu'un, par un lien.*"
-- scrollUntilVisible: { element: 'Jeter la capsule', timeout: 120000 }
-- tapOn: 'Jeter la capsule'
+- scrollUntilVisible: { element: 'Jeter la bouteille', timeout: 120000 }
+- tapOn: 'Jeter la bouteille'
 - extendedWaitUntil: { visible: 'Jetée', timeout: 60000 }
 - runScript: { file: pause.js, env: { SECONDES: '8' } }
 - takeScreenshot: vues/store-6-attente

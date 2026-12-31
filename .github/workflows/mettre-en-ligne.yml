@@ -44,7 +44,7 @@ jobs:
           BO_APNS_KEY_P8: ${{ secrets.BO_APNS_KEY_P8 }}
           BO_APNS_KEY_ID: ${{ secrets.BO_APNS_KEY_ID }}
           BO_SMTP_PASSWORD: ${{ secrets.BO_SMTP_PASSWORD }}
-          BO_SMTP_PASSWORD_SEACAPSULE: ${{ secrets.BO_SMTP_PASSWORD_SEACAPSULE }}
+          BO_SMTP_PASSWORD_BOTTLE_EARTH: ${{ secrets.BO_SMTP_PASSWORD_BOTTLE_EARTH }}
           BO_PROXY_KEY: ${{ secrets.BO_PROXY_KEY }}
           BO_GOOGLE_MAPS_KEY: ${{ secrets.BO_GOOGLE_MAPS_KEY }}
           BO_GOOGLE_ROUTES_KEY: ${{ secrets.BO_GOOGLE_ROUTES_KEY }}
@@ -67,4 +67,4 @@ jobs:
         run: |
           sante() { curl -fsS --retry 6 --retry-delay 10 --retry-all-errors https://api.bouteilleocean.com/health; }
           sante; sleep 25; etat=$(sante); echo "$etat"
-          ! grep -q '"signed":false' <<< "$etat" || echo "::warning::Serveur en ligne, mais la boîte contact@ refuse son mot de passe (BO_SMTP_PASSWORD_SEACAPSULE, sinon BO_SMTP_PASSWORD) ou ne répond pas : les e-mails partent sans signature."
+          ! grep -q '"signed":false' <<< "$etat" || echo "::warning::Serveur en ligne, mais la boîte contact@ refuse son mot de passe (BO_SMTP_PASSWORD_BOTTLE_EARTH, sinon BO_SMTP_PASSWORD) ou ne répond pas : les e-mails partent sans signature."

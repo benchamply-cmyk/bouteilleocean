@@ -25,7 +25,7 @@ export function passwordForm(email: string, old: boolean, done: () => void): HTM
 /** Dans « Mon compte ». Un compte simple choisit tout de suite son mot de passe ; sinon, ou s'il est oublié, un code par e-mail le permet. */
 export function passwordBox(email: string, has: boolean, simple: boolean): HTMLElement {
   const box = h('div');
-  const phone = !email.includes('@'), byCode = phone ? null : h('a', { href: '/connexion?code=1&retour=/mes-capsules' }, has ? tr('Mot de passe oublié') : tr('Choisir un mot de passe'));
+  const phone = !email.includes('@'), byCode = phone ? null : h('a', { href: '/connexion?code=1&retour=/mes-bouteilles' }, has ? tr('Mot de passe oublié') : tr('Choisir un mot de passe'));
   const done = () => box.replaceChildren(h('p', { role: 'status' }, tr('Mot de passe enregistré. Tes autres appareils sont déconnectés.')));
   const open = h('button.lien', { type: 'button', onclick: () => box.replaceChildren(phone ? h('p.doux', {}, tr('Avec un numéro seul, un mot de passe oublié ne se retrouve pas : note-le bien.')) : '', passwordForm(email, has, done), has && byCode ? byCode : '') }, has ? tr('Changer de mot de passe') : tr('Ajouter un mot de passe'));
   if (simple) box.append(h('p.doux', {}, tr('Ton compte s\'ouvre avec ton e-mail ou ton numéro, sans rien d\'autre. Un mot de passe le protège.')));

@@ -13,8 +13,8 @@ appId: ${APP_ID}
 - tapOn: 'Carnet(, .*)?'
 - tapOn: 'Trouvées.*'
 - tapOn: 'Le phare.*'
-- extendedWaitUntil: { visible: 'Relire la capsule', timeout: 30000 }
-- tapOn: 'Relire la capsule'
+- extendedWaitUntil: { visible: 'Relire la bouteille', timeout: 30000 }
+- tapOn: 'Relire la bouteille'
 - extendedWaitUntil: { visible: 'Assieds-toi sur le banc.*', timeout: 30000 }
 - takeScreenshot: vues/10b-relue
 - launchApp: { stopApp: true }
@@ -23,7 +23,7 @@ appId: ${APP_ID}
 - tapOn: 'Agrandir la liste'
 - scrollUntilVisible: { element: 'La dune, .*', timeout: 120000 }
 - tapOn: 'La dune, .*'
-- tapOn: 'Je suis déjà sur place|Ouvrir la capsule'
+- tapOn: 'Je suis déjà sur place|Ouvrir la bouteille'
 - extendedWaitUntil: { visible: "Tu y étais, c'est noté.", timeout: 60000 }
 - takeScreenshot: vues/10c-passage
 # La distance et la flèche restent sans réseau.

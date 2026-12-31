@@ -1,15 +1,15 @@
-# SeaCapsule
+# Bottle Earth
 
 Écris ici. On te lira là-bas. Des messages en bouteille, partout dans le monde : leur aperçu est sur la carte, le reste se lit seulement sur place.
-Application indépendante, prévue pour [seacapsule.app](https://seacapsule.app). L'app iPhone (`mobile/`) utilise les mêmes comptes, la même API et la même base.
+Application indépendante, prévue pour [bottle-earth.com](https://bottle-earth.com). L'app iPhone (`mobile/`) utilise les mêmes comptes, la même API et la même base.
 
 ## Marque et ancien nom
 
-L'app s'appelait « Bouteille Ocean ». Tout ce qu'une personne voit dit maintenant **SeaCapsule** (cette orthographe, `seacapsule` en minuscules dans les adresses) et « capsule ». `test/marque.test.ts` le vérifie. Le site, l'adresse e-mail et Instagram s'écrivent dans `core/liens.ts`.
+L'app s'appelait « Bouteille Ocean ». Tout ce qu'une personne voit dit maintenant **Bottle Earth** (cette orthographe, `bottle-earth` dans les adresses) ; le mot « bouteille » reste. `test/marque.test.ts` le vérifie. Le site, l'adresse e-mail et Instagram s'écrivent dans `core/liens.ts`.
 
-Le reste garde l'ancien nom, exprès : code (`bottle`, « bouteille » dans les commentaires et ce document), base, `api.bouteilleocean.com`, identifiant iPhone `com.bouteilleocean.app`, secrets.
+Le reste garde l'ancien nom, exprès : code, base, `api.bouteilleocean.com`, identifiant iPhone `com.bouteilleocean.app`, secrets.
 
-`bouteilleocean.com` doit rester payé et branché à Netlify, comme domaine principal : l'app y appelle le serveur, et les liens déjà envoyés y mènent. Ses pages renvoient vers `seacapsule.app` (`netlify.toml`), sauf `/api`, `/globe`, `/trouvaille`, leurs fichiers et `/.well-known`.
+`bouteilleocean.com` doit rester payé et branché à Netlify, comme domaine principal : l'app y appelle le serveur, et les liens déjà envoyés y mènent. Ses pages renvoient vers `bottle-earth.com` (`netlify.toml`), sauf `/api`, `/globe`, `/trouvaille`, leurs fichiers et `/.well-known`.
 
 Un aperçu Netlify d'une branche lit le vrai serveur mais n'y écrit rien (fin de `scripts/build.mjs`).
 
@@ -21,7 +21,7 @@ Un aperçu Netlify d'une branche lit le vrai serveur mais n'y écrit rien (fin d
 - **Reprendre** : l'étape, la recherche en cours et les changements d'un brouillon restent sur l'appareil (`core/reprise.ts`). Une page rechargée ou une app fermée après un détour par une autre app rouvre au même endroit.
 - **Fiche du lieu** : nom, ville et photo, facultatifs, avec les coordonnées et le code plus calculés sur l'appareil. Une zone de 1 km cache d'office le nom et la photo, une zone de 10 km cache aussi la ville (`Api::shownPlace`). Aucun service extérieur n'est appelé pour la remplir.
 - **Chercher** : une carte de toutes les bouteilles publiques. La page de chacune donne l'itinéraire : dans Google Maps sur le site, tracé sur la carte dans l'app, avec un bouton vers Google Maps pour le guidage vocal.
-- **Recherche Google** : `/capsule/…` et `/sitemap.xml`, écrits par l'API (`server/lib/Page.php`), donnent à lire ce que la carte montre à tous, sans la signature. L'auteur peut l'éteindre, bouteille par bouteille (« Visible aussi sur Google ») : elle quitte alors aussi `/api/carte.kml`, lu par Google Earth. Le lien partagé reste `/carte/…`, dont l'aperçu ne dit rien de la bouteille.
+- **Recherche Google** : `/bouteille/…` et `/sitemap.xml`, écrits par l'API (`server/lib/Page.php`), donnent à lire ce que la carte montre à tous, sans la signature. L'auteur peut l'éteindre, bouteille par bouteille (« Visible aussi sur Google ») : elle quitte alors aussi `/api/carte.kml`, lu par Google Earth. Le lien partagé reste `/carte/…`, dont l'aperçu ne dit rien de la bouteille.
 - **Filtrer** : par mot, pays, bouteilles trouvées ou non, parcours, bouteilles uniques. Les bouteilles trop proches se groupent.
 - **Ouvrir** : le serveur ne donne la partie cachée qu'à la distance choisie par l'auteur : 100 m, 1 km ou 10 km du vrai point (jusqu'à 50 m de plus si le GPS est imprécis). Les bouteilles jetées avant ce choix gardent 50 m. « De partout » (`reach` à 0) ouvre une bouteille publique et intemporelle sans se déplacer ; lue ainsi, elle ne compte ni dans les pays ni dans les kilomètres du carnet de bord (`finds.far`).
 - **Avant de jeter** : l'essentiel d'abord, le reste dans « Plus d'options », puis un récapitulatif qui signale les réglages contradictoires (`core/recap.ts`, commun au site et à l'app). Aucune précision n'est choisie d'avance.
@@ -127,7 +127,7 @@ Même code que l'iPhone. « App Android » la compile et l'essaie dans un émula
 - « Google Play » se lance à la main et construit le fichier signé (`.aab`) à déposer dans la Play Console. Il reste un jour dans les artefacts, visibles de toute personne connectée à GitHub. Le numéro de version suit celui du passage. Dans une PR, il se construit avec une clé jetable.
 - « Captures Google Play » prend les écrans de la fiche dans un émulateur. À la main, avec le vrai fond de carte.
 - `BO_ANDROID_CLE` : la clé d'envoi, mot de passe sur la première ligne, puis le fichier PKCS12 en base64 (nom de clé `bouteille-ocean`). Google signe l'app publiée avec une autre clé, qu'il garde : une clé d'envoi perdue se remplace dans la Play Console.
-- `BO_GOOGLE_MAPS_ANDROID_KEY` : clé limitée à « Maps SDK for Android » et à l'app `app.seacapsule`, avec deux empreintes SHA-1, celle de la clé d'envoi et celle de Google (Play Console, signature de l'app). Sans la seconde, la carte est vide une fois l'app installée depuis Google Play.
+- `BO_GOOGLE_MAPS_ANDROID_KEY` : clé limitée à « Maps SDK for Android » et à l'app `com.bottleearth.app`, avec deux empreintes SHA-1, celle de la clé d'envoi et celle de Google (Play Console, signature de l'app). Sans la seconde, la carte est vide une fois l'app installée depuis Google Play.
 - Les liens `/b/…` et `/carte/…` s'ouvrent dans l'app dès que `web/public/.well-known/assetlinks.json` contient l'empreinte SHA-256 de Google. D'ici là, ils s'ouvrent dans le navigateur.
 - La position en arrière-plan sert seulement à l'alerte de proximité. Google demande une explication dans l'app avant l'autorisation (`turnAlerts`), une déclaration et une courte vidéo.
 
@@ -198,7 +198,7 @@ Ajouter une étape à la fin de `Store::migrate()` et augmenter `Store::VERSION`
 | `BO_GOOGLE_MAPS_KEY` | facultatif, clé Google limitée au domaine et à l'API « Maps JavaScript » ; sans elle, le site garde sa carte simple |
 | `BO_GOOGLE_ROUTES_KEY` | facultatif, clé Google à part, limitée à « Routes API » et gardée sur le serveur ; sans elle, l'app montre la bouteille et ouvre Google Maps pour l'itinéraire |
 | `BO_ADMIN_EMAILS` | adresses qui ont accès à la page `/moderation` et au code d'invitation ; sans elles, personne n'y entre |
-| `BO_SMTP_PASSWORD_SEACAPSULE` | mot de passe de la boîte contact@seacapsule.app ; les e-mails partent par elle, signés, et arrivent mieux. Refusé, l'envoi simple d'OVH prend le relais et la surveillance prévient |
+| `BO_SMTP_PASSWORD_BOTTLE_EARTH` | mot de passe de la boîte contact@bottle-earth.com ; les e-mails partent par elle, signés, et arrivent mieux. Refusé, l'envoi simple d'OVH prend le relais et la surveillance prévient |
 | `BO_SMTP_PASSWORD` | mot de passe de l'ancienne boîte contact@bouteilleocean.com, prise tant que le secret ci-dessus manque |
 | `BO_APNS_KEY_P8`, `BO_APNS_KEY_ID` | facultatif, clé « Apple Push Notifications service » du compte développeur (tout le fichier .p8, et son identifiant à 10 signes) ; demande aussi « Push Notifications » sur l'identifiant com.bouteilleocean.app, avant l'envoi TestFlight |
 | `BO_REVIEW_EMAIL`, `BO_REVIEW_CODE` | facultatif, compte d'essai à code fixe (6 chiffres) pour l'examen d'Apple ; à retirer après l'examen |

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { elementsATester, lienInvitation, sansLien } from '../mobile/testflight/elements.ts';
 
-const lien = 'https://seacapsule.app/invitation/ABCD-2345';
+const lien = 'https://bottle-earth.com/invitation/ABCD-2345';
 const liste = readFileSync(new URL('../mobile/testflight/a-tester.txt', import.meta.url), 'utf8');
 
 test('éléments à tester : invitation en tête, reprise de version en version', () => {

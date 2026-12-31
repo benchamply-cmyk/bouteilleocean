@@ -6,7 +6,7 @@ appId: ${APP_ID}
 - tapOn: 'Trouvées.*'
 - extendedWaitUntil: { visible: 'La dune.*', timeout: 60000 }
 - tapOn: 'La dune.*'
-- extendedWaitUntil: { visible: 'Relire la capsule', timeout: 30000 }
-- tapOn: 'Relire la capsule'
+- extendedWaitUntil: { visible: 'Relire la bouteille', timeout: 30000 }
+- tapOn: 'Relire la bouteille'
 - extendedWaitUntil: { visible: "Tu l'as trouvée.", timeout: 60000 }
 - takeScreenshot: vues/13-ouverte-apres-coup

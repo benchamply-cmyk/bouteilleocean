@@ -30,7 +30,7 @@ export const metres = (m: number): string => (m < 1000 ? `${m} m` : `${(m / 1000
 
 export const PLACES: [Place, string, string][] = [
   ['exacte', tr('Le point exact'), tr('Tout le monde voit l\'endroit précis.')],
-  ['quartier', tr('Une zone d\'environ 1 km'), tr('La capsule est quelque part dans le cercle.')],
+  ['quartier', tr('Une zone d\'environ 1 km'), tr('La bouteille est quelque part dans le cercle.')],
   ['region', tr('Une zone d\'environ 10 km'), tr('Plus longue à trouver. Ajoute des indices.')]];
 const placeLabel = (p: Place): string => PLACES.find(([k]) => k === p)![1];
 
@@ -43,8 +43,8 @@ export const toFind = (d: Pick<Draft, 'visibility' | 'onsite'>): boolean => d.vi
 
 /** Ce qui manque pour jeter la bouteille, ou rien. `files` : elle contient déjà un fichier. */
 export function missing(d: Draft, files: boolean, now = Date.now()): string {
-  if (!d.body.trim() && !files) return tr('Mets un message ou un fichier dans ta capsule.');
-  if (!d.visibility) return tr('Choisis pour qui est cette capsule.');
+  if (!d.body.trim() && !files) return tr('Mets un message ou un fichier dans ta bouteille.');
+  if (!d.visibility) return tr('Choisis pour qui est cette bouteille.');
   if (d.lat === null || d.lon === null) return tr('Choisis un endroit sur la carte.');
   if (!d.place) return tr('Choisis la position montrée.');
   if (d.expires_at && Date.parse(d.expires_at) <= Math.max(now, Date.parse(d.opens_at ?? '') || 0)) return tr('La date de fin doit suivre la date d\'ouverture.');
@@ -52,7 +52,7 @@ export function missing(d: Draft, files: boolean, now = Date.now()): string {
 }
 
 export const RELAY = { label: tr('Elle peut voyager'), hint: tr('Qui la trouve peut ajouter son mot et la jeter ailleurs. Ton message se lira aussi là-bas. La tienne reste à sa place, et tu peux changer d\'avis.') };
-export const FOLLOWS = tr('Tu fais voyager une capsule trouvée. Écris ton mot : les messages d\'avant se liront avec, une fois sur place.');
+export const FOLLOWS = tr('Tu fais voyager une bouteille trouvée. Écris ton mot : les messages d\'avant se liront avec, une fois sur place.');
 
 export type End = 'jamais' | 'unique' | 'date';
 /** Fin d'une bouteille. Une date ne se choisit plus : elle reste proposée à celles qui en ont déjà une. */
@@ -98,11 +98,11 @@ export function warnings(d: Draft, { afterOnce }: Pick<More, 'afterOnce'>): stri
   const zone = d.place ? ZONE_M[d.place] : 0, hints = d.hints.filter((h) => h.text.trim()), any = reachFor(d) === ANYWHERE;
   const useless = hints.filter((h) => h.m + zone <= d.reach);
   return [
-    d.shown.includes('body') && (hints.length || d.once) && tr('Tout le message se lit déjà avant l\'ouverture : les indices ou la capsule unique n\'y changent rien.'),
+    d.shown.includes('body') && (hints.length || d.once) && tr('Tout le message se lit déjà avant l\'ouverture : les indices ou la bouteille unique n\'y changent rien.'),
     any && (hints.length || d.phrase?.text.trim()) && tr('Elle s\'ouvre de partout : les indices et la phrase à découvrir n\'y changent rien.'),
     hints.length < d.hints.length && tr('Un indice sans texte ne sera pas gardé.'),
-    useless.length && tr`Un indice à ${metres(Math.max(...useless.map((h) => h.m)))} arrive trop tard : la capsule s'ouvre déjà à ${metres(d.reach)}.`,
-    d.phrase?.text.trim() && !zone && d.phrase.m <= d.reach && tr`La phrase commence à ${metres(d.phrase.m)} : la capsule s'ouvre déjà à ${metres(d.reach)}, elle apparaîtra d'un coup.`,
-    d.visibility === 'publique' && d.after_id && afterOnce && tr('L\'étape d\'avant est une capsule unique : seule la première personne qui l\'ouvre pourra trouver celle-ci.'),
+    useless.length && tr`Un indice à ${metres(Math.max(...useless.map((h) => h.m)))} arrive trop tard : la bouteille s'ouvre déjà à ${metres(d.reach)}.`,
+    d.phrase?.text.trim() && !zone && d.phrase.m <= d.reach && tr`La phrase commence à ${metres(d.phrase.m)} : la bouteille s'ouvre déjà à ${metres(d.reach)}, elle apparaîtra d'un coup.`,
+    d.visibility === 'publique' && d.after_id && afterOnce && tr('L\'étape d\'avant est une bouteille unique : seule la première personne qui l\'ouvre pourra trouver celle-ci.'),
   ].filter((t): t is string => !!t);
 }

@@ -26,7 +26,7 @@ export function titleSize(text: string, room: number, max: number, min = 22): nu
 /** Icônes du menu et des boutons, tracées dans un carré de 24. `ring` : rond ajouté au milieu, sa hauteur et son rayon. */
 export const ICONS: Record<'carte' | 'miennes' | 'passeport' | 'chercher' | 'vues' | 'viser' | 'reglages' | 'partager' | 'coupe', { path: string; ring?: [number, number] }> = {
   carte: { path: 'M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z', ring: [9.5, 2.4] },
-  miennes: { path: 'M8 8V6.500C8 5 9.800 4.300 12 4.300s4 .7 4 2.200V8zM8.900 8h6.200v13H8.900zM8.900 17.300h6.200M12 4.300V2.500' },
+  miennes: { path: 'M10 3h4v4.5c0 1.5 3 2.5 3 6V19a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2v-5.5c0-3.5 3-4.5 3-6zM10 15h4' },
   passeport: { path: 'M6 3h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM9 17.5h6', ring: [10, 3.4] },
   chercher: { path: 'M4.5 10.5a6 6 0 1 0 12 0a6 6 0 1 0-12 0M15 15l5.5 5.5' },
   vues: { path: 'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5' },

@@ -47,13 +47,13 @@ export function Passeport({ head, plus }: { head: ReactNode; /** Océan ajouté 
   return (
     <Page top plus={plus} ocean="pacifique">{head}
       <Status say={data.note ? { text: data.note, bad: true } : null} />
-      <View style={[S.actions, { columnGap: 32 }]}>{n(finds.length, tr('capsule trouvée'), tr('capsules trouvées'))}{known ? n(codes.length, 'pays', 'pays') : null}{n(km, tr('km entre elles'), tr('km entre elles'))}</View>
+      <View style={[S.actions, { columnGap: 32 }]}>{n(finds.length, tr('bouteille trouvée'), tr('bouteilles trouvées'))}{known ? n(codes.length, 'pays', 'pays') : null}{n(km, tr('km entre elles'), tr('km entre elles'))}</View>
       {codes.length ? <Text style={T.p}>{codes.map(countryName).join(', ')}</Text> : null}
       <View style={[S.bloc, { gap: 16 }]}>
         <Text accessibilityRole="header" style={T.h2}>{tr('Mes trouvailles')}</Text>
         <View style={A.album}>
           {finds.reverse().map((f) => {
-            const name = f.title || (f.num ? tr`Capsule n° ${f.num}` : tr('Capsule disparue')), found = tr`Trouvée le ${day(f.found_at)}`;
+            const name = f.title || (f.num ? tr`Bouteille n° ${f.num}` : tr('Bouteille disparue')), found = tr`Trouvée le ${day(f.found_at)}`;
             return <Pressable key={`${f.bottle_id}${f.found_at}`} accessibilityRole="button" accessibilityLabel={`${name}, ${found}`} onPress={() => { if (f.secret) keepPrivate(f.bottle_id, f.secret); navigate('bouteille', { id: f.bottle_id }); }} style={{ width: side, gap: 5 }}>
               <Affichette id={f.bottle_id} name={name} width={side} /><Text style={T.doux}>{found}</Text>
             </Pressable>;

@@ -51,12 +51,12 @@ export function passport(all: (Point & { far?: boolean })[], countries: Country[
   const places = finds.map((p) => countryAt(countries, p));
   const codes = [...new Set(places.filter((c) => c !== null))];
   const badges: Badge[] = [
-    { name: tr('Première trouvaille'), detail: tr('1 capsule'), done: finds.length >= 1 },
-    { name: tr('Habitué du large'), detail: tr('10 capsules'), done: finds.length >= 10 },
-    { name: tr('Légende des mers'), detail: tr('50 capsules'), done: finds.length >= 50 },
+    { name: tr('Première trouvaille'), detail: tr('1 bouteille'), done: finds.length >= 1 },
+    { name: tr('Habitué du large'), detail: tr('10 bouteilles'), done: finds.length >= 10 },
+    { name: tr('Légende des mers'), detail: tr('50 bouteilles'), done: finds.length >= 50 },
     { name: tr('Passe-frontière'), detail: tr('3 pays'), done: codes.length >= 3 },
     { name: tr('Grand voyage'), detail: tr('1 000 km'), done: km >= 1000 },
-    { name: tr('Loin des côtes'), detail: tr('1 capsule en pleine mer'), done: places.includes(null) },
+    { name: tr('Loin des côtes'), detail: tr('1 bouteille en pleine mer'), done: places.includes(null) },
   ];
   return { km, codes, badges };
 }

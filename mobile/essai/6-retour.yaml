@@ -5,7 +5,7 @@ appId: ${APP_ID}
 - extendedWaitUntil: { visible: 'Carnet(, .*)?', timeout: 90000 }
 - tapOn: 'Carnet(, .*)?'
 - tapOn: 'Jetées.*'
-- extendedWaitUntil: { visible: '.*Capsule n° .*', timeout: 60000 }
+- extendedWaitUntil: { visible: '.*Bouteille n° .*', timeout: 60000 }
 - extendedWaitUntil: { notVisible: '.*attente de réseau.*', timeout: 90000 }
 - takeScreenshot: vues/11-miennes
 - tapOn: 'Trouvées.*'

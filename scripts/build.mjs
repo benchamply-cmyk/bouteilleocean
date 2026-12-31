@@ -28,25 +28,25 @@ writeFileSync('dist/en/index.html', sized([
 
 // Aperçu montré par les messageries quand un lien est partagé. Le même pour toutes les bouteilles : rien de leur contenu ne sort ici.
 const app = readFileSync('dist/app.html', 'utf8');
-const card = (title, text, image) => `<meta property="og:type" content="website"><meta property="og:site_name" content="SeaCapsule"><meta property="og:locale" content="fr_FR">
+const card = (title, text, image) => `<meta property="og:type" content="website"><meta property="og:site_name" content="Bottle Earth"><meta property="og:locale" content="fr_FR">
   <meta property="og:title" content="${title}"><meta property="og:description" content="${text}">
   <meta property="og:image" content="${SITE_URL}/images/${image}.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">`;
 for (const [file, title, text, image, more] of [
-  ['app', 'SeaCapsule', 'Écris ici. On te lira là-bas.', 'partage', ''],
-  ['partage-lettre', 'Une capsule pour toi', 'Quelqu\'un t\'a envoyé un message dans une capsule. Ouvre-la.', 'partage-lettre', '\n  <meta name="robots" content="noindex">'],
-  ['partage-invitation', 'Une invitation à bord', 'Quelqu\'un t\'invite sur SeaCapsule. Ouvre ce lien pour créer ton compte.', 'partage', '\n  <meta name="robots" content="noindex">'],
+  ['app', 'Bottle Earth', 'Écris ici. On te lira là-bas.', 'partage', ''],
+  ['partage-lettre', 'Une bouteille pour toi', 'Quelqu\'un t\'a envoyé un message dans une bouteille. Ouvre-la.', 'partage-lettre', '\n  <meta name="robots" content="noindex">'],
+  ['partage-invitation', 'Une invitation à bord', 'Quelqu\'un t\'invite sur Bottle Earth. Ouvre ce lien pour créer ton compte.', 'partage', '\n  <meta name="robots" content="noindex">'],
   ['partage-trace', 'Un trajet en mer', 'Quelqu\'un te montre la route de son bateau.', 'partage', '\n  <meta name="robots" content="noindex">'],
-  ['partage-carte', 'Une capsule à trouver', 'Un message est caché quelque part. Va sur place pour le lire en entier.', 'partage', ''],
+  ['partage-carte', 'Une bouteille à trouver', 'Un message est caché quelque part. Va sur place pour le lire en entier.', 'partage', ''],
 ]) writeFileSync(`dist/${file}.html`, app.replace('</head>', `  ${card(title, text, image)}${more}\n</head>`));
 
 // La version du cache hors ligne change dès qu'un fichier du site change.
 const hash = createHash('sha256');
-for (const f of ['app.js', 'accueil.js', 'entree.js', 'en/index.html', 'style.css', 'cotes.txt', 'pays.txt', 'index.html', 'app.html', 'manifest.webmanifest', 'icone.svg', 'logo.svg', ...['polices', 'images', 'monde'].flatMap((d) => readdirSync(`dist/${d}`).map((f) => `${d}/${f}`))]) hash.update(readFileSync(`dist/${f}`));
+for (const f of ['app.js', 'accueil.js', 'entree.js', 'en/index.html', 'style.css', 'cotes.txt', 'pays.txt', 'index.html', 'app.html', 'manifest.webmanifest', 'icone.svg', ...['polices', 'images', 'monde'].flatMap((d) => readdirSync(`dist/${d}`).map((f) => `${d}/${f}`))]) hash.update(readFileSync(`dist/${f}`));
 const sw = readFileSync('web/src/sw.js', 'utf8');
 writeFileSync('dist/sw.js', sw.replace('ocean-VERSION', `ocean-${hash.update(sw).digest('hex').slice(0, 12)}`));
 
-// Aperçu d'une branche chez Netlify : il lit le vrai serveur, mais n'y écrit rien. Sans ce garde, une capsule jetée dans un aperçu serait réelle.
+// Aperçu d'une branche chez Netlify : il lit le vrai serveur, mais n'y écrit rien. Sans ce garde, une bouteille jetée dans un aperçu serait réelle.
 // Le fichier n'existe pas dans la version en ligne, où rien ne s'ajoute entre le site et le serveur.
 rmSync('.netlify/v1/edge-functions/apercu.js', { force: true });
 if (process.env.NETLIFY && process.env.CONTEXT !== 'production') {

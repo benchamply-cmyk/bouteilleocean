@@ -1,7 +1,7 @@
 Pour commencer
 1. Crée ton compte avec un e-mail ou un numéro de téléphone, sans code.
-2. Trouve une capsule sur la carte, et regarde-la s'ouvrir.
-3. Jette une capsule près de chez toi, puis envoie-m'en une, sur ma route.
+2. Trouve une bouteille sur la carte, et regarde-la s'ouvrir.
+3. Jette une bouteille près de chez toi, puis envoie-m'en une, sur ma route.
 
 Écrire
 - Choisis un papier (Feuille, Affiche, À la main, Nuit) et la façon dont le texte apparaît.
@@ -10,12 +10,12 @@ Pour commencer
 - Cherche le lieu par son adresse.
 
 Envoyer à quelqu'un
-- Jette une capsule privée et envoie son lien par WhatsApp, SMS, e-mail ou Instagram.
+- Jette une bouteille privée et envoie son lien par WhatsApp, SMS, e-mail ou Instagram.
 - Guidez-moi : choisis « seulement sur place » et une carte des environs. Ouvre le lien avec du réseau, passe en mode avion, puis suis la flèche.
-- Réponds à une capsule que tu as reçue.
+- Réponds à une bouteille que tu as reçue.
 
 Après la trouvaille
 - « Partager » ouvre un menu en bas de l'écran, avec tes apps.
-- Garde une copie d'une capsule par e-mail, en PDF ou en ePub. Avec un mot de passe, reçois aussi le recueil de toutes tes capsules.
-- Fais voyager une capsule : si son auteur l'a permis, jette-la ailleurs avec ton mot.
-- Jette une capsule et accepte d'être prévenu : la notification doit arriver dès que quelqu'un l'ouvre.
+- Garde une copie d'une bouteille par e-mail, en PDF ou en ePub. Avec un mot de passe, reçois aussi le recueil de toutes tes bouteilles.
+- Fais voyager une bouteille : si son auteur l'a permis, jette-la ailleurs avec ton mot.
+- Jette une bouteille et accepte d'être prévenu : la notification doit arriver dès que quelqu'un l'ouvre.

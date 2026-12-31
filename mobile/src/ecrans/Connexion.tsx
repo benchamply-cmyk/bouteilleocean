@@ -106,7 +106,7 @@ export function Connexion({ navigation, route }: Props<'connexion'>) {
   return (
     <Page>
       {head}
-      <Text style={T.fort}>{tr('Un compte pour jeter tes capsules et garder ton carnet. Pour chercher, pas besoin.')}</Text>
+      <Text style={T.fort}>{tr('Un compte pour jeter tes bouteilles et garder ton carnet. Pour chercher, pas besoin.')}</Text>
       {address}
       <Status say={say} />
       <Button big label={tr('Continuer')} onPress={open} />

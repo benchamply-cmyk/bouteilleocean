@@ -3,7 +3,7 @@ import { OLD_SITE_URL, SITE_URL } from '../../core/liens.ts';
 import type { Config } from '../../core/types.ts';
 import { trServer, tr } from '../../core/langue.ts';
 
-/** Seul serveur de l'app, avec le globe et l'image d'une trouvaille. Il garde l'adresse d'avant SeaCapsule : l'app marche donc avant, pendant et après le changement de domaine. EXPO_PUBLIC_SITE sert aux essais avec un serveur local. */
+/** Seul serveur de l'app, avec le globe et l'image d'une trouvaille. Il garde l'adresse d'avant Bottle Earth : l'app marche donc avant, pendant et après le changement de domaine. EXPO_PUBLIC_SITE sert aux essais avec un serveur local. */
 export const SITE = process.env.EXPO_PUBLIC_SITE ?? OLD_SITE_URL;
 /** Adresse des liens montrés ou envoyés. */
 export const LINKS = process.env.EXPO_PUBLIC_SITE ?? SITE_URL;

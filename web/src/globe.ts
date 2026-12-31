@@ -34,7 +34,7 @@ const camera = ({ p, km }: Sight): Camera => ({ center: { ...at(p), altitude: 0 
  */
 export async function globe(key: string, ev: MapEvents, start: Sight, failed: () => void): Promise<Globe> {
   const lib = (await (await load(key)).maps.importLibrary('maps3d')) as Maps3D;
-  const map = new lib.Map3DElement({ ...camera(start), mode: 'HYBRID', language: LANG, description: tr('Globe 3D des capsules'), defaultUIHidden: true });
+  const map = new lib.Map3DElement({ ...camera(start), mode: 'HYBRID', language: LANG, description: tr('Globe 3D des bouteilles'), defaultUIHidden: true });
   const move = (c: Partial<Camera>) => map.flyCameraTo({ endCamera: { center: spotOf(map.center), range: map.range, tilt: map.tilt, heading: map.heading, ...c }, durationMillis: calm() ? 0 : 500 });
   const el = h('div.carte', {}, map, controls([['+', tr('Zoomer'), () => move({ range: map.range / 1.8 })], ['−', tr('Dézoomer'), () => move({ range: Math.min(FAR, map.range * 1.8) })],
     ['◢', tr('Incliner, jusqu\'à l\'horizon, puis remettre à plat'), () => move({ tilt: TILTS.find((t) => t > map.tilt + 5) ?? 0 })], ['⟳', tr('Tourner autour de ce lieu, ou s\'arrêter'), () => orbit()], ['N', tr('Remettre le nord en haut'), () => move({ heading: 0 })]]));

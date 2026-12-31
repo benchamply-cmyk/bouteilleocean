@@ -43,7 +43,7 @@ image() {
 flux() {
   local f=$1; shift
   echo "== $f"
-  timeout "${DUREE:-600}" maestro test -e APP_ID=app.seacapsule --debug-output "vues/journal/${f%.yaml}" --flatten-debug-output "$@" "$f" && return
+  timeout "${DUREE:-600}" maestro test -e APP_ID=com.bottleearth.app --debug-output "vues/journal/${f%.yaml}" --flatten-debug-output "$@" "$f" && return
   set -- "$f"
   ECHECS+=" $1"
   adb exec-out screencap -p > "vues/echec-${1%.yaml}.png" || true
@@ -113,5 +113,5 @@ done
 # Une clé refusée laisse la carte vide : Google le dit ici.
 adb logcat -d | grep -E 'Google Maps|Google Android Maps' | sort -u -k6 | head -20 | cut -c1-300 || true
 adb logcat -d -b crash > vues/journal/pannes.log || true
-if grep -q app.seacapsule vues/journal/pannes.log; then ECHECS+=" arret-de-l-app"; head -60 vues/journal/pannes.log; fi
+if grep -q com.bottleearth.app vues/journal/pannes.log; then ECHECS+=" arret-de-l-app"; head -60 vues/journal/pannes.log; fi
 [ -z "$ECHECS" ] || { echo "::error::Échecs :$ECHECS"; exit 1; }

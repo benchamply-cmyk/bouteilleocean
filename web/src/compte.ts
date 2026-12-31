@@ -81,7 +81,7 @@ export function loginPage(back: string, byCode = false, invitation = localStorag
   const start = (value = '') => {
     localStorage.removeItem(ASKED);
     const id = idField(value);
-    fill(page, head(), waitingList(), h('p', {}, h('strong', {}, invitation ? tr('Quelqu\'un t\'invite sur SeaCapsule. Ton e-mail ou ton numéro suffit pour monter à bord.') : tr('Un compte pour jeter tes capsules et garder ton carnet. Pour chercher, pas besoin.'))),
+    fill(page, head(), waitingList(), h('p', {}, h('strong', {}, invitation ? tr('Quelqu\'un t\'invite sur Bottle Earth. Ton e-mail ou ton numéro suffit pour monter à bord.') : tr('Un compte pour jeter tes bouteilles et garder ton carnet. Pour chercher, pas besoin.'))),
       form(async () => {
         // Un lien d'invitation périmé ou mal copié : la case s'ouvre pour le corriger.
         try { await open(id.value, invitation); } catch (x) { if (!(invitation && x instanceof ApiError && x.status === 403)) throw x; askInvite(id.value); error.textContent = x.message; }
@@ -164,18 +164,18 @@ export function accountPage(): HTMLElement {
   const paths = h('div'), earth = h('section');
   const load = () => api<{ bottles: MyBottle[] }>('GET', '/bottles').then(({ bottles }) => {
     fill(paths, trailList(bottles));
-    fill(earth, ...(exportable(bottles).length ? [h('h2', {}, tr('Mes capsules dans Google Earth')),
-      h('p.doux', {}, tr('Un fichier avec le titre, la date et la position exacte de tes capsules jetées, privées comprises : garde-le pour toi. Dans Google Earth, retire l\'import précédent avant d\'importer ce fichier.')),
-      h('button.contour', { type: 'button', onclick: () => download(KML_FILE, KML_TYPE, myKml(bottles)) }, tr('Exporter mes capsules'))] : []));
+    fill(earth, ...(exportable(bottles).length ? [h('h2', {}, tr('Mes bouteilles dans Google Earth')),
+      h('p.doux', {}, tr('Un fichier avec le titre, la date et la position exacte de tes bouteilles jetées, privées comprises : garde-le pour toi. Dans Google Earth, retire l\'import précédent avant d\'importer ce fichier.')),
+      h('button.contour', { type: 'button', onclick: () => download(KML_FILE, KML_TYPE, myKml(bottles)) }, tr('Exporter mes bouteilles'))] : []));
     const fresh = freshNews(bottles);
-    fill(list, ...bottles.map((b) => h('li', {}, h('a', { href: `/ecrire/${b.id}` }, poster(b, 'span.affichette.mini'), h('span', {}, said('strong', b.title, b.num ? tr`Capsule n° ${b.num}` : tr('Sans titre')),
+    fill(list, ...bottles.map((b) => h('li', {}, h('a', { href: `/ecrire/${b.id}` }, poster(b, 'span.affichette.mini'), h('span', {}, said('strong', b.title, b.num ? tr`Bouteille n° ${b.num}` : tr('Sans titre')),
       h('span.detail', {}, b.suspended ? tr`Signalée, retirée pour vérification. Motif : ${motifLabel(b.motif ?? '')}`
         : b.status === 'brouillon' ? STATUS.brouillon
         : b.held ? tr('En vérification avant de paraître sur la carte')
         : b.status === 'finie' ? tr`${STATUS.finie} le ${day(b.expires_at!)}`
         : tr`${b.visibility === 'publique' ? (b.found ? tr`Trouvée ${b.found} fois` : tr('Sur la carte')) : STATUS[b.status]}, jetée le ${day(b.thrown_at!)}`), fresh[b.id] ? h('span.etiquette', {}, tr('Nouveau')) : null)),
       b.suspended ? null : confirm(tr('Supprimer'), tr('Supprimer pour toujours ?'), async () => { await api('DELETE', `/bottles/${b.id}`); await load(); }))));
-    if (!bottles.length) fill(list, h('li.vide', {}, h('p', {}, tr('Aucune capsule pour l\'instant.')), h('a.bouton', { href: '/ecrire' }, tr('Jeter la première'))));
+    if (!bottles.length) fill(list, h('li.vide', {}, h('p', {}, tr('Aucune bouteille pour l\'instant.')), h('a.bouton', { href: '/ecrire' }, tr('Jeter la première'))));
   }).catch(fail);
   /** Page ouverte pendant une coupure : elle se complète seule au retour du réseau, ou au bouton. */
   const comeBack = (): void => {
@@ -193,7 +193,7 @@ export function accountPage(): HTMLElement {
   };
   void load().then(() => { if (lost) comeBack(); });
   const who = h('p.doux');
-  const remove = h('span', {}, confirm(tr('Supprimer mon compte'), tr('Supprimer le compte et toutes ses capsules ?'), async () => { await api('DELETE', '/me'); session.set(null); go('/carte'); }));
+  const remove = h('span', {}, confirm(tr('Supprimer mon compte'), tr('Supprimer le compte et toutes ses bouteilles ?'), async () => { await api('DELETE', '/me'); session.set(null); go('/carte'); }));
   const secret = h('div'), manage = h('span'), guests = h('div'), accord = h('section');
   const mail = h('input', { type: 'checkbox', onchange: () => { mail.disabled = true; void api('PATCH', '/me', { mail_news: mail.checked }).catch((e: Error) => { mail.checked = !mail.checked; fail(e); }).finally(() => { mail.disabled = false; }); } });
   api<{ email: string; moderator: boolean; terms?: boolean; mail_news?: boolean; password?: boolean; simple?: boolean; proof?: string }>('GET', '/me').then((m) => {
@@ -202,7 +202,7 @@ export function accountPage(): HTMLElement {
     if (!m.email.includes('@')) mail.closest('label')?.remove();
     who.textContent = m.email;
     secret.append(passwordBox(m.email, !!m.password, !!m.simple && m.proof !== 'code'));
-    if (m.proof === 'code') remove.replaceChildren(h('a', { href: '/connexion?code=1&retour=/mes-capsules' }, tr('Supprimer mon compte : confirme d\'abord ton e-mail')));
+    if (m.proof === 'code') remove.replaceChildren(h('a', { href: '/connexion?code=1&retour=/mes-bouteilles' }, tr('Supprimer mon compte : confirme d\'abord ton e-mail')));
     if (m.terms === false) fill(accord, h('h2', {}, tr('Conditions d\'utilisation')), termsForm(() => accord.replaceChildren()));
     if (m.moderator) { manage.append(h('a', { href: '/moderation' }, tr('Modération'))); guests.append(inviteBox()); }
   }).catch(() => {});
@@ -212,8 +212,8 @@ export function accountPage(): HTMLElement {
       h('button.lien', { type: 'button', onclick: () => void api('DELETE', `/blocks/${k.id}`).then(loadBlocked).catch(fail) }, tr('Débloquer'))))) : null);
   });
   void loadBlocked().catch(() => {});
-  return h('main.page', {}, logbookHead('jetees'), accord, waitingList(), error, list, paths, earth, traceBox(), guests, blocked, h('section.compte', {}, h('h2', {}, tr('Mon compte')), who, h('label.coche', {}, mail, tr('M\'écrire quand on trouve une de mes capsules, au plus une fois par jour et par capsule')), manage, secret, devicesBox(),
+  return h('main.page', {}, logbookHead('jetees'), accord, waitingList(), error, list, paths, earth, traceBox(), guests, blocked, h('section.compte', {}, h('h2', {}, tr('Mon compte')), who, h('label.coche', {}, mail, tr('M\'écrire quand on trouve une de mes bouteilles, au plus une fois par jour et par bouteille')), manage, secret, devicesBox(),
     h('button.lien', { type: 'button', onclick: async () => { await api('POST', '/logout').catch(() => {}); session.set(null); localStorage.removeItem('mes-publiques'); forgetNews(); go('/carte'); } }, tr('Me déconnecter')),
-    h('button.lien', { type: 'button', onclick: () => void api<object>('GET', '/me/export').then((all) => download('seacapsule-mes-donnees.json', 'application/json', JSON.stringify(all, null, 2))).catch(fail) }, tr('Télécharger mes données')),
+    h('button.lien', { type: 'button', onclick: () => void api<object>('GET', '/me/export').then((all) => download('bottle-earth-mes-donnees.json', 'application/json', JSON.stringify(all, null, 2))).catch(fail) }, tr('Télécharger mes données')),
     remove));
 }

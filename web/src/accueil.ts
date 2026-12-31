@@ -32,7 +32,7 @@ function showMap(place: HTMLElement): void {
     const list = document.querySelector<HTMLElement>('[data-liste]')!;
     // Une bouteille unique déjà ouverte ne peut plus l'être : elle reste sur la carte, pas dans cette liste.
     const last = bottles.filter((b) => !(b.once && b.found)).sort((a, b) => b.thrown_at.localeCompare(a.thrown_at)).slice(0, 3);
-    list.append(...last.map((b) => h('li', {}, h('a', { href: `/carte/${b.id}` }, said('strong', b.title, tr`Capsule n° ${b.num}`), h(teaser(b).said ? 'span.extrait.ecrit' : 'span.extrait', {}, teaser(b).text)))));
+    list.append(...last.map((b) => h('li', {}, h('a', { href: `/carte/${b.id}` }, said('strong', b.title, tr`Bouteille n° ${b.num}`), h(teaser(b).said ? 'span.extrait.ecrit' : 'span.extrait', {}, teaser(b).text)))));
     list.hidden = !last.length;
   }).catch(() => { /* sans réseau, la carte vide et ses boutons suffisent */ });
 }

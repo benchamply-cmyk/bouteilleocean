@@ -1,7 +1,7 @@
 name: Google Play
 # Construit la version signée à déposer dans Google Play. Lancé à la main : la vraie clé d'envoi, et le fichier reste un jour dans les artefacts.
 # Dans une PR : une clé jetable, pour vérifier la construction et la signature. Rien n'est jamais envoyé à Google.
-# Secrets propres à cette app : BO_ANDROID_CLE (clé d'envoi), BO_GOOGLE_MAPS_ANDROID_KEY (clé Google limitée à app.seacapsule et à ses empreintes).
+# Secrets propres à cette app : BO_ANDROID_CLE (clé d'envoi), BO_GOOGLE_MAPS_ANDROID_KEY (clé Google limitée à com.bottleearth.app et à ses empreintes).
 on:
   workflow_dispatch:
   pull_request:
@@ -50,7 +50,7 @@ jobs:
           [ "$SDK" -ge 36 ] || { echo "::error::Google Play demande Android 16 (36) au moins, ici $SDK."; exit 1; }
           # Chacune oblige à remplir une déclaration chez Google, pour rien : l'app ne s'en sert pas.
           ! grep -E 'SYSTEM_ALERT_WINDOW|FOREGROUND_SERVICE_LOCATION|READ_MEDIA_|AD_ID' "$RUNNER_TEMP/manifeste.xml" || { echo "::error::Autorisation inutile."; exit 1; }
-          cp "$AAB" "$RUNNER_TEMP/seacapsule-$VERSION_ANDROID.aab"
+          cp "$AAB" "$RUNNER_TEMP/bottle-earth-$VERSION_ANDROID.aab"
       - uses: actions/upload-artifact@v7
         if: env.VRAI == 'true'
         with: { name: 'google-play-${{ github.run_number }}', path: '${{ runner.temp }}/*.aab', retention-days: 1, compression-level: 0 }

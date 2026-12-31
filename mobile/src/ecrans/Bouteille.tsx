@@ -56,7 +56,7 @@ function Fiche({ route, navigation, playing, breakOpen }: Props<'bouteille'> & {
   const [say, setSay, run] = useSay();
   useEffect(() => {
     if (b || prive) return;
-    refreshMap().then((list) => { const f = list.find((q) => q.id === id); if (f) setB(f); else setMissing(tr('Cette capsule n\'est plus sur la carte.')); }).catch((e: Error) => setMissing(e.message));
+    refreshMap().then((list) => { const f = list.find((q) => q.id === id); if (f) setB(f); else setMissing(tr('Cette bouteille n\'est plus sur la carte.')); }).catch((e: Error) => setMissing(e.message));
   }, [b, id]);
 
   const [sea, setSea] = useState(false);
@@ -90,7 +90,7 @@ function Fiche({ route, navigation, playing, breakOpen }: Props<'bouteille'> & {
       if (!p || !unreachable(e)) throw e;
       const km = b?.place === 'exacte' ? distanceKm(p, b) : 0;
       // Même règle que le serveur (distance choisie par l'auteur, plus l'imprécision du GPS), avec 15 m de marge pour l'arrondi de la carte.
-      if (b && km * 1000 > reachOf(b) + 15 + Math.min(p.accuracy, 50)) throw new Error(tr`Pas de réseau, et tu es encore à ${away(km)} de la capsule.`);
+      if (b && km * 1000 > reachOf(b) + 15 + Math.min(p.accuracy, 50)) throw new Error(tr`Pas de réseau, et tu es encore à ${away(km)} de la bouteille.`);
       keepPassage(id, b ? nameOf(b) : '', p);
     }
   });
@@ -104,7 +104,7 @@ function Fiche({ route, navigation, playing, breakOpen }: Props<'bouteille'> & {
   if (o) return (
     <Page key="ouverte">
       {light}
-      <Letter heading={o.receipt ? tr('Tu l\'as trouvée.') : tr('Ta capsule est bien là.')} found={o.receipt ? findOf(id)?.found_at : undefined} o={o} report={(r) => api('POST', `${pathOf(id)}/report`, { ...r, receipt: o.receipt })} />
+      <Letter heading={o.receipt ? tr('Tu l\'as trouvée.') : tr('Ta bouteille est bien là.')} found={o.receipt ? findOf(id)?.found_at : undefined} o={o} report={(r) => api('POST', `${pathOf(id)}/report`, { ...r, receipt: o.receipt })} />
       <Voyages legs={o.legs} />
       {prive ? <MonChemin o={o} /> : null}
       {o.receipt ? <>
@@ -113,12 +113,12 @@ function Fiche({ route, navigation, playing, breakOpen }: Props<'bouteille'> & {
         <Trouvaille t={trophyOf(b && !prive && !steps().some((q) => q.id === id) ? b : null, prive, findOf(id)?.found_at ?? new Date().toISOString())} />
       </> : null}
       <FicheLieu b={o} />
-      {needsNetwork(o.files) ? <Text style={T.doux}>{tr('Un fichier de cette capsule ne se lit qu\'avec du réseau.')}</Text> : null}
+      {needsNetwork(o.files) ? <Text style={T.doux}>{tr('Un fichier de cette bouteille ne se lit qu\'avec du réseau.')}</Text> : null}
       {o.next.length ? <View style={S.bloc}><Text accessibilityRole="header" style={T.h2}>{tr('Le parcours continue')}</Text><Text style={T.doux}>{tr('Cette étape n\'apparaît que pour toi, sur cet appareil et dans ton compte.')}</Text>
         {o.next.map((n) => <Button key={n.id} label={nameOf(n)} onPress={() => navigation.push('bouteille', { id: n.id })} />)}</View> : null}
       <Garder what={prive ? { secret: secretOf(id), receipt: o.receipt || undefined } : { id, receipt: o.receipt || undefined }} ask={first && !!o.receipt && !playing} />
       {o.receipt && !prive && session.get() ? <View style={S.bloc}>
-        <Confirm label={tr("Bloquer cette personne")} sure={tr("Ne plus voir ses capsules, ni elle les tiennes ?")} act={() => run(async () => { await block({ bottle_id: id }); navigation.popToTop(); })} />
+        <Confirm label={tr("Bloquer cette personne")} sure={tr("Ne plus voir ses bouteilles, ni elle les tiennes ?")} act={() => run(async () => { await block({ bottle_id: id }); navigation.popToTop(); })} />
         <Status say={say} />
       </View> : null}
     </Page>
@@ -126,7 +126,7 @@ function Fiche({ route, navigation, playing, breakOpen }: Props<'bouteille'> & {
   if (!b) return (
     <Page>
       {light}
-      {known || prive ? <><Text style={T.p}>{known?.title || tr('Une capsule déjà trouvée')}</Text><Status say={say} /><Button label={tr("Relire la capsule")} onPress={open} /></>
+      {known || prive ? <><Text style={T.p}>{known?.title || tr('Une bouteille déjà trouvée')}</Text><Status say={say} /><Button label={tr("Relire la bouteille")} onPress={open} /></>
         : <Text style={missing ? T.erreur : T.doux}>{missing || tr('Chargement…')}</Text>}
     </Page>
   );
@@ -156,11 +156,11 @@ function Fiche({ route, navigation, playing, breakOpen }: Props<'bouteille'> & {
           {b.hints && !known && !gone && !any ? <Indices b={b} marche={marche} /> : null}
           {left ? <Text style={T.p}>{tr`Dedans, à découvrir : ${left}.`}</Text> : null}
           {b.parcours && !known ? <Text style={T.p}>{tr('Elle fait partie d\'un parcours : en l\'ouvrant, tu découvres la suite.')}</Text> : null}
-          {b.once ? <Text style={T.p}>{gone ? tr('Capsule unique : une personne l\'a déjà ouverte.') : tr('Capsule unique : seule la première personne sur place pourra l\'ouvrir.')}</Text> : null}
+          {b.once ? <Text style={T.p}>{gone ? tr('Bouteille unique : une personne l\'a déjà ouverte.') : tr('Bouteille unique : seule la première personne sur place pourra l\'ouvrir.')}</Text> : null}
           {b.expires_at ? <Text style={T.p}>{tr`Elle disparaît le ${day(b.expires_at)}.`}</Text> : null}
           {sea && !known ? <Text style={T.fort}>{SEA_ADVICE}</Text> : null}
           <FicheLieu b={b} before />
-          {b.place === 'exacte' ? null : <Text style={T.doux}>{tr('Le point est approximatif. La capsule est quelque part dans la zone entourée.')}</Text>}
+          {b.place === 'exacte' ? null : <Text style={T.doux}>{tr('Le point est approximatif. La bouteille est quelque part dans la zone entourée.')}</Text>}
         </View>
       </ScrollView></View>
       <Bulle name="bouteille" targets={[fiche]} on={!known && !any} />
@@ -182,8 +182,8 @@ function Geste({ b, marche, known, off, again, say, open, map, guided }: { b: Pu
     const p = await marche.start();
     if (p && !guided && etapeOf(b, distanceKm(p, b) * 1000, p.accuracy).at === 'loin') map();
   };
-  const main = known ? <Button big label={tr('Relire la capsule')} onPress={open} />
-    : here?.at === 'place' ? <Button big disabled={!!off} label={off || (again ? tr('Essayer encore ici') : tr('Ouvrir la capsule'))} onPress={open} />
+  const main = known ? <Button big label={tr('Relire la bouteille')} onPress={open} />
+    : here?.at === 'place' ? <Button big disabled={!!off} label={off || (again ? tr('Essayer encore ici') : tr('Ouvrir la bouteille'))} onPress={open} />
     : on && here?.at === 'pres' ? <Text accessibilityLiveRegion="polite" style={T.fort}>{off || tr`Encore ${away(here.left / 1000)} avant de l'ouvrir.`}</Text>
     : <>{off ? <Text style={T.fort}>{off}</Text> : null}<Button big label={guided ? tr('Guidez-moi') : b.place === 'exacte' ? tr('Y aller') : tr('Aller vers la zone')} onPress={go} /></>;
   return (

@@ -64,7 +64,7 @@ export function Letter({ heading, found, o, report }: { heading: string; found?:
       <Paper paper={o.paper} style={{ marginTop: 6, marginBottom: 18 }}>
         <Feuille o={o} />
         <Files files={o.files} />
-        <Cachet from={o.from} text={tr`Capsule n° ${o.num}, jetée le ${day(o.thrown_at)}${found ? tr`, trouvée le ${day(found)}` : ''}`} />
+        <Cachet from={o.from} text={tr`Bouteille n° ${o.num}, jetée le ${day(o.thrown_at)}${found ? tr`, trouvée le ${day(found)}` : ''}`} />
       </Paper>
       <Signaler label={tr("Signaler ce message")} what="message" send={report} />
     </View>
@@ -81,7 +81,7 @@ export function Voyages({ legs }: { legs?: Leg[] }) {
       {l.title ? <Nom said={l.title} or="" /> : null}
       {l.body ? <Text selectable style={T.lettre}>{l.body}</Text> : null}
       <Files files={l.files} />
-      <View><Text style={T.signature}>{l.from || tr('Sans signature')}</Text><Text style={T.doux}>{tr`Capsule n° ${l.num}, jetée le ${day(l.thrown_at)}`}</Text></View>
+      <View><Text style={T.signature}>{l.from || tr('Sans signature')}</Text><Text style={T.doux}>{tr`Bouteille n° ${l.num}, jetée le ${day(l.thrown_at)}`}</Text></View>
     </Paper>)}
   </View> : null;
 }

@@ -3,8 +3,8 @@ import type { PublicBottle } from './types.ts';
 import { tr } from './langue.ts';
 
 export type Kind = 'toutes' | 'a-trouver' | 'trouvees' | 'jamais' | 'photo' | 'unique' | 'parcours';
-export const KINDS: [Kind, string][] = [['toutes', tr('Toutes les capsules')], ['a-trouver', tr('Que je n\'ai pas trouvées')], ['trouvees', tr('Que j\'ai trouvées')],
-  ['jamais', tr('Jamais trouvées par personne')], ['photo', tr('Avec une photo')], ['unique', tr('Capsules uniques')], ['parcours', tr('Étapes d\'un parcours')]];
+export const KINDS: [Kind, string][] = [['toutes', tr('Toutes les bouteilles')], ['a-trouver', tr('Que je n\'ai pas trouvées')], ['trouvees', tr('Que j\'ai trouvées')],
+  ['jamais', tr('Jamais trouvées par personne')], ['photo', tr('Avec une photo')], ['unique', tr('Bouteilles uniques')], ['parcours', tr('Étapes d\'un parcours')]];
 export type Search = { text: string; kind: Kind; country: string };
 export const ALL: Search = { text: '', kind: 'toutes', country: '' };
 export const filtering = (s: Search): boolean => s.text.trim() !== '' || s.kind !== 'toutes' || s.country !== '';
