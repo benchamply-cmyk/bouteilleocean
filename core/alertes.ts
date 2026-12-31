@@ -38,7 +38,7 @@ export function planZones(bottles: PublicBottle[], me: Point, skip: Set<string>,
 
 export function alertText(b: PublicBottle): { title: string; body: string } {
   return {
-    title: b.place === 'exacte' ? tr`Une bouteille à moins de ${metres(near(b))}` : tr('Une bouteille se cache dans le coin'),
+    title: b.place === 'exacte' ? tr`Une capsule à moins de ${metres(near(b))}` : tr('Une capsule se cache dans le coin'),
     body: [b.title, b.preview].filter(Boolean).join('. ') || (isAnywhere(b) ? tr('Ouvre-la pour la lire.') : tr('Va la chercher : elle se lit seulement sur place.')),
   };
 }

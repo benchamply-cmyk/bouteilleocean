@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://bouteilleocean.com/sitemap.xml
+Sitemap: https://seacapsule.app/sitemap.xml

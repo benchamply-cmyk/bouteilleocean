@@ -10,7 +10,7 @@ test('coordonnées, décimales ou en degrés', () => {
   assert.deepEqual(readPlace(' 19.4326, -99.1332 '), zocalo);
   const p = readPlace('48°23\'04.6"N 4°29\'42.7"W') as { point: { lat: number; lon: number } };
   assert.ok(Math.abs(p.point.lat - 48.38461) < 1e-4 && Math.abs(p.point.lon + 4.49519) < 1e-4);
-  // Tel que Bouteille Ocean l'écrit : O est l'ouest.
+  // Tel que SeaCapsule l'écrit : O est l'ouest.
   assert.deepEqual(readPlace('48,3846° N, 4,4952° O'), { point: { lat: 48.3846, lon: -4.4952 } });
 });
 

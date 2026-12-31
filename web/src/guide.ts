@@ -74,7 +74,7 @@ export function guideView(b: PublicBottle, base: string): { el: HTMLElement; ste
   const place = h('div', {}, h('p.doux', { role: 'status' }, tr('La carte des environs se charge…')));
   let view: ReturnType<typeof planView> | null = null, me: Fix | null = null, trail = trailOf(b.id);
   void planOf(b.id, base, b).then((plan) => {
-    view = planView(plan, b.title || tr`Bouteille n° ${b.num}`, ZONE_M[b.place]);
+    view = planView(plan, b.title || tr`Capsule n° ${b.num}`, ZONE_M[b.place]);
     fill(place, view.el, h('p.doux', {}, tr('Cette carte est gardée sur ton appareil : elle marche sans réseau.')));
     view.draw(me, [trail]);
   }).catch(() => fill(place, h('p.doux', {}, tr('La carte des environs viendra avec du réseau. La flèche et la distance marchent déjà.'))));
@@ -93,7 +93,7 @@ export function myTrail(o: Opened, card: PublicBottle, base: string): HTMLElemen
   if (trail.length < 2 || !o.receipt) return null;
   const place = h('div'), act = h('div.actions'), status = h('p.etat', { role: 'status' }), who = o.from || tr('l\'auteur');
   void planOf(o.id, base, card).then((plan) => {
-    const v = planView(plan, o.title || tr`Bouteille n° ${o.num}`, 0);
+    const v = planView(plan, o.title || tr`Capsule n° ${o.num}`, 0);
     place.append(v.el); v.draw(null, [trail]);
     const near = nearby(trail, card, plan.r - ZONE_M[card.place]);
     const send = async (e: Event, points: Trail) => {
@@ -114,7 +114,7 @@ export function myTrail(o: Opened, card: PublicBottle, base: string): HTMLElemen
 /** Page de l'auteur : accusé de réception, carte que l'autre personne aura, chemin qu'elle a choisi de montrer, et vue 3D. */
 export function authorGuide(b: MyBottle): HTMLElement {
   const base = `/b/${b.secret}`, place = h('div', {}, h('p.doux', {}, tr('La carte des environs se charge…'))), said = h('p.doux'), more = h('div.actions');
-  const title = b.title || tr`Bouteille n° ${b.num}`;
+  const title = b.title || tr`Capsule n° ${b.num}`;
   let trails: SharedTrail[] = [];
   const relief = () => {
     const lines = trails.map((t) => ({ estimated: false, points: t.points })), seen = frame([{ lat: b.lat!, lon: b.lon! }, ...trails.flatMap((t) => t.points.map(([lat, lon]) => ({ lat, lon })))]);
@@ -134,7 +134,7 @@ export function authorGuide(b: MyBottle): HTMLElement {
   return h('section.jeu', {}, h('h2', {}, tr('Guidez-moi')), h('p', {}, receipt(b)), said, place, more);
 }
 /** Accusé de réception : le lien a été ouvert, puis la bouteille. */
-export const receipt = (b: MyBottle): string => [b.received_at ? tr`Lien ouvert le ${day(b.received_at)}.` : tr('Le lien n\'a pas encore été ouvert.'), b.found && b.opened_at ? tr`Bouteille ouverte sur place le ${day(b.opened_at)}.` : ''].filter(Boolean).join(' ');
+export const receipt = (b: MyBottle): string => [b.received_at ? tr`Lien ouvert le ${day(b.received_at)}.` : tr('Le lien n\'a pas encore été ouvert.'), b.found && b.opened_at ? tr`Capsule ouverte sur place le ${day(b.opened_at)}.` : ''].filter(Boolean).join(' ');
 /** Point montré, arrondi comme sur le serveur. */
 const shownAt = (b: MyBottle): Point => { const n = b.place === 'exacte' ? 4 : b.place === 'quartier' ? 2 : 1; return { lat: Number(b.lat!.toFixed(n)), lon: Number(b.lon!.toFixed(n)) }; };
 

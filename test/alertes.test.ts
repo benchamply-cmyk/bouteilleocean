@@ -26,7 +26,7 @@ test('vingt zones au plus, et aucune bouteille oubliée n\'est atteinte avant un
 test('une position approximative élargit la zone et change le texte', () => {
   const x = b('a', 0.01, { place: 'region', title: 'Le phare', preview: 'Face au large' });
   assert.equal(planZones([x], me, new Set(), NOW)[0].radius, 8300);
-  assert.deepEqual(alertText(x), { title: 'Une bouteille se cache dans le coin', body: 'Le phare. Face au large' });
+  assert.deepEqual(alertText(x), { title: 'Une capsule se cache dans le coin', body: 'Le phare. Face au large' });
   assert.match(alertText(b('a', 0)).title, /300 m/);
 });
 

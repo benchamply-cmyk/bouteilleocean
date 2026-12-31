@@ -36,7 +36,7 @@ export function Voiles({ d, put, name, cover, files }: { d: Draft; put: (more: P
       {text.some((p) => p.seen > 0) ? null : <Field ecrit label={tr('Une accroche à lire avant de l\'ouvrir (facultatif)')} multiline maxLength={PREVIEW_MAX} placeholder={tr("Un indice, le début de l'histoire…")} value={d.preview} onChangeText={(preview) => put({ preview })} />}
       <Text style={T.label}>{tr('Avant de l\'ouvrir, on verra')}</Text>
       <SurNuit.Provider value><View style={{ backgroundColor: C.nuit, borderRadius: 14, padding: 16, gap: 4 }}>
-        <Nom said={get('title')} or={tr('Bouteille n° …')} />
+        <Nom said={get('title')} or={tr('Capsule n° …')} />
         {place ? <Text style={[T_NUIT.lettre, { fontSize: 18, lineHeight: 24 }]}>{place}</Text> : null}
         {get('from') ? <Text style={T_NUIT.doux}>{tr`Par ${get('from')!}`}</Text> : null}
         {parts.length ? <TexteFerme parts={parts} color={C.blanc} lines={8} /> : <Text style={T_NUIT.doux}>{tr('Aucun aperçu')}</Text>}

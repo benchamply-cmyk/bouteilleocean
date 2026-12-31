@@ -1,7 +1,7 @@
 import type { MyBottle } from './types.ts';
 import { LOCALE, tr } from './langue.ts';
 
-export const KML_FILE = 'bouteille-ocean-mes-bouteilles.kml';
+export const KML_FILE = 'seacapsule-mes-capsules.kml';
 export const KML_TYPE = 'application/vnd.google-earth.kml+xml';
 
 const xml = (t: string): string => t.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -17,8 +17,8 @@ export const exportable = (bottles: MyBottle[]): MyBottle[] => bottles.filter((b
 export function myKml(bottles: MyBottle[]): string {
   const marks = exportable(bottles).map((b) => {
     const date = new Date(b.thrown_at!).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long', year: 'numeric' });
-    return `<Placemark><name>${xml(b.title || tr`Bouteille n° ${b.num}`)}</name><description>${xml(tr`Jetée le ${date}`)}</description>`
+    return `<Placemark><name>${xml(b.title || tr`Capsule n° ${b.num}`)}</name><description>${xml(tr`Jetée le ${date}`)}</description>`
       + `<Point><coordinates>${b.lon!.toFixed(6)},${b.lat!.toFixed(6)},0</coordinates></Point></Placemark>`;
   });
-  return `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>${xml(tr('Mes bouteilles'))}</name>${marks.join('')}</Document></kml>\n`;
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>${xml(tr('Mes capsules'))}</name>${marks.join('')}</Document></kml>\n`;
 }

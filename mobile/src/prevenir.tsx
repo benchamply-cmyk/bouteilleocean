@@ -21,7 +21,7 @@ export function Prevenir() {
     <View style={S.bloc}>
       <Text accessibilityRole="header" style={T.h2}>{tr('Être prévenu')}</Text>
       {hidden ? null : <>
-        <Text style={T.p}>{tr('Une notification quand quelqu\'un ouvre une de tes bouteilles, ou te répond.')}</Text>
+        <Text style={T.p}>{tr('Une notification quand quelqu\'un ouvre une de tes capsules, ou te répond.')}</Text>
         <Button label={tr('Me prévenir')} onPress={() => run(async () => { await allowNotifications(); setNewsOn(true); noted(); })} />
         <View style={[S.ligne, { flexWrap: 'wrap', gap: 22 }]}>
           {mail ? <Link label={tr('Plutôt par e-mail')} onPress={() => run(async () => { await api('PATCH', '/me', { mail_news: true }); noted(); })} /> : null}

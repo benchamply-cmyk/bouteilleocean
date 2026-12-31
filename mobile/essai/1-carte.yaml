@@ -1,4 +1,4 @@
-appId: com.bouteilleocean.app
+appId: ${APP_ID}
 ---
 - launchApp:
     clearState: true
@@ -13,7 +13,7 @@ appId: com.bouteilleocean.app
 # Les repères arrivent après la liste.
 - runScript: { file: pause.js, env: { SECONDES: '8' } }
 - takeScreenshot: vues/1-carte
-# La carte s'ouvre sur le dessin de Bouteille Ocean. Le globe 3D se choisit en haut de la carte ou au premier toucher, et les bouteilles restent.
+# La carte s'ouvre sur le dessin de SeaCapsule. Le globe 3D se choisit en haut de la carte ou au premier toucher, et les bouteilles restent.
 - tapOn: 'Globe 3D.*'
 - runScript: { file: pause.js, env: { SECONDES: '4' } }
 - takeScreenshot: vues/1c-globe

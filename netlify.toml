@@ -8,8 +8,149 @@
 # L'adresse d'origine de Netlify mène au vrai domaine : la clé Google Maps n'est acceptée que là.
 [[redirects]]
   from = "https://bouteilleocean.netlify.app/*"
-  to = "https://bouteilleocean.com/:splat"
+  to = "https://seacapsule.app/:splat"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "https://www.seacapsule.app/*"
+  to = "https://seacapsule.app/:splat"
   status = 301
+  force = true
+
+# Ancien domaine : seules les pages lues par une personne mènent à la nouvelle adresse, jamais tout le domaine.
+# L'app installée y appelle encore /api, /globe, /trouvaille et leurs fichiers, et iOS refuse toute redirection de /.well-known.
+# 302 et non 301 : un navigateur garde une 301 pour de bon, et un retour en arrière deviendrait impossible. À passer en 301 quand tout est stable.
+[[redirects]]
+  from = "https://bouteilleocean.com/"
+  to = "https://seacapsule.app/"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "https://bouteilleocean.com/en/*"
+  to = "https://seacapsule.app/en/:splat"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "https://bouteilleocean.com/carte"
+  to = "https://seacapsule.app/carte"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "https://bouteilleocean.com/carte/*"
+  to = "https://seacapsule.app/carte/:splat"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "https://bouteilleocean.com/ecrire"
+  to = "https://seacapsule.app/ecrire"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "https://bouteilleocean.com/ecrire/*"
+  to = "https://seacapsule.app/ecrire/:splat"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "https://bouteilleocean.com/parcours/*"
+  to = "https://seacapsule.app/parcours/:splat"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "https://bouteilleocean.com/mes-bouteilles"
+  to = "https://seacapsule.app/mes-capsules"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "https://bouteilleocean.com/mes-capsules"
+  to = "https://seacapsule.app/mes-capsules"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "https://bouteilleocean.com/passeport"
+  to = "https://seacapsule.app/passeport"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "https://bouteilleocean.com/connexion"
+  to = "https://seacapsule.app/connexion"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "https://bouteilleocean.com/invitation/*"
+  to = "https://seacapsule.app/invitation/:splat"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "https://bouteilleocean.com/b/*"
+  to = "https://seacapsule.app/b/:splat"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "https://bouteilleocean.com/trace/*"
+  to = "https://seacapsule.app/trace/:splat"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "https://bouteilleocean.com/moderation"
+  to = "https://seacapsule.app/moderation"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "https://bouteilleocean.com/bouteille/*"
+  to = "https://seacapsule.app/capsule/:splat"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "https://bouteilleocean.com/capsule/*"
+  to = "https://seacapsule.app/capsule/:splat"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "https://bouteilleocean.com/confidentialite"
+  to = "https://seacapsule.app/confidentialite"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "https://bouteilleocean.com/conditions"
+  to = "https://seacapsule.app/conditions"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "https://bouteilleocean.com/mentions-legales"
+  to = "https://seacapsule.app/mentions-legales"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "https://bouteilleocean.com/sitemap.xml"
+  to = "https://seacapsule.app/sitemap.xml"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "https://bouteilleocean.com/robots.txt"
+  to = "https://seacapsule.app/robots.txt"
+  status = 302
   force = true
 
 [[redirects]]
@@ -20,10 +161,23 @@
   # Signature vérifiée par l'API : seul ce site peut lui parler.
   signed = "BO_PROXY_KEY"
 
-# Pages publiques des bouteilles et plan du site, écrits par l'API pour les moteurs de recherche.
+# Adresses d'avant la marque SeaCapsule, toujours acceptées.
 [[redirects]]
   from = "/bouteille/*"
-  to = "https://api.bouteilleocean.com/bouteille/:splat"
+  to = "/capsule/:splat"
+  status = 302
+  force = true
+
+[[redirects]]
+  from = "/mes-bouteilles"
+  to = "/mes-capsules"
+  status = 302
+  force = true
+
+# Pages publiques des capsules et plan du site, écrits par l'API pour les moteurs de recherche.
+[[redirects]]
+  from = "/capsule/*"
+  to = "https://api.bouteilleocean.com/capsule/:splat"
   status = 200
   force = true
   signed = "BO_PROXY_KEY"

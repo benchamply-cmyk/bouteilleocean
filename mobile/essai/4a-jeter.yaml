@@ -1,4 +1,4 @@
-appId: com.bouteilleocean.app
+appId: ${APP_ID}
 ---
 # Android : première connexion, puis une bouteille publique jetée avec le réseau, sans fichier.
 - tapOn: { id: 'code' }
@@ -40,7 +40,7 @@ appId: com.bouteilleocean.app
 - extendedWaitUntil: { visible: 'Pour qui.*', timeout: 60000 }
 - tapOn: 'À trouver sur la carte.*'
 - takeScreenshot: vues/8b-avant-de-jeter
-- scrollUntilVisible: { element: 'Jeter la bouteille', timeout: 120000 }
-- tapOn: 'Jeter la bouteille'
+- scrollUntilVisible: { element: 'Jeter la capsule', timeout: 120000 }
+- tapOn: 'Jeter la capsule'
 - extendedWaitUntil: { visible: 'Elle est partie\.|Jetée', timeout: 90000 }
 - takeScreenshot: vues/9-partie

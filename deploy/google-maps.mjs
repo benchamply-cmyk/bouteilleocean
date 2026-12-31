@@ -4,7 +4,7 @@
 import { chromium } from 'playwright-core';
 
 const args = process.argv.slice(2), at = args.indexOf('--detail'), detail = at >= 0, image = detail ? args[at + 1] : undefined;
-const site = (at === 0 ? undefined : args[0]) ?? 'https://bouteilleocean.com';
+const site = (at === 0 ? undefined : args[0]) ?? 'https://seacapsule.app';
 // La clé est publique, mais elle n'a rien à faire dans un journal ou une alerte.
 const hide = (s) => s.replace(/AIza[\w-]{35}/g, 'AIza…');
 const problems = [], log = (...a) => { if (detail) console.log(hide(a.join(' '))); };

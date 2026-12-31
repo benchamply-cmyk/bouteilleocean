@@ -11,7 +11,7 @@ import { Button, F, Link, Page, S, Status, useSay, useLook, Nom } from '../ui';
 import { continueAfter } from './Ecrire';
 import { tr } from '../../../core/langue.ts';
 
-export const titleOf = (b: MyBottle): string => b.title || (b.num ? tr`Bouteille n° ${b.num}` : tr('Sans titre'));
+export const titleOf = (b: MyBottle): string => b.title || (b.num ? tr`Capsule n° ${b.num}` : tr('Sans titre'));
 
 /** Un parcours vu par son auteur : ses étapes sur la carte et dans l'ordre. */
 export function Parcours({ route, navigation }: Props<'parcours'>) {

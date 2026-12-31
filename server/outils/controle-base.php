@@ -70,7 +70,7 @@ try {
         check($keys === $got, "$t : clés et unicités conformes au code");
         check($real[$t]['e'] === 'InnoDB' && str_starts_with((string)$real[$t]['c'], 'utf8mb4'), "$t : annulation possible (InnoDB) et tous les caractères acceptés (utf8mb4)");
     }
-    check(array_diff(array_keys($real), $tables) === [], 'aucune table étrangère à Bouteille Ocean');
+    check(array_diff(array_keys($real), $tables) === [], 'aucune table étrangère à SeaCapsule');
     $grants = implode(' ', array_map(fn(array $r): string => (string)current($r), $other->all('SHOW GRANTS')));
     check(str_contains($grants, 'ALL PRIVILEGES') || preg_match('/CREATE\b.*ALTER\b|ALTER\b.*CREATE\b/', $grants) === 1, 'droit de faire évoluer les tables');
     // Sans InnoDB, une annulation ne rend rien : on n'écrit pas.

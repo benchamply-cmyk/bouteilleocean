@@ -20,7 +20,7 @@ export function veilBox(d: Draft, about: () => { name: string; cover: boolean; f
     leadBox.hidden = text.some((p) => p.seen > 0);
     const parts = d.shown.includes('body') ? d.parts! : closedText({ body: '', preview: d.preview, parts: d.parts }), seen = all.filter((e) => e.shown), get = (k: string) => seen.find((e) => e.key === k)?.text;
     const open = seen.filter((e) => !['title', 'from', 'spot', 'city'].includes(e.key));
-    fill(card, said('strong', get('title'), tr('Bouteille n° …')), get('spot') || get('city') ? h('p.lieu.ecrit', {}, [get('spot'), get('city')].filter(Boolean).join(', ')) : null, get('from') ? h('small', {}, tr`Par ${get('from')!}`) : null,
+    fill(card, said('strong', get('title'), tr('Capsule n° …')), get('spot') || get('city') ? h('p.lieu.ecrit', {}, [get('spot'), get('city')].filter(Boolean).join(', ')) : null, get('from') ? h('small', {}, tr`Par ${get('from')!}`) : null,
       parts.length ? closedLines(parts) : h('p', {}, tr('Aucun aperçu')), open.length ? h('p', {}, open.map((e) => e.label).join(', ')) : null);
     // Taper une accroche ne refait pas la liste.
     const now = JSON.stringify([d.parts, all]);

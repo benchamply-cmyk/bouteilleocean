@@ -47,6 +47,6 @@ test('valeurs insérées sans être traduites, messages du serveur compris', () 
   assert.equal(LANG, 'fr');
   assert.equal(tr`Par ${'{0} Carte'}`, 'Par {0} Carte');
   assert.equal(trServer('Code faux ou expiré.', 'en'), 'Wrong or expired code.');
-  assert.equal(trServer('Tu es encore à 2,4 km de la bouteille.', 'en'), 'You are still 2,4 km away from the bottle.');
+  assert.equal(trServer('Tu es encore à 2,4 km de la capsule.', 'en'), 'You are still 2,4 km away from the capsule.');
   assert.equal(trServer('Message inconnu', 'en'), 'Message inconnu');
 });

@@ -1,4 +1,4 @@
-appId: com.bouteilleocean.app
+appId: ${APP_ID}
 ---
 - tapOn: { id: 'code' }
 - inputText: ${CODE}
@@ -10,8 +10,8 @@ appId: com.bouteilleocean.app
 - takeScreenshot: vues/store-5-carnet
 - tapOn: 'La crique aux galets.*'
 # Le téléphone est sur place : relire à distance demande de l'avoir ouverte sur cet appareil.
-- extendedWaitUntil: { visible: 'Je suis déjà sur place|Ouvrir la bouteille', timeout: 60000 }
-- tapOn: 'Je suis déjà sur place|Ouvrir la bouteille'
+- extendedWaitUntil: { visible: 'Je suis déjà sur place|Ouvrir la capsule', timeout: 60000 }
+- tapOn: 'Je suis déjà sur place|Ouvrir la capsule'
 - extendedWaitUntil: { visible: "Tu l'as trouvée.", timeout: 60000 }
 - runScript: { file: pause.js, env: { SECONDES: '8' } }
 - takeScreenshot: vues/store-3-ouverte

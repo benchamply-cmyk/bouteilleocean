@@ -7,7 +7,7 @@ import type { MapView } from './map.ts';
 /** Toutes les bouteilles depuis le début : le nombre, les petits points, et la carte qui se remplit. */
 export async function sinceBox(map: Pick<MapView, 'setDots'>): Promise<{ el: HTMLElement; stop: () => void }> {
   const d = await api<Depuis>('GET', '/carte/depuis'), first = firstDay(d), today = dayOf(Date.now());
-  if (first === null) return { el: h('p', {}, tr('Pas encore de bouteille ici.')), stop: () => {} };
+  if (first === null) return { el: h('p', {}, tr('Pas encore de capsule ici.')), stop: () => {} };
   const n = (v: number) => v.toLocaleString(LOCALE), dot = (color: string) => h('span.point', { style: `background:${color}`, 'aria-hidden': 'true' });
   const total = h('h2'), when = h('p.doux'), thrown = h('span'), opened = h('span');
   const slider = h('input', { type: 'range', min: String(first), max: String(today), value: String(today), 'aria-label': tr('Jour montré'), oninput: () => { stop(); show(Number(slider.value)); } });
@@ -16,7 +16,7 @@ export async function sinceBox(map: Pick<MapView, 'setDots'>): Promise<{ el: HTM
     const c = countsAt(d, at);
     map.setDots?.(dotsAt(d, at));
     slider.value = String(at); slider.setAttribute('aria-valuetext', day(dateOf(at)));
-    total.textContent = c.thrown > 1 ? tr`${n(c.thrown)} bouteilles jetées` : tr`${n(c.thrown)} bouteille jetée`;
+    total.textContent = c.thrown > 1 ? tr`${n(c.thrown)} capsules jetées` : tr`${n(c.thrown)} capsule jetée`;
     thrown.textContent = tr`Jetée`;
     opened.textContent = tr`Ouverte (${n(c.opened)})`;
     when.textContent = at >= today ? tr`Depuis le ${day(dateOf(first))}.` : tr`Le ${day(dateOf(at))}.`;
@@ -33,5 +33,5 @@ export async function sinceBox(map: Pick<MapView, 'setDots'>): Promise<{ el: HTM
   stop();
   show(today);
   return { stop, el: h('div.depuis', {}, total, when, h('ul.legende', {}, h('li', {}, dot(TEINTE.jetee), thrown), h('li', {}, dot(TEINTE.ouverte), opened)), slider, h('div.actions', {}, replay),
-    h('p.doux', {}, tr('Les bouteilles privées comptent dans le total, mais leur lieu ne se montre jamais. Une bouteille terminée garde un point, sans son lieu exact.'))) };
+    h('p.doux', {}, tr('Les capsules privées comptent dans le total, mais leur lieu ne se montre jamais. Une capsule terminée garde un point, sans son lieu exact.'))) };
 }

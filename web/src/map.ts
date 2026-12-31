@@ -14,7 +14,7 @@ export type Marker = Point & { id: string; label: string; /** Rayon en km d'une 
 export const PIN_URL = '/images/repere.png', DONE_URL = '/images/repere-ouvert.png';
 /** Rond qui remplace des bouteilles trop proches : son texte, et la taille de son nombre. */
 export const groupFont = (n: number, size: number): number => Math.round(size * (n > 999 ? 0.3 : 0.4));
-export const groupName = (n: number): string => tr`${n} bouteilles, zoomer pour les voir`;
+export const groupName = (n: number): string => tr`${n} capsules, zoomer pour les voir`;
 /** Endroit regardé : son centre et la hauteur visible, en km. Il passe d'un affichage à l'autre. */
 export type Sight = { p: Point; km: number };
 export interface MapView {
@@ -110,7 +110,7 @@ export class CoastMap implements MapView {
     this.ev = ev; this.still = still;
     this.el.className = 'carte';
     this.canvas.setAttribute('role', 'img');
-    this.canvas.setAttribute('aria-label', still ? tr('Carte du monde et ses bouteilles.') : tr('Carte du monde. Flèches pour se déplacer, + et - pour zoomer.'));
+    this.canvas.setAttribute('aria-label', still ? tr('Carte du monde et ses capsules.') : tr('Carte du monde. Flèches pour se déplacer, + et - pour zoomer.'));
     this.el.append(this.canvas);
     if (still) this.canvas.addEventListener('click', (e) => this.tap(e.offsetX, e.offsetY));
     else {

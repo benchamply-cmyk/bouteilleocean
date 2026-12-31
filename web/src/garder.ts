@@ -31,7 +31,7 @@ function show(what: What, asked: boolean, back?: HTMLElement): void {
       send.disabled = true; error.textContent = '';
       try {
         const done = await askCopy(localStorage, api, { ...what, email: email.value.trim(), format: what.book ? 'epub' : format, ...(what.book ? { style, title: heading.value.trim(), ...(named ? { name: who.value.trim() } : {}) } : {}), lang: LANG, ref }, waiting().some((w) => what.book || w.draft.id === what.id));
-        fill(box, h('p', { role: 'status', tabIndex: -1 }, done === 'envoyee' ? what.book ? tr`Recueil envoyé à ${email.value.trim()}. S'il n'arrive pas, regarde dans les indésirables.` : tr`Copie envoyée à ${email.value.trim()}. Si elle n'arrive pas, regarde dans les indésirables.` : what.book ? tr('C\'est noté. Ton recueil partira au retour du réseau, après tes bouteilles.') : tr('La copie est notée. Elle partira au retour du réseau, après la bouteille.')), h('button.lien', { type: 'button', onclick: leave }, tr('Fermer')));
+        fill(box, h('p', { role: 'status', tabIndex: -1 }, done === 'envoyee' ? what.book ? tr`Recueil envoyé à ${email.value.trim()}. S'il n'arrive pas, regarde dans les indésirables.` : tr`Copie envoyée à ${email.value.trim()}. Si elle n'arrive pas, regarde dans les indésirables.` : what.book ? tr('C\'est noté. Ton recueil partira au retour du réseau, après tes capsules.') : tr('La copie est notée. Elle partira au retour du réseau, après la capsule.')), h('button.lien', { type: 'button', onclick: leave }, tr('Fermer')));
         box.querySelector('p')!.focus();
       } catch (x) { send.disabled = false; error.textContent = (x as Error).message; }
     } }, h('label.champ', {}, tr('Adresse e-mail, la tienne ou une autre'), email),
@@ -43,7 +43,7 @@ function show(what: What, asked: boolean, back?: HTMLElement): void {
     box.querySelector<HTMLElement>('#garder-titre')!.focus({ preventScroll: true });
   };
   if (asked) form();
-  else fill(box, title(tr('Garder une copie de cette bouteille ?')), h('p.doux', {}, tr('En PDF ou en ePub, envoyée par e-mail.')),
+  else fill(box, title(tr('Garder une copie de cette capsule ?')), h('p.doux', {}, tr('En PDF ou en ePub, envoyée par e-mail.')),
     h('div.garder-gestes', {}, h('button.bouton', { type: 'button', onclick: form }, tr('Oui')), h('button.lien', { type: 'button', onclick: leave }, tr('Non merci'))));
   sheet = box;
   document.getElementById('app')!.append(box);
@@ -62,7 +62,7 @@ export function bookBox(): HTMLElement {
   const box = h('section', { hidden: true });
   if (session.get()) api<{ password?: boolean }>('GET', '/me').then((m) => {
     const b = h('button.contour', { type: 'button', onclick: () => show({ book: true }, true, b) }, tr('Recevoir mon recueil'));
-    fill(box, h('h2', {}, tr('Le recueil de mes bouteilles')), h('p.doux', {}, tr('Un livre à garder : une carte ancienne par bouteille, jetée ou trouvée. Redemande-le quand tu veux, il grandit avec ton voyage.')),
+    fill(box, h('h2', {}, tr('Le recueil de mes capsules')), h('p.doux', {}, tr('Un livre à garder : une carte ancienne par capsule, jetée ou trouvée. Redemande-le quand tu veux, il grandit avec ton voyage.')),
       m.password ? b : h('p', {}, tr('Il est réservé aux comptes avec un mot de passe. '), h('a', { href: '/connexion?code=1&retour=/passeport' }, tr('Choisir un mot de passe'))));
     box.hidden = false;
   }).catch(() => {});

@@ -32,19 +32,19 @@ async function sendQuietly(): Promise<void> {
   const n = await sendWaiting();
   await sendCopies().catch(() => {});
   const [found, ...more] = await sendPassages();
-  if (found && AppState.currentState !== 'active') await notify(more.length ? tr`${more.length + 1} bouteilles sont ouvertes` : tr('Ta bouteille est ouverte'), tr`Le réseau est revenu : « ${found.title || tr`Bouteille n° ${found.num}`} » peut se lire.`, { page: 'bouteille', id: found.id });
+  if (found && AppState.currentState !== 'active') await notify(more.length ? tr`${more.length + 1} capsules sont ouvertes` : tr('Ta capsule est ouverte'), tr`Le réseau est revenu : « ${found.title || tr`Capsule n° ${found.num}`} » peut se lire.`, { page: 'bouteille', id: found.id });
   const left = waiting().some((w) => w.error);
-  if (n && AppState.currentState !== 'active') await notify(n > 1 ? tr`${n} bouteilles sont parties` : tr('Ta bouteille est partie'), left ? tr('Une autre a été refusée : ouvre l\'app pour voir pourquoi.') : tr('Le réseau est revenu, elle est publiée.'), { page: 'miennes' });
+  if (n && AppState.currentState !== 'active') await notify(n > 1 ? tr`${n} capsules sont parties` : tr('Ta capsule est partie'), left ? tr('Une autre a été refusée : ouvre l\'app pour voir pourquoi.') : tr('Le réseau est revenu, elle est publiée.'), { page: 'miennes' });
 }
 
 /** Bouteilles trouvées depuis le dernier passage, cherchées par le téléphone quand le serveur ne peut pas le prévenir lui-même. */
 async function tellNews(): Promise<void> {
   if (!newsOn() || !session.get()) return;
   const [b, ...more] = untold(await refreshMine());
-  if (b && !pushed() && AppState.currentState !== 'active') await notify(more.length ? tr`Des nouvelles de ${more.length + 1} bouteilles` : tr('Des nouvelles de ta bouteille'), newsText(b), more.length ? { page: 'miennes' } : { page: 'mienne', id: b.id });
+  if (b && !pushed() && AppState.currentState !== 'active') await notify(more.length ? tr`Des nouvelles de ${more.length + 1} capsules` : tr('Des nouvelles de ta capsule'), newsText(b), more.length ? { page: 'miennes' } : { page: 'mienne', id: b.id });
 }
 export async function allowNotifications(): Promise<void> {
-  if (!(await Notifications.requestPermissionsAsync()).granted) throw new Error(tr('Les notifications sont refusées. Autorise-les pour Bouteille Ocean dans les réglages du téléphone.'));
+  if (!(await Notifications.requestPermissionsAsync()).granted) throw new Error(tr('Les notifications sont refusées. Autorise-les pour SeaCapsule dans les réglages du téléphone.'));
 }
 
 /** Choisit de nouveau les zones à surveiller autour de la personne. Le calcul se fait sur le téléphone. */
@@ -104,7 +104,7 @@ export async function registerWake(): Promise<void> {
 /** Google Play exige cette explication dans l'app, juste avant la demande d'Android : position, usage, app fermée. */
 const explain = () => new Promise<boolean>((done) => Alert.alert(
   tr('Ta position, même app fermée'),
-  tr('Bouteille Ocean utilise ta position pour te prévenir quand tu passes près d\'une bouteille, même quand l\'app est fermée ou que tu ne t\'en sers pas. Le calcul se fait sur ton téléphone : ta position n\'est envoyée à personne pour ces alertes.'),
+  tr('SeaCapsule utilise ta position pour te prévenir quand tu passes près d\'une capsule, même quand l\'app est fermée ou que tu ne t\'en sers pas. Le calcul se fait sur ton téléphone : ta position n\'est envoyée à personne pour ces alertes.'),
   [{ text: tr('Annuler'), style: 'cancel', onPress: () => done(false) }, { text: tr('Continuer'), onPress: () => done(true) }],
   { onDismiss: () => done(false) },
 ));

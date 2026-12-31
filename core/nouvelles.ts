@@ -15,7 +15,7 @@ export function news(list: Known[], seen: Seen | null): Record<string, number> {
   return Object.fromEntries(list.map((b) => [b.id, events(b) - (seen[b.id] ?? 0)] as const).filter(([, n]) => n > 0));
 }
 export function newsText(b: Pick<MyBottle, 'title' | 'num' | 'visibility' | 'found' | 'words'>): string {
-  const name = b.title ? `« ${b.title} »` : tr`La bouteille n° ${b.num}`;
+  const name = b.title ? `« ${b.title} »` : tr`La capsule n° ${b.num}`;
   if (b.visibility === 'privee' && b.words) return tr`${name} a reçu une réponse.`;
   return b.visibility === 'privee' ? tr`${name} a été ouverte avec son lien.` : tr`${name} a été trouvée ${b.found} fois. Va voir qui est passé.`;
 }

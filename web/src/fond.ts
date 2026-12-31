@@ -19,7 +19,7 @@ const PAUSES = [5_000, 20_000, 60_000, 300_000];
 /** Vrai si quelque chose répond, même une erreur : `navigator.onLine` reste vrai sur un wifi de bord sans liaison. */
 const connected = async (): Promise<boolean> => navigator.onLine && fetch('/api/config', { cache: 'no-store', signal: AbortSignal.timeout(8_000) }).then(() => true, () => false);
 
-/** Carte du site. Elle s'ouvre sur le dessin de Bouteille Ocean, puis passe au globe 3D de Google au premier mouvement si la personne l'accepte. */
+/** Carte du site. Elle s'ouvre sur le dessin de SeaCapsule, puis passe au globe 3D de Google au premier mouvement si la personne l'accepte. */
 export function chooseMap(ev: MapEvents, wanted: ReturnType<typeof read3d> = null): Ground {
   const el = h('div.fond');
   let key = '', stirred = false, busy = false, shown: Vue = 'ocean', asked = 0;

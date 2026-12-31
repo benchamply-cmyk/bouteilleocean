@@ -52,4 +52,7 @@ test('une adresse de trouvaille trafiquée ne mène pas ailleurs', () => {
   assert.equal(readTrophy('#null'), null);
   assert.equal(bad({ letter: true, date: 'x' }), null);
   assert.equal(bad({ letter: false, date: '2026-12-30', url: `${SITE_URL}.pirate.fr/` })?.url, SITE_URL);
+  // L'app installée avant SeaCapsule envoie l'ancienne adresse : le partage sort à la nouvelle.
+  assert.equal(bad({ letter: false, date: '2026-12-30', url: 'https://bouteilleocean.com/carte/abc' })?.url, `${SITE_URL}/carte/abc`);
+  assert.equal(bad({ letter: false, date: '2026-12-30', url: 'https://bouteilleocean.com.pirate.fr/' })?.url, SITE_URL);
 });

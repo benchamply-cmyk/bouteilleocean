@@ -1,4 +1,4 @@
-appId: com.bouteilleocean.app
+appId: ${APP_ID}
 ---
 - tapOn: { id: 'code' }
 - inputText: ${CODE}
@@ -12,7 +12,7 @@ appId: com.bouteilleocean.app
 - tapOn: { id: 'titre' }
 - inputText: 'Depuis le simulateur'
 - tapOn: { id: 'message' }
-- inputText: 'Une photo est dans la bouteille.'
+- inputText: 'Une photo est dans la capsule.'
 - takeScreenshot: vues/6-ecrire
 - scrollUntilVisible: { element: 'Ajouter une photo', centerElement: true, timeout: 120000 }
 - tapOn: 'Ajouter une photo'
@@ -57,8 +57,8 @@ appId: com.bouteilleocean.app
 - extendedWaitUntil: { visible: 'Pour qui.*', timeout: 60000 }
 - tapOn: 'À trouver sur la carte.*'
 - takeScreenshot: vues/8b-avant-de-jeter
-- scrollUntilVisible: { element: 'Jeter la bouteille', timeout: 120000 }
-- tapOn: 'Jeter la bouteille'
+- scrollUntilVisible: { element: 'Jeter la capsule', timeout: 120000 }
+- tapOn: 'Jeter la capsule'
 # Machine lente : un envoi trop long passe en attente et l'app réessaie seule. 6-retour vérifie que plus rien n'attend.
 - extendedWaitUntil: { visible: 'Elle est partie\.|Jetée', timeout: 90000 }
 - takeScreenshot: vues/9-partie

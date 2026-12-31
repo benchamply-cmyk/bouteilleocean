@@ -61,7 +61,7 @@ final class Smtp
     {
         [$headers, $content] = self::content($body, $file);
         return implode("\r\n", [
-            'Date: ' . gmdate('D, d M Y H:i:s') . ' +0000', "From: Bouteille Ocean <{$this->from}>", "To: <$to>", 'Subject: ' . mb_encode_mimeheader($subject, 'UTF-8'),
+            'Date: ' . gmdate('D, d M Y H:i:s') . ' +0000', "From: SeaCapsule <{$this->from}>", "To: <$to>", 'Subject: ' . mb_encode_mimeheader($subject, 'UTF-8'),
             'Message-ID: <' . bin2hex(random_bytes(16)) . "@$domain>", ...$headers, '', $content,
         ]);
     }

@@ -111,7 +111,7 @@ const Petit = memo(function Petit({ d }: { d: Dot }) {
 function Grappe({ at, n, size, onPress }: { at: Point; n: number; size: number; onPress: () => void }) {
   const tracks = useTracking(`${size}`), box = Math.max(TOUCH, size);
   return (
-    <Marker coordinate={{ latitude: at.lat, longitude: at.lon }} anchor={{ x: 0.5, y: 0.5 }} tracksViewChanges={tracks} accessibilityLabel={tr`${n} bouteilles, zoomer pour les voir`} onPress={onPress}>
+    <Marker coordinate={{ latitude: at.lat, longitude: at.lon }} anchor={{ x: 0.5, y: 0.5 }} tracksViewChanges={tracks} accessibilityLabel={tr`${n} capsules, zoomer pour les voir`} onPress={onPress}>
       <View collapsable={false} style={{ width: box, height: box, alignItems: 'center', justifyContent: 'center' }}>
         <View style={{ width: size, height: size, borderRadius: size / 2, borderWidth: 2, borderColor: C.clair, backgroundColor: C.nuit, alignItems: 'center', justifyContent: 'center' }}>
           <Text allowFontScaling={false} style={{ fontFamily: F.gras, fontSize: Math.round(size * (n > 999 ? 0.3 : 0.4)), color: C.clair }}>{n}</Text>
@@ -126,7 +126,7 @@ export type Carte = { animateToRegion(r: Region, ms?: number): void };
 
 export const Plan = forwardRef<Carte, Omit<MapViewProps, 'style'> & { pins: Pin[]; onPin?: (id: string) => void; /** Bouteilles au même endroit : zoomer ne les sépare pas. */ onStack?: (ids: string[]) => void; /** Toutes les bouteilles depuis le début, en petits points. */ dots?: Dot[]; /** Trace du bateau. */ trace?: TraceLine[]; /** Itinéraire calculé par Google, dont les règles ne permettent de le montrer que sur sa carte. */ route?: Point[]; /** Itinéraire : le plan des rues de Google, sans 3D ni choix d'affichage. */ streets?: boolean; /** Position de la personne, pour le globe. */ me?: Point | null; /** Affichage d'ouverture, choisi par un bouton de la page. */ start?: Vue; /** Commandes posées sur la carte, avec le choix de l'affichage. */ bar?: (views: ReactElement) => ReactNode; style?: StyleProp<ViewStyle> }>(function Plan({ pins, onPin, onStack, dots, trace, route, streets, me, start, bar, style, ...more }, ref) {
   const off = useOffline(), { sombre } = useLook(), [region, setRegion] = useState(more.initialRegion);
-  // Null : le dessin de Bouteille Ocean, jusqu'au premier mouvement. Choisi dans le menu, il reste, et s'en souvient.
+  // Null : le dessin de SeaCapsule, jusqu'au premier mouvement. Choisi dans le menu, il reste, et s'en souvient.
   const [pick, setPick] = useState<Vue | null>(() => start ?? (load<string>('carte-vue', '') === 'ocean' ? 'ocean' : null)), [up, setUp] = useState(false), [fly, setFly] = useState<GlobeState['fly']>(null), last = useRef(more.initialRegion), first = useRef<Region | null>(null);
   const map = useRef<MapView>(null), { width, height } = useWindowDimensions();
   // Notre carte se dessine dans l'app. Celle du téléphone sert aux rues, et de secours si l'autre ne s'ouvre pas.

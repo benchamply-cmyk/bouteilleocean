@@ -36,8 +36,8 @@ export function Recueil() {
   if (secret === null) return null;
   return (
     <View style={S.bloc}>
-      <Text accessibilityRole="header" style={T.h2}>{tr('Le recueil de mes bouteilles')}</Text>
-      <Text style={T.doux}>{tr('Un livre à garder : une carte ancienne par bouteille, jetée ou trouvée. Redemande-le quand tu veux, il grandit avec ton voyage.')}</Text>
+      <Text accessibilityRole="header" style={T.h2}>{tr('Le recueil de mes capsules')}</Text>
+      <Text style={T.doux}>{tr('Un livre à garder : une carte ancienne par capsule, jetée ou trouvée. Redemande-le quand tu veux, il grandit avec ton voyage.')}</Text>
       {secret ? <Garder what={BOOK} /> : <><Text style={T.p}>{tr('Il est réservé aux comptes avec un mot de passe. ')}</Text><Link label={tr('Choisir un mot de passe')} onPress={() => navigate('reglages')} /></>}
     </View>
   );
@@ -58,7 +58,7 @@ function Feuille({ what, step, yes, close }: { what: What; step: 'question' | 'a
   const send = () => run(async () => {
     const to = email.trim();
     const r = await askCopy(store, api, { ...what, email: to, format: what.book ? 'epub' : format, ...(what.book ? { style, title: title.trim(), ...(name === undefined ? {} : { name: name.trim() }) } : {}), lang: LANG, ref: ref.current }, waiting().some((w) => what.book || w.draft.id === what.id));
-    setDone(r === 'envoyee' ? what.book ? tr`Recueil envoyé à ${to}. S'il n'arrive pas, regarde dans les indésirables.` : tr`Copie envoyée à ${to}. Si elle n'arrive pas, regarde dans les indésirables.` : what.book ? tr('C\'est noté. Ton recueil partira au retour du réseau, après tes bouteilles.') : tr('La copie est notée. Elle partira au retour du réseau, après la bouteille.'));
+    setDone(r === 'envoyee' ? what.book ? tr`Recueil envoyé à ${to}. S'il n'arrive pas, regarde dans les indésirables.` : tr`Copie envoyée à ${to}. Si elle n'arrive pas, regarde dans les indésirables.` : what.book ? tr('C\'est noté. Ton recueil partira au retour du réseau, après tes capsules.') : tr('La copie est notée. Elle partira au retour du réseau, après la capsule.'));
   });
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -66,7 +66,7 @@ function Feuille({ what, step, yes, close }: { what: What; step: 'question' | 'a
       <ScrollView keyboardShouldPersistTaps="handled" style={{ flexGrow: 0, maxHeight: '85%', backgroundColor: P.fond, ...COINS }} contentContainerStyle={[S.page, { paddingBottom: inset.bottom + 20 }]}>
         {done ? <><Text accessibilityLiveRegion="polite" style={T.p}>{done}</Text><Button label={tr('Fermer')} onPress={close} /></>
           : step === 'question' ? <>
-            <Text accessibilityRole="header" style={T.h2}>{tr('Garder une copie de cette bouteille ?')}</Text>
+            <Text accessibilityRole="header" style={T.h2}>{tr('Garder une copie de cette capsule ?')}</Text>
             <Text style={T.doux}>{tr('En PDF ou en ePub, envoyée par e-mail.')}</Text>
             <Button big label={tr('Oui')} onPress={yes} />
             <Link label={tr('Non merci')} onPress={close} />

@@ -53,7 +53,7 @@ export async function upload(path: string, a: Attached, more: object = {}, tell:
   let at: Progress = s;
   if (!at.ready) {
     const blob = await getFile(a.id);
-    if (!blob) throw new ApiError(422, tr('Un fichier a disparu de cet appareil. Retire-le de la bouteille puis ajoute-le de nouveau.'));
+    if (!blob) throw new ApiError(422, tr('Un fichier a disparu de cet appareil. Retire-le de la capsule puis ajoute-le de nouveau.'));
     while (!at.ready) {
       const before = at.received;
       at = await sendChunk(`/api/media/${a.id}/${s.key}/${before}`, blob.slice(before, before + s.chunk));
@@ -71,7 +71,7 @@ export const contents = (c: Partial<Record<Kind, number>>): string =>
   (Object.entries(c) as [Kind, number][]).map(([k, n]) => `${n} ${PART[k][n > 1 ? 1 : 0]}`).join(', ');
 
 function show(kind: Kind, url: string): HTMLElement {
-  if (kind === 'photo') return h('img', { src: url, alt: tr('Photo jointe à la bouteille'), loading: 'lazy' });
+  if (kind === 'photo') return h('img', { src: url, alt: tr('Photo jointe à la capsule'), loading: 'lazy' });
   if (kind === 'voix') return h('audio', { src: url, controls: true, preload: 'metadata' });
   return h('video', { src: url, controls: true, playsInline: true, preload: 'metadata' });
 }

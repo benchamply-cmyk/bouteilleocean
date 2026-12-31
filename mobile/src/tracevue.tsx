@@ -3,7 +3,7 @@ import { Text, View } from 'react-native';
 import { Polyline } from 'react-native-maps';
 import { DELAY, type TraceLine } from '../../core/trace.ts';
 import { tr } from '../../core/langue.ts';
-import { api, SITE } from './api';
+import { api, LINKS } from './api';
 import { traceThing } from '../../core/partage.ts';
 import { Partager } from './partager';
 import { knownTrace, refreshTrace } from './trace';
@@ -45,7 +45,7 @@ export function MaTrace() {
       {record}
       {t.secret ? <>
         <Text style={T.doux}>{t.delay ? tr`Le lien ne montre pas les ${t.delay} derniers jours.` : tr('Le lien montre aussi ta dernière position.')}</Text>
-        <Partager kind="contour" thing={traceThing(SITE, t.secret)} />
+        <Partager kind="contour" thing={traceThing(LINKS, t.secret)} />
         <Button kind="contour" label={tr('Arrêter le partage')} onPress={() => act('DELETE', '/trace/partage')} />
       </> : <>
         <Button kind="contour" label={tr`Créer un lien, avec ${DELAY} jours de retard`} onPress={() => act('POST', '/trace/partage', { delay: DELAY })} />

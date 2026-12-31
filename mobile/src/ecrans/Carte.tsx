@@ -25,7 +25,7 @@ import { heights, Volet, type Cran } from '../volet';
 import { LOCALE, tr } from '../../../core/langue.ts';
 
 const NONE: Pin[] = [];
-export const nameOf = (b: { title: string; num: number }): string => b.title || tr`Bouteille n° ${b.num}`;
+export const nameOf = (b: { title: string; num: number }): string => b.title || tr`Capsule n° ${b.num}`;
 
 export function Carte() {
   const { P, T } = useLook();
@@ -97,7 +97,7 @@ export function Carte() {
               <Text maxFontSizeMultiplier={1.2} style={{ fontFamily: F.texte, fontSize: 17, color: C.nuit }}>{tr('Connexion')}</Text>
             </Pressable> : null}
           </View>
-          {off && mapDate() ? <View style={{ position: 'absolute', left: 14, top: inset.top + 70 }}><Rond name="coupe" label={tr('Sans réseau. Appuie pour savoir de quand date la carte.')} onPress={() => { setSay(say ? null : { text: tr`Pas de réseau. Voici la carte du ${moment(mapDate()!)}, avec ses bouteilles et leurs aperçus.` }); setAt((c) => (c === 'bas' ? 'milieu' : c)); }} /></View> : null}
+          {off && mapDate() ? <View style={{ position: 'absolute', left: 14, top: inset.top + 70 }}><Rond name="coupe" label={tr('Sans réseau. Appuie pour savoir de quand date la carte.')} onPress={() => { setSay(say ? null : { text: tr`Pas de réseau. Voici la carte du ${moment(mapDate()!)}, avec ses capsules et leurs aperçus.` }); setAt((c) => (c === 'bas' ? 'milieu' : c)); }} /></View> : null}
           <View style={{ position: 'absolute', right: 14, bottom: (at === 'bas' ? size.bas : size.milieu) + 14, gap: 8 }}><Rond name="chercher" label={tr('Chercher')} onPress={() => { setLooking(true); setAt('haut'); }} /><Rond name="viser" label={me ? tr('Actualiser ma position') : tr('Autour de moi')} onPress={find} /></View>
         </>} />
       {/* La partie de la carte que le volet laisse voir. */}
@@ -113,16 +113,16 @@ export function Carte() {
             <View style={{ gap: 8 }}>
               <Status say={say} />
               {looking ? <Recherche all={all} value={query} onChange={filter} countries={countries} setCountries={setCountries} close={() => { setLooking(false); setAt('milieu'); }} /> : null}
-              {stack ? null : filtering(query) ? <Text accessibilityLiveRegion="polite" style={T.p}>{bottles.length > 1 ? tr`${bottles.length} bouteilles trouvées.` : bottles.length ? tr('1 bouteille trouvée.') : tr('Aucune bouteille ne correspond.')}</Text>
-                : partialMap() ? <Text style={T.doux}>{tr`La carte montre les ${all.length.toLocaleString(LOCALE)} bouteilles les plus récentes.`}</Text> : null}
+              {stack ? null : filtering(query) ? <Text accessibilityLiveRegion="polite" style={T.p}>{bottles.length > 1 ? tr`${bottles.length} capsules trouvées.` : bottles.length ? tr('1 capsule trouvée.') : tr('Aucune capsule ne correspond.')}</Text>
+                : partialMap() ? <Text style={T.doux}>{tr`La carte montre les ${all.length.toLocaleString(LOCALE)} capsules les plus récentes.`}</Text> : null}
             </View>}
           ListFooterComponent={
             <View style={{ paddingTop: 10 }}>
               {route.length ? <Link label={tr('Voir la trace de mon bateau')} onPress={() => { setAt('milieu'); const f = frame(route); map.current?.animateToRegion(around(f.p, Math.min(f.km, 9000))); }} /> : null}
-              <Link label={tr('Toutes les bouteilles depuis le début')} onPress={() => { setStack(null); setSince(true); setAt('milieu'); map.current?.animateToRegion({ latitude: 25, longitude: -15, latitudeDelta: 110, longitudeDelta: 110 }); }} />
-              {alertsOn() ? null : <Link label={tr("Me prévenir quand je passe près d'une bouteille")} onPress={() => navigate('reglages')} />}
+              <Link label={tr('Toutes les capsules depuis le début')} onPress={() => { setStack(null); setSince(true); setAt('milieu'); map.current?.animateToRegion({ latitude: 25, longitude: -15, latitudeDelta: 110, longitudeDelta: 110 }); }} />
+              {alertsOn() ? null : <Link label={tr("Me prévenir quand je passe près d'une capsule")} onPress={() => navigate('reglages')} />}
             </View>}
-          ListEmptyComponent={loading || all.length ? undefined : <View style={[S.bloc, { paddingVertical: 16 }]}><Text style={T.p}>{tr('Pas encore de bouteille ici.')}</Text><Button label={tr("Jeter la première")} onPress={() => navigate('onglets', { screen: 'ecrire' })} /></View>}
+          ListEmptyComponent={loading || all.length ? undefined : <View style={[S.bloc, { paddingVertical: 16 }]}><Text style={T.p}>{tr('Pas encore de capsule ici.')}</Text><Button label={tr("Jeter la première")} onPress={() => navigate('onglets', { screen: 'ecrire' })} /></View>}
           renderItem={({ item: b }) => (
             <Pressable accessibilityRole="button" onPress={() => navigate('bouteille', { id: b.id })} style={({ pressed }) => [{ gap: 3, paddingVertical: 13, borderTopWidth: 1, borderTopColor: P.trait }, pressed && { opacity: 0.6 }]}>
               <View style={[S.ligne, { justifyContent: 'space-between' }]}>

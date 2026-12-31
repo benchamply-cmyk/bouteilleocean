@@ -1,11 +1,11 @@
-appId: com.bouteilleocean.app
+appId: ${APP_ID}
 ---
 - launchApp: { stopApp: true }
 # Au retour du serveur, une machine lente met du temps à montrer les onglets.
 - extendedWaitUntil: { visible: 'Carnet(, .*)?', timeout: 90000 }
 - tapOn: 'Carnet(, .*)?'
 - tapOn: 'Jetées.*'
-- extendedWaitUntil: { visible: '.*Bouteille n° .*', timeout: 60000 }
+- extendedWaitUntil: { visible: '.*Capsule n° .*', timeout: 60000 }
 - extendedWaitUntil: { notVisible: '.*attente de réseau.*', timeout: 90000 }
 - takeScreenshot: vues/11-miennes
 - tapOn: 'Trouvées.*'

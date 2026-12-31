@@ -14,7 +14,7 @@ final class Carnet
 {
     private const DIR = __DIR__ . '/carnet/';
     private const W = 900, H = 1200;
-    /** Un recueil doit passer dans une boîte aux lettres : au-delà, les photos suivantes restent sur Bouteille Ocean. */
+    /** Un recueil doit passer dans une boîte aux lettres : au-delà, les photos suivantes restent sur SeaCapsule. */
     private const PHOTOS = 30, WEIGHT = 9_000_000;
 
     /**
@@ -22,7 +22,7 @@ final class Carnet
      * Un titre long s'écrit plus petit, pour rester dans son cadre.
      */
     private const TITLES = [
-        'nuit' => ['fr' => ['Atlas', 'de mes bouteilles'], 'en' => ['Atlas', 'of my bottles']],
+        'nuit' => ['fr' => ['Atlas', 'de mes capsules'], 'en' => ['Atlas', 'of my capsules']],
         'parchemin' => ['fr' => ['Carnet', 'de voyageur'], 'en' => ['Traveller', 'logbook']],
         'aquarelle' => ['fr' => ['Mon carnet', 'de voyage'], 'en' => ['My travel', 'journal']],
     ];
@@ -81,7 +81,7 @@ final class Carnet
         foreach ($fiches as $i => $f) {
             $toc[] = [count($pages), $f['title']];
             $place = $foots->wrap($f['place'], $tiny, $side, true);
-            $foot = "<p class=\"g bas\">{$x($f['date'])}<br/>{$x($f['num'] === 0 ? ($en ? 'Bottle no. …' : 'Bouteille n° …') : ($en ? "Bottle no. {$f['num']}" : "Bouteille n° {$f['num']}"))}</p><p class=\"d bas\">{$x($place[0] . (count($place) > 1 ? '…' : ''))}<br/>{$x($f['position'])}</p>";
+            $foot = "<p class=\"g bas\">{$x($f['date'])}<br/>{$x($f['num'] === 0 ? ($en ? 'Capsule no. …' : 'Capsule n° …') : ($en ? "Capsule no. {$f['num']}" : "Capsule n° {$f['num']}"))}</p><p class=\"d bas\">{$x($place[0] . (count($place) > 1 ? '…' : ''))}<br/>{$x($f['position'])}</p>";
             // Titre : une ligne en grand, sinon trois au plus en petit.
             [$title, $high] = [$roman->wrap($f['title'], $big, $max, true), $big];
             if (count($title) > 1) [$title, $high] = [$roman->wrap($f['title'], $small, $max, true), $small];
@@ -108,7 +108,7 @@ final class Carnet
                 $pages[] = [$f['title'], false, "<p class=\"suite\">{$x($title[0] . (count($title) > 1 ? '…' : ''))}</p>" . sprintf('<img class="photo" src="photo-%s.jpg" alt="%s" style="left:%dpx;top:%dpx;width:%dpx;height:%dpx"/>', "$i-$n", $x($alt), intdiv(self::W - $w, 2) - 8, 170 + intdiv(860 - $h, 2) - 8, $w, $h) . $foot];
             }
         }
-        return ['name' => ($en ? 'my-bottles' : 'mes-bouteilles') . '.epub', 'type' => 'application/epub+zip', 'data' => self::book($style, $pages, $toc, $files, $who, $empty ? 0 : count($fiches), $id, $lang, $now, $wanted)];
+        return ['name' => ($en ? 'my-capsules' : 'mes-capsules') . '.epub', 'type' => 'application/epub+zip', 'data' => self::book($style, $pages, $toc, $files, $who, $empty ? 0 : count($fiches), $id, $lang, $now, $wanted)];
     }
 
     /** Photos du carnet : d'abord une par bouteille, puis les autres, tant qu'il reste de la place. @return array<int, array> */
@@ -141,14 +141,14 @@ final class Carnet
     /** Page montrée tant qu'aucune bouteille n'est dans le recueil. */
     private static function blank(bool $en): array
     {
-        return ['num' => 0, 'date' => 'Date', 'title' => $en ? 'Your first bottle' : 'Ta première bouteille', 'body' => $en ? 'Its message will be written here.' : 'Son message s\'écrira ici.', 'from' => '',
+        return ['num' => 0, 'date' => 'Date', 'title' => $en ? 'Your first capsule' : 'Ta première capsule', 'body' => $en ? 'Its message will be written here.' : 'Son message s\'écrira ici.', 'from' => '',
             'place' => $en ? 'Place' : 'Lieu', 'lat' => 0.0, 'lon' => -25.0, 'zone' => 0, 'position' => 'Position', 'photos' => [], 'extra' => ''];
     }
 
     private static function count(int $n, bool $en): string
     {
-        if ($n < 2) return $en ? "$n bottle" . ($n ? '' : 's') : "$n bouteille";
-        return $en ? "$n bottles, thrown and found" : "$n bouteilles, jetées et trouvées";
+        if ($n < 2) return $en ? "$n capsule" . ($n ? '' : 's') : "$n capsule";
+        return $en ? "$n capsules, thrown and found" : "$n capsules, jetées et trouvées";
     }
 
     /** Titre sur deux lignes : celui du style, ou celui que la personne a écrit, coupé au plus près de son milieu. @return array{string, string} */
@@ -293,7 +293,7 @@ final class Carnet
             'mimetype' => 'application/epub+zip',
             'META-INF/container.xml' => '<?xml version="1.0" encoding="UTF-8"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/livre.opf" media-type="application/oebps-package+xml"/></rootfiles></container>',
             // Même personne, même style, même identifiant : le recueil reçu plus tard remplace le précédent dans la bibliothèque.
-            'OEBPS/livre.opf' => "<?xml version=\"1.0\" encoding=\"UTF-8\"?><package xmlns=\"http://www.idpf.org/2007/opf\" version=\"3.0\" unique-identifier=\"id\" xml:lang=\"$lang\" prefix=\"rendition: http://www.idpf.org/vocab/rendition/#\"><metadata xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><dc:identifier id=\"id\">urn:bouteille-ocean:carnet:$style:$id</dc:identifier><dc:title>$title</dc:title><dc:language>$lang</dc:language><dc:creator>" . ($x($who) ?: 'Bouteille Ocean') . '</dc:creator><meta property="dcterms:modified">' . gmdate('Y-m-d\TH:i:s\Z', $now) . '</meta><meta property="rendition:layout">pre-paginated</meta><meta property="rendition:spread">auto</meta></metadata>'
+            'OEBPS/livre.opf' => "<?xml version=\"1.0\" encoding=\"UTF-8\"?><package xmlns=\"http://www.idpf.org/2007/opf\" version=\"3.0\" unique-identifier=\"id\" xml:lang=\"$lang\" prefix=\"rendition: http://www.idpf.org/vocab/rendition/#\"><metadata xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><dc:identifier id=\"id\">urn:bouteille-ocean:carnet:$style:$id</dc:identifier><dc:title>$title</dc:title><dc:language>$lang</dc:language><dc:creator>" . ($x($who) ?: 'SeaCapsule') . '</dc:creator><meta property="dcterms:modified">' . gmdate('Y-m-d\TH:i:s\Z', $now) . '</meta><meta property="rendition:layout">pre-paginated</meta><meta property="rendition:spread">auto</meta></metadata>'
                 . "<manifest><item id=\"nav\" href=\"nav.xhtml\" media-type=\"application/xhtml+xml\" properties=\"nav\"/><item id=\"style\" href=\"style.css\" media-type=\"text/css\"/><item id=\"image\" href=\"couverture.jpg\" media-type=\"image/jpeg\" properties=\"cover-image\"/><item id=\"couverture\" href=\"couverture.xhtml\" media-type=\"application/xhtml+xml\"" . ($texts === '' ? '' : ' properties="svg"') . "/>$manifest</manifest><spine><itemref idref=\"couverture\"/>$spine</spine></package>",
             'OEBPS/nav.xhtml' => $page($name, '<nav epub:type="toc"><h1>' . ($en ? 'Contents' : 'Sommaire') . "</h1><ol><li><a href=\"couverture.xhtml\">$title</a></li>$list</ol></nav>", ''),
             'OEBPS/style.css' => $css,

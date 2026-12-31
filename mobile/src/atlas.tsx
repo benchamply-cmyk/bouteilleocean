@@ -50,7 +50,7 @@ export function Atlas({ markers, trace, dots, user, fly, pad, dark, sight, onPin
   const again = () => { if (life > 2) return fail.current(); start.current = here.current; sent.current = ''; setReady(false); setShown(false); setLife(life + 1); };
   const give = async (name: string) => { for (const part of giveFile(name, await (await fileOf(FILES[name])).base64())) web.current?.injectJavaScript(part); };
   return (
-    <View accessibilityLabel={tr('Carte du monde et ses bouteilles.')} style={[StyleSheet.absoluteFill, { backgroundColor: dark ? '#041A28' : '#0A3F5A' }]}>
+    <View accessibilityLabel={tr('Carte du monde et ses capsules.')} style={[StyleSheet.absoluteFill, { backgroundColor: dark ? '#041A28' : '#0A3F5A' }]}>
       {text ? <WebView<object> key={life} ref={web} source={{ html: text }} style={{ flex: 1, backgroundColor: 'transparent' }} containerStyle={{ opacity: shown ? 1 : 0.01 }} bounces={false} scrollEnabled={false} overScrollMode="never" setSupportMultipleWindows={false} nestedScrollEnabled textZoom={100}
         // Cette page n'en ouvre aucune autre.
         onShouldStartLoadWithRequest={(r) => r.url.startsWith('about:') || r.url.startsWith('data:')}

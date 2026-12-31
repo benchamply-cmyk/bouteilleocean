@@ -30,12 +30,12 @@ export function DepuisLeDebut({ onDots }: { onDots: (dots: Dot[]) => void }) {
     <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24, gap: 10 }}>
       <Status say={say} />
       {c && first !== null ? <>
-        <Text style={T.chiffre}>{c.thrown > 1 ? tr`${n(c.thrown)} bouteilles jetées` : tr`${n(c.thrown)} bouteille jetée`}</Text>
+        <Text style={T.chiffre}>{c.thrown > 1 ? tr`${n(c.thrown)} capsules jetées` : tr`${n(c.thrown)} capsule jetée`}</Text>
         <Text style={T.doux}>{at >= today ? tr`Depuis le ${day(dateOf(first))}.` : tr`Le ${day(dateOf(at))}.`}</Text>
         <View style={[S.ligne, { gap: 20 }]}>{key(TEINTE.jetee, tr`Jetée`)}{key(TEINTE.ouverte, tr`Ouverte (${n(c.opened)})`)}</View>
         <Button label={playing ? tr('Arrêter') : tr('Rejouer depuis le début')} onPress={() => setPlaying(!playing)} />
-        <Text style={T.doux}>{tr('Les bouteilles privées comptent dans le total, mais leur lieu ne se montre jamais. Une bouteille terminée garde un point, sans son lieu exact.')}</Text>
-      </> : d ? <Text style={T.p}>{tr('Pas encore de bouteille ici.')}</Text> : null}
+        <Text style={T.doux}>{tr('Les capsules privées comptent dans le total, mais leur lieu ne se montre jamais. Une capsule terminée garde un point, sans son lieu exact.')}</Text>
+      </> : d ? <Text style={T.p}>{tr('Pas encore de capsule ici.')}</Text> : null}
     </ScrollView>
   );
 }

@@ -23,10 +23,10 @@ export function passportPage(): HTMLElement {
     const names = new Intl.DisplayNames(LANG, { type: 'region' });
     const n = (v: number, one: string, many: string) => h('div', {}, h('strong', {}, Math.round(v).toLocaleString(LOCALE)), v < 2 ? one : many);
     fill(page, logbookHead('trouvees'), note ? h('p.erreur', { role: 'alert' }, note) : null,
-      h('div.chiffres', {}, n(finds.length, tr('bouteille trouvée'), tr('bouteilles trouvées')), known ? n(codes.length, 'pays', 'pays') : null, n(km, tr('km entre elles'), tr('km entre elles'))),
+      h('div.chiffres', {}, n(finds.length, tr('capsule trouvée'), tr('capsules trouvées')), known ? n(codes.length, 'pays', 'pays') : null, n(km, tr('km entre elles'), tr('km entre elles'))),
       codes.length ? h('p', {}, codes.map((c) => names.of(c) ?? c).join(', ')) : null,
       h('section', {}, h('h2', {}, tr('Mes trouvailles')), h('ul.album', {},
-        ...finds.reverse().map((f) => h('li', {}, h('a', { href: f.secret ? `/b/${f.secret}` : `/carte/${f.bottle_id}` }, poster({ id: f.bottle_id }, 'span.affichette', f.title || (f.num ? tr`Bouteille n° ${f.num}` : tr('Bouteille disparue')), !!f.title), h('span.detail', {}, tr`Trouvée le ${day(f.found_at)}`)))),
+        ...finds.reverse().map((f) => h('li', {}, h('a', { href: f.secret ? `/b/${f.secret}` : `/carte/${f.bottle_id}` }, poster({ id: f.bottle_id }, 'span.affichette', f.title || (f.num ? tr`Capsule n° ${f.num}` : tr('Capsule disparue')), !!f.title), h('span.detail', {}, tr`Trouvée le ${day(f.found_at)}`)))),
         h('li', {}, h('div.place', {}, finds.length ? tr('La place de la prochaine') : tr('La place de la première')))),
         h('a.bouton', { href: '/carte' }, finds.length ? tr('Chercher la prochaine') : tr('Partir chercher la première'))),
       h('section', {}, h('h2', {}, tr('Badges')), h('ul.badges', {}, ...badges.filter((b) => known || b.done).map((b) => h(b.done ? 'li.gagne' : 'li', {}, h('strong', {}, b.name), h('span', {}, b.done ? tr`Obtenu : ${b.detail}` : b.detail))))),

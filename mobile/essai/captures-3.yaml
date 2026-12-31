@@ -1,4 +1,4 @@
-appId: com.bouteilleocean.app
+appId: ${APP_ID}
 ---
 # Écrire, puis jeter sans serveur : la bouteille attend le réseau.
 - launchApp: { stopApp: true }
@@ -35,8 +35,8 @@ appId: com.bouteilleocean.app
 - tapOn: 'Continuer'
 - extendedWaitUntil: { visible: 'Pour qui.*', timeout: 60000 }
 - tapOn: "Pour quelqu'un, par un lien.*"
-- scrollUntilVisible: { element: 'Jeter la bouteille', timeout: 120000 }
-- tapOn: 'Jeter la bouteille'
+- scrollUntilVisible: { element: 'Jeter la capsule', timeout: 120000 }
+- tapOn: 'Jeter la capsule'
 - extendedWaitUntil: { visible: 'Jetée', timeout: 60000 }
 - runScript: { file: pause.js, env: { SECONDES: '8' } }
 - takeScreenshot: vues/store-6-attente

@@ -73,7 +73,7 @@ export async function upload(path: string, a: Attached, more: object = {}, tell:
   let at: Progress = s;
   if (!at.ready) {
     const file = localFile(a);
-    if (!file.exists) throw new ApiError(422, tr('Un fichier a disparu de cet appareil. Retire-le de la bouteille puis ajoute-le de nouveau.'));
+    if (!file.exists) throw new ApiError(422, tr('Un fichier a disparu de cet appareil. Retire-le de la capsule puis ajoute-le de nouveau.'));
     const handle = file.open();
     try {
       while (!at.ready) {

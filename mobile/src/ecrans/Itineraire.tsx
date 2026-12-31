@@ -44,7 +44,7 @@ export function Itineraire({ route }: Props<'itineraire'>) {
     const f = frame([me, b, ...(line ?? [])]);
     map.current?.animateToRegion(around(f.p, Math.min(f.km, 9000)));
   }, [me, line]);
-  if (!b) return <View style={S.page}><Text style={T.p}>{tr('Cette bouteille n\'est plus sur la carte.')}</Text></View>;
+  if (!b) return <View style={S.page}><Text style={T.p}>{tr('Cette capsule n\'est plus sur la carte.')}</Text></View>;
   return (
     <View style={{ flex: 1, backgroundColor: P.fond }}>
       <Plan ref={map} pins={[{ id, lat: b.lat, lon: b.lon, label: nameOf(b), place: b.place }]} streets route={line} initialRegion={around(b, span(b.place))} showsUserLocation={me !== null} />

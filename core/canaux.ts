@@ -60,4 +60,4 @@ export function channelUrl(c: Channel, t: Thing, where: Where): string {
     case 'gmail': return where === 'app' ? `googlegmail://co?to=${mail}&subject=${e(t.title)}&body=${e(t.message)}` : `https://mail.google.com/mail/?tf=cm&to=${mail}&su=${e(t.title)}&body=${e(t.message)}`;
   }
 }
-export const mapsUrl = (m: Maps, p: Point): string => (m === 'maps' ? googleMapsUrl(p) : `https://maps.apple.com/place?coordinate=${p.lat.toFixed(4)},${p.lon.toFixed(4)}&name=${encodeURIComponent(tr('Une bouteille à la mer'))}`);
+export const mapsUrl = (m: Maps, p: Point): string => (m === 'maps' ? googleMapsUrl(p) : `https://maps.apple.com/place?coordinate=${p.lat.toFixed(4)},${p.lon.toFixed(4)}&name=${encodeURIComponent(tr('Une SeaCapsule'))}`);

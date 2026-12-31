@@ -38,7 +38,7 @@ export function reportZone(label: string, what: 'message' | 'mot', send: (r: { k
       go.disabled = true;
       try {
         const { removed } = await send({ kind, reason: why.value });
-        zone.replaceChildren(h('p', { role: 'status' }, what === 'mot' ? tr('Merci. Le mot est retiré de ta bouteille et sera vérifié.') : removed ? tr('Merci. La bouteille est retirée en attendant une vérification.') : tr('Merci. Une personne va vérifier la bouteille. Elle reste visible en attendant.')));
+        zone.replaceChildren(h('p', { role: 'status' }, what === 'mot' ? tr('Merci. Le mot est retiré de ta capsule et sera vérifié.') : removed ? tr('Merci. La capsule est retirée en attendant une vérification.') : tr('Merci. Une personne va vérifier la capsule. Elle reste visible en attendant.')));
         sent?.();
       } catch (x) { go.disabled = false; error.textContent = (x as Error).message; }
     } }, h('fieldset', {}, h('legend', {}, tr('Qu\'est-ce qui ne va pas ?')), ...MOTIFS.map((m, i) => h('label.coche', {}, radios[i], m.label))),

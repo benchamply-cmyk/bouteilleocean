@@ -22,7 +22,7 @@ export function Reponse(o: To) {
   const { P, T } = useLook();
   const [note, setNote] = useState(''), [who, setWho] = useState(''), [photo, setPhoto] = useState<Attached | null>(null), [done, setDone] = useState<'' | 'fait' | 'attente'>(() => (words().some((w) => w.id === o.id) ? 'attente' : o.signed ? 'fait' : ''));
   const [say, , run] = useSay();
-  if (done) return <Text style={T.doux}>{done === 'fait' ? tr('Tu as répondu. Ton mot est dans la bouteille.') : tr('Ton mot est gardé sur ce téléphone. Il partira au retour du réseau.')}</Text>;
+  if (done) return <Text style={T.doux}>{done === 'fait' ? tr('Tu as répondu. Ton mot est dans la capsule.') : tr('Ton mot est gardé sur ce téléphone. Il partira au retour du réseau.')}</Text>;
   const pick = () => run(async () => {
     const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'] });
     const a = r.assets?.[0];
@@ -42,7 +42,7 @@ export function Reponse(o: To) {
   });
   return (
     <View style={[S.bloc, { gap: 14, paddingTop: 18, borderTopWidth: 1, borderTopColor: P.trait }]}>
-      <View><Text accessibilityRole="header" style={T.h2}>{o.from ? tr`Réponds à ${o.from}` : tr('Réponds à l\'auteur')}</Text><Text style={T.doux}>{tr('Seule la personne qui a écrit la bouteille le lira.')}</Text></View>
+      <View><Text accessibilityRole="header" style={T.h2}>{o.from ? tr`Réponds à ${o.from}` : tr('Réponds à l\'auteur')}</Text><Text style={T.doux}>{tr('Seule la personne qui a écrit la capsule le lira.')}</Text></View>
       <Field ecrit label={tr("Ton mot")} multiline maxLength={280} value={note} onChangeText={setNote} />
       <Field ecrit label={tr("Ton prénom")} maxLength={60} textContentType="givenName" value={who} onChangeText={setWho} />
       <Status say={say} />
@@ -57,7 +57,7 @@ export function Trouvaille({ t }: { t: Trophy }) {
   const { T } = useLook();
   const [on, setOn] = useState(false), [image, setImage] = useState(''), [say, setSay, run] = useSay();
   const uri = `${SITE}${trophyPath(t)}`, failed = () => { setOn(false); setSay({ text: tr('L\'image ne se prépare pas. Réessaie avec du réseau.'), bad: true }); };
-  const share = () => run(async () => { await shareImage('bouteille-ocean.png', image); });
+  const share = () => run(async () => { await shareImage('seacapsule.png', image); });
   return (
     <View style={S.bloc}>
       <Text accessibilityRole="header" style={T.h2}>{t.letter ? tr('Dis-le au monde') : tr('Montre que tu l\'as trouvée')}</Text>

@@ -35,8 +35,8 @@ for (const [file, size, title] of [['partage', 88, 'Écris ici.<br>On te lira<br
   body{margin:0;width:1200px;height:630px;overflow:hidden;position:relative;background:url(${inline('images/soir.webp', 'image/webp')}) center/cover;font-family:A;color:#ECC55C;text-transform:uppercase}
   body::before{content:'';position:absolute;inset:0;background:linear-gradient(90deg,rgba(4,34,48,.72),rgba(4,34,48,.15))}
   h1{position:absolute;left:64px;top:60px;margin:0;font-size:${size}px;line-height:.92;letter-spacing:-5px;font-weight:900}
-  p{position:absolute;left:68px;bottom:56px;margin:0;font-size:34px;letter-spacing:-1px;color:#fff;font-weight:900}
-  img{position:absolute;right:70px;bottom:40px;height:540px}</style><h1>${title}</h1><p>Bouteille Ocean</p><img src="${inline('images/droite.webp', 'image/webp')}">`);
+  p{position:absolute;left:68px;bottom:56px;margin:0;font-size:34px;letter-spacing:-1px;color:#fff;font-weight:900;text-transform:none}
+  img{position:absolute;right:70px;bottom:40px;height:540px}</style><h1>${title}</h1><p>SeaCapsule</p><img src="${inline('images/droite.webp', 'image/webp')}">`);
   await page.evaluate(() => document.fonts.ready);
   await page.screenshot({ path: `web/public/images/${file}.jpg`, type: 'jpeg', quality: 82 });
 }

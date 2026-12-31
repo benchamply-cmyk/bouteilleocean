@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Bouteille Ocean",
+    "name": "SeaCapsule",
     "slug": "bouteille-ocean",
     "scheme": "bouteilleocean",
     "version": "1.0.0",
@@ -11,7 +11,7 @@
     "ios": {
       "bundleIdentifier": "com.bouteilleocean.app",
       "supportsTablet": false,
-      "associatedDomains": ["applinks:bouteilleocean.com", "webcredentials:bouteilleocean.com"],
+      "associatedDomains": ["applinks:seacapsule.app", "webcredentials:seacapsule.app", "applinks:bouteilleocean.com", "webcredentials:bouteilleocean.com"],
       "infoPlist": {
         "CFBundleDevelopmentRegion": "fr",
         "CFBundleLocalizations": ["fr", "en"],
@@ -22,20 +22,20 @@
       }
     },
     "android": {
-      "package": "com.bouteilleocean.app",
+      "package": "app.seacapsule",
       "adaptiveIcon": { "foregroundImage": "./assets/icone-android.png", "backgroundColor": "#ECC55C" },
       "blockedPermissions": ["android.permission.SYSTEM_ALERT_WINDOW", "android.permission.FOREGROUND_SERVICE_LOCATION"],
       "intentFilters": [{
         "action": "VIEW",
         "autoVerify": true,
         "category": ["BROWSABLE", "DEFAULT"],
-        "data": [{ "scheme": "https", "host": "bouteilleocean.com", "pathPrefix": "/b/" }, { "scheme": "https", "host": "bouteilleocean.com", "pathPrefix": "/carte/" }]
+        "data": [{ "scheme": "https", "host": "seacapsule.app", "pathPrefix": "/b/" }, { "scheme": "https", "host": "seacapsule.app", "pathPrefix": "/carte/" }, { "scheme": "https", "host": "bouteilleocean.com", "pathPrefix": "/b/" }, { "scheme": "https", "host": "bouteilleocean.com", "pathPrefix": "/carte/" }]
       }]
     },
     "plugins": [
       ["expo-location", {
-        "locationWhenInUsePermission": "Ta position sert à poser une bouteille, à voir les plus proches et à les ouvrir sur place.",
-        "locationAlwaysAndWhenInUsePermission": "Avec « Toujours », le téléphone te prévient quand tu passes près d'une bouteille, même si l'app est fermée. Ta position ne quitte pas le téléphone pour ces alertes.",
+        "locationWhenInUsePermission": "Ta position sert à poser une capsule, à voir les plus proches et à les ouvrir sur place.",
+        "locationAlwaysAndWhenInUsePermission": "Avec « Toujours », le téléphone te prévient quand tu passes près d'une capsule, même si l'app est fermée. Ta position ne quitte pas le téléphone pour ces alertes.",
         "locationAlwaysPermission": false,
         "motionUsagePermission": false,
         "locationFullAccuracyPermission": false,
@@ -47,11 +47,11 @@
       "expo-sqlite",
       ["expo-secure-store", { "faceIDPermission": false }],
       ["expo-image-picker", {
-        "photosPermission": "Pour joindre une photo ou une vidéo à une bouteille.",
-        "cameraPermission": "Pour prendre une photo ou une vidéo à mettre dans une bouteille.",
-        "microphonePermission": "Pour enregistrer ta voix ou le son d'une vidéo dans une bouteille."
+        "photosPermission": "Pour joindre une photo ou une vidéo à une capsule.",
+        "cameraPermission": "Pour prendre une photo ou une vidéo à mettre dans une capsule.",
+        "microphonePermission": "Pour enregistrer ta voix ou le son d'une vidéo dans une capsule."
       }],
-      ["expo-audio", { "microphonePermission": "Pour enregistrer ta voix ou le son d'une vidéo dans une bouteille.", "enableBackgroundPlayback": false }],
+      ["expo-audio", { "microphonePermission": "Pour enregistrer ta voix ou le son d'une vidéo dans une capsule.", "enableBackgroundPlayback": false }],
       ["expo-font", { "fonts": ["./assets/polices/ArchivoExpanded-Black.ttf", "./assets/polices/AlegreyaSans-Medium.ttf", "./assets/polices/AlegreyaSans-MediumItalic.ttf", "./assets/polices/AlegreyaSans-Bold.ttf", "./assets/polices/ShantellSans-Medium.ttf", "./assets/polices/ShantellSans-Bold.ttf"] }],
       "expo-video",
       "@react-native-community/datetimepicker",

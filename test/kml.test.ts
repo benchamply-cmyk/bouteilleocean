@@ -15,6 +15,6 @@ test('fichier Google Earth : titre, date et position exacte, rien d\'autre', () 
 test('fichier Google Earth : bouteilles jetées seulement, terminées comprises', () => {
   const list = [bottle({ thrown_at: null, status: 'brouillon' }), bottle({ num: 2, title: '', status: 'finie' }), bottle({ num: 3, lat: 0, lon: 0 })];
   assert.deepEqual(exportable(list).map((b) => b.num), [2, 3]);
-  assert.match(myKml(list), /<name>Bouteille n° 2<\/name>/);
+  assert.match(myKml(list), /<name>Capsule n° 2<\/name>/);
   assert.equal(myKml(list).match(/<Placemark>/g)?.length, 2);
 });

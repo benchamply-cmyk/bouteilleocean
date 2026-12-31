@@ -45,9 +45,9 @@ export function tracePage(secret?: string): HTMLElement {
     fill(page, h('h1', {}, t.name ? tr`Le trajet de ${t.name}` : tr('Un trajet en mer')),
       points.length ? h('p.doux', {}, tr`Du ${day(t.from!)} au ${day(t.to!)}. Trait plein : trajet mesuré. Pointillé : trajet estimé.`, ' ', tr('Touche la carte pour passer au globe 3D.')) : h('p', {}, tr('Rien à montrer pour l\'instant.')),
       t.delay ? h('p.doux', {}, tr`Les ${t.delay} derniers jours ne sont pas montrés.`) : null,
-      h('div.carte-lettre.trajet', {}, map.el), h('a', { href: '/carte' }, tr('Voir la carte des bouteilles')));
+      h('div.carte-lettre.trajet', {}, map.el), h('a', { href: '/carte' }, tr('Voir la carte des capsules')));
     map.setTrace?.(t.lines);
     if (points.length) requestAnimationFrame(() => map.look(frame(points)));
-  }).catch((e: Error) => fill(page, h('h1', {}, tr('Trace introuvable')), h('p', { role: 'alert' }, e.message), h('a', { href: '/carte' }, tr('Voir la carte des bouteilles'))));
+  }).catch((e: Error) => fill(page, h('h1', {}, tr('Trace introuvable')), h('p', { role: 'alert' }, e.message), h('a', { href: '/carte' }, tr('Voir la carte des capsules'))));
   return page;
 }

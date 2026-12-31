@@ -1,4 +1,4 @@
-appId: com.bouteilleocean.app
+appId: ${APP_ID}
 ---
 - launchApp: { stopApp: true }
 - tapOn: 'Jeter(, .*)?'
@@ -30,7 +30,7 @@ appId: com.bouteilleocean.app
 - tapOn: 'Continuer'
 - extendedWaitUntil: { visible: 'Pour qui.*', timeout: 60000 }
 - tapOn: "Pour quelqu'un, par un lien.*"
-- scrollUntilVisible: { element: 'Jeter la bouteille', timeout: 120000 }
-- tapOn: 'Jeter la bouteille'
+- scrollUntilVisible: { element: 'Jeter la capsule', timeout: 120000 }
+- tapOn: 'Jeter la capsule'
 - extendedWaitUntil: { visible: 'Jetée', timeout: 60000 }
 - takeScreenshot: vues/10-attente
